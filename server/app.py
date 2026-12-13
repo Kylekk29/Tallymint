@@ -20,7 +20,8 @@ def init():
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
-  CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);""")
+  CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);""")
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
   for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
@@ -52,6 +53,9 @@ def entitlement(r):
  plan=r["plan"] if active else "free"
  limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits}
+def audit(c,action,target,detail=""):
+ c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
+ c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
 def response(start,status,data,headers=()):
  b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
 def send_file(start,status,b,mime,headers=()):
@@ -162,15 +166,23 @@ def application(e,start):
     return send("200 OK",{"ok":True},[cookie()])
    if path.startswith("/api/admin/"):
     if not admin_ok(e):return send("403 Forbidden",{"error":"管理員驗證失敗"})
+    if not rate(c,"admin:"+e.get("REMOTE_ADDR","unknown"),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows]})
+    if path=="/api/admin/audit" and method=="GET":
+     rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
+     return send("200 OK",{"events":[dict(x) for x in rows]})
     if path=="/api/admin/invites" and method=="POST":
-     days=int(p.get("days",90));valid=int(p.get("valid",7));return send("201 Created",{"invite":invite(days,valid),"valid_days":valid,"trial_days":days})
+     days=int(p.get("days",90));valid=int(p.get("valid",7))
+     if not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
+     code=invite(days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}")
+     return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
     if path.startswith("/api/admin/shops/") and path.endswith("/grant") and method=="POST":
      u=path.split("/")[4];days=int(p.get("days",30));plan=p.get("plan","pro")
      if not USER.fullmatch(u) or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
      if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:return send("404 Not Found",{"error":"找不到店舖"})
+     audit(c,"shop.grant",u,f"plan={plan}; days={days}")
      return send("200 OK",{"ok":True})
     return send("404 Not Found",{"error":"not found"})
    if path.startswith("/api/images/") and method=="GET":

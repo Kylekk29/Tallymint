@@ -37,6 +37,14 @@ class ApiTests(unittest.TestCase):
   denied=self.call(u["json"]["url"]);self.assertEqual(denied["status"].split()[0],"401")
  def test_wrong_origin_rejected(self):
   self.register();r=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie,{"HTTP_ORIGIN":"https://evil.example"});self.assertEqual(r["status"].split()[0],"403")
+ def test_admin_actions_are_audited(self):
+  os.environ["TALLY_ADMIN_TOKEN"]="secret";self.register()
+  headers={"HTTP_AUTHORIZATION":"Bearer secret"}
+  invite=self.call("/api/admin/invites","POST",{"days":14,"valid":7},headers=headers);self.assertEqual(invite["status"].split()[0],"201")
+  grant=self.call("/api/admin/shops/merchant/grant","POST",{"plan":"pro","days":30},headers=headers);self.assertEqual(grant["status"].split()[0],"200")
+  audit=self.call("/api/admin/audit",headers=headers);self.assertEqual(audit["status"].split()[0],"200")
+  actions=[x["action"] for x in audit["json"]["events"]];self.assertIn("invite.create",actions);self.assertIn("shop.grant",actions)
+  del os.environ["TALLY_ADMIN_TOKEN"]
  def test_admin_auth(self):
   os.environ["TALLY_ADMIN_TOKEN"]="secret"
   self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")
