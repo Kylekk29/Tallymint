@@ -94,5 +94,6 @@ context.testJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);context.test
 await test('license validation and expiry',async()=>{
 Object.assign(publicJwk,testJwk);let sign=async until=>{let p=btoa(JSON.stringify({id:'aaa',until}));let sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},testSign,enc.encode(p));return 'TM1.'+p+'.'+b64(sig)}
 let good=await sign(Date.now()+86400000);assert.ok(await license(good,'aaa'));assert.equal(await license(good,'bbb'),null);assert.equal(await license(good+'x','aaa'),null);assert.equal(await license(await sign(Date.now()-1),'aaa'),null)})
+await test('rich dedicated demo supports local mutations without server',async()=>{location.pathname='/demo';d=demoShop();reset();assert.ok(d.items.length>=100);assert.ok(d.orders.length>=150);assert.ok(new Set(d.orders.map(o=>o.state)).size>=6);validateMergedShop(d);assert.ok(pro&&pro.limits.orders===-1);const before=d.orders.length;let i=d.items[0];await update(n=>place(n,{[i.id]:1},{ship:'自取',customer:'@demo.test',hours:24,method:'現金'},pro),'',false);assert.equal(d.orders.length,before+1);assert.equal(session,null);location.pathname='/app';d=demoShop();reset();assert.equal(pro,null);await assert.rejects(update(()=>{},'',false));delete location.pathname});
 console.log(checks+' test groups passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
