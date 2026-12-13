@@ -49,5 +49,5 @@ $('#license').onclick=()=>run(async()=>{let x=draft();if(x.plan==='trial')throw 
 $('#copyLicense').onclick=()=>run(()=>copy('licenseCode'));$('#copyInvite').onclick=()=>run(()=>copy('code'));
 $('#invite').onclick=()=>run(async()=>{let x=await api('/api/admin/invites','POST',{days:number('days',1,3660),valid:number('valid',1,30)});$('#code').textContent=x.invite;say('已產生邀請碼')});
 $('#password-form').onsubmit=e=>{e.preventDefault();run(async()=>{let old=$('#current-password').value,next=$('#new-password').value;try{if(next!==$('#confirm-password').value)throw Error('兩次新密碼不一致');await api('/api/admin/password','POST',{current_password:old,new_password:next});locked();say('已更改密碼，請使用新密碼重新登入')}finally{for(const id of ['current-password','new-password','confirm-password'])$('#'+id).value=''}})};
-run(enter);
+run(async()=>{try{await enter()}catch(e){if($('#workspace').hidden&&e.message==='管理員驗證失敗')return;throw e}});
 </script></body></html>
