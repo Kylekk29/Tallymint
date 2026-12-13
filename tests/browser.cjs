@@ -105,7 +105,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.getByRole('heading',{name:/TM-00002/}).waitFor();
  const snapshot=async page=>(await (await page.request.get(base+'/api/shop')).json()).file.data;
  let saved=await snapshot(otherPage);assert.equal(saved.orders.find(o=>o.customer==='@mobile-concurrent').number,'TM-00002');
- await p.reload();await p.getByText('瀏覽器測試店',{exact:true}).first().waitFor();await otherPage.reload();await otherPage.getByText('瀏覽器測試店',{exact:true}).first().waitFor();
+ await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
  await prepareHold(p,'試用單品','@desktop-last',false);await prepareHold(otherPage,'試用單品','@mobile-last',true);
  await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.locator('#error').filter({hasText:/庫存不足/}).waitFor();
