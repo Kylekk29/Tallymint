@@ -168,11 +168,16 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
  def test_json_boundary_rejects_ambiguous_or_excessive_payloads(self):
   self.register()
-  invalid=(b'{"x":1,"x":2}',b'{"nested":{"x":1,"x":2}}',b'{"x":NaN}',b'{"x":Infinity}',b'{"x":-Infinity}',b'{"x":1e999}',b'{"x":'+b'['*65+b'0'+b']'*65+b'}',b'{"x":'+b'['*2000+b'0'+b']'*2000+b'}',b'[]')
+  # Keep all required sync fields valid so an unrelated validation failure
+  # cannot hide an unsafe JSON parser.
+  normal=json.dumps({"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())}).encode()
+  extras=(b'"x":1,"x":2',b'"nested":{"x":1,"x":2}',b'"x":NaN',b'"x":Infinity',b'"x":-Infinity',b'"x":1e999',b'"x":'+b'['*65+b'0'+b']'*65,b'"x":'+b'['*2000+b'0'+b']'*2000)
+  invalid=[normal[:-1]+b','+extra+b'}' for extra in extras]+[b'[]']
   for raw in invalid:
-   with self.subTest(raw=raw[:80]):
+   with self.subTest(raw=raw[-80:]):
     self.assertEqual(self.call("/api/shop","PUT",cookie=self.cookie,raw=raw)["status"].split()[0],"400")
-  self.assertEqual(self.call("/api/shop","PUT",cookie=self.cookie,raw=b"{}",headers={"CONTENT_LENGTH":"3"})["status"].split()[0],"400")
+    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+  self.assertEqual(self.call("/api/shop","PUT",cookie=self.cookie,raw=normal,headers={"CONTENT_LENGTH":str(len(normal)+1)})["status"].split()[0],"400")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
   ok=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie)
   self.assertEqual(ok["status"].split()[0],"200")
