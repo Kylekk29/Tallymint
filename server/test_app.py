@@ -20,6 +20,44 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_managed_account_password_reset_and_isolation(self):
+  from unittest.mock import patch
+  user="studio";email="owner@example.com";pw="CorrectHorseBattery1!"
+  doc={"format":"Tallymint-2","user":user,"data":{"v":1,"id":"A"*16,"name":"123 Studio","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"lic":""}}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"0"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   result=self.call("/api/register","POST",{"user":user,"password":pw,"email":email,"file":doc})
+   self.assertEqual(result["status"].split()[0],"201");ck=result["headers"]["Set-Cookie"].split(";",1)[0]
+   self.assertGreater(result["json"]["entitlement"]["until"],(app.now()+89*86400)*1000)
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
+   import re
+   verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":verify})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],doc)
+   self.assertEqual(self.call("/api/login","POST",{"user":email,"password":pw})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile(user),"revision":1,"operation_id":str(uuid.uuid4())},ck)["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/auth/password/reset/request","POST",{"email":email})["status"].split()[0],"200")
+   token=re.search(r"reset=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   new="NewPassword12345!"
+   self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"400")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"401")
+   login=self.call("/api/login","POST",{"user":email,"password":new})
+   self.assertEqual(login["status"].split()[0],"200");self.assertEqual(login["json"]["file"],doc);self.assertEqual(login["json"]["revision"],1)
+ def test_managed_migration_preserves_legacy_data(self):
+  from unittest.mock import patch
+  from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+  import hashlib
+  user="legacy";pw="CorrectHorseBattery1!";salt=b"a"*16;iv=b"b"*12
+  d={"v":1,"id":"B"*16,"name":"Old Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  blob=AESGCM(hashlib.pbkdf2_hmac("sha256",pw.encode(),salt,600000,dklen=32)).encrypt(iv,json.dumps(d).encode(),user.encode())
+  f={"format":"Tallymint-1","user":user,"salt":base64.b64encode(salt).decode(),"iv":base64.b64encode(iv).decode(),"blob":base64.b64encode(blob).decode()}
+  r=self.call("/api/register","POST",{"user":user,"password":pw,"email":"legacy@example.com","file":f})
+  self.assertEqual(r["status"].split()[0],"201");ck=r["headers"]["Set-Cookie"].split(";",1)[0]
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}):
+   bad=self.call("/api/auth/migrate","POST",{"password":pw,"revision":2},ck);self.assertEqual(bad["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],f)
+   ok=self.call("/api/auth/migrate","POST",{"password":pw,"revision":1},ck);self.assertEqual(ok["status"].split()[0],"200");self.assertEqual(ok["json"]["file"]["data"],d)
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["revision"],2)
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
