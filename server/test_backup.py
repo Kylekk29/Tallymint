@@ -16,4 +16,23 @@ class BackupTests(unittest.TestCase):
     p=Path(extract)/"a.tar.gz";p.write_bytes(archive)
     with tarfile.open(p,"r:gz") as t:
      self.assertIn("tallymint.sqlite3",t.getnames());self.assertIn("images/shop/sample.jpg",t.getnames())
+
+ def test_backup_includes_private_s3_images(self):
+  import sys,types
+  with tempfile.TemporaryDirectory() as tmp:
+   os.environ["TALLY_DB"]=str(Path(tmp)/"db.sqlite3");os.environ["TALLY_DATA"]=tmp;os.environ["TALLY_BACKUP_KEY"]=base64.b64encode(b"z"*32).decode();os.environ["TALLY_S3_BUCKET"]="images-bucket";os.environ.pop("TALLY_BACKUP_S3_BUCKET",None)
+   c=sqlite3.connect(os.environ["TALLY_DB"]);c.execute("create table sample(v text)");c.commit();c.close()
+   class FakeS3:
+    def list_objects_v2(self,**kw):return {"Contents":[{"Key":"shops/merchant/images/hash123"}],"IsTruncated":False}
+    def download_file(self,bucket,key,path):Path(path).parent.mkdir(parents=True,exist_ok=True);Path(path).write_bytes(bytes([255,216,255])+b"photo")
+   sys.modules["boto3"]=types.SimpleNamespace(client=lambda **kw:FakeS3())
+   import backup
+   backup.DB=Path(os.environ["TALLY_DB"]);backup.DATA=Path(tmp);backup.main()
+   raw=list((Path(tmp)/"backups").glob("*.enc"))[0].read_bytes()
+   archive=AESGCM(b"z"*32).decrypt(raw[8:20],raw[20:],b"TallymintBackupV1")
+   with tempfile.TemporaryDirectory() as extract:
+    p=Path(extract)/"a.tar.gz";p.write_bytes(archive)
+    with tarfile.open(p,"r:gz") as t:self.assertIn("s3-images/shops/merchant/images/hash123",t.getnames())
+   os.environ.pop("TALLY_S3_BUCKET",None)
+
 if __name__=="__main__":unittest.main()

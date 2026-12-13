@@ -10,6 +10,9 @@ def backup_key():
  except Exception as e:raise RuntimeError("TALLY_BACKUP_KEY must be base64 for 32 random bytes") from e
  if len(key)!=32:raise RuntimeError("TALLY_BACKUP_KEY must decode to exactly 32 bytes")
  return key
+def image_s3_client():
+ import boto3
+ return boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
 def main():
  key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}.tar.gz.enc"
  with tempfile.TemporaryDirectory() as tmp:
@@ -17,10 +20,24 @@ def main():
   src=sqlite3.connect(DB);dst=sqlite3.connect(snapshot)
   try:src.backup(dst)
   finally:dst.close();src.close()
+  s3_images=None;image_bucket=os.environ.get("TALLY_S3_BUCKET","")
+  if image_bucket:
+   client=image_s3_client();s3_images=tmp/"s3-images";s3_images.mkdir();token=None
+   while True:
+    args={"Bucket":image_bucket,"Prefix":"shops/"}
+    if token:args["ContinuationToken"]=token
+    page=client.list_objects_v2(**args)
+    for item in page.get("Contents",[]):
+     name=item["Key"]
+     if name.endswith("/") or not name.startswith("shops/"):continue
+     dest=s3_images/name;dest.parent.mkdir(parents=True,exist_ok=True);client.download_file(image_bucket,name,str(dest))
+    if not page.get("IsTruncated"):break
+    token=page.get("NextContinuationToken")
   with tarfile.open(archive_path,"w:gz") as archive:
    archive.add(snapshot,arcname="tallymint.sqlite3")
    images=DATA/"images"
    if images.is_dir():archive.add(images,arcname="images")
+   if s3_images and any(s3_images.rglob("*")):archive.add(s3_images,arcname="s3-images")
   nonce=secrets.token_bytes(12);ciphertext=AESGCM(key).encrypt(nonce,archive_path.read_bytes(),AAD)
   target.write_bytes(MAGIC+nonce+ciphertext)
  bucket=os.environ.get("TALLY_BACKUP_S3_BUCKET","")
