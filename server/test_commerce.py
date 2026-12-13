@@ -9,6 +9,7 @@ import psycopg
 
 import test_app
 import app
+import settings
 import commerce
 
 
@@ -16,7 +17,7 @@ class LedgerTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        db = patch.object(app, "DB", os.path.join(tmp.name, "test.db"))
+        db = patch.object(settings, "DB", os.path.join(tmp.name, "test.db"))
         db.start()
         self.addCleanup(db.stop)
         self.prepare()
@@ -45,7 +46,7 @@ class LedgerTests(unittest.TestCase):
         def buy(_):
             p = dict(expected_shop="alice", action="order", op=str(uuid.uuid4()), item_id=self.item, qty=2)
             return test_app.ApiTests.call(self, "/api/commerce", "POST", p, cookie)["status"][:3]
-        with patch.object(app, "ORIGIN", "https://test.example"):
+        with patch.object(settings, "ORIGIN", "https://test.example"):
             with ThreadPoolExecutor(max_workers=4) as pool:
                 self.assertEqual(sorted(pool.map(buy, range(4))), ["200","400","400","400"])
             with app.db() as c:

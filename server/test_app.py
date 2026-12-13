@@ -1,10 +1,10 @@
 import base64,io,json,os,tempfile,unittest,uuid
 from pathlib import Path
 os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0";os.environ["TALLY_DATA"]=tempfile.mkdtemp()
-import app
+import app,settings
 class ApiTests(unittest.TestCase):
  def setUp(self):
-  self.tmp=tempfile.TemporaryDirectory();app.DB=str(Path(self.tmp.name)/"db.sqlite3");app.DATA=Path(self.tmp.name);app.init();self.cookie=""
+  self.tmp=tempfile.TemporaryDirectory();settings.DB=str(Path(self.tmp.name)/"db.sqlite3");settings.DATA=Path(self.tmp.name);app.init();self.cookie=""
  def tearDown(self):self.tmp.cleanup()
  def call(self,path,method="GET",data=None,cookie="",headers=None,raw=None):
   body=raw if raw is not None else (json.dumps(data).encode() if data is not None else b"")
@@ -129,7 +129,7 @@ class ApiTests(unittest.TestCase):
    row,token=original(c,e);calls.append(1)
    if len(calls)==1:c.execute("DELETE FROM sessions WHERE hash=?",(app.digest(token),))
    return row,token
-  with patch("app.auth",side_effect=revoke_after_auth):
+  with patch("security.auth",side_effect=revoke_after_auth):
    result=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie)
   self.assertEqual(result["status"].split()[0],"401")
   with app.db() as c:self.assertEqual(c.execute("SELECT revision FROM shops WHERE user='merchant'").fetchone()[0],1)
@@ -196,7 +196,7 @@ class ApiTests(unittest.TestCase):
  def test_failed_image_cleanup_blocks_name_reuse_until_retry(self):
   from unittest.mock import patch
   self.register()
-  with patch.object(app,"delete_images",side_effect=OSError):
+  with patch("storage.delete_images",side_effect=OSError):
    result=self.call("/api/account/delete","POST",{"expected_shop":"merchant","password":"CorrectHorseBattery1!"},self.cookie)
   self.assertEqual(result["status"][:3],"202")
   self.assertTrue(result["json"]["cleanup_pending"])
@@ -208,7 +208,7 @@ class ApiTests(unittest.TestCase):
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"expected_shop":"merchant","data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
-  image_path=app.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
+  image_path=settings.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
   deleted=self.call("/api/account/delete","POST",{"expected_shop":"merchant","password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"401")
   self.assertFalse(image_path.exists())
@@ -246,7 +246,7 @@ class ApiTests(unittest.TestCase):
   os.environ.update({"TALLY_REQUIRE_EMAIL_VERIFICATION":"1","TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_PORT":"587","TALLY_SMTP_FROM":"Tallymint <noreply@test.example>","TALLY_SMTP_STARTTLS":"1"})
   try:
    f=self.makefile("verifyshop")
-   with patch("app.smtplib.SMTP",FakeSMTP):
+   with patch("mail.smtplib.SMTP",FakeSMTP):
     reg=self.call("/api/register","POST",{"user":"verifyshop","password":"CorrectHorseBattery1!","email":"merchant@example.com","file":f})
    self.assertEqual(reg["status"].split()[0],"201");self.cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
    self.assertFalse(reg["json"]["entitlement"]["email_verified"])

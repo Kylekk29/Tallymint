@@ -4,10 +4,10 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path.cwd()/"server"))
 for key in list(os.environ):
  if key.startswith(("TALLY_","STRIPE_")): del os.environ[key]
-import test_app,app
+import test_app,app,settings
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
- app.DATA=Path(tmp)
- app.DB=str(app.DATA/"db.sqlite3")
+ settings.DATA=Path(tmp)
+ settings.DB=str(settings.DATA/"db.sqlite3")
  os.environ["TALLY_MFA_KEY"]=base64.b64encode(secrets.token_bytes(32)).decode()
  app.init()
  browser=pw.chromium.launch(channel="chrome",headless=True)

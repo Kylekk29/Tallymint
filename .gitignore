@@ -13,6 +13,7 @@ TM-*.json
 __pycache__/
 .venv/
 .local-pilot/
+data/
 Tallymint-Recovery-*.json
 transactions.json
 *.enc

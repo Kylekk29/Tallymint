@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 import psycopg
 import app
+import settings
 from migrate_postgres import migrate, source_snapshot, checksum, sqlite_rows
 
 class PostgresMigrationTests(unittest.TestCase):
@@ -14,7 +15,7 @@ class PostgresMigrationTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "source.sqlite3"
-        with patch.object(app, "DB", str(self.path)):
+        with patch.object(settings, "DB", str(self.path)):
             app.init()
         with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("INSERT INTO shops(user,salt,pw,document,iv,until) VALUES(?,?,?,?,?,?)",

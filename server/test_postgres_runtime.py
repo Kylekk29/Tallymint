@@ -110,7 +110,7 @@ class PostgresApiTests(test_app.ApiTests):
             self.assertEqual(holder.execute("SELECT count(*) FROM invites").fetchone()[0], 1)
 
     def test_rate_counter_handles_post_2038_timestamps(self):
-        with patch.object(app,"now",return_value=2200000000):
+        with patch("database.now",return_value=2200000000):
             with app.db() as c:
                 self.assertTrue(app.rate(c,"future",limit=1))
                 self.assertFalse(app.rate(c,"future",limit=1))

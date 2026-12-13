@@ -8,6 +8,9 @@ Shared-account inventory, orders, shipping and cashbook web application for inde
 - Visit /admin to invite merchants. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
 
+## Deployment and code layout
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for host choice, local and Docker start commands, verified environment variables, Cloudflare limits and a module map. The backend splits into settings, database, security, mail, storage, billing, erasure, identity, commerce, objects, extensions and app (WSGI router plus CLI), with experimental postgres_runtime and migrate_postgres modules; it is plain WSGI (`server.app:application`), not Flask.
+
 ## Build and verify
 Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
 
