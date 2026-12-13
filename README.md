@@ -9,7 +9,7 @@ Shared-account inventory, orders, shipping and cashbook web application for inde
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
 
 ## Build and verify
-Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. The Windows launcher opens the configured hosted HTTPS URL; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
+Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
 
 ## Security and limits
 Shop records are encrypted on the client with a password-derived AES-GCM key and synchronized using revision checks. Product images are private and locally cached with encryption. The server receives the login password over HTTPS for authentication; this is not zero-knowledge protection. No recovery of forgotten encryption passwords. Do not commit .env, signing keys, backups or merchant records. Product/order count limits are client-side, while access expiry is enforced by the server. Pilot database is single-node SQLite. Browser integration, restore drills, independent security review and privacy compliance are required before live sales.
