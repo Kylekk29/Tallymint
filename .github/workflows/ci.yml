@@ -30,6 +30,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y llvm-19-dev
       - name: Build Windows cloud launcher
         run: bash desktop/build.sh
+      - name: Validate Compose configuration
+        run: TALLY_DOMAIN=app.example.com TALLY_ADMIN_TOKEN=ci-test-secret docker compose config --quiet
       - name: Build Docker image
         run: docker build -t tallymint:ci .
       - name: Upload Windows launcher artifact
