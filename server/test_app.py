@@ -256,6 +256,37 @@ class ApiTests(unittest.TestCase):
    result=self.call("/api/auth/password/change","POST",{"current_password":"CorrectHorseBattery1!","new_password":"NewCorrectHorseBattery2!","file":f,"revision":1},self.cookie)
    self.assertEqual(result["status"].split()[0],"413")
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+ def test_revoked_session_cannot_upload_or_delete_after_initial_auth(self):
+  from unittest.mock import patch
+  self.register()
+  data="data:image/jpeg;base64,"+base64.b64encode(b"\xff\xd8\xffsample").decode()
+  original=app.auth
+  for path,body in (("/api/images",{"data":data}),("/api/account/delete",{"password":"CorrectHorseBattery1!"})):
+   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
+   self.assertEqual(login["status"].split()[0],"200");ck=login["headers"]["Set-Cookie"].split(";",1)[0];calls=[]
+   def revoke(c,e):
+    row,token=original(c,e);calls.append(1)
+    if len(calls)==1:c.execute("DELETE FROM sessions WHERE hash=?",(app.digest(token),))
+    return row,token
+   with patch.object(app,"auth",side_effect=revoke),patch.object(app,"store_image") as store,patch.object(app,"delete_images") as delete:
+    self.assertEqual(self.call(path,"POST",body,ck)["status"].split()[0],"401")
+    store.assert_not_called();delete.assert_not_called()
+   with app.db() as c:self.assertEqual(c.execute("SELECT count(*) FROM shops WHERE user='merchant'").fetchone()[0],1)
+ def test_revoked_session_cannot_rotate_verification_token(self):
+  from unittest.mock import patch
+  self.register()
+  with app.db() as c:
+   c.execute("UPDATE shops SET email='owner@example.com',email_verified=0 WHERE user='merchant'")
+   c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",("original","merchant","verify",app.now()+3600))
+  original=app.auth;calls=[]
+  def revoke(c,e):
+   row,token=original(c,e);calls.append(1)
+   if len(calls)==1:c.execute("DELETE FROM sessions WHERE hash=?",(app.digest(token),))
+   return row,token
+  with patch.object(app,"auth",side_effect=revoke),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   self.assertEqual(self.call("/api/auth/verify/request","POST",{},self.cookie)["status"].split()[0],"401")
+   mail.assert_not_called()
+  with app.db() as c:self.assertEqual(c.execute("SELECT hash FROM email_tokens WHERE user='merchant'").fetchone()[0],"original")
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
@@ -319,6 +350,36 @@ class ApiTests(unittest.TestCase):
   audit=self.call("/api/admin/audit",headers=headers);self.assertEqual(audit["status"].split()[0],"200")
   actions=[x["action"] for x in audit["json"]["events"]];self.assertIn("invite.create",actions);self.assertIn("shop.grant",actions)
   del os.environ["TALLY_ADMIN_TOKEN"]
+ def test_admin_mutations_recheck_revocation_and_preserve_state(self):
+  from unittest.mock import patch
+  self.register()
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"admin-race-secret"}):
+   routes=(("/api/admin/invites",{"days":14,"valid":7}),("/api/admin/licenses",{"user":"merchant","plan":"pro","days":30}),("/api/admin/shops/merchant/grant",{"plan":"pro","days":30}))
+   original=app.admin_ok
+   with app.db() as c:before=tuple(c.execute("SELECT until,plan FROM shops WHERE user='merchant'").fetchone())
+   for path,data in routes:
+    login=self.call("/api/admin/login","POST",{"password":"admin-race-secret"})
+    self.assertEqual(login["status"].split()[0],"200");ck=login["headers"]["Set-Cookie"].split(";",1)[0];calls=[]
+    def revoke(c_env,c=None):
+     allowed=original(c_env,c);calls.append(1)
+     if len(calls)==1:c.execute("DELETE FROM admin_sessions WHERE hash=?",(app.admin_digest(app.admin_session_token(c_env)),))
+     return allowed
+    with patch.object(app,"admin_ok",side_effect=revoke):
+     self.assertEqual(self.call(path,"POST",data,ck)["status"].split()[0],"403")
+   with app.db() as c:
+    self.assertEqual(c.execute("SELECT count(*) FROM invites").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT count(*) FROM license_codes").fetchone()[0],0)
+    self.assertEqual(tuple(c.execute("SELECT until,plan FROM shops WHERE user='merchant'").fetchone()),before)
+ def test_admin_invite_and_audit_are_atomic(self):
+  from unittest.mock import patch
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"admin-race-secret"}):
+   headers={"HTTP_AUTHORIZATION":"Bearer admin-race-secret"}
+   for invalid in (True,1.5,"30"):
+    self.assertEqual(self.call("/api/admin/invites","POST",{"days":invalid},headers=headers)["status"].split()[0],"400")
+   with patch.object(app,"audit",side_effect=app.sqlite3.OperationalError("test audit failure")):
+    self.assertEqual(self.call("/api/admin/invites","POST",{"days":14},headers=headers)["status"].split()[0],"503")
+   with app.db() as c:self.assertEqual(c.execute("SELECT count(*) FROM invites").fetchone()[0],0)
+   self.assertEqual(self.call("/api/admin/invites","POST",{"days":14},headers=headers)["status"].split()[0],"201")
  def test_admin_auth(self):
   os.environ["TALLY_ADMIN_TOKEN"]="secret"
   self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")

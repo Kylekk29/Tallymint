@@ -58,11 +58,13 @@ def init():
   c.execute("CREATE UNIQUE INDEX IF NOT EXISTS session_public_id ON sessions(session_id)")
   c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
   c.commit()
-def invite(days=90,valid=7):
- if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
- token=secrets.token_urlsafe(32)
- with db() as c:c.execute("INSERT INTO invites VALUES(?,?,?)",(digest(token),now()+valid*86400,now()+days*86400))
+def issue_invite(c,days,valid):
+ if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
+ token=secrets.token_urlsafe(32);created=now()
+ c.execute("INSERT INTO invites VALUES(?,?,?)",(digest(token),created+valid*86400,created+days*86400))
  return token
+def invite(days=90,valid=7):
+ with db() as c:return issue_invite(c,days,valid)
 def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
@@ -461,23 +463,27 @@ def application(e,start):
      rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
      return send("200 OK",{"events":[dict(x) for x in rows]})
     if path=="/api/admin/invites" and method=="POST":
-     days=int(p.get("days",90));valid=int(p.get("valid",7))
-     if not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
-     code=invite(days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}")
+     days=p.get("days",90);valid=p.get("valid",7)
+     if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     code=issue_invite(c,days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}");c.commit()
      return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
     if path=="/api/admin/licenses" and method=="POST":
      u,plan,days,valid=p.get("user"),p.get("plan"),p.get("days"),p.get("valid",7)
      if not isinstance(u,str) or not USER.fullmatch(u) or plan not in PLANS or type(days) is not int or not 1<=days<=3660 or type(valid) is not int or not 1<=valid<=30:return send("400 Bad Request",{"error":"授權設定不正確"})
      code="TM-"+secrets.token_urlsafe(24);created=now()
      c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      if not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
      c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
      audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}");c.commit()
      return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
-    if path.startswith("/api/admin/shops/") and path.endswith("/grant") and method=="POST":
-     u=path.split("/")[4];days=int(p.get("days",30));plan=p.get("plan","pro")
-     if not USER.fullmatch(u) or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
+    if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{3,40}/grant",path) and method=="POST":
+     u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro")
+     if not USER.fullmatch(u) or type(days) is not int or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
      c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
      audit(c,"shop.grant",u,f"plan={plan}; days={days}");c.commit()
      return send("200 OK",{"ok":True})
@@ -522,8 +528,13 @@ def application(e,start):
     if r["email_verified"] and not force:return send("200 OK",{"ok":True,"verified":True})
     if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
     if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
-    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
-    try:send_email(r["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    force=p.get("force") is True and account_v2_enabled() and not managed(json.loads(current["document"]))
+    if current["email_verified"] and not force:c.rollback();return send("200 OK",{"ok":True,"verified":True})
+    if not current["email"] or not mail_ready():c.rollback();return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
+    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(current["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),current["user"],"verify",now()+86400));c.commit()
+    try:send_email(current["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
     except Exception:return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True})
    if path=="/api/auth/migrate" and method=="POST":
@@ -572,12 +583,19 @@ def application(e,start):
     pw=p.get("password")
     if not isinstance(pw,str) or not 10<=len(pw)<=200 or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
-    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):
-     stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
-     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(r["user"],))
-    try:delete_images(r["user"])
-    except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
-    c.execute("BEGIN IMMEDIATE")
+    # Serialize deletion and image writes with the existing writer lock.
+    # External Stripe/object storage effects are not database-transactional.
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["user"]!=r["user"] or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    canceled=False
+    if current["stripe_subscription"] and current["status"] in ("active","trialing","past_due","unpaid"):
+     stripe_delete("subscriptions/"+urllib.parse.quote(current["stripe_subscription"],safe=""))
+     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(current["user"],));canceled=True
+    try:delete_images(current["user"])
+    except Exception:
+     if canceled:c.commit()
+     else:c.rollback()
+     return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
@@ -622,8 +640,13 @@ def application(e,start):
     valid=(mime=="image/jpeg" and b.startswith(b"\xff\xd8\xff")) or (mime=="image/png" and b.startswith(b"\x89PNG\r\n\x1a\n")) or (mime=="image/webp" and b.startswith(b"RIFF") and b[8:12]==b"WEBP")
     if not valid or len(b)>12_000_000:return send("400 Bad Request",{"error":"圖片內容不正確"})
     h=hashlib.sha256(b).hexdigest()
-    try:store_image(r["user"],h,b,mime)
-    except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
+    try:store_image(current["user"],h,b,mime)
+    except Exception:c.rollback();return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
+    c.commit()
     return send("201 Created",{"url":f"/api/images/{r['user']}/{h}","hash":h})
    if path=="/api/licenses/redeem" and method=="POST":
     code=p.get("code")

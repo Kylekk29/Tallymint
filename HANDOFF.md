@@ -1,7 +1,7 @@
 # Tallymint — commercial development handoff
 
 Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: 4908ecd369be4828517eae2d9c1385da88a2aebe. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Baseline inspected: b35981204d47c89992b165cbf1c4170a06cba013. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
 ## Product direction and approved decisions
 
@@ -43,6 +43,15 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - JSON request boundary now rejects duplicate keys (including nested objects), non-finite numbers, incomplete bodies and nesting beyond 64 levels; parser recursion becomes a controlled bad request. License redemption rechecks the authenticated session and verification state within its write transaction before consuming the code.
 - Added API regression tests for malformed JSON and a simulated session revocation before license redemption. A second review strengthened the malformed JSON cases by adding invalid fields to otherwise valid sync requests and checking that the revision never advances, avoiding false positives from missing required fields. Seven isolated Python tests of the exact replacement JSON parser passed locally; the full repository suite must be verified in Actions for this commit. The local execution environment cannot clone the private repository (DNS unavailable). No frontend source changed and no local bundle rebuild was necessary. README now distinguishes legacy encryption and managed account recovery/quotas.
 - Remaining P0: inspect all other mutating endpoints for stale authentication and external-effect races (account deletion, image upload, email verification, admin writes); investigate rate-limit cleanup, storage abuse, stronger accounting invariants and recovery. UI source review is partial; visually verify accessibility/dialog naming and desktop/mobile workflows. Do not mark P0 complete or enable production signup. P1/P2 remain gated.
+
+## 2026-12-13 P0 transaction authorization increment
+
+- Confirmed baseline b35981204d47c89992b165cbf1c4170a06cba013: CI 49099229587 and static security 49099229604 both completed successfully, including Windows/Linux smoke, browser, API/PostgreSQL, Docker and dependency audit.
+- Admin invite creation, license issuance and grants now recheck authorization inside the writer transaction. Invite and audit writes are atomic. Admin durations reject booleans, strings and fractional numbers; grant paths must match exactly.
+- Email verification resend rechecks the session and verification state under the writer lock, replaces tokens atomically and sends mail only after commit.
+- Account deletion and image upload recheck current session state inside the writer transaction and share the existing SQLite/PostgreSQL writer lock to prevent stale requests and racing uploads from recreating images after deletion. Deletion also rechecks the password verifier; upload rechecks entitlement and verification. Stripe cancellation and object storage remain non-transactional external effects. Holding the global writer lock across external I/O is a correctness-first interim trade-off, not a scalable production design; implement a durable deletion state/outbox and per-tenant locking before commercial launch.
+- Added four regression methods for revocation, invite/audit rollback, and invalid admin durations. No frontend source changes; complete new tests are pending Actions confirmation. No live data, Stripe calls or deployment.
+- P0 still open: per-shop image quotas and image decoding, durable account deletion/reconciliation, session checks on remaining Stripe paths, rate-counter cleanup, managed accounting transitions, full restore and UI/accessibility review. Stripe remains disabled by default.
 
 ## Next work (prioritized)
 
