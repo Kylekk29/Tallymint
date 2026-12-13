@@ -50,10 +50,10 @@ await test('public projection excludes customer and internal fields',()=>{
  let s=demoShop(),o=s.orders[0];o.portal={token:'a'.repeat(64),expires:Date.now()+86400000};let x=publicOrders(s)[0];assert.equal(x.token,'a'.repeat(64));assert.ok(!('customer' in x)&&!('address' in x)&&!('cost' in x.lines[0]));o.portal.expires=0;assert.equal(publicOrders(s).length,0)
 });
 await test('sample, catalogue and variant illustrations',async()=>{
-assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
+await dispatch('tab:0');assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))
 assert.equal(free(d,d.items[0]),10)
-for(let x=0;x<5;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
+for(let x=0;x<8;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
 await dispatch('tab:0')
 await dispatch('plus:'+d.items[1].id);assert.equal(cartTotal(),16800);await dispatch('minus:'+d.items[1].id);assert.equal(cartTotal(),0)})
 await test('products, settings, reports and modal rendering',async()=>{
@@ -94,5 +94,8 @@ context.testJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);context.test
 await test('license validation and expiry',async()=>{
 Object.assign(publicJwk,testJwk);let sign=async until=>{let p=btoa(JSON.stringify({id:'aaa',until}));let sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},testSign,enc.encode(p));return 'TM1.'+p+'.'+b64(sig)}
 let good=await sign(Date.now()+86400000);assert.ok(await license(good,'aaa'));assert.equal(await license(good,'bbb'),null);assert.equal(await license(good+'x','aaa'),null);assert.equal(await license(await sign(Date.now()-1),'aaa'),null)})
+await test('rich dedicated demo supports local mutations without server',async()=>{location.pathname='/demo';d=demoShop();reset();assert.ok(d.items.length>=100);assert.ok(d.orders.length>=150);assert.ok(new Set(d.orders.map(o=>o.state)).size>=6);validateMergedShop(d);assert.ok(pro&&pro.limits.orders===-1);const before=d.orders.length;let i=d.items[0];await update(n=>place(n,{[i.id]:1},{ship:'自取',customer:'@demo.test',hours:24,method:'現金'},pro),'',false);assert.equal(d.orders.length,before+1);assert.equal(session,null);location.pathname='/app';d=demoShop();reset();assert.equal(pro,null);await assert.rejects(update(()=>{},'',false));delete location.pathname});
+await test('customer grouping and shipping queues derive from existing orders',async()=>{let s=demoShop();let a=s.orders[0];a.customer='@Test';s.orders[1].customer='@test';let g=customerSummary(s);assert.equal(g.length,1);assert.equal(g[0].orders.length,2);assert.equal(g[0].received,a.state==='paid'?a.total:s.orders[1].total);s.orders[0].customer='已刪除';assert.equal(customerSummary(s)[0].orders.length,1);await dispatch('tab:6');assert.ok($('main').innerHTML.includes('客戶管理'));await dispatch('tab:7');assert.ok($('main').innerHTML.includes('寄件及交收'))});
+await test('merge treats prototype-like keys as ordinary own properties',()=>{const base=JSON.parse('{"name":"x"}'),local=JSON.parse('{"name":"x","__proto__":{"polluted":true}}'),remote={name:'y'};const m=merge3(base,local,remote);assert.equal(m.name,'y');assert.ok(Object.prototype.hasOwnProperty.call(m,'__proto__'));assert.equal({}.polluted,undefined)});
 console.log(checks+' test groups passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

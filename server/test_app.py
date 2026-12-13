@@ -20,9 +20,99 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_managed_account_password_reset_and_isolation(self):
+  from unittest.mock import patch
+  user="studio";email="owner@example.com";pw="CorrectHorseBattery1!"
+  doc={"format":"Tallymint-2","user":user,"data":{"v":1,"id":"A"*16,"name":"123 Studio","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"lic":""}}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"0"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   result=self.call("/api/register","POST",{"user":user,"password":pw,"email":email,"file":doc})
+   self.assertEqual(result["status"].split()[0],"201");ck=result["headers"]["Set-Cookie"].split(";",1)[0]
+   self.assertGreater(result["json"]["entitlement"]["until"],(app.now()+89*86400)*1000)
+   self.assertEqual(result["json"]["entitlement"]["limits"],{"items":500,"orders":-1})
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
+   import re
+   verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":verify})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],doc)
+   self.assertEqual(self.call("/api/login","POST",{"user":email,"password":pw})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile(user),"revision":1,"operation_id":str(uuid.uuid4())},ck)["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/auth/password/reset/request","POST",{"email":email})["status"].split()[0],"200")
+   token=re.search(r"reset=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   new="NewPassword12345!"
+   self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"400")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"401")
+   login=self.call("/api/login","POST",{"user":email,"password":new})
+   self.assertEqual(login["status"].split()[0],"200");self.assertEqual(login["json"]["file"],doc);self.assertEqual(login["json"]["revision"],1)
+ def test_managed_rejects_corrupt_inventory_and_order_totals(self):
+  from unittest.mock import patch
+  import copy
+  d={"v":1,"id":"C"*16,"name":"Test Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  f={"format":"Tallymint-2","user":"audit-shop","data":d}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   r=self.call("/api/register","POST",{"user":"audit-shop","password":"CorrectHorseBattery1!","email":"audit@example.com","file":f})
+   self.assertEqual(r["status"].split()[0],"201");ck=r["headers"]["Set-Cookie"].split(";",1)[0]
+   import re
+   self.call("/api/auth/verify/confirm","POST",{"token":re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)})
+   def put(data,rev):return self.call("/api/shop","PUT",{"file":dict(f,data=data),"revision":rev,"operation_id":str(uuid.uuid4())},ck)
+   item={"id":"SKU1","sku":"BAG-1","name":"Bag","color":"White","size":"M","price":12000,"cost":4000,"stock":2,"low":1,"img":""}
+   good=copy.deepcopy(d);good["items"]=[item];self.assertEqual(put(good,1)["status"].split()[0],"200")
+   bad=copy.deepcopy(good);bad["items"][0]["stock"]=-1;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad=copy.deepcopy(good);bad["items"][0]["img"]="/api/images/other/"+"a"*64;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad=copy.deepcopy(good);bad["items"][0]["__proto__"]={};self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   line={"id":"SKU1","sku":"BAG-1","name":"Bag","color":"White","size":"M","price":12000,"cost":4000,"qty":3}
+   bad=copy.deepcopy(good);bad["serial"]=1;bad["orders"]=[{"id":"ORDER1","number":"TM-00001","at":1000,"until":2000,"customer":"test","ship":"自取","method":"現金","tracking":"","address":None,"fee":0,"total":36000,"state":"hold","lines":[line]}]
+   self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad["orders"][0]["lines"][0]["qty"]=1;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad["orders"][0]["total"]=12000;self.assertEqual(put(bad,2)["status"].split()[0],"200")
+   stale=copy.deepcopy(good);self.assertEqual(put(stale,3)["status"].split()[0],"413")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["revision"],3)
+ def test_managed_migration_preserves_legacy_data(self):
+  from unittest.mock import patch
+  from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+  import hashlib
+  user="legacy";pw="CorrectHorseBattery1!";salt=b"a"*16;iv=b"b"*12
+  d={"v":1,"id":"B"*16,"name":"Old Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  blob=AESGCM(hashlib.pbkdf2_hmac("sha256",pw.encode(),salt,600000,dklen=32)).encrypt(iv,json.dumps(d).encode(),user.encode())
+  f={"format":"Tallymint-1","user":user,"salt":base64.b64encode(salt).decode(),"iv":base64.b64encode(iv).decode(),"blob":base64.b64encode(blob).decode()}
+  r=self.call("/api/register","POST",{"user":user,"password":pw,"email":"legacy@example.com","file":f})
+  self.assertEqual(r["status"].split()[0],"201");ck=r["headers"]["Set-Cookie"].split(";",1)[0]
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   import re
+   self.assertEqual(self.call("/api/auth/verify/request","POST",{"force":True},ck)["status"].split()[0],"200")
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"].split()[0],"200")
+   bad=self.call("/api/auth/migrate","POST",{"password":pw,"revision":2},ck);self.assertEqual(bad["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],f)
+   ok=self.call("/api/auth/migrate","POST",{"password":pw,"revision":1},ck);self.assertEqual(ok["status"].split()[0],"200");self.assertEqual(ok["json"]["file"]["data"],d)
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["revision"],2)
+ def test_admin_cookie_login_logout_and_rotation(self):
+  from unittest.mock import patch
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"admin-secret-test"}):
+   self.assertEqual(self.call("/api/admin/login","POST",{"password":"wrong"})["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")
+   r=self.call("/api/admin/login","POST",{"password":"admin-secret-test"});self.assertEqual(r["status"].split()[0],"200")
+   h=r["headers"]["Set-Cookie"];self.assertIn("HttpOnly",h);self.assertIn("Secure",h);self.assertIn("SameSite=Strict",h);ck=h.split(";",1)[0]
+   self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"200")
+   with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"rotated"}):
+    self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/admin/logout","POST",{},ck)["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+ def test_session_metadata_and_no_cross_tenant_read(self):
+  self.assertEqual(self.call("/api/auth/session")["status"].split()[0],"401")
+  self.register("first");first=self.cookie
+  self.register("second");second=self.cookie
+  info=self.call("/api/auth/session",cookie=first)
+  self.assertEqual(info["json"]["user"],"first")
+  self.assertNotIn("file",info["json"]);self.assertNotIn("pw",info["json"])
+  self.assertEqual(self.call("/api/shop",cookie=second)["json"]["file"]["user"],"second")
+  self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile("first"),"revision":1,"operation_id":str(uuid.uuid4())},second)["status"].split()[0],"400")
+  self.assertEqual(self.call("/api/shop",cookie=first)["json"]["revision"],1)
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
+  workspace=self.call("/shop/123studio");self.assertEqual(workspace["status"].split()[0],"200")
+  demo=self.call("/demo");self.assertEqual(demo["status"].split()[0],"200");self.assertIn(b"<dialog>",demo["body"])
   track=self.call("/track");self.assertEqual(track["status"].split()[0],"200");self.assertIn(b'noindex,nofollow',track["body"]);self.assertIn(b'no-referrer',track["body"])
  def test_public_order_projection_atomic_and_revocable(self):
   self.register();token="a"*64

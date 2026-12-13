@@ -1,0 +1,19 @@
+"""Loopback-only HTTPS test server. Never use for deployment."""
+import os,sys,ssl,json
+from pathlib import Path
+from wsgiref.simple_server import make_server
+root=Path(sys.argv[1]).resolve()
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"server"))
+os.environ.update(TALLY_ORIGIN="https://localhost:8765",TALLY_DB=str(root/"test.sqlite3"),TALLY_DATA=str(root),TALLY_ACCOUNT_V2="1",TALLY_REQUIRE_EMAIL_VERIFICATION="1",TALLY_ADMIN_TOKEN="browser-test-admin")
+import app
+app.mail_ready=lambda:True
+def capture(to,subject,body):
+    with (root/"mail.jsonl").open("a",encoding="utf-8") as f:
+        f.write(json.dumps(dict(to=to,subject=subject,body=body))+"\n")
+app.send_email=capture
+app.init()
+with make_server("127.0.0.1",8765,app.application) as server:
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(root/"cert.pem",root/"key.pem")
+    server.socket=ctx.wrap_socket(server.socket,server_side=True)
+    server.serve_forever()

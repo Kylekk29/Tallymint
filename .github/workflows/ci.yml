@@ -6,7 +6,7 @@ on:
     branches: [main]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -47,6 +47,19 @@ jobs:
         run: |
           python -m compileall -q server
           cd server && python -m unittest discover -v
+      - name: Real browser regression (Chromium)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps chromium
+          node tests/browser.cjs
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tallymint-browser-screenshots
+          path: browser-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Install LLVM COFF backend
         run: sudo apt-get update && sudo apt-get install -y llvm-19-dev
       - name: Build Windows cloud launcher
