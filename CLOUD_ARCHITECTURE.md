@@ -8,14 +8,15 @@ Product photos are uploaded separately to private S3-compatible object storage o
 ## Deployment
 1. Obtain a domain and a Linux VPS with Docker Compose.
 2. Copy .env.example to .env. Set TALLY_DOMAIN and generate a long random TALLY_ADMIN_TOKEN.
-3. Configure Stripe recurring HKD prices and webhook endpoint /api/webhooks/stripe. Add the matching Price IDs and webhook secret.
+3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Configure Stripe recurring HKD prices and webhook endpoint /api/webhooks/stripe. Add the matching Price IDs and webhook secret.
 4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
 5. Run docker compose up -d --build.
 6. Open /admin and create a trial invite.
 7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test Stripe checkout/webhooks and restore a backup.
 
 ## API and admin
-- POST /api/register and /api/login: shop-level authentication.
+- POST /api/register and /api/login: shop-level authentication. Production registration requires a verified email; SMTP settings are mandatory.
+- POST /api/auth/verify/confirm and POST /api/auth/verify/request: one-time, 24-hour email verification link and resend.
 - GET /api/shop and PUT /api/shop: canonical encrypted document and revisioned updates.
 - POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
 - POST /api/billing/checkout and /api/billing/portal: Stripe subscription flow.
@@ -28,7 +29,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 - SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily. If TALLY_S3_BUCKET is configured, it also snapshots the private cloud image objects. Archives retain 14 days locally and upload to TALLY_BACKUP_S3_BUCKET when configured. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop the app and run server/restore.py to restore; if the archive contains S3 images, provide the original image bucket and credentials so those objects can be restored. Verify S3 encryption, retention and restore drills.
 - S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
 - Stripe checkout is implemented but requires a real Stripe account, recurring HKD price IDs and verified webhook configuration. Display prices in the client are sample copy until configured.
-- Email verification, password reset and MFA are not included yet. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days. MFA and employee seats remain future work.
+- Password reset and MFA are not included yet. Email verification is enabled by default in Compose and requires a working SMTP sender; existing migrated accounts are grandfathered as verified. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days. MFA and employee seats remain future work.
 - The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
 - Because the shop document is end-to-end encrypted, the server cannot inspect order/product counts. Plan limits are not yet server-enforced.
 - Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.

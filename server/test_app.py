@@ -1,6 +1,6 @@
 import base64,io,json,os,tempfile,unittest,uuid
 from pathlib import Path
-os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_DATA"]=tempfile.mkdtemp()
+os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0";os.environ["TALLY_DATA"]=tempfile.mkdtemp()
 import app
 class ApiTests(unittest.TestCase):
  def setUp(self):
@@ -56,6 +56,33 @@ class ApiTests(unittest.TestCase):
  def test_proxy_client_ip_for_rate_limiting(self):
   self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"203.0.113.7","REMOTE_ADDR":"172.20.0.2"}),"203.0.113.7")
   self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"not-an-ip","REMOTE_ADDR":"172.20.0.2"}),"172.20.0.2")
+
+ def test_email_verification_blocks_shop_until_confirmed(self):
+  from unittest.mock import patch
+  import re
+  sent=[]
+  class FakeSMTP:
+   def __init__(self,*a,**kw):pass
+   def __enter__(self):return self
+   def __exit__(self,*a):pass
+   def starttls(self):pass
+   def login(self,*a):pass
+   def send_message(self,msg):sent.append(msg)
+  os.environ.update({"TALLY_REQUIRE_EMAIL_VERIFICATION":"1","TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_PORT":"587","TALLY_SMTP_FROM":"Tallymint <noreply@test.example>","TALLY_SMTP_STARTTLS":"1"})
+  try:
+   f=self.makefile("verifyshop")
+   with patch("app.smtplib.SMTP",FakeSMTP):
+    reg=self.call("/api/register","POST",{"user":"verifyshop","password":"CorrectHorseBattery1!","email":"merchant@example.com","file":f})
+   self.assertEqual(reg["status"].split()[0],"201");self.cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
+   self.assertFalse(reg["json"]["entitlement"]["email_verified"])
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"403")
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",sent[0].get_content()).group(1)
+   confirmed=self.call("/api/auth/verify/confirm","POST",{"token":token})
+   self.assertEqual(confirmed["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"200")
+  finally:
+   os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0"
+   for k in ("TALLY_SMTP_HOST","TALLY_SMTP_PORT","TALLY_SMTP_FROM","TALLY_SMTP_STARTTLS","TALLY_SMTP_USER","TALLY_SMTP_PASSWORD"):os.environ.pop(k,None)
  def test_wrong_origin_rejected(self):
   self.register();r=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie,{"HTTP_ORIGIN":"https://evil.example"});self.assertEqual(r["status"].split()[0],"403")
  def test_admin_actions_are_audited(self):
