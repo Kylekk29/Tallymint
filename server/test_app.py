@@ -23,6 +23,7 @@ class ApiTests(unittest.TestCase):
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
+  track=self.call("/track");self.assertEqual(track["status"].split()[0],"200");self.assertIn(b'noindex,nofollow',track["body"]);self.assertIn(b'no-referrer',track["body"])
  def test_public_order_projection_atomic_and_revocable(self):
   self.register();token="a"*64
   row={"token":token,"expires":app.now()+86400,"order":"TM-00001","shop":"Demo","state":"hold","until":app.now()+3600,"ship":"自取","total":100,"tracking":"","lines":[{"name":"Mug","color":"red","size":"M","qty":1,"price":100}]}
