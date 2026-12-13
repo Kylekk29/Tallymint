@@ -359,6 +359,7 @@ def application(e,start):
    if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
    if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
    if path=="/api/billing/checkout" and method=="POST":
+    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):return send("409 Conflict",{"error":"已有有效或待處理訂閱，請使用訂閱管理頁更改方案，避免重複收費"})
     plan=p.get("plan")
     if plan not in PLANS:return send("400 Bad Request",{"error":"方案不正確"})
     price=os.environ.get("STRIPE_PRICE_"+plan.upper(),"")

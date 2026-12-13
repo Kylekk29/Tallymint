@@ -117,6 +117,10 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/billing/checkout","POST",{"plan":"pro"},merchant)["status"].split()[0],"404")
    self.assertEqual(self.call("/api/webhooks/stripe","POST",raw=b"{}")["status"].split()[0],"404")
    self.assertFalse(self.call("/api/entitlement",cookie=merchant)["json"]["stripe_enabled"])
+   with app.db() as c:c.execute("UPDATE shops SET stripe_subscription='sub_existing',status='active' WHERE user='merchant'")
+   os.environ["TALLY_ENABLE_STRIPE"]="1"
+   self.assertEqual(self.call("/api/billing/checkout","POST",{"plan":"pro"},merchant)["status"].split()[0],"409")
+   del os.environ["TALLY_ENABLE_STRIPE"]
    grant=self.call("/api/admin/shops/merchant/grant","POST",{"plan":"business","days":30},headers=headers)
    self.assertEqual(grant["status"].split()[0],"200")
    self.assertEqual(self.call("/api/entitlement",cookie=merchant)["json"]["plan"],"business")
