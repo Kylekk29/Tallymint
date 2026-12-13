@@ -18,3 +18,6 @@ The legacy License-Desk and keys.py are retained for old offline builds; cloud c
 
 ## Sync integrity
 Operation receipts bind the exact request to its committed revision. Replays never claim a later writer's revision; reused IDs with different content or legacy unverifiable receipts return a conflict. SQLite adds receipt columns at startup without rewriting merchant ciphertext. Sync and password changes recheck sessions within their write transaction. See CLOUD_ARCHITECTURE.md.
+
+## Device management
+In 店舖設定 → 登入裝置管理, merchants can view active sessions, revoke another session or revoke all other sessions. Session IDs are separate from bearer-cookie hashes; existing sessions are migrated in place. Device names are approximate browser labels, not verified hardware identities. Revocation blocks subsequent authenticated requests, not already-downloaded files.

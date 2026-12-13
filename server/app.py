@@ -38,6 +38,12 @@ def init():
   cols={x["name"] for x in c.execute("PRAGMA table_info(operations)")}
   if "committed_revision" not in cols:c.execute("ALTER TABLE operations ADD COLUMN committed_revision INTEGER")
   if "request_hash" not in cols:c.execute("ALTER TABLE operations ADD COLUMN request_hash TEXT")
+  cols={x["name"] for x in c.execute("PRAGMA table_info(sessions)")}
+  for name,decl in (("session_id","TEXT"),("created","INTEGER NOT NULL DEFAULT 0"),("device","TEXT NOT NULL DEFAULT ''")):
+   if name not in cols:c.execute(f"ALTER TABLE sessions ADD COLUMN {name} {decl}")
+  c.execute("UPDATE sessions SET session_id=lower(hex(randomblob(16))) WHERE session_id IS NULL")
+  c.execute("CREATE UNIQUE INDEX IF NOT EXISTS session_public_id ON sessions(session_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
   c.commit()
 def invite(days=90,valid=7):
  if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -54,8 +60,16 @@ def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
  if not token or len(token)>200:return None,None
  r=c.execute("SELECT s.* FROM shops s JOIN sessions t ON t.user=s.user WHERE t.hash=? AND t.expires>?",(digest(token),now())).fetchone();return r,token
-def issue(c,user):
- token=secrets.token_urlsafe(32);c.execute("DELETE FROM sessions WHERE expires<=?",(now(),));c.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(token),user,now()+43200));return cookie(token,43200)
+def device_label(e):
+ ua=e.get("HTTP_USER_AGENT","")[:512].lower()
+ os_name="iPhone" if "iphone" in ua else "iPad" if "ipad" in ua else "Android" if "android" in ua else "Windows" if "windows" in ua else "macOS" if "macintosh" in ua else "Linux" if "linux" in ua else "未知裝置"
+ browser="Edge" if "edg/" in ua or "edgios/" in ua else "Firefox" if "firefox/" in ua or "fxios/" in ua else "Chrome" if "chrome/" in ua or "crios/" in ua else "Safari" if "safari/" in ua else "瀏覽器"
+ return os_name+" · "+browser
+def issue(c,user,e):
+ token=secrets.token_urlsafe(32);created=now()
+ c.execute("DELETE FROM sessions WHERE expires<=?",(created,))
+ c.execute("INSERT INTO sessions(hash,user,expires,session_id,created,device) VALUES(?,?,?,?,?,?)",(digest(token),user,created+43200,secrets.token_hex(16),created,device_label(e)))
+ return cookie(token,43200)
 def valid_file(f,user):
  if not isinstance(f,dict) or set(f)!={"format","user","salt","iv","blob"} or f.get("format")!="Tallymint-1" or f.get("user")!=user:return False
  try:
@@ -263,6 +277,7 @@ def application(e,start):
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
      require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
+     if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
@@ -274,7 +289,7 @@ def application(e,start):
      if require_verify:
       verify_token=secrets.token_urlsafe(32);c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),u,"verify",now()+86400))
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
-     h=issue(c,u);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+     h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
      if require_verify:
       try:send_email(email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
       except Exception:return send("503 Service Unavailable",{"error":"帳戶已建立，但驗證郵件未能寄出；請登入後重新發送驗證郵件"},[h])
@@ -285,7 +300,7 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
-    h=issue(c,u);c.commit()
+    h=issue(c,u,e);c.commit()
     return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
@@ -335,8 +350,25 @@ def application(e,start):
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
    require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
-   allowed_unverified={"/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change"}
+   allowed_unverified={"/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/auth/sessions" and method=="GET":
+    rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
+    return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})
+   if path=="/api/auth/sessions/revoke" and method=="POST":
+    target=p.get("id");all_others=p.get("all_others") is True
+    if (all_others and set(p)!={"all_others"}) or (not all_others and (set(p)!={"id"} or not isinstance(target,str) or not re.fullmatch(r"[0-9a-f]{32}",target))):return send("400 Bad Request",{"error":"裝置識別碼不正確"})
+    if not rate(c,"sessions:"+r["user"],30):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    own=digest(token)
+    if all_others:
+     removed=c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],own)).rowcount
+    else:
+     removed=c.execute("DELETE FROM sessions WHERE user=? AND session_id=? AND hash<>? AND expires>?",(r["user"],target,own,now())).rowcount
+     if not removed:c.rollback();return send("404 Not Found",{"error":"找不到其他有效登入"})
+    c.commit()
+    return send("200 OK",{"ok":True,"revoked":removed})
    if path=="/api/auth/verify/request" and method=="POST":
     if r["email_verified"]:return send("200 OK",{"ok":True,"verified":True})
     if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
@@ -347,7 +379,7 @@ def application(e,start):
     return send("200 OK",{"ok":True})
    if path=="/api/auth/password/change" and method=="POST":
     old,new=p.get("current_password"),p.get("new_password");f,rev=p.get("file"),p.get("revision")
-    if not isinstance(old,str) or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or not isinstance(rev,int):return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})
+    if not isinstance(old,str) or not 10<=len(old)<=200 or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or type(rev) is not int or rev<1:return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})
     if not rate(c,"password:"+r["user"],5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
     candidate=derive(old,bytes.fromhex(r["salt"]))
     if not hmac.compare_digest(candidate,r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})

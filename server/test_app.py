@@ -85,6 +85,38 @@ class ApiTests(unittest.TestCase):
    result=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie)
   self.assertEqual(result["status"].split()[0],"401")
   with app.db() as c:self.assertEqual(c.execute("SELECT revision FROM shops WHERE user='merchant'").fetchone()[0],1)
+ def test_session_management_is_tenant_scoped_and_revokes(self):
+  self.register();current=self.cookie
+  login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"},headers={"HTTP_USER_AGENT":"Mozilla/5.0 (iPhone) Safari/605.1"})
+  other=login["headers"]["Set-Cookie"].split(";",1)[0]
+  self.register("different");foreign=self.cookie
+  mine=self.call("/api/auth/sessions",cookie=current)["json"]["sessions"]
+  self.assertEqual(len(mine),2);self.assertEqual(sum(x["current"] for x in mine),1)
+  target=next(x for x in mine if not x["current"]);self.assertEqual(target["device"],"iPhone · Safari")
+  self.assertEqual(set(target),{"id","created","expires","device","current"})
+  foreign_id=self.call("/api/auth/sessions",cookie=foreign)["json"]["sessions"][0]["id"]
+  self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"id":foreign_id},current)["status"].split()[0],"404")
+  own=next(x for x in mine if x["current"])
+  self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"id":own["id"]},current)["status"].split()[0],"404")
+  self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"id":target["id"]},current)["json"]["revoked"],1)
+  self.assertEqual(self.call("/api/shop",cookie=other)["status"].split()[0],"401")
+  self.assertEqual(self.call("/api/shop",cookie=foreign)["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/shop",cookie=current)["status"].split()[0],"200")
+ def test_session_revoke_all_and_legacy_migration(self):
+  self.register();current=self.cookie
+  with app.db() as c:
+   c.execute("DROP TABLE sessions")
+   c.execute("CREATE TABLE sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL)")
+   token=current.split("=",1)[1]
+   c.execute("INSERT INTO sessions VALUES(?,?,?)",(app.digest(token),"merchant",app.now()+1000))
+  app.init();app.init()
+  self.assertEqual(self.call("/api/auth/sessions",cookie=current)["json"]["sessions"][0]["device"],"舊版登入")
+  login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
+  other=login["headers"]["Set-Cookie"].split(";",1)[0]
+  self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"all_others":True},current,{"HTTP_ORIGIN":"https://evil.example"})["status"].split()[0],"403")
+  self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"all_others":True},current)["json"]["revoked"],1)
+  self.assertEqual(self.call("/api/shop",cookie=other)["status"].split()[0],"401")
+  self.assertEqual(self.call("/api/shop",cookie=current)["status"].split()[0],"200")
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
