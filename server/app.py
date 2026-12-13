@@ -103,7 +103,7 @@ def stripe_delete(path):
  if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
  # nosec B310: fixed HTTPS Stripe API host; the relative API path is strictly allowlisted above.
- with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read())
+ with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
 def delete_images(user):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
  if bucket:
