@@ -32,6 +32,9 @@ Two document formats currently coexist. Legacy Tallymint-1 records use client-si
 
 The legacy License-Desk and keys.py are retained for old offline builds; cloud codes are issued by the server, not the legacy signing tool. See CLOUD_ARCHITECTURE.md for limitations.
 
+## Daily merchant workflow
+營運總覽 → 今日工作台 shows Hong Kong day cash movements, active/expiring reservations, paid shipping/pickup queues and a read-only order-to-cashbook consistency check (not bank reconciliation). The first-order checklist derives progress from the actual shop records. 合併執貨清單 groups paid unfulfilled order lines by historical SKU and variant and exports CSV without customer addresses, names, payment account numbers or costs. No automatic state changes or telemetry are introduced by these views. Exports of shop documents include image references, not separate cloud image binaries; unsynced drafts are separate.
+ 
 ## Sync integrity
 Operation receipts bind the exact request to its committed revision. Replays never claim a later writer's revision; reused IDs with different content or legacy unverifiable receipts return a conflict. SQLite adds receipt columns at startup without rewriting merchant ciphertext. Sync and password changes recheck sessions within their write transaction. See CLOUD_ARCHITECTURE.md.
 

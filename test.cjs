@@ -10,6 +10,20 @@ let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
 
+await test('daily desk uses HKT, excludes expired holds, separates cash and checks ledger',()=>{
+ let now=Date.UTC(2026,11,13,16,30),s=blank('Test');
+ let o=(id,state,total,until,ship='自取')=>({id,number:'TM-'+id,state,total,at:now-1000,until,ship});
+ s.orders=[o('1','hold',1000,now+3600000),o('2','hold',2000,now-1),o('3','paid',3000,now-1,'順豐送貨'),o('4','paid',4000,now-1),o('5','refunded',5000,now-1),o('6','sent',6000,now-1)];
+ s.money=[{id:'m1',order:'3',amount:3000,date:'2026-12-14'},{id:'m2',order:'4',amount:4000,date:'2026-12-13'},{id:'m3',order:'5',amount:5000,date:'2026-12-13'},{id:'m4',order:'5',amount:-5000,date:'2026-12-14'},{id:'m5',amount:200,date:'2026-12-14'},{id:'m6',order:'missing',amount:100,date:'2026-12-14'}];
+ let w=dailyWork(s,now);assert.equal(w.today,'2026-12-14');assert.equal(w.awaiting,1000);assert.equal(w.urgent.length,1);assert.equal(w.expired.length,1);assert.equal(w.shipping.length,1);assert.equal(w.pickup.length,1);assert.equal(w.received,3300);assert.equal(w.spent,5000);assert.equal(w.net,-1700);assert.equal(w.discrepancies.length,1);assert.equal(w.discrepancies[0].id,'6');assert.equal(w.orphan.length,1);assert.equal(w.newOrders,6);
+});
+await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
+ let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
+ let o=(id,state,ship,lines)=>({id,state,ship,lines,customer:'private',address:{tel:'12345678'}});
+ s.orders=[o('A','paid','自取',[l]),o('B','paid','順豐送貨',[{...l,qty:3}]),o('C','hold','自取',[l]),o('D','sent','自取',[l]),o('E','refunded','自取',[l]),o('F','paid','自取',[{...l,color:'Black'}])];
+ let before=JSON.stringify(s),x=pickingList(s);assert.equal(x.orderCount,3);assert.equal(x.units,7);assert.equal(x.rows.length,2);assert.equal(x.rows.find(r=>r.color==='White').qty,5);assert.equal(pickingList(s,'shipping').units,3);assert.equal(pickingList(s,'pickup').units,4);assert.equal(JSON.stringify(s),before);assert.ok(!/private|12345678|cost|price/.test(JSON.stringify(x)));
+});
+
 await test('three-way multi-device merge and conflict preservation',()=>{
  const base={name:'Shop',items:[{id:'p1',name:'Mug',price:100,stock:5},{id:'p2',name:'Cap',price:200,stock:3}],orders:[],serial:0};
  const local=structuredClone(base),remote=structuredClone(base);

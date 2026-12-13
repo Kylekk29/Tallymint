@@ -1,7 +1,7 @@
 # Tallymint — commercial development handoff
 
 Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: 7335bdfd012666b9aeb40c3b25881a458bc1f4fd. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Baseline inspected: 8dac2b9ad9ed247263523d86fad2f684f877dc4c. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
 ## Product direction and approved decisions
 
@@ -59,6 +59,12 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - Added authenticated image usage API and settings dialog, accessible dialog naming, provisional plan limits documented in README. Rebuilt both generated client bundles using the exact textual build.py transformation (baseline output compared byte-for-byte before change). Added four Python regression methods including mocked paginated S3 and local failure handling, plus Chromium settings regression. New commit CI still needs confirmation; no production calls.
 - Storage scans and global writer locks are interim; replace with a transactionally reserved quota ledger, bounded per-tenant locking and orphan reconciliation before scale. Full image decoding/pixel limits, S3 versioned deletion, safe backup consistency, merchant-controlled image reclamation and durable deletion workflow remain open. No actual cloud storage or real merchant pilot validated.
 - Commercial direction recorded in docs/COMMERCIAL_PRODUCT.md; hypotheses and pilot targets are not public promises. Prioritize everyday merchant outcomes over feature count. No actual pricing, marketing campaign, payment or production activation authorized.
+
+## 2026-12-13 daily merchant value increment
+
+- Verified previous commit 8dac2b9: CI 49100060739 and static security 49100060664 completed successfully. Implemented today desk using HK dates and actual recorded cash, active/expiring hold follow-up, shipping and pickup queues, first-order guidance, combined paid-only pick list with private fields omitted from CSV, and read-only order-to-ledger exception check. No stored schema changes or invented bank reconciliation. Corrected misleading document export text: cloud images are references, and unsynced drafts are separate.
+- Added two deterministic client tests and expanded Chromium desktop/mobile workflow regression. Both generated bundles rebuilt via the exact build.py textual transformation and checked against the pre-change baseline. Latest CI pending. No live customer metrics, deployment or actual billing.
+- The read-only ledger check detects inconsistencies but does not enforce historical immutability, event transitions or bank settlement. P0 is still open; do not activate production. Next: enforce server-side historical integrity without blocking legacy correction/privacy erasure, strengthen stock and payment events, verify backups including images, and design independent identity/shop memberships. Pilot measure actual task times, accuracy and renewal intent; no claims of actual customer savings until evidence.
 
 ## Next work (prioritized)
 

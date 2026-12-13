@@ -144,6 +144,30 @@ function inventoryInsights(d,now=Date.now()){
   return {id:i.id,sold,observed,daysSold,daily,forecast,target,suggested,cover,available,inbound,lead,buffer,cost:suggested*i.cost,confidence:reliable?'rule-based':'insufficient',slow:observed>=28&&sold===0&&available>0};
  }).sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0)||(a.cover??Infinity)-(b.cover??Infinity)||b.cost-a.cost);
 }
+function dailyWork(shop,now=Date.now()){
+ const today=day(now),deadline=now+24*3600000;
+ const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until);
+ const due=holds.filter(o=>o.until>now),expired=holds.filter(o=>o.until<=now);
+ const paid=shop.orders.filter(o=>o.state==='paid').sort((a,b)=>a.at-b.at);
+ const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
+ const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+ const received=total(cash,m=>Math.max(0,m.amount)),spent=total(cash,m=>Math.max(0,-m.amount));
+ const ledger=new Map(),known=new Set(shop.orders.map(o=>o.id)),orphan=[];
+ for(const m of shop.money)if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
+ const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0},expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
+ return {today,due,expired,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total(due,o=>o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
+}
+function pickingList(shop,mode='all'){
+ const rows=new Map(),orders=shop.orders.filter(o=>o.state==='paid'&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));
+ for(const o of orders)for(const l of o.lines){
+  // Group by historical SKU and variant fields, not display name alone.
+  const key=JSON.stringify([l.id,l.sku,l.name,l.color,l.size]);
+  let x=rows.get(key);if(!x){x={sku:l.sku,name:l.name,color:l.color,size:l.size,qty:0,orders:[]};rows.set(key,x)}
+  x.qty+=l.qty;x.orders.push(orderNo(o));
+ }
+ return {orderCount:orders.length,rows:[...rows.values()].sort((a,b)=>a.sku.localeCompare(b.sku)||a.name.localeCompare(b.name)),units:[...rows.values()].reduce((n,x)=>n+x.qty,0)};
+}
+
 function validateMergedShop(d){
  const ids=new Set(),skus=new Set(),orders=new Set(),numbers=new Set();
  for(const i of d.items){check(!ids.has(i.id)&&!skus.has(i.sku),'合併後出現重複商品');ids.add(i.id);skus.add(i.sku);check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')}
