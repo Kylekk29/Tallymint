@@ -108,6 +108,12 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/shop",cookie=second)["json"]["file"]["user"],"second")
   self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile("first"),"revision":1,"operation_id":str(uuid.uuid4())},second)["status"].split()[0],"400")
   self.assertEqual(self.call("/api/shop",cookie=first)["json"]["revision"],1)
+ def test_origin_guard_rejects_missing_and_cross_site_origin(self):
+  for origin in ("","https://other.example","http://test.example","https://test.example:8000"):
+   r=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"},headers={"HTTP_ORIGIN":origin})
+   self.assertEqual(r["status"].split()[0],"403")
+   self.assertEqual(r["json"]["error"],"來源驗證失敗")
+  self.register()
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])

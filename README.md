@@ -8,6 +8,15 @@ Shared-account inventory, orders, shipping and cashbook web application for inde
 - Visit /admin to invite merchants. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
 
+## Private GitHub Codespaces preview (synthetic data only)
+In a Codespace on main, keep port 8000 **Private**. Run:
+```bash
+python -m pip install -r server/requirements.txt
+python build.py
+python server/preview.py
+```
+Open the exact HTTPS URL printed in the terminal (or Ports → 8000 → Open in Browser). Do not open localhost or a different forwarding URL. The preview derives TALLY_ORIGIN from the Codespaces environment, discards inherited Tallymint/Stripe settings, uses disposable SQLite, prints simulated verification/reset emails, and creates a fresh admin password. Stop with Ctrl+C; preview data is deleted. Never use real customer data or make this port public. If you see 來源驗證失敗, the browser origin must exactly match the printed URL; restart with the correct environment. Do not disable CSRF checks.
+
 ## Build and verify
 Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
 
