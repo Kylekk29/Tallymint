@@ -82,6 +82,9 @@ class ApiTests(unittest.TestCase):
   first=self.call("/api/webhooks/stripe","POST",headers=headers,raw=raw);self.assertEqual(first["status"].split()[0],"200")
   second=self.call("/api/webhooks/stripe","POST",headers=headers,raw=raw);self.assertEqual(second["json"]["received"],True)
   ent=self.call("/api/entitlement",cookie=self.cookie);self.assertEqual(ent["json"]["plan"],"pro")
-  del os.environ["STRIPE_WEBHOOK_SECRET"];del os.environ["STRIPE_PRICE_PRO"]
+  os.environ["TALLY_ADMIN_TOKEN"]="secret"
+  events=self.call("/api/admin/audit",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["json"]["events"]
+  self.assertTrue(any(x["action"]=="stripe.subscription.updated" for x in events))
+  del os.environ["TALLY_ADMIN_TOKEN"];del os.environ["STRIPE_WEBHOOK_SECRET"];del os.environ["STRIPE_PRICE_PRO"]
 
 if __name__=="__main__":unittest.main()

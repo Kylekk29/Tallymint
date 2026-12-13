@@ -134,20 +134,34 @@ def stripe_webhook(e,start,send):
   if c.execute("SELECT 1 FROM webhook_events WHERE id=?",(eid,)).fetchone():c.commit();return send("200 OK",{"received":True})
   if typ=="checkout.session.completed":
    u=obj.get("client_reference_id") or obj.get("metadata",{}).get("shop_user");plan=obj.get("metadata",{}).get("plan","starter")
-   if u and plan in PLANS:c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status='active' WHERE user=?",(obj.get("customer") or "",obj.get("subscription") or "",plan,u))
+   if u and plan in PLANS:
+    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status='active' WHERE user=?",(obj.get("customer") or "",obj.get("subscription") or "",plan,u))
+    audit(c,"stripe.checkout.completed",u,f"plan={plan}")
   elif typ in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
    u=obj.get("metadata",{}).get("shop_user");sub=obj.get("id","");status=obj.get("status","canceled");price=(((obj.get("items") or {}).get("data") or [{}])[0].get("price") or {}).get("id","")
    plan=plan_for_price(price);until=int(obj.get("current_period_end") or now())
    if plan=="free":status="past_due"
-   if u:c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=?",(obj.get("customer") or "",sub,plan,status,until,u))
-   elif sub:c.execute("UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=?",(plan,status,until,sub))
+   if u:
+    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=?",(obj.get("customer") or "",sub,plan,status,until,u))
+    audit(c,"stripe.subscription.updated",u,f"plan={plan}; status={status}")
+   elif sub:
+    c.execute("UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=?",(plan,status,until,sub))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.subscription.updated",owner["user"],f"plan={plan}; status={status}")
   elif typ=="invoice.payment_failed":
    sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
-   if sub:c.execute("UPDATE shops SET status='past_due' WHERE stripe_subscription=?",(sub,))
+   if sub:
+    c.execute("UPDATE shops SET status='past_due' WHERE stripe_subscription=?",(sub,))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.invoice.payment_failed",owner["user"],"status=past_due")
   elif typ=="invoice.paid":
    sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
-   if sub:c.execute("UPDATE shops SET status='active' WHERE stripe_subscription=?",(sub,))
-  c.execute("INSERT INTO webhook_events VALUES(?,?)",(eid,now()));c.commit()
+   if sub:
+    c.execute("UPDATE shops SET status='active' WHERE stripe_subscription=?",(sub,))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.invoice.paid",owner["user"],"status=active")
+  c.execute("INSERT INTO webhook_events VALUES(?,?)",(eid,now()))
+  c.execute("DELETE FROM webhook_events WHERE created<?",(now()-180*86400,));c.commit()
  return send("200 OK",{"received":True})
 def application(e,start):
  path=e.get("PATH_INFO","");method=e.get("REQUEST_METHOD","GET")
