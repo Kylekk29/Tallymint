@@ -28,7 +28,8 @@ def init():
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS license_codes(hash TEXT PRIMARY KEY,user TEXT NOT NULL,plan TEXT NOT NULL,days INTEGER NOT NULL,expires INTEGER NOT NULL,created INTEGER NOT NULL,redeemed INTEGER);""")
+  CREATE TABLE IF NOT EXISTS license_codes(hash TEXT PRIMARY KEY,user TEXT NOT NULL,plan TEXT NOT NULL,days INTEGER NOT NULL,expires INTEGER NOT NULL,created INTEGER NOT NULL,redeemed INTEGER);
+  CREATE TABLE IF NOT EXISTS public_orders(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user) ON DELETE CASCADE,expires INTEGER NOT NULL,body TEXT NOT NULL);CREATE INDEX IF NOT EXISTS public_orders_user ON public_orders(user);""")
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
   for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
@@ -181,16 +182,47 @@ def stripe_webhook(e,start,send):
   c.execute("INSERT INTO webhook_events VALUES(?,?)",(eid,now()))
   c.execute("DELETE FROM webhook_events WHERE created<?",(now()-180*86400,));c.commit()
  return send("200 OK",{"received":True})
+
+def public_projection(rows):
+ if not isinstance(rows,list) or len(rows)>2000:raise ValueError("invalid shared orders")
+ out={}
+ def string(v,n):
+  if not isinstance(v,str) or len(v)>n or any(ord(ch)<32 for ch in v):raise ValueError("invalid shared field")
+  return v
+ def number(v,maximum):
+  if type(v) is not int or not 0<=v<=maximum:raise ValueError("invalid shared number")
+  return v
+ for row in rows:
+  if not isinstance(row,dict) or set(row)!={"token","expires","order","shop","state","until","ship","total","tracking","lines"}:raise ValueError("invalid shared order")
+  token=row["token"]
+  if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
+  expiry=number(row["expires"],now()+31*86400)
+  if expiry<=now():continue
+  if row["state"] not in ("hold","paid","sent","expired","cancelled","refunded"):raise ValueError("invalid shared state")
+  lines=row["lines"]
+  if not isinstance(lines,list) or not 1<=len(lines)<=500:raise ValueError("invalid shared lines")
+  safe=[]
+  for l in lines:
+   if not isinstance(l,dict) or set(l)!={"name","color","size","qty","price"}:raise ValueError("invalid shared line")
+   qty=number(l["qty"],9999)
+   if not qty:raise ValueError("invalid shared quantity")
+   safe.append({"name":string(l["name"],60),"color":string(l["color"],40),"size":string(l["size"],30),"qty":qty,"price":number(l["price"],99999999)})
+  h=digest(token)
+  if h in out:raise ValueError("duplicate shared token")
+  body={"order":string(row["order"],80),"shop":string(row["shop"],80),"state":row["state"],"until":number(row["until"],4102444800),"ship":string(row["ship"],40),"total":number(row["total"],99999999999),"tracking":string(row["tracking"],80) if row["state"]=="sent" else "","lines":safe}
+  out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
+ return out
+
 def application(e,start):
  path=e.get("PATH_INFO","");method=e.get("REQUEST_METHOD","GET")
  def send(code,data,headers=()):return response(start,code,data,headers)
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
-  name="index.html" if path=="/app" or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else path.lstrip("/")
-  if name not in {"landing.html","index.html","admin.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  name="index.html" if path=="/app" or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
-  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
+  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/health" and method=="GET":
   with db() as c:c.execute("SELECT 1").fetchone()
   return send("200 OK",{"status":"ok","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
@@ -202,6 +234,15 @@ def application(e,start):
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:
+   if path=="/api/public/order" and method=="POST":
+    token=p.get("token")
+    if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if not isinstance(token,str) or not HASH.fullmatch(token):return send("404 Not Found",{"error":"連結無效或已過期"})
+    row=c.execute("SELECT body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+    if not row:return send("404 Not Found",{"error":"連結無效或已過期"})
+    body=json.loads(row["body"])
+    if body["state"]=="hold" and body["until"]<=now():body["state"]="expired"
+    return send("200 OK",body)
    if path=="/api/auth/verify/confirm" and method=="POST":
     token=p.get("token")
     if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
@@ -329,6 +370,15 @@ def application(e,start):
     current=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone()
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
+    if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
+    if "public_orders" in p:
+     shared=public_projection(p["public_orders"])
+     c.execute("DELETE FROM public_orders WHERE expires<=?",(now(),))
+     for h,(expiry,body) in shared.items():
+      existing=c.execute("SELECT user,expires FROM public_orders WHERE hash=?",(h,)).fetchone()
+      if existing and (existing["user"]!=r["user"] or expiry>existing["expires"]):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
+     c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
+     c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
     c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
     c.execute("INSERT INTO operations VALUES(?,?,?)",(r["user"],op,now()));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})

@@ -23,6 +23,18 @@ class ApiTests(unittest.TestCase):
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
+ def test_public_order_projection_atomic_and_revocable(self):
+  self.register();token="a"*64
+  row={"token":token,"expires":app.now()+86400,"order":"TM-00001","shop":"Demo","state":"hold","until":app.now()+3600,"ship":"自取","total":100,"tracking":"","lines":[{"name":"Mug","color":"red","size":"M","qty":1,"price":100}]}
+  def save(rev,rows):return self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":rev,"operation_id":str(uuid.uuid4()),"public_orders":rows},self.cookie)
+  self.assertEqual(save(1,[row])["status"].split()[0],"200")
+  public=self.call("/api/public/order","POST",{"token":token});self.assertEqual(public["status"].split()[0],"200");self.assertNotIn("token",public["json"]);self.assertEqual(public["headers"]["Cache-Control"],"no-store")
+  self.assertEqual(save(1,[])["status"].split()[0],"409")
+  bad=dict(row,customer="private");self.assertEqual(save(2,[bad])["status"].split()[0],"400")
+  row["state"]="sent";row["tracking"]="SF123";self.assertEqual(save(2,[row])["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["json"]["tracking"],"SF123")
+  self.assertEqual(save(3,[])["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["status"].split()[0],"404")
  def test_register_login_and_shared_shop(self):
   self.register();r=self.call("/api/shop",cookie=self.cookie);self.assertEqual(r["json"]["revision"],1)
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});self.assertEqual(login["status"].split()[0],"200")

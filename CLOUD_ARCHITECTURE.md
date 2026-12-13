@@ -55,3 +55,7 @@ The landing page is at /, merchant workspace at /app, and /app#login or /app#reg
 
 ## Inventory Intelligence
 Reports > 智能補貨 displays a transparent trailing 28-day paid-unit rate and seven-day forecast when a variant has at least 14 observed days and sales on at least three days. Otherwise only the low-stock threshold applies. Target = max(low threshold, ceiling(daily units × (lead days + buffer days))); suggested = max(0, target − available − manually recorded inbound). Refunds and unpaid orders are excluded; committed reservations reduce availability. This is descriptive, not a validated predictive model; stockouts, seasonality and promotions can bias it. Procurement remains manual. Legacy items use the first order date as a rough observation start. CSV export available.
+
+
+## Customer order portal
+Order detail allows the merchant to explicitly publish a 30-day bearer link. The token is stored in the encrypted shop document and hashed on the server. A minimal public projection is synchronized atomically with the shop revision, excluding customer identity, address, phone, payment accounts and costs. Anyone holding the link can view the order lines, total, status and dispatch tracking. Links can be revoked while merchant access is active; deleting the account or erasing customer data removes its links. Public status is merchant-reported, not live carrier tracking. Customer projections are server-readable by design and included in encrypted backups. Browser and live privacy testing required before rollout.

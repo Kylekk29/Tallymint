@@ -46,6 +46,9 @@ await test('forecast uses paid demand, excludes refunds and accounts for inbound
 await test('merge validation rejects overselling',()=>{
  const s=blank('Shop');s.items=[{id:'x',sku:'X',stock:1}];s.orders=[{id:'a',state:'hold',lines:[{id:'x',qty:1}]},{id:'b',state:'hold',lines:[{id:'x',qty:1}]}];assert.throws(()=>validateMergedShop(s),/庫存不足/);
 });
+await test('public projection excludes customer and internal fields',()=>{
+ let s=demoShop(),o=s.orders[0];o.portal={token:'a'.repeat(64),expires:Date.now()+86400000};let x=publicOrders(s)[0];assert.equal(x.token,'a'.repeat(64));assert.ok(!('customer' in x)&&!('address' in x)&&!('cost' in x.lines[0]));o.portal.expires=0;assert.equal(publicOrders(s).length,0)
+});
 await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))

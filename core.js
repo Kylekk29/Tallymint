@@ -106,7 +106,7 @@ for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty
 o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes'){for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);check(i&&i.stock+l.qty<=999999,'退貨後庫存超出上限')}
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
-else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking=''}
+else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^[\s\uFEFF]*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
 function readCSV(s){
@@ -129,6 +129,9 @@ sku=sku.toUpperCase();check(!used.has(sku),'CSV 有重複 SKU');used.add(sku)
 let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,color,size,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
 
 
+function publicOrders(d,now=Date.now()){
+ return d.orders.filter(o=>o.portal&&o.portal.expires>now&&o.customer!=='已刪除').map(o=>({token:o.portal.token,expires:Math.floor(o.portal.expires/1000),order:orderNo(o),shop:d.name,state:o.state,until:Math.floor(o.until/1000),ship:o.ship,total:o.total,tracking:o.state==='sent'?o.tracking||'':'',lines:o.lines.map(l=>({name:l.name,color:l.color,size:l.size,qty:l.qty,price:l.price}))}));
+}
 function inventoryInsights(d,now=Date.now()){
  const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=new Map();
  for(const m of d.money)if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
