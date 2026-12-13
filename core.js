@@ -42,7 +42,7 @@ check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&v.color===i.color&&v.size==
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
 if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有歷史訂單的 SKU 不可修改');check(!held(d,i.id)||['sku','name','color','size'].every(k=>old[k]===i[k]),'未完成訂單的款式不可更名');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');Object.assign(old,i)}
-else{let limit=typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
+else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
