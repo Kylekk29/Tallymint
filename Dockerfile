@@ -5,6 +5,8 @@ COPY server/requirements.txt /app/server/requirements.txt
 RUN pip install --no-cache-dir -r /app/server/requirements.txt && useradd --system --uid 10001 tally && mkdir -p /data && chown tally:tally /data
 COPY server /app/server
 COPY web /app/web
+COPY core.js ui.js page.html public.json issuer.html build.py /app/
+RUN python build.py && python -m compileall -q server && chown -R tally:tally /app /data
 USER tally
 ENV TALLY_DB=/data/tallymint.sqlite3 TALLY_DATA=/data
 EXPOSE 8000

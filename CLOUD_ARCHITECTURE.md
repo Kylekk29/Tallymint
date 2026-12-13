@@ -35,3 +35,8 @@ Product photos are uploaded separately to private S3-compatible object storage o
 
 ## Tests
 Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and python build.py. CI performs build, syntax checks, client tests, API tests and dependency audit.
+
+
+## Windows client
+
+The Windows EXE is a lightweight launcher for the same hosted HTTPS application used by the website and mobile PWA. Copy desktop/Tallymint.ini.example to Tallymint.ini beside the EXE and set the Server value to your actual HTTPS deployment URL. This launcher opens the default browser; it is not a native embedded WebView or an offline-capable Windows executable.
