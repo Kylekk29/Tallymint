@@ -30,7 +30,9 @@ def invite(days=90,valid=7):
  with db() as c:c.execute("INSERT INTO invites VALUES(?,?,?)",(digest(token),now()+valid*86400,now()+days*86400))
  return token
 def rate(c,key,limit=12):
- t=now();c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window<=?-900 THEN 1 ELSE count+1 END,window=CASE WHEN window<=?-900 THEN ? ELSE window END",(key,t,t,t,t))
+ t=now()
+ if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
+ c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window<=?-900 THEN 1 ELSE count+1 END,window=CASE WHEN window<=?-900 THEN ? ELSE window END",(key,t,t,t,t))
  return c.execute("SELECT count FROM attempts WHERE key=?",(key,)).fetchone()[0]<=limit
 def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
 def auth(c,e):
@@ -182,6 +184,7 @@ def application(e,start):
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
+    if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})
     if not valid_file(f,r["user"]) or not isinstance(rev,int) or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f-]{36}",op):return send("400 Bad Request",{"error":"同步資料格式不符"})
     c.execute("BEGIN IMMEDIATE")
     if c.execute("SELECT 1 FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone():
@@ -193,6 +196,7 @@ def application(e,start):
     c.execute("INSERT INTO operations VALUES(?,?,?)",(r["user"],op,now()));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":
+    if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})
     data=p.get("data")
     if not isinstance(data,str) or len(data)>17_000_000:return send("400 Bad Request",{"error":"圖片太大"})
     m=re.fullmatch(r"data:(image/jpeg|image/png|image/webp);base64,([A-Za-z0-9+/=]+)",data)

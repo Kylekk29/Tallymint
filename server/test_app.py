@@ -40,4 +40,17 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")
   self.assertEqual(self.call("/api/admin/shops",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["status"].split()[0],"200")
   del os.environ["TALLY_ADMIN_TOKEN"]
+
+ def test_stripe_webhook_entitlement_and_idempotency(self):
+  self.register();os.environ["STRIPE_WEBHOOK_SECRET"]="whsec_test";os.environ["STRIPE_PRICE_PRO"]="price_pro"
+  event={"id":"evt_test_001","type":"customer.subscription.updated","data":{"object":{"id":"sub_test","customer":"cus_test","metadata":{"shop_user":"merchant"},"status":"active","current_period_end":app.now()+86400*30,"items":{"data":[{"price":{"id":"price_pro"}}]}}}}
+  raw=json.dumps(event,separators=(",",":")).encode();stamp=str(app.now())
+  import hashlib,hmac
+  sig=hmac.new(b"whsec_test",stamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+  headers={"HTTP_STRIPE_SIGNATURE":"t="+stamp+",v1="+sig}
+  first=self.call("/api/webhooks/stripe","POST",headers=headers,raw=raw);self.assertEqual(first["status"].split()[0],"200")
+  second=self.call("/api/webhooks/stripe","POST",headers=headers,raw=raw);self.assertEqual(second["json"]["received"],True)
+  ent=self.call("/api/entitlement",cookie=self.cookie);self.assertEqual(ent["json"]["plan"],"pro")
+  del os.environ["STRIPE_WEBHOOK_SECRET"];del os.environ["STRIPE_PRICE_PRO"]
+
 if __name__=="__main__":unittest.main()

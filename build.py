@@ -19,7 +19,7 @@ for n in (192,512):
   return b'\x51\x40\xbd'
  raw=b''.join(b'\0'+b''.join(pixel(x,y) for x in range(n)) for y in range(n))
  P(f'web/icon-{n}.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
-write('web/sw.js',"""const name='tmshop-61c0fb92c8aae8';
+write('web/sw.js',"""const name='tmshop-cloud-v1';
 const imageCache='tm-images-v1';
 self.addEventListener('install',event=>event.waitUntil(caches.open(name).then(c=>c.addAll(['./','./index.html','./app.webmanifest','./icon-192.png','./icon-512.png']))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tmshop-')&&k!==name).map(k=>caches.delete(k))))))

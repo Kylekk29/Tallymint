@@ -198,7 +198,7 @@ $('dialog').onclose=()=>{if(!$('dialog').open)stopScan()}
 function activity(){clearTimeout(timer);if(session)timer=setTimeout(signout,900000)}
 for(let t of ['keydown','pointerdown','input'])document.addEventListener(t,activity)
 setInterval(async()=>{if(busy)return;try{if(d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
-if(session&&!$('dialog').open){let latest=await cloud('/api/shop');if(latest.revision>session.revision){let remote=await openSealed(latest.file,session.key);d=remote;session.revision=latest.revision;session.iv=latest.file.iv;await cacheUser(latest.file,latest.revision);render();toast('已同步其他裝置的最新更新')}}
+if(session&&!$('dialog').open&&!Object.keys(cart).length){let latest=await cloud('/api/shop');if(latest.revision>session.revision){let remote=await openSealed(latest.file,session.key);d=remote;session.revision=latest.revision;session.iv=latest.file.iv;await cacheUser(latest.file,latest.revision);render();toast('已同步其他裝置的最新更新')}}
 if(pro&&pro.until<=Date.now()){pro=null;render()}}catch(e){fail(e)}},30000)
 if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('離線快取未啟用'))
 render()
