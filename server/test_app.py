@@ -23,11 +23,13 @@ class ApiTests(unittest.TestCase):
  def test_register_login_and_shared_shop(self):
   self.register();r=self.call("/api/shop",cookie=self.cookie);self.assertEqual(r["json"]["revision"],1)
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});self.assertEqual(login["status"].split()[0],"200")
+  cookie2=login["headers"]["Set-Cookie"].split(";",1)[0];other_device=self.call("/api/shop",cookie=cookie2);self.assertEqual(other_device["json"]["file"],r["json"]["file"])
  def test_compare_and_swap_and_idempotency(self):
   self.register();f=self.makefile("merchant");f["iv"]=base64.b64encode(b"d"*12).decode();op=str(uuid.uuid4())
   a=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertEqual(a["status"].split()[0],"200")
   dup=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertTrue(dup["json"]["duplicate"])
-  stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},self.cookie);self.assertEqual(stale["status"].split()[0],"409")
+  login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});cookie2=login["headers"]["Set-Cookie"].split(";",1)[0]
+  stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},cookie2);self.assertEqual(stale["status"].split()[0],"409")
  def test_private_image_upload_and_fetch(self):
   self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
