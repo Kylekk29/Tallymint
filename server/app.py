@@ -92,13 +92,17 @@ def admin_ok(e):
 def stripe_request(path,params):
  key=os.environ.get("STRIPE_SECRET_KEY","")
  if not key:raise RuntimeError("Stripe 尚未設定")
+ if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,data=urllib.parse.urlencode(params).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/x-www-form-urlencoded"})
+ # nosec B310: fixed HTTPS Stripe API host; the relative API path is strictly allowlisted above.
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read())
 def plan_for_price(price):return next((p for p in PLANS if os.environ.get("STRIPE_PRICE_"+p.upper())==price),"free")
 def stripe_delete(path):
  key=os.environ.get("STRIPE_SECRET_KEY","")
  if not key:raise RuntimeError("Stripe 尚未設定，請先取消訂閱")
+ if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
+ # nosec B310: fixed HTTPS Stripe API host; the relative API path is strictly allowlisted above.
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read())
 def delete_images(user):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
