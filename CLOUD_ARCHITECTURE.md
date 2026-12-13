@@ -25,7 +25,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 
 ## Important production limits
 - The server stores the encrypted shop document and a scrypt password verifier. It cannot decrypt merchant data.
-- SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates a consistent daily archive, retains 14 days locally and uploads to TALLY_BACKUP_S3_BUCKET when configured; verify S3 encryption, retention and restore drills.
+- SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily, retains 14 days locally and uploads to TALLY_BACKUP_S3_BUCKET when configured. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop the app and run server/restore.py to restore. Verify S3 encryption, retention and restore drills.
 - S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
 - Stripe checkout is implemented but requires a real Stripe account, recurring HKD price IDs and verified webhook configuration. Display prices in the client are sample copy until configured.
 - No email verification, password reset, MFA, employee seats, complete admin audit log or automated retention/deletion workflow is included yet.

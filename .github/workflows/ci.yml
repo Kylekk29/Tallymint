@@ -47,6 +47,6 @@ jobs:
       - name: Python syntax and API tests
         run: |
           python -m compileall -q server
-          cd server && python -m unittest -v test_app.py
+          cd server && python -m unittest discover -v
       - name: Dependency audit
         run: pip install pip-audit && pip-audit -r server/requirements.txt
