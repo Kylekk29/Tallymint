@@ -149,6 +149,7 @@ def initialize():
                 raw.execute(statement)
         raw.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
         raw.execute("CREATE TABLE IF NOT EXISTS admin_sessions (hash TEXT PRIMARY KEY, expires BIGINT NOT NULL)")
+        raw.execute("CREATE TABLE IF NOT EXISTS admin_credentials(id INTEGER PRIMARY KEY CHECK(id=1),salt TEXT NOT NULL,pw TEXT NOT NULL,changed BIGINT NOT NULL)")
         for table, columns, _ in TABLES:
             existing = {row[0] for row in raw.execute(
                 "SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s",

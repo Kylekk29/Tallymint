@@ -98,6 +98,35 @@ class ApiTests(unittest.TestCase):
     self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
    self.assertEqual(self.call("/api/admin/logout","POST",{},ck)["status"].split()[0],"200")
    self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+ def test_admin_password_persists_and_disables_bootstrap(self):
+  from unittest.mock import patch
+  self.register();merchant=self.cookie
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"bootstrap-test"}):
+   def login(pw,ip="127.0.0.1"):return self.call("/api/admin/login","POST",{"password":pw},headers={"REMOTE_ADDR":ip})
+   a=login("bootstrap-test")["headers"]["Set-Cookie"].split(";",1)[0]
+   b=login("bootstrap-test")["headers"]["Set-Cookie"].split(";",1)[0]
+   route="/api/admin/password";body={"current_password":"bootstrap-test","new_password":"NewAdminLongPass!123"}
+   self.assertEqual(self.call(route,"POST",body,headers={"HTTP_AUTHORIZATION":"Bearer bootstrap-test"})["status"].split()[0],"403")
+   self.assertEqual(self.call(route,"POST",dict(body,new_password="short"),a)["status"].split()[0],"400")
+   self.assertEqual(self.call(route,"POST",dict(body,current_password="wrong"),a)["status"].split()[0],"400")
+   self.assertEqual(self.call(route,"POST",body,a,headers={"HTTP_ORIGIN":"https://evil.example"})["status"].split()[0],"403")
+   self.assertEqual(self.call(route,"POST",body,a)["status"].split()[0],"200")
+   for ck in (a,b):self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+   self.assertEqual(login("bootstrap-test")["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/admin/shops",headers={"HTTP_AUTHORIZATION":"Bearer bootstrap-test"})["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/shop",cookie=merchant)["status"].split()[0],"200")
+   app.init()
+   with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"new-process-bootstrap"}):
+    self.assertEqual(login("new-process-bootstrap","127.0.0.2")["status"].split()[0],"403")
+    new=login(body["new_password"],"127.0.0.2");self.assertEqual(new["status"].split()[0],"200")
+    ck=new["headers"]["Set-Cookie"].split(";",1)[0]
+    self.assertTrue(self.call("/api/admin/security",cookie=ck)["json"]["password_configured"])
+    with app.db() as c:
+     row=app.admin_credential(c);self.assertNotEqual(row["pw"],body["new_password"]);self.assertEqual(len(row["salt"]),32)
+     self.assertIsNotNone(c.execute("SELECT 1 FROM admin_audit WHERE action='admin.password.change'").fetchone())
+    app.reset_admin_password("OfflineRecoveryPass!456")
+    self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+    self.assertEqual(login("OfflineRecoveryPass!456","127.0.0.3")["status"].split()[0],"200")
  def test_session_metadata_and_no_cross_tenant_read(self):
   self.assertEqual(self.call("/api/auth/session")["status"].split()[0],"401")
   self.register("first");first=self.cookie

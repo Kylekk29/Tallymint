@@ -36,6 +36,7 @@ def init():
   CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL,until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_sessions(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS admin_credentials(id INTEGER PRIMARY KEY CHECK(id=1),salt TEXT NOT NULL,pw TEXT NOT NULL,changed BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
@@ -190,12 +191,36 @@ def admin_session_token(e):
  return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(ADMIN_COOKIE+"=")),"")
 def admin_digest(token):
  return hmac.new(os.environ.get("TALLY_ADMIN_TOKEN","").encode(),token.encode(),hashlib.sha256).hexdigest()
+def admin_credential(c):
+ return c.execute("SELECT salt,pw,changed FROM admin_credentials WHERE id=1").fetchone()
+def admin_password_ok(c,provided):
+ secret=os.environ.get("TALLY_ADMIN_TOKEN","")
+ if not secret or not isinstance(provided,str) or not 1<=len(provided)<=1024:return False
+ row=admin_credential(c)
+ if row:return hmac.compare_digest(derive(provided,bytes.fromhex(row["salt"])),row["pw"])
+ return hmac.compare_digest(provided.encode(),secret.encode())
+def admin_password_valid(password):
+ return isinstance(password,str) and 12<=len(password)<=200 and bool(password.strip()) and not any(ord(c)<32 for c in password)
+def write_admin_password(c,password):
+ # Caller holds the database writer lock; credentials and all session revocations
+ # commit together. Never store or audit the plaintext.
+ salt=secrets.token_bytes(16)
+ c.execute("INSERT INTO admin_credentials(id,salt,pw,changed) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET salt=excluded.salt,pw=excluded.pw,changed=excluded.changed",(salt.hex(),derive(password,salt),now()))
+ c.execute("DELETE FROM admin_sessions")
+ audit(c,"admin.password.change","platform","all admin sessions revoked")
+def reset_admin_password(password):
+ if not admin_password_valid(password):raise ValueError("Admin password must be 12–200 characters without control characters")
+ with db() as c:
+  c.execute("BEGIN IMMEDIATE");write_admin_password(c,password);c.commit()
+def admin_cookie_ok(e,c):
+ token=admin_session_token(e)
+ return bool(os.environ.get("TALLY_ADMIN_TOKEN") and 20<=len(token)<=200 and c.execute("SELECT 1 FROM admin_sessions WHERE hash=? AND expires>?",(admin_digest(token),now())).fetchone())
 def admin_ok(e,c=None):
  secret=os.environ.get("TALLY_ADMIN_TOKEN","")
- if not secret:return False
- if hmac.compare_digest(e.get("HTTP_AUTHORIZATION",""),"Bearer "+secret):return True
- token=admin_session_token(e)
- return bool(c is not None and 20<=len(token)<=200 and c.execute("SELECT 1 FROM admin_sessions WHERE hash=? AND expires>?",(admin_digest(token),now())).fetchone())
+ if not secret or c is None:return False
+ # Legacy bearer access is available only before the first password is set.
+ if not admin_credential(c) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION","").encode(),("Bearer "+secret).encode()):return True
+ return admin_cookie_ok(e,c)
 def stripe_request(path,params):
  key=os.environ.get("STRIPE_SECRET_KEY","")
  if not key:raise RuntimeError("Stripe 尚未設定")
@@ -367,7 +392,7 @@ def application(e,start):
   if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
-  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
+  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready()})
  if path=="/api/health" and method=="GET":
   try:
@@ -482,9 +507,10 @@ def application(e,start):
     return send("200 OK",{"ok":True},[cookie()])
    if path=="/api/admin/login" and method=="POST":
     if not rate(c,"admin-login:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"登入太頻繁，請稍後再試"})
-    provided=p.get("password");secret=os.environ.get("TALLY_ADMIN_TOKEN","")
-    if not secret or not isinstance(provided,str) or len(provided)>1024 or not hmac.compare_digest(provided,secret):return send("403 Forbidden",{"error":"管理員密碼不正確"})
-    c.execute("BEGIN IMMEDIATE");old=admin_session_token(e)
+    provided=p.get("password")
+    c.execute("BEGIN IMMEDIATE")
+    if not admin_password_ok(c,provided):c.rollback();return send("403 Forbidden",{"error":"管理員密碼不正確"})
+    old=admin_session_token(e)
     if old and len(old)<=200:c.execute("DELETE FROM admin_sessions WHERE hash=?",(admin_digest(old),))
     token=secrets.token_urlsafe(32);c.execute("DELETE FROM admin_sessions WHERE expires<=?",(now(),));c.execute("INSERT INTO admin_sessions VALUES(?,?)",(admin_digest(token),now()+3600));audit(c,"admin.login","platform");c.commit()
     return send("200 OK",{"ok":True},[admin_cookie(token,3600)])
@@ -495,9 +521,21 @@ def application(e,start):
    if path.startswith("/api/admin/"):
     if not admin_ok(e,c):return send("403 Forbidden",{"error":"管理員驗證失敗"})
     if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
+    if path=="/api/admin/security" and method=="GET":
+     row=admin_credential(c)
+     return send("200 OK",{"password_configured":bool(row),"changed":row["changed"] if row else None,"session_minutes":60})
+    if path=="/api/admin/password" and method=="POST":
+     if not rate(c,"admin-password:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
+     old,new=p.get("current_password"),p.get("new_password")
+     if not admin_password_valid(new) or new==old or hmac.compare_digest(new.encode(),os.environ.get("TALLY_ADMIN_TOKEN","").encode()):return send("400 Bad Request",{"error":"請設定不同於目前及初始密碼的新密碼（12–200 字元，不含控制字元）"})
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_cookie_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"請重新登入管理後台"})
+     if not admin_password_ok(c,old):c.rollback();return send("400 Bad Request",{"error":"目前密碼不正確"})
+     write_admin_password(c,new);c.commit()
+     return send("200 OK",{"ok":True},[admin_cookie()])
     if path=="/api/admin/shops" and method=="GET":
-     rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
-     return send("200 OK",{"shops":[dict(x) for x in rows]})
+     rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
+     return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000})
     if path=="/api/admin/audit" and method=="GET":
      rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
      return send("200 OK",{"events":[dict(x) for x in rows]})

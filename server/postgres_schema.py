@@ -10,6 +10,7 @@ SCHEMA = (
         stripe_customer TEXT NOT NULL DEFAULT '', stripe_subscription TEXT NOT NULL DEFAULT '',
         email_verified INTEGER NOT NULL DEFAULT 1)""",
     "CREATE TABLE admin_sessions (hash TEXT PRIMARY KEY, expires BIGINT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS admin_credentials(id INTEGER PRIMARY KEY CHECK(id=1),salt TEXT NOT NULL,pw TEXT NOT NULL,changed BIGINT NOT NULL)",
     "CREATE TABLE invites (hash TEXT PRIMARY KEY, expires BIGINT NOT NULL, until BIGINT NOT NULL)",
     """CREATE TABLE sessions (
         hash TEXT PRIMARY KEY, "user" TEXT NOT NULL REFERENCES shops("user"),
@@ -45,4 +46,4 @@ TABLES = (
     ("license_codes", ("hash","user","plan","days","expires","created","redeemed"), ("hash",)),
     ("public_orders", ("hash","user","expires","body"), ("hash",)),
 )
-EPHEMERAL = ("sessions", "email_tokens", "attempts", "admin_sessions")
+EPHEMERAL = ("sessions", "email_tokens", "attempts", "admin_sessions", "admin_credentials")

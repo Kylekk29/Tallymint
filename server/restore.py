@@ -29,6 +29,7 @@ def main():
    tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
    if "sessions" in tables:check.execute("DELETE FROM sessions")
    if "admin_sessions" in tables:check.execute("DELETE FROM admin_sessions")
+   if "admin_credentials" in tables:check.execute("DELETE FROM admin_credentials")
    if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
   remote=out/"s3-images"
   if remote.is_dir() and not os.environ.get("TALLY_S3_BUCKET",""):raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")

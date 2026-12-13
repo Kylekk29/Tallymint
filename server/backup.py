@@ -26,6 +26,7 @@ def main():
    tables={r[0] for r in dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
    if "sessions" in tables:dst.execute("DELETE FROM sessions")
    if "admin_sessions" in tables:dst.execute("DELETE FROM admin_sessions")
+   if "admin_credentials" in tables:dst.execute("DELETE FROM admin_credentials")
    if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
    dst.commit()
   finally:dst.close();src.close()

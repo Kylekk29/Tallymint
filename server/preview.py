@@ -73,6 +73,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Start Tallymint locally or in a private Codespace")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
+    parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
     if not 1024 <= args.port <= 65535:
         parser.error("port must be between 1024 and 65535")
@@ -88,6 +89,8 @@ def main(argv=None):
     with ExitStack() as stack:
         scratch = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tallymint-dev-")))
         disposable = args.temporary or not local
+        if args.reset_admin_password and disposable:
+            parser.error("Password recovery requires the persistent local database")
         data = scratch if disposable else ROOT/".tallymint-local"
         data.mkdir(parents=True, exist_ok=True)
         password = secrets.token_urlsafe(24)
@@ -101,6 +104,19 @@ def main(argv=None):
         app.send_email = lambda to, subject, body: print(
             "\n[TEST MAIL — NOT DELIVERED]\n" + subject + "\n" + body, flush=True)
         app.init()
+        if args.reset_admin_password:
+            import getpass
+            new = getpass.getpass("New admin password (12–200 characters): ")
+            if new != getpass.getpass("Confirm password: "):
+                raise SystemExit("Passwords do not match.")
+            try:
+                app.reset_admin_password(new)
+            except ValueError as exc:
+                raise SystemExit(str(exc))
+            print("Administrator password updated. Start normally with python main.py.")
+            return
+        with app.db() as conn:
+            configured = bool(app.admin_credential(conn))
         application = app.application if local else preview_application(app.application, origin, args.port)
         context = local_tls(scratch) if local else None
         print("\nLocal HTTPS development — use this loopback URL only." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
@@ -109,7 +125,11 @@ def main(argv=None):
             print("Your browser may warn about the temporary self-signed certificate.", flush=True)
         print("Open exactly:", origin, flush=True)
         print("Admin:", origin + "/admin", flush=True)
-        print("Temporary admin password:", password, flush=True)
+        if configured:
+            print("Administrator password: previously configured; not printed. Recovery: stop server, python main.py --reset-admin-password", flush=True)
+        else:
+            print("Temporary admin password:", password, flush=True)
+            print("Set your permanent password in Admin > Security after login.", flush=True)
         print("Use fictional data. Test emails appear here.", flush=True)
         print("Database:", data/"tallymint.sqlite3", flush=True)
         print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)

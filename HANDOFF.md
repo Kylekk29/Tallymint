@@ -1,7 +1,7 @@
 # Tallymint — commercial development handoff
 
 Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: 8dac2b9ad9ed247263523d86fad2f684f877dc4c. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Baseline inspected: 8deada3093c849527263728184a705d234f253d7. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
 ## Product direction and approved decisions
 
@@ -23,7 +23,7 @@ python -m pip install -r server/requirements.txt
 python main.py
 ```
 
-main.py builds the frontend then starts the full isolated development API. Local: https://localhost:8000; /admin and /demo are available. Self-signed loopback certificate may cause browser warning; verify exact localhost and do not disable browser security globally. Local records survive restarts in ignored .tallymint-local/. Admin secret rotates each launch and is printed in terminal. Test email links print in terminal, not sent. `python main.py --temporary` uses disposable records; `--port 8443` changes port. Codespaces detects private forwarded HTTPS URL, uses temporary SQLite and limited same-origin proxy normalization. Keep forwarded port private. Production remains Docker Compose/Caddy with real HTTPS, secrets, SMTP, backups and persistent data; do not deploy main.py as public production server.
+main.py builds the frontend then starts the full isolated development API. Local: https://localhost:8000; /admin and /demo are available. Self-signed loopback certificate may cause browser warning; verify exact localhost and do not disable browser security globally. Local records survive restarts in ignored .tallymint-local/. Initial admin secret rotates each launch until a custom password is set in /admin → 安全設定. Persistent local custom password survives restart; stop the app and use python main.py --reset-admin-password for interactive recovery. Temporary preview data still resets. Test email links print in terminal, not sent. `python main.py --temporary` uses disposable records; `--port 8443` changes port. Codespaces detects private forwarded HTTPS URL, uses temporary SQLite and limited same-origin proxy normalization. Keep forwarded port private. Production remains Docker Compose/Caddy with real HTTPS, secrets, SMTP, backups and persistent data; do not deploy main.py as public production server.
 
 ## Implementation map
 
@@ -65,6 +65,12 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - Verified previous commit 8dac2b9: CI 49100060739 and static security 49100060664 completed successfully. Implemented today desk using HK dates and actual recorded cash, active/expiring hold follow-up, shipping and pickup queues, first-order guidance, combined paid-only pick list with private fields omitted from CSV, and read-only order-to-ledger exception check. No stored schema changes or invented bank reconciliation. Corrected misleading document export text: cloud images are references, and unsynced drafts are separate.
 - Added two deterministic client tests and expanded Chromium desktop/mobile workflow regression. Both generated bundles rebuilt via the exact build.py textual transformation and checked against the pre-change baseline. Latest CI pending. No live customer metrics, deployment or actual billing.
 - The read-only ledger check detects inconsistencies but does not enforce historical immutability, event transitions or bank settlement. P0 is still open; do not activate production. Next: enforce server-side historical integrity without blocking legacy correction/privacy erasure, strengthen stock and payment events, verify backups including images, and design independent identity/shop memberships. Pilot measure actual task times, accuracy and renewal intent; no claims of actual customer savings until evidence.
+
+## 2026-12-13 platform admin console increment
+
+- Baseline 8deada3 CI 49100725233 and static security 49100725225 both succeeded. Redesigned admin into responsive navigation, overview metrics and merchant filtering, manual billing confirmation, invite, audit and security pages. Active paid-plan entitlement is not revenue; list is bounded to 1,000 merchants and truncation is explicit. Removed unnecessary Stripe identifiers from the list.
+- Persistent salted scrypt admin password (SQLite and experimental PostgreSQL singleton credential table); authenticated cookie session plus current password required, CSRF and rate checks remain in place, password update/audit and revocation atomic. First custom password disables bootstrap login and legacy bearer API; environment secret still signs sessions. Local interactive offline recovery is available with the server stopped. Credential hashes excluded from recovery/migration archives; use a fresh deployment bootstrap after restoring. No actual deployment or credential change performed.
+- Added API regression covering restart, bootstrap rejection, revocation, merchant isolation, CSRF and offline recovery, plus browser password change and login. Admin is maintained directly as web/admin.html, no merchant bundle changes. Latest CI pending. Named administrator roles, MFA, production recovery runbook validation, full pagination and security audit remain outstanding.
 
 ## Next work (prioritized)
 
