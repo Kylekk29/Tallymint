@@ -1,5 +1,5 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import os,json,math,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+import os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -209,6 +209,33 @@ def stripe_delete(path):
  if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
+# Provisional technical limits, not public pricing commitments.
+IMAGE_LIMITS={"free":(128*1024**2,1000),"trial":(128*1024**2,1000),"starter":(512*1024**2,3000),"pro":(2*1024**3,10000),"business":(5*1024**3,30000)}
+def image_limits(r):
+ plan=r["plan"] if r["until"]>now() and r["status"] in ("active","trialing") else "free"
+ return IMAGE_LIMITS.get(plan,IMAGE_LIMITS["free"])
+
+def image_usage(user,target=None):
+ # Read actual storage, including pre-existing images; no schema migration or
+ # accounting drift after failed uploads. Prefix listing is an interim approach.
+ bucket=os.environ.get("TALLY_S3_BUCKET","");used=count=0;existing=None
+ if bucket:
+  prefix=f"shops/{user}/images/"
+  for page in s3().get_paginator("list_objects_v2").paginate(Bucket=bucket,Prefix=prefix):
+   for obj in page.get("Contents",[]):
+    key,size=obj["Key"],obj["Size"];used+=size;count+=1
+    if target is not None and key==prefix+target:existing=size
+ else:
+  folder=DATA/"images"/user
+  if folder.is_dir():
+   for p in folder.iterdir():
+    if not p.is_file():continue
+    try:size=p.stat().st_size
+    except FileNotFoundError:continue
+    used+=size;count+=1
+    if target is not None and p.name==target:existing=size
+ return used,count,existing
+
 def delete_images(user):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
  if bucket:
@@ -218,12 +245,17 @@ def delete_images(user):
    if token:args["ContinuationToken"]=token
    page=client.list_objects_v2(**args)
    keys=[{"Key":x["Key"]} for x in page.get("Contents",[])]
-   if keys:client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
+   if keys:
+    result=client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
+    if result.get("Errors"):raise RuntimeError("Image deletion incomplete")
    if not page.get("IsTruncated"):break
    token=page.get("NextContinuationToken")
+   if not token:raise RuntimeError("Image listing incomplete")
+  if client.list_objects_v2(Bucket=bucket,Prefix=prefix,MaxKeys=1).get("Contents"):raise RuntimeError("Image deletion incomplete")
  else:
   import shutil
-  shutil.rmtree(DATA/"images"/user,ignore_errors=True)
+  folder=DATA/"images"/user
+  if folder.exists():shutil.rmtree(folder)
 
 def s3():
  import boto3
@@ -233,7 +265,14 @@ def store_image(user,h,b,mime):
  if bucket:s3().put_object(Bucket=bucket,Key=f"shops/{user}/images/{h}",Body=b,ContentType=mime,CacheControl="private, max-age=86400, immutable",Metadata={"sha256":h})
  else:
   p=DATA/"images"/user/h;p.parent.mkdir(parents=True,exist_ok=True)
-  if not p.exists():p.write_bytes(b)
+  if p.is_file() and p.stat().st_size==len(b) and p.read_bytes()==b:return
+  temporary=None
+  try:
+   with tempfile.NamedTemporaryFile(dir=p.parent,prefix=".upload-",delete=False) as stream:
+    temporary=Path(stream.name);stream.write(b);stream.flush();os.fsync(stream.fileno())
+   os.replace(temporary,p)
+  finally:
+   if temporary is not None:temporary.unlink(missing_ok=True)
 def load_image(user,h):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
  if bucket:
@@ -492,6 +531,12 @@ def application(e,start):
     r,_=auth(c,e)
     if not r:return send("401 Unauthorized",{"error":"請先登入"})
     if (managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if path=="/api/images/usage":
+     if not rate(c,"image-usage:"+r["user"],30):return send("429 Too Many Requests",{"error":"請稍後再試"})
+     try:used,count,_=image_usage(r["user"])
+     except Exception:return send("503 Service Unavailable",{"error":"暫時未能讀取圖片用量"})
+     limit,maximum=image_limits(r)
+     return send("200 OK",{"used_bytes":used,"limit_bytes":limit,"objects":count,"limit_objects":maximum})
     parts=path.split("/")
     if len(parts)!=5 or parts[3]!=r["user"] or not re.fullmatch(r"[a-f0-9]{64}",parts[4]):return send("404 Not Found",{"error":"not found"})
     try:b,m=load_image(r["user"],parts[4])
@@ -644,7 +689,14 @@ def application(e,start):
     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
-    try:store_image(current["user"],h,b,mime)
+    try:
+     used,count,existing=image_usage(current["user"],h)
+     limit,maximum=image_limits(current)
+     # Permit a duplicate/repaired image without increasing existing usage,
+     # even after downgrade. Reject before writing to object storage.
+     if used-(existing or 0)+len(b)>max(limit,used) or count+(existing is None)>max(maximum,count):
+      c.rollback();return send("413 Content Too Large",{"error":"店舖圖片容量或數量已達上限，請聯絡 Tallymint 管理員"})
+     store_image(current["user"],h,b,mime)
     except Exception:c.rollback();return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
     c.commit()
     return send("201 Created",{"url":f"/api/images/{r['user']}/{h}","hash":h})

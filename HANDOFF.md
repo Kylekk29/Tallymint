@@ -1,7 +1,7 @@
 # Tallymint — commercial development handoff
 
 Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: b35981204d47c89992b165cbf1c4170a06cba013. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Baseline inspected: 7335bdfd012666b9aeb40c3b25881a458bc1f4fd. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
 ## Product direction and approved decisions
 
@@ -52,6 +52,13 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - Account deletion and image upload recheck current session state inside the writer transaction and share the existing SQLite/PostgreSQL writer lock to prevent stale requests and racing uploads from recreating images after deletion. Deletion also rechecks the password verifier; upload rechecks entitlement and verification. Stripe cancellation and object storage remain non-transactional external effects. Holding the global writer lock across external I/O is a correctness-first interim trade-off, not a scalable production design; implement a durable deletion state/outbox and per-tenant locking before commercial launch.
 - Added four regression methods for revocation, invite/audit rollback, and invalid admin durations. No frontend source changes; complete new tests are pending Actions confirmation. No live data, Stripe calls or deployment.
 - P0 still open: per-shop image quotas and image decoding, durable account deletion/reconciliation, session checks on remaining Stripe paths, rate-counter cleanup, managed accounting transitions, full restore and UI/accessibility review. Stripe remains disabled by default.
+
+## 2026-12-13 P0 storage control and commercial UX increment
+
+- Baseline 7335bdfd: CI 49099571451 and static security 49099571486 succeeded. Implemented per-tenant byte/object limits for local and S3 images, based on actual stored objects, including existing data. Duplicate content and non-growing repairs remain permitted after downgrade; storage errors fail closed. Atomic local writes preserve the previous file on a failed replacement. S3 deletion checks per-object errors and verifies the prefix is empty; local deletion no longer ignores failures.
+- Added authenticated image usage API and settings dialog, accessible dialog naming, provisional plan limits documented in README. Rebuilt both generated client bundles using the exact textual build.py transformation (baseline output compared byte-for-byte before change). Added four Python regression methods including mocked paginated S3 and local failure handling, plus Chromium settings regression. New commit CI still needs confirmation; no production calls.
+- Storage scans and global writer locks are interim; replace with a transactionally reserved quota ledger, bounded per-tenant locking and orphan reconciliation before scale. Full image decoding/pixel limits, S3 versioned deletion, safe backup consistency, merchant-controlled image reclamation and durable deletion workflow remain open. No actual cloud storage or real merchant pilot validated.
+- Commercial direction recorded in docs/COMMERCIAL_PRODUCT.md; hypotheses and pilot targets are not public promises. Prioritize everyday merchant outcomes over feature count. No actual pricing, marketing campaign, payment or production activation authorized.
 
 ## Next work (prioritized)
 

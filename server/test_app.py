@@ -305,6 +305,52 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/shop",cookie=other)["status"].split()[0],"401")
   self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})["status"].split()[0],"401")
   self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":"NewCorrectHorseBattery2!"})["status"].split()[0],"200")
+ def test_image_quota_deduplication_and_isolation(self):
+  from unittest.mock import patch
+  self.register();merchant=self.cookie
+  def upload(raw,ck=merchant):
+   return self.call("/api/images","POST",{"data":"data:image/jpeg;base64,"+base64.b64encode(raw).decode()},ck)
+  first=b"\xff\xd8\xfffirst";second=b"\xff\xd8\xffsecond"
+  # Include an existing image written before quotas were introduced.
+  h=app.hashlib.sha256(first).hexdigest();app.store_image("merchant",h,first,"image/jpeg")
+  with patch.dict(app.IMAGE_LIMITS,{"trial":(len(first)+1,1)}):
+   usage=self.call("/api/images/usage",cookie=merchant)["json"]
+   self.assertEqual(usage,{"used_bytes":len(first),"limit_bytes":len(first)+1,"objects":1,"limit_objects":1})
+   self.assertEqual(upload(first)["status"].split()[0],"201")
+   self.assertEqual(upload(second)["status"].split()[0],"413")
+   self.assertFalse((app.DATA/"images"/"merchant"/app.hashlib.sha256(second).hexdigest()).exists())
+   self.register("other-shop");other=self.cookie
+   self.assertEqual(self.call("/api/images/usage",cookie=other)["json"]["objects"],0)
+   self.assertEqual(upload(first,other)["status"].split()[0],"201")
+   self.assertEqual(self.call("/api/images/merchant/"+h,cookie=other)["status"].split()[0],"404")
+  with patch.dict(app.IMAGE_LIMITS,{"trial":(1,0)}):
+   self.assertEqual(upload(first)["status"].split()[0],"201")
+   self.assertEqual(upload(second)["status"].split()[0],"413")
+  self.assertEqual(self.call("/api/images/usage")["status"].split()[0],"401")
+ def test_image_quota_storage_errors_fail_closed(self):
+  from unittest.mock import patch
+  self.register();data="data:image/jpeg;base64,"+base64.b64encode(b"\xff\xd8\xfftest").decode()
+  with patch.object(app,"image_usage",side_effect=OSError("storage unavailable")),patch.object(app,"store_image") as store:
+   self.assertEqual(self.call("/api/images","POST",{"data":data},self.cookie)["status"].split()[0],"503")
+   store.assert_not_called()
+ def test_local_image_replace_failure_preserves_existing_file(self):
+  from unittest.mock import patch
+  self.register();h="a"*64;p=app.DATA/"images"/"merchant"/h
+  app.store_image("merchant",h,b"original","image/jpeg")
+  with patch.object(app.os,"replace",side_effect=OSError("test failure")):
+   with self.assertRaises(OSError):app.store_image("merchant",h,b"replacement","image/jpeg")
+  self.assertEqual(p.read_bytes(),b"original")
+  self.assertEqual(list(p.parent.iterdir()),[p])
+ def test_s3_image_usage_pages_and_delete_error(self):
+  from unittest.mock import Mock,patch
+  client=Mock();prefix="shops/merchant/images/";h="a"*64
+  client.get_paginator.return_value.paginate.return_value=[{"Contents":[{"Key":prefix+h,"Size":8}]},{"Contents":[{"Key":prefix+"b"*64,"Size":9}]}]
+  with patch.dict(os.environ,{"TALLY_S3_BUCKET":"test-bucket"}),patch.object(app,"s3",return_value=client):
+   self.assertEqual(app.image_usage("merchant",h),(17,2,8))
+   client.get_paginator.return_value.paginate.assert_called_once_with(Bucket="test-bucket",Prefix=prefix)
+   client.list_objects_v2.return_value={"Contents":[{"Key":prefix+h}]}
+   client.delete_objects.return_value={"Errors":[{"Key":prefix+h,"Code":"AccessDenied"}]}
+   with self.assertRaises(RuntimeError):app.delete_images("merchant")
  def test_private_image_upload_and_fetch(self):
   self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
