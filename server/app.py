@@ -63,7 +63,7 @@ def invite(days=90,valid=7):
 def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
- return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=?-900 THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=?-900 THEN ? ELSE attempts.window END RETURNING count",(key,t,t,t,t)).fetchone()[0]<=limit
+ return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
 def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
 def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
@@ -263,7 +263,7 @@ def application(e,start):
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/health" and method=="GET":
   try:
-   with db() as c:c.execute("SELECT 1").fetchone()
+   with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
   except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"status":"unavailable"})
   return send("200 OK",{"status":"ok","database":"postgresql" if postgres_runtime.configured() else "sqlite","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
  if path=="/api/webhooks/stripe" and method=="POST":

@@ -28,7 +28,7 @@ def row_factory(cursor):
     return lambda values: Row(zip(names, values))
 
 def configured():
-    return bool(os.environ.get("TALLY_POSTGRES_DSN"))
+    return "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL") == "1"
 
 def settings():
     if os.environ.get("TALLY_POSTGRES_EXPERIMENTAL") != "1":
@@ -36,7 +36,10 @@ def settings():
     schema = os.environ.get("TALLY_POSTGRES_SCHEMA", "tallymint_runtime")
     if schema not in SCHEMAS:
         raise RuntimeError("Unsupported PostgreSQL schema")
-    return os.environ["TALLY_POSTGRES_DSN"], schema
+    dsn = os.environ.get("TALLY_POSTGRES_DSN", "")
+    if not dsn.strip():
+        raise RuntimeError("PostgreSQL DSN is missing")
+    return dsn, schema
 
 def translate(query):
     # Existing application SQL uses positional placeholders and two reserved
@@ -105,7 +108,13 @@ def connect():
         raw.execute(sql.SQL("SET search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
         raw.execute("SET lock_timeout TO '15s'")
         raw.execute("SET statement_timeout TO '60s'")
-        yield Connection(raw)
+        try:
+            yield Connection(raw)
+        finally:
+            # Match SQLite close semantics: an uncommitted explicit transaction
+            # must never be committed implicitly by the psycopg context manager.
+            if raw.info.transaction_status in (TransactionStatus.INTRANS, TransactionStatus.INERROR):
+                raw.execute("ROLLBACK")
 
 def initialize():
     dsn, schema = settings()

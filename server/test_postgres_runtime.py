@@ -13,6 +13,10 @@ class RuntimeTranslationTests(unittest.TestCase):
     def test_reserved_identifiers_and_literals(self):
         self.assertEqual(translate("SELECT user,window FROM attempts WHERE user=? AND key='user?'"),
                          'SELECT "user","window" FROM attempts WHERE "user"=%s AND key=\'user?\'')
+    def test_missing_dsn_does_not_fall_back_to_sqlite(self):
+        with patch.dict(os.environ,{"TALLY_POSTGRES_DSN":"","TALLY_POSTGRES_EXPERIMENTAL":"1"}):
+            with self.assertRaisesRegex(RuntimeError,"DSN is missing"):
+                app.init()
     def test_explicit_opt_in(self):
         with patch.dict(os.environ,{"TALLY_POSTGRES_DSN":"unused","TALLY_POSTGRES_EXPERIMENTAL":"0"}):
             with self.assertRaisesRegex(RuntimeError,"explicit opt-in"):
@@ -57,5 +61,16 @@ class PostgresApiTests(test_app.ApiTests):
                 return app.rate(c,"parallel",limit=3)
         with ThreadPoolExecutor(max_workers=8) as executor:
             self.assertEqual(sum(executor.map(count,range(8))),3)
+    def test_uncommitted_transaction_rolls_back_when_connection_closes(self):
+        with app.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("INSERT INTO invites VALUES(?,?,?)",("abandoned",1,2))
+        with app.db() as c:
+            self.assertIsNone(c.execute("SELECT hash FROM invites WHERE hash=?",("abandoned",)).fetchone())
+    def test_rate_counter_handles_post_2038_timestamps(self):
+        with patch.object(app,"now",return_value=2200000000):
+            with app.db() as c:
+                self.assertTrue(app.rate(c,"future",limit=1))
+                self.assertFalse(app.rate(c,"future",limit=1))
     def test_health_reports_selected_backend(self):
         self.assertEqual(self.call("/api/health")["json"]["database"],"postgresql")
