@@ -1,0 +1,128 @@
+"""Regression cases for the managed ledger, using disposable shop data."""
+import os
+import re
+import unittest
+import uuid
+from copy import deepcopy
+from unittest.mock import patch
+
+import managed_validation as ledger
+import test_app
+
+
+def shop(state="hold"):
+    item=dict(id="A",sku="A-1",name="Bag",color="White",size="M",price=12000,cost=4000)
+    order=dict(id="O",number="TM-00001",at=1000,until=2000000000000,customer="@abc",ship="自取",
+               method="現金",tracking="",address=None,fee=200,total=24200,
+               state=state,lines=[dict(item,qty=2)])
+    income=dict(id="M",order="O",date="2026-01-01",amount=24200,note="訂單收款",method="現金")
+    data=dict(v=1,id="C"*16,name="Studio",serial=1,items=[dict(item,low=1,stock=3)],
+              orders=[order],money=[],moves=[],methods=[],pre=[])
+    if state in ("paid","sent","refunded"):data["money"].append(income)
+    if state in ("sent","refunded"):
+        data["items"][0]["stock"]=1
+        data["moves"].append(dict(itemId="A",at=1500,sku="A-1",delta=-2,after=1,reason="交付 TM-00001"))
+    if state=="refunded":
+        data["money"].insert(0,dict(income,id="R",amount=-24200,note="全額退款"))
+    return data
+
+
+class LedgerTests(unittest.TestCase):
+    def check(self,old,new,ok=False,now=1800000000000):
+        self.assertTrue(ledger.validate(new,"test-shop"))
+        self.assertEqual(ledger.valid_transition(old,new,now),ok)
+
+    def test_history_and_corrections(self):
+        paid=shop("paid")
+        for field,value in (("number","NEW"),("fee",500),("at",20),("customer","another")):
+            changed=deepcopy(paid)
+            changed["orders"][0][field]=value
+            if field=="fee":changed["orders"][0]["total"]+=300
+            self.check(paid,changed)
+        self.check(paid,dict(paid,orders=[],money=[]))
+        self.check(paid,dict(paid,money=[]))
+        legacy=shop("paid")
+        legacy["money"][0]["amount"]=100
+        self.check(legacy,paid)
+        correction=dict(id="C",amount=24100,method="現金",date="2026-01-02",note="更正差額")
+        self.check(legacy,dict(legacy,money=[correction,*legacy["money"]]),True)
+
+    def test_payment_refund_and_state_transitions(self):
+        hold,paid,sent,refund=map(shop,("hold","paid","sent","refunded"))
+        self.check(hold,paid,True)
+        self.check(hold,paid,now=2000000000000)
+        self.check(hold,shop("expired"))
+        self.check(hold,shop("expired"),True,2000000000000)
+        self.check(hold,dict(paid,money=[]))
+        self.check(hold,sent)
+        self.check(paid,hold)
+        self.check(paid,dict(paid,money=[*paid["money"],dict(paid["money"][0],id="duplicate")]))
+        self.check(sent,refund,True)
+        self.check(sent,dict(refund,money=sent["money"]))
+        self.check(refund,sent)
+        refund["money"][0]["amount"]=-100
+        self.check(sent,refund)
+
+    def test_stock_balances_and_optional_return(self):
+        paid,sent,refund=map(shop,("paid","sent","refunded"))
+        self.check(paid,sent,True)
+        self.check(paid,dict(sent,moves=[]))
+        self.check(sent,dict(sent,moves=[]))
+        self.check(sent,dict(sent,items=paid["items"]))
+        self.check(paid,dict(sent,items=paid["items"]))
+        self.check(paid,dict(sent,moves=[dict(sent["moves"][0],reason="盤點調整")]))
+        refund["moves"].insert(0,dict(itemId="A",at=1800,sku="A-1",delta=2,after=3,reason="退貨 O"))
+        refund["items"][0]["stock"]=3
+        self.check(sent,refund,True)
+        refund["moves"][0].update(delta=1,after=2)
+        refund["items"][0]["stock"]=2
+        self.check(sent,refund)
+        refund["moves"][0]["itemId"]=[]
+        self.check(sent,refund)
+
+    def test_privacy_erasure_and_revocation(self):
+        sent=shop("sent")
+        sent["orders"][0]["portal"]=dict(token="a"*64,expires=1800000001000)
+        row,=ledger.public_orders(sent,1800000000000)
+        self.assertNotIn("customer",row)
+        self.assertNotIn("cost",row["lines"][0])
+        erased=deepcopy(sent)
+        erased["orders"][0]["customer"]="已刪除"
+        self.check(sent,erased)
+        del erased["orders"][0]["portal"]
+        self.check(sent,erased,True)
+        self.check(erased,sent)
+        self.assertEqual(ledger.public_orders(erased,1800000000000),[])
+
+
+class LedgerApiTests(unittest.TestCase):
+    setUp=test_app.ApiTests.setUp
+    tearDown=test_app.ApiTests.tearDown
+    call=test_app.ApiTests.call
+
+    def test_rejected_changes_leave_revision_and_receipt_untouched(self):
+        app=test_app.app
+        doc=dict(format="Tallymint-2",user="test-shop",data=dict(shop(),orders=[],items=[],serial=0))
+        with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+            result=self.call("/api/register","POST",dict(user=doc["user"],password="TestingExample1!",email="test@example.com",file=doc))
+            self.assertTrue(result["status"].startswith("201"),result["status"])
+            cookie=result["headers"]["Set-Cookie"].split(";",1)[0]
+            token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+            self.call("/api/auth/verify/confirm","POST",dict(token=token))
+            opened=shop()
+            opened["orders"][0]["portal"]=dict(token="e"*64,expires=(app.now()+3600)*1000)
+            opening=dict(file=dict(doc,data=opened),revision=1,operation_id=str(uuid.uuid4()),public_orders=[])
+            self.assertEqual(self.call("/api/shop","PUT",opening,cookie)["json"]["revision"],2)
+            def track():
+                return self.call("/api/public/order","POST",dict(token="e"*64))
+            self.assertEqual(track()["json"]["total"],24200)
+            op=str(uuid.uuid4())
+            def put(data):
+                return self.call("/api/shop","PUT",dict(file=dict(doc,data=data),revision=2,operation_id=op),cookie)
+            paid=shop("paid")
+            self.assertTrue(put(dict(paid,money=[]))["status"].startswith("400"))
+            self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["revision"],2)
+            self.assertEqual(track()["json"]["state"],"hold")
+            self.assertEqual(put(paid)["json"]["revision"],3)
+            self.assertTrue(put(paid)["json"]["duplicate"])
+            self.assertTrue(track()["status"].startswith("404"))

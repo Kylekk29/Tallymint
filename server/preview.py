@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local HTTPS and private Codespaces development runtime. Not production."""
 import os
+import base64
 import argparse
 import ipaddress
 import ssl
@@ -11,7 +12,28 @@ import secrets
 import sys
 import tempfile
 from pathlib import Path
-from wsgiref.simple_server import make_server
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIServer, make_server
+
+
+class PreviewServer(ThreadingMixIn, WSGIServer):
+    """An idle browser connection must not block requests from another tab."""
+    daemon_threads = True
+
+    def finish_request(self, request, client_address):
+        if isinstance(request, ssl.SSLSocket):
+            try:
+                request.do_handshake()
+            except (ssl.SSLError, ConnectionError, TimeoutError):
+                # A browser may reject the self-signed preview certificate.
+                return
+        super().finish_request(request, client_address)
+
+    def get_request(self):
+        client, address = super().get_request()
+        client.settimeout(30)
+        return client, address
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,6 +115,11 @@ def main(argv=None):
             parser.error("Password recovery requires the persistent local database")
         data = scratch if disposable else ROOT/".tallymint-local"
         data.mkdir(parents=True, exist_ok=True)
+        key_path = data/"mfa.key"
+        if not key_path.exists():
+            with key_path.open("xb") as stream:
+                stream.write(secrets.token_bytes(32))
+        os.environ["TALLY_MFA_KEY"] = base64.b64encode(key_path.read_bytes()).decode()
         password = secrets.token_urlsafe(24)
         os.environ.update(TALLY_ORIGIN=origin, TALLY_DB=str(data/"tallymint.sqlite3"),
                           TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",
@@ -100,12 +127,18 @@ def main(argv=None):
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
         sys.path.insert(0, str(ROOT))
         from server import app
+        app.PREVIEW_MAIL = True
         app.mail_ready = lambda: True
         app.send_email = lambda to, subject, body: print(
             "\n[TEST MAIL — NOT DELIVERED]\n" + subject + "\n" + body, flush=True)
         app.init()
         if args.reset_admin_password:
             import getpass
+            with app.db() as conn:
+                if app.admin_identity.enabled(conn):
+                    print("Offline recovery removes all named administrators, invitations and their MFA settings.")
+                    if input("Type RESET to continue: ") != "RESET":
+                        raise SystemExit("Recovery cancelled.")
             new = getpass.getpass("New admin password (12–200 characters): ")
             if new != getpass.getpass("Confirm password: "):
                 raise SystemExit("Passwords do not match.")
@@ -133,9 +166,9 @@ def main(argv=None):
         print("Use fictional data. Test emails appear here.", flush=True)
         print("Database:", data/"tallymint.sqlite3", flush=True)
         print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)
-        with make_server("127.0.0.1", args.port, application) as server:
+        with make_server("127.0.0.1", args.port, application, server_class=PreviewServer) as server:
             if context:
-                server.socket = context.wrap_socket(server.socket, server_side=True)
+                server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
             print("Tallymint ready.", flush=True)
             try:
                 server.serve_forever()

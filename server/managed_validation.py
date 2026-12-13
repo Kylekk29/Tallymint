@@ -4,7 +4,8 @@ Keep the legacy encrypted format separate. Reject malformed data before
 committing it; validation never changes merchant records.
 """
 import re
-from datetime import date
+from collections import defaultdict
+from datetime import date, datetime, timezone
 
 STATES={"hold","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -35,6 +36,30 @@ def safe_tree(value):
             stack.extend((v,depth+1) for v in node)
     return True
 
+def variant_key(row):
+    """Validate the displayed variant and return its order-independent identity."""
+    name=row.get("name")
+    if not text(name,60):return None
+    if "specs" not in row:
+        if not text(row.get("color"),40) or not text(row.get("size"),30):return None
+        return name,frozenset((("顏色",row["color"]),("尺碼",row["size"])))
+    specs=row["specs"]
+    if not isinstance(specs,list) or len(specs)>6:return None
+    pairs={};display=[]
+    for pair in specs:
+        if not isinstance(pair,dict) or set(pair)!={"label","value"}:return None
+        label,value=pair["label"],pair["value"]
+        if not text(label,16) or not text(value,40):return None
+        if label!=label.strip() or value!=value.strip() or re.search(r"[\x7f-\x9f]",label+value):return None
+        key=label.lower()
+        if key in pairs:return None
+        pairs[key]=value
+        display.append(label+"："+value)
+    # Three pairs of 16 + 1 + 40 characters plus two separators fit in 180.
+    if row.get("color")!=" · ".join(display[:3]) or row.get("size")!=" · ".join(display[3:]):return None
+    return name,frozenset(pairs.items())
+
+
 def validate(d,user):
     if not safe_tree(d):return False
     if type(d.get("v")) is not int or d["v"]!=1:return False
@@ -46,9 +71,8 @@ def validate(d,user):
     for i in d["items"]:
         key=i.get("id");sku=i.get("sku")
         if not ident(key) or key in items or not text(sku,40) or sku in skus:return False
-        if not all(text(i.get(k),n) for k,n in (("name",60),("color",40),("size",30))):return False
-        variant=(i["name"],i["color"],i["size"])
-        if variant in variants:return False
+        variant=variant_key(i)
+        if variant is None or variant in variants:return False
         if not integer(i.get("price"),1,MAX_MONEY) or not integer(i.get("cost"),0,MAX_MONEY):return False
         if not integer(i.get("stock"),0,999999) or not integer(i.get("low"),0,999999):return False
         if any(k in i and not integer(i[k],lo,hi) for k,lo,hi in (("inbound",0,999999),("leadDays",1,180),("bufferDays",0,90),("createdAt",0,MAX_TIMESTAMP))):return False
@@ -71,7 +95,7 @@ def validate(d,user):
             if not isinstance(l,dict):return False
             item=l.get("id")
             if not ident(item) or item in seen:return False
-            if not all(text(l.get(k),n) for k,n in (("sku",40),("name",60),("color",40),("size",30))):return False
+            if not text(l.get("sku"),40) or variant_key(l) is None:return False
             if not integer(l.get("qty"),1,9999) or not integer(l.get("price"),1,MAX_MONEY) or not integer(l.get("cost"),0,MAX_MONEY):return False
             total+=l["qty"]*l["price"];seen.add(item)
             if state in ("hold","paid"):
@@ -97,8 +121,130 @@ def validate(d,user):
         except ValueError:return False
         if m.get("order") is not None and (not ident(m["order"]) or m["order"] not in orders):return False
         money_ids.add(m["id"])
+    pre_ids=set()
     for p in d["pre"]:
-        if not ident(p.get("id")) or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
+        if not ident(p.get("id")) or p["id"] in pre_ids or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
+        pre_ids.add(p["id"])
     for m in d["moves"]:
         if not integer(m.get("at"),0,MAX_TIMESTAMP) or not integer(m.get("delta"),-999999,999999) or not integer(m.get("after"),0,999999) or not text(m.get("sku"),40) or not text(m.get("reason"),240):return False
     return True
+
+
+def public_orders(data, now_ms):
+    """Project only shareable fields. Erasing contact details also revokes tracking."""
+    return [
+        dict(token=o["portal"]["token"], expires=o["portal"]["expires"]//1000,
+             order=o.get("number", o["id"]), shop=data["name"], state=o["state"],
+             until=o["until"]//1000, ship=o["ship"], total=o["total"],
+             tracking=o["tracking"] if o["state"]=="sent" else "",
+             lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]])
+        for o in data["orders"]
+        if o.get("portal") and o["portal"]["expires"]>now_ms and o["customer"]!="已刪除"
+    ]
+
+
+NEXT_STATES = {"hold":{"paid","expired","cancelled"}, "paid":{"sent","refunded"}, "sent":{"refunded"}}
+VARIANT = ("sku","name","color","size","specs")
+
+
+def _order_change(old, order, items, now_ms):
+    state=order["state"]
+    if old is None:
+        return (state=="hold" and order["until"]>order["at"] and not order["tracking"]
+                and all(all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
+                        for line in order["lines"]))
+    before=old["state"]
+    if state!=before and state not in NEXT_STATES.get(before,()):return False
+    if before=="hold" and state=="paid" and old["until"]<=now_ms:return False
+    if before=="hold" and state=="expired" and old["until"]>now_ms:return False
+    for key in ("number","at","until","fee","total","lines","ship"):
+        if old.get(key)!=order.get(key):return False
+    if before!="hold" and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
+    if order["customer"]=="已刪除" and state not in ("hold","paid"):
+        return not order.get("address") and not order["tracking"] and not order.get("portal")
+    if old["customer"]!=order["customer"] or old.get("address")!=order.get("address"):return False
+    if before=="paid" and state=="sent":
+        return bool(order["tracking"])==(order["ship"]!="自取")
+    return old["tracking"]==order["tracking"]
+
+
+def _cash_changes(previous, data, old_orders, orders, now_ms):
+    # Merging on two devices can reorder rows. IDs and their contents are immutable.
+    existing={m["id"]:m for m in previous["money"]}
+    added=defaultdict(list)
+    today=datetime.fromtimestamp(now_ms//1000+8*3600,timezone.utc).date().isoformat()
+    for row in data["money"]:
+        prior=existing.pop(row["id"],None)
+        if prior is not None:
+            if prior!=row:return False
+            continue
+        if row["date"]>today:return False
+        if "at" in row and not integer(row["at"],0,now_ms+300000):return False
+        if row.get("methodId") is not None and not ident(row["methodId"]):return False
+        if row.get("order") is not None:
+            order=orders[row["order"]]
+            if row["method"]!=order["method"] or row.get("methodId")!=order.get("methodId"):return False
+            added[row["order"]].append(row["amount"])
+    if existing:return False
+    # Compare deltas, not lifetime balances. Pre-migration discrepancies remain
+    # visible and can be offset by a new, explicitly documented manual entry.
+    for key,order in orders.items():
+        before=old_orders.get(key,{}).get("state")
+        expected=[]
+        if before!=order["state"]:
+            if order["state"]=="paid":expected=[order["total"]]
+            if order["state"]=="refunded":expected=[-order["total"]]
+        if added.get(key,[])!=expected:return False
+    return True
+
+
+def _stock_changes(previous, data, old_orders, orders, items):
+    old_items={i["id"]:i for i in previous["items"]}
+    if not old_items.keys()<=items.keys():return False
+    offset=len(data["moves"])-len(previous["moves"])
+    if offset<0 or data["moves"][offset:]!=previous["moves"]:return False
+    events={}
+    for move in data["moves"][:offset]:
+        key=move.get("itemId")
+        if not ident(key) or key not in items or key in events or items[key]["sku"]!=move["sku"]:return False
+        events[key]=(move["delta"],move["reason"])
+        if move["after"]!=items[key]["stock"]:return False
+
+    required={}
+    for key,old in old_orders.items():
+        state=orders[key]["state"]
+        dispatch=old["state"]=="paid" and state=="sent"
+        returned=old["state"]=="sent" and state=="refunded" and any(
+            line["id"] in events for line in old["lines"])
+        for line in old["lines"]:
+            item=line["id"]
+            if item in old_items:
+                fields=VARIANT if old["state"] in ("hold","paid") else ("sku",)
+                if any(items[item].get(k)!=old_items[item].get(k) for k in fields):return False
+            if dispatch or returned:
+                if item in required or item not in old_items:return False
+                required[item]=(-line["qty"],"交付 "+old.get("number",key)) if dispatch else (line["qty"],"退貨 "+key)
+
+    for key,item in items.items():
+        prior=old_items.get(key)
+        delta=item["stock"]-(prior["stock"] if prior else 0)
+        if key in required:
+            if events.get(key)!=required[key] or delta!=required[key][0]:return False
+        elif prior:
+            if events.get(key)!=((delta,"盤點調整") if delta else None):return False
+        elif events.get(key)!=(delta,"初始庫存"):
+            # Older clients can submit their opening inventory without a movement log.
+            if old_items or previous["moves"] or key in events:return False
+    return True
+
+
+def valid_transition(previous, data, now_ms):
+    """Check a structurally validated snapshot against the locked prior revision."""
+    old_orders={o["id"]:o for o in previous["orders"]}
+    orders={o["id"]:o for o in data["orders"]}
+    items={i["id"]:i for i in data["items"]}
+    if not old_orders.keys()<=orders.keys():return False
+    if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False
+    return (all(_order_change(old_orders.get(key),order,items,now_ms) for key,order in orders.items())
+            and _cash_changes(previous,data,old_orders,orders,now_ms)
+            and _stock_changes(previous,data,old_orders,orders,items))

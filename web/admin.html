@@ -1,19 +1,256 @@
 <!doctype html>
-<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tallymint · 平台管理中心</title>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf6"><title>Tallymint · 平台管理中心</title>
 <style>
-:root{color-scheme:light;--ink:#19352e;--muted:#52695f;--accent:#087f69;--line:#dce7e1;--bg:#f3f7f5;--nav:#123b32;--white:#fff;--warn:#9a5418}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.03em}h2{font-size:19px}h3{font-size:15px}small,.muted{color:var(--muted)}button,input,select{font:inherit}button{cursor:pointer;padding:10px 15px;border:1px solid var(--accent);background:var(--accent);color:white;border-radius:9px;font-weight:650;min-height:42px}button:disabled{opacity:.55;cursor:wait}button.secondary{background:white;color:var(--accent);border-color:var(--line)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #65bca4;outline-offset:3px}input,select{border:1px solid #b9ccc1;border-radius:9px;padding:10px 12px;background:white;color:var(--ink);width:100%;min-width:0}label{display:grid;gap:6px;font-weight:600;font-size:13px}a{color:inherit}.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;letter-spacing:-.025em}.mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#b7efbd;color:#123b32;font-weight:900}.eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;text-transform:uppercase}.shell{min-height:100vh;display:grid;grid-template-columns:240px minmax(0,1fr)}aside{background:var(--nav);color:white;padding:28px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:25px}aside small{color:#b8d4c8}nav{display:grid;gap:6px}nav button{background:transparent;text-align:left;border:1px solid transparent;color:#d5e9df;display:flex;align-items:center;gap:12px}nav button[aria-current="page"]{background:#25584a;color:white;border-color:#487966}nav .glyph{font-size:18px;width:24px;text-align:center}.navfoot{margin-top:auto;display:grid;gap:8px}.main{min-width:0;padding:30px 34px;max-width:1600px;width:100%;margin:auto;align-self:start}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.top .actions{display:flex;gap:8px;flex-wrap:wrap}.status{padding:10px 14px;border-radius:9px;background:#e5f4e9;color:#164f39;margin:12px 0;overflow-wrap:anywhere}.status:empty{display:none}.status.bad{background:#fff0e5;color:#873b19}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 3px 12px #14392b06;margin-bottom:16px;min-width:0}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.metric b{display:block;font-size:30px;letter-spacing:-.04em;color:var(--accent);overflow-wrap:anywhere}.metric small{display:block}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.stack{display:grid;gap:12px}.toolbar{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:10px;margin:14px 0}.toolbar label{flex:1;min-width:150px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;min-width:630px}th{background:#edf4ef;font-weight:700;color:var(--muted)}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid #e7eee9}td{overflow-wrap:anywhere}td button{font-size:12px;min-height:34px;padding:6px 10px}.pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:650;background:#edf2ef;color:#415c4e;white-space:nowrap}.pill.good{background:#e1f4e7;color:#176747}.pill.warn{background:#fff0de;color:#93561d}.empty{padding:22px;color:var(--muted);text-align:center}.codebox{background:#f1f5f2;padding:12px;border-radius:9px;overflow-wrap:anywhere;min-height:45px}#login-panel{min-height:100vh;display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1fr)}.welcome{background:var(--nav);color:white;display:grid;align-content:center;padding:clamp(32px,7vw,100px);gap:22px}.welcome p{color:#c4e2d1;max-width:440px}.loginarea{display:grid;place-items:center;padding:26px}.loginbox{width:min(100%,420px);padding:28px;background:white;border:1px solid var(--line);border-radius:18px}.loginbox button{width:100%}.notice{background:#fff5e9;border:1px solid #ecd6bb;color:#70451e;border-radius:10px;padding:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.security-state{padding:12px;background:#edf6ef;border-radius:10px}dialog{max-width:min(480px,92vw);border:1px solid var(--line);border-radius:15px;padding:22px;color:var(--ink)}dialog::backdrop{background:#0a2a2180}
+:root{color-scheme:light;--ink:#103d34;--muted:#48665c;--accent:#08785d;--line:#dae4da;--bg:#fcfbf6;--nav:#103d34;--white:#fff;--warn:#9a5418}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.25;text-wrap:balance}h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.055em;font-weight:850}h2{font-size:19px}h3{font-size:15px}small,.muted{color:var(--muted)}button,input,select{font:inherit}button{cursor:pointer;padding:10px 15px;border:1px solid var(--ink);background:var(--ink);color:white;border-radius:12px;font-weight:700;min-height:42px}button:not(.secondary,.metric):not(:disabled):hover{background:var(--accent);color:white}button:disabled{opacity:.55;cursor:wait}button.secondary{background:white;color:var(--ink);border-color:#b1c6bb}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #eb9136;outline-offset:3px}input,select{border:1px solid #b9ccc1;border-radius:9px;padding:10px 12px;background:white;color:var(--ink);width:100%;min-width:0}label{display:grid;gap:6px;font-weight:600;font-size:13px}a{color:inherit}.brand{display:flex;align-items:center;gap:9px;font-size:26px;font-weight:850;letter-spacing:-1.2px}.mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#aff4ce;color:#123b32;font-weight:900}.eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;text-transform:uppercase}.shell{min-height:100vh;display:grid;grid-template-columns:240px minmax(0,1fr)}aside{background:#f3f7ee;border-right:1px solid var(--line);color:var(--ink);overflow:auto;padding:28px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:25px}aside small{color:var(--muted)}nav{display:grid;gap:6px}nav button{background:transparent;text-align:left;border:1px solid transparent;color:#2d554a;display:flex;align-items:center;gap:12px}nav button[aria-current="page"]{background:var(--ink);color:white;border-color:var(--ink)}.navfoot{margin-top:auto;overflow-wrap:anywhere;display:grid;gap:8px}.main{min-width:0;padding:30px 34px;max-width:1600px;width:100%;margin:0 auto;align-self:start}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.top .actions{display:flex;gap:8px;flex-wrap:wrap}.status{padding:10px 14px;border-radius:9px;background:#e5f4e9;color:#164f39;margin:12px 0;overflow-wrap:anywhere}.status:empty{display:none}.status.bad{background:#fff0e5;color:#873b19}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 3px 12px #14392b06;margin-bottom:16px;min-width:0}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:0}.metric{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.metric small{display:block}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.stack{display:grid;gap:12px}.toolbar{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:10px;margin:14px 0}.toolbar label{flex:1;min-width:150px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;min-width:630px}th{background:#edf4ef;font-weight:700;color:var(--muted)}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid #e7eee9}td{overflow-wrap:anywhere}td button{font-size:12px;min-height:34px;padding:6px 10px}.pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:650;background:#edf2ef;color:#415c4e;white-space:nowrap}.pill.good{background:#e1f4e7;color:#176747}.pill.warn{background:#fff0de;color:#93561d}.empty{padding:22px;color:var(--muted);text-align:center}.codebox{background:#f1f5f2;padding:12px;border-radius:9px;overflow-wrap:anywhere;min-height:45px}#login-panel{min-height:100vh;width:min(1180px,90%);margin:auto;display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1fr)}.welcome{display:grid;align-content:center;gap:20px;padding:30px 0}.welcome p{color:var(--muted);font-size:17px}.loginarea{display:grid;place-items:center;padding:26px 0 26px 30px}.loginbox{width:min(100%,420px);padding:28px;background:white;border:1px solid var(--line);border-radius:18px}.loginbox button{width:100%}.notice{background:#fff5e9;border:1px solid #ecd6bb;color:#70451e;border-radius:10px;padding:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.security-state{padding:12px;background:#edf6ef;border-radius:10px}dialog{max-width:min(480px,92vw);border:1px solid var(--line);border-radius:15px;padding:22px;color:var(--ink)}dialog::backdrop{background:#0a2a2180}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding:22px}.shell{grid-template-columns:195px minmax(0,1fr)}}@media(max-width:700px){.shell{display:block}aside{position:static;height:auto;padding:14px;gap:12px}nav{display:flex;overflow:auto}nav button{flex:0 0 auto;padding:8px 12px}.navfoot{display:none}.main{padding:15px}.top{align-items:start;flex-direction:column}.split,.formgrid{grid-template-columns:1fr}.card{padding:14px}.metric b{font-size:24px}#login-panel{display:block}.welcome{padding:25px;gap:8px}.loginarea{padding:18px}.loginbox{padding:20px}}
-</style></head><body>
-<section id="login-panel"><div class="welcome"><div class="brand"><span class="mark">T</span>Tallymint</div><div class="eyebrow">Platform Operations</div><h1>平台管理中心</h1><p>集中管理商戶、授權、試用與平台安全。僅供獲授權的管理員使用。</p></div><div class="loginarea"><form class="loginbox stack" id="login-form"><div class="eyebrow muted">Administrator access</div><h2>管理員登入</h2><p class="muted">使用初始密碼或已設定的管理員密碼。</p><label>管理員密碼<input id="token" type="password" autocomplete="current-password" required maxlength="1024"></label><button type="submit" id="load">登入管理後台</button><p id="login-error" role="status" class="status bad"></p><small>登入工作階段最長 60 分鐘。請勿與商戶共用管理員密碼。</small></form></div></section>
-<div id="workspace" class="shell" hidden><aside><div class="brand"><span class="mark">T</span>Tallymint</div><small class="eyebrow">平台管理 · ADMIN</small><nav aria-label="管理後台導覽"><button data-view="overview" aria-current="page"><span class="glyph" aria-hidden="true">▦</span>營運總覽</button><button data-view="billing"><span class="glyph" aria-hidden="true">◇</span>訂閱及授權</button><button data-view="invite"><span class="glyph" aria-hidden="true">＋</span>試用邀請</button><button data-view="audit"><span class="glyph" aria-hidden="true">≡</span>操作紀錄</button><button data-view="security"><span class="glyph" aria-hidden="true">◈</span>安全設定</button></nav><div class="navfoot"><small>單一平台管理員 · HTTPS</small><a href="/" target="_blank" rel="noopener noreferrer">開啟商戶網站 ↗</a></div></aside>
-<main class="main"><header class="top"><div><div class="eyebrow muted">TALLYMINT CONSOLE</div><h1 id="view-title">營運總覽</h1></div><div class="actions"><button class="secondary" id="refresh">重新整理</button><button class="secondary" id="logout">登出</button></div></header><p id="error" class="status" role="status"></p>
+body.auditor [data-view="billing"],body.auditor [data-view="invite"],body.auditor [data-merchant]{display:none}
+#identity-dialog{width:min(470px,94vw);max-height:90dvh;overflow:auto}
+#identity-seed,#team-code,#team-list{overflow-wrap:anywhere;min-width:0}
+
+.ico{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+.actions button{display:flex;align-items:center;gap:8px}
+.actions button.secondary{color:var(--ink);border-color:var(--line);font-size:14px}
+button.secondary,button.metric{transition:background .15s,border-color .15s}
+button.secondary:hover,button.metric:hover{border-color:#8ec7b5;background:#eefaf5}
+
+button:active{filter:brightness(.95)}
+.mark{width:38px;height:38px;background:none}
+.eyebrow{font-size:11px;letter-spacing:.16em}
+aside{padding:32px 20px}
+aside .brand,aside .eyebrow{padding-left:10px}
+.navfoot{padding:18px 10px 0;border-top:1px solid var(--line);font-size:14px}
+nav button{min-height:46px}
+h2{letter-spacing:-.015em}
+.top{margin-bottom:24px}
+.grid,.split{gap:18px}
+.grid,.charts{row-gap:0}
+.card,.metric{padding:22px;margin-bottom:18px;box-shadow:0 2px 6px #163e3704}
+.card.stack{align-content:start;gap:16px}
+.metric{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;color:var(--ink);gap:6px}
+.metric span{color:#52695f;font-size:14px}
+.metric b{grid-row:2;font-size:34px;line-height:1.15;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.metric .ico{grid-row:1/3;grid-column:2;width:42px;height:42px;padding:10px;background:#e1f7ee;color:#176a55;border-radius:50%}
+.metric:nth-child(2) .ico{background:#fff1d2;color:#925513}
+.metric:nth-child(3) .ico{background:#d9f6e7;color:#17654e}
+.metric:last-child .ico{background:#ffe7d9;color:#934520}
+.notice{margin-bottom:18px}
+.charts .muted,.card>h2+.muted,#shop-count{font-size:13px;margin-top:4px}
+.allocation{display:flex;align-items:center;gap:9%;padding:18px 8px 0}
+.charts ul{list-style:none;padding:0;margin:0;font-variant-numeric:tabular-nums;font-size:14px}
+#ring{border-radius:50%;aspect-ratio:1;width:min(44%,148px);display:grid;place-items:center;flex:none}
+#ring div{width:76%;aspect-ratio:1;background:white;border-radius:50%;display:grid;place-content:center;text-align:center}
+#ring b{font-size:26px;line-height:1.2;letter-spacing:-.035em}
+#ring small{color:var(--muted)}
+#legend{flex:1}
+#legend li,#horizon li{display:flex;align-items:center;gap:10px;padding:6px 0}
+#legend i{height:10px;width:10px;border-radius:50%}
+#legend b{margin-left:auto}
+#horizon{margin-top:19px}
+#horizon li{display:grid;grid-template-columns:68px minmax(0,1fr) 36px;font-size:13px;min-height:36px}
+#horizon div{background:#eef4f2;border-radius:5px;height:11px}
+#horizon i{display:block;height:100%;border-radius:inherit;background:#388e7a}
+#horizon li:first-child i{background:#d59743}
+#horizon b{text-align:right;font-size:14px}
+.tablewrap{margin-top:12px}
+th:first-child{border-radius:10px 0 0 10px}
+th:last-child{border-radius:0 10px 10px 0}
+tbody tr:hover{background:#f7fbf9}
+td{font-variant-numeric:tabular-nums}
+td small{color:var(--muted)}
+.pill{white-space:nowrap}
+.pill:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px}
+.welcome .brand{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.headline h1{font-size:clamp(36px,4vw,55px);margin:12px 0 18px}
+.headline .eyebrow,.top .eyebrow,.loginbox .eyebrow{color:#17654e;font-size:13px;font-weight:650;letter-spacing:.04em;display:flex;align-items:center;gap:9px}
+.headline .eyebrow:before,.top .eyebrow:before,.loginbox .eyebrow:before{content:"";width:9px;height:9px;background:#1da877;box-shadow:0 0 0 5px #d6f5e4;border-radius:50%;margin:0 5px}
+.scene{width:min(100%,510px);justify-self:center}
+em,.title-wrap{position:relative;display:inline-block;white-space:nowrap;font-style:normal;color:var(--accent)}
+em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left:0}
+.title-wrap{margin:6px 0 9px;color:var(--ink)}
+.title-wrap svg{height:10px;bottom:-7px}
+.chapter{width:154px;height:94px;margin-right:auto;margin-left:18px}
+.card,.metric{border-radius:18px;box-shadow:0 5px 16px #143e3006}
+.card h2{font-size:21px}
+.card .eyebrow{color:var(--accent)}
+.card .muted{line-height:1.75}
+.card .stack,form.stack{gap:15px}
+.card label,.loginbox label{font-size:14px}
+.card button:not(.secondary){min-height:46px}
+.codebox{background:#f3f7ee}
+@media(max-width:1050px){aside{padding:26px 12px}.brand{font-size:22px}.chapter{margin-left:0;width:116px}}
+@media(max-width:900px){.chapter{width:90px}.actions .ico{display:none}.actions button.secondary{padding:9px 10px}.top{gap:6px}}
+@media(max-width:800px){.chapter{width:70px}.top .eyebrow{font-size:11px}}
+@media(prefers-reduced-motion:reduce){button{transition:none!important}}
+.loginbox{padding:34px;gap:16px;width:min(100%,448px);box-shadow:0 12px 32px #143e3013}
+.loginbox h2{font-size:26px;line-height:1.2}
+.loginbox #load{min-height:50px}
+.loginbox small{font-size:13px;color:#536c62}
+.loginbox button{min-height:46px}
+
+.loginbox input{min-height:46px}
+@media(max-width:1150px){
+ .grid,.split{gap:12px}.card,.metric{padding:16px;margin-bottom:12px}
+ .grid,.charts{row-gap:0}
+ .metric .ico{width:34px;height:34px;padding:7px}
+ .allocation{padding:16px 0 0;gap:6%}
+}
+@media(max-width:925px){.charts{grid-template-columns:1fr}.allocation{gap:12%}.welcome{padding:42px 30px}}
+@media(max-width:700px){
+ aside{padding:14px;border:0;border-bottom:1px solid var(--line)}#login-panel{width:100%}.chapter{height:58px;width:min(16vw,76px);margin:0}.top .eyebrow{display:none}.brand{font-size:19px}.mark{width:32px;height:32px}
+ aside .brand{padding-left:4px}aside .eyebrow{display:none}nav button{gap:6px;min-height:40px;font-size:14px}
+ .top{margin-bottom:16px;flex-direction:row;align-items:center}.top .actions{justify-content:end;gap:5px}
+ .top .actions button{padding:8px;font-size:13px;min-height:38px}.actions .ico{display:none}
+ .metric{padding:14px;gap:8px;position:relative;display:block}
+ .metric b{display:block;font-size:27px;margin-top:8px}
+ .metric span{font-size:13px}.metric .ico{position:absolute;bottom:14px;right:12px;width:30px;height:30px}
+ .welcome{gap:14px;padding:16px 20px 0;position:relative}.headline h1{font-size:26px;margin:0 0 4px}.headline .eyebrow,.welcome p{display:none}.scene{position:absolute;right:16px;bottom:-10px;width:min(31%,120px)}.welcome .brand{border:0;padding:0}.loginarea{padding-top:27px}.card h2{font-size:19px}
+ .welcome p{font-size:13px}.loginbox{padding:22px;gap:14px}
+ .loginbox h2{font-size:22px}input,select{font-size:16px}
+ [data-page="overview"] table{min-width:0}
+ [data-page="overview"] thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ #shops{display:block}
+ #shops tr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}
+ #shops td{border:0;padding:0}
+ #shops td:first-child{width:100%}
+ #shops td:nth-child(5){width:100%;color:var(--muted)}
+ #shops td:nth-child(5)::before{content:'到期（香港時間） '}
+ #shops td:last-child:not(.empty),#shops button{width:100%}
+ #shops button{min-height:40px}
+}
+@media(max-width:365px){.top{align-items:center;flex-direction:row;flex-wrap:wrap}.chapter{width:54px}.top .actions{width:100%;justify-content:start}.allocation{gap:6%}#ring b{font-size:20px}.metric .ico{display:none}}
+</style><script defer src="/qrcode.js"></script><script defer src="/totp.js"></script></head><body>
+<section id="login-panel" hidden><div class="welcome"><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><div class="headline"><div class="eyebrow">Tallymint Admin</div><h1>平台<em>管理中心<svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></em></h1><p>掌握商戶授權與試用進度，管理平台存取權限。</p></div>
+<svg class="scene" viewBox="0 0 620 520" aria-hidden="true">
+<defs>
+ <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#aadfcd"/><stop offset="1" stop-color="#e0f3d9"/></linearGradient>
+ <linearGradient id="green" x2=".15" y2="1"><stop stop-color="#5cd6a4"/><stop offset="1" stop-color="#22b789"/></linearGradient>
+ <pattern id="dots" width="21" height="21" patternUnits="userSpaceOnUse"><circle r="1.5" cx="3" cy="3" fill="#7bb59a"/></pattern>
+ <path id="star" d="M0 -18Q1 -1 15 0Q1 1 0 18Q-1 1 -15 0Q-1 -1 0 -18Z"/>
+ <g id="box"><path fill="#fac17a" d="M0 0h88v61H0z"/><path fill="#df9354" d="M67 0h21v61H67z"/><path fill="#ffebc3" d="M25 0h16v20l-8-4-8 4z"/><path fill="#fff8e8" d="M9 38h29v15H9z"/><path d="M14 43h17m-17 5h9" stroke-width="1.5"/></g>
+ <g id="stripe"><path d="M0 0h62v9a31 26 0 0 1-62 0Z"/></g>
+</defs>
+<circle cx="318" cy="259" r="216" fill="#cdf2df"/>
+<circle cx="318" cy="259" r="244" fill="none" stroke="#aedecd" stroke-dasharray="6 9"/>
+<path fill="url(#dots)" d="M428 73h127v128H428zM30 283h100v99H30z"/>
+<ellipse cx="318" cy="439" rx="251" ry="22" fill="#174f39" opacity=".09"/>
+<g stroke="#14463c" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#9fd4ba" d="M155 138h357v290H155z"/>
+<rect x="133" y="138" width="351" height="291" rx="5" fill="#fff8e9"/>
+<path d="M132 248h353v14H132z" fill="#eeddbd" stroke="none"/>
+<rect x="150" y="216" width="202" height="181" rx="6" fill="url(#glass)"/>
+<path d="M161 379l133-134h-46l-87 88zm0-61 74-74h-15l-59 59z" opacity=".5" fill="#fff" stroke="none"/>
+<path d="M163 361h175v36H163z" fill="#f4bb78"/>
+<path d="M163 375h175M244 375v22" fill="none"/>
+<path d="M190 254h111" fill="none"/>
+<path d="M255 267c0-8 13-8 13 0 0 6-6 6-6 12l-33 18h66l-33-18" fill="none"/>
+<path fill="#fffdf5" d="M242 286l9-5q10 18 22 0l18 8 21 23-18 14-8-10v39h-51v-39l-8 10-18-14 19-23z"/>
+<path d="M254 311h17v11q-9 8-17 0Z" fill="#ffaf80"/>
+<path d="M183 331v-9a14 14 0 1 1 28 0v9" fill="none"/>
+<path fill="#ff9369" d="M174 327h45l6 33h-56z"/>
+<path d="M189 341q8 9 16 0" fill="none"/>
+<path fill="#167a64" d="M368 222h98v204h-98z"/>
+<path fill="url(#glass)" d="M379 252h76v121h-76z"/>
+<path d="M379 385h76v29h-76z" fill="#31997d"/>
+<path d="M400 296l17-19 19 19" fill="none" stroke-width="2"/>
+<g transform="rotate(7 417 301)"><rect x="390" y="293" width="54" height="24" rx="4" fill="#ffe6a4" stroke-width="2"/><text x="417" y="310" text-anchor="middle" stroke="none" fill="#16483c" font-size="13" font-weight="800">OPEN</text></g>
+<circle cx="388" cy="352" r="6" fill="#ffcf66"/>
+<rect x="114" y="421" width="408" height="17" rx="5" fill="#8eb7a1"/>
+<rect x="134" y="91" width="368" height="70" rx="16" fill="#135849"/>
+<rect x="127" y="87" width="364" height="68" rx="15" fill="#fff9e9"/>
+<text x="310" y="131" text-anchor="middle" font-family="system-ui,sans-serif" font-size="36" font-weight="850" letter-spacing="-1.4" stroke="none" fill="#12483b">Tallymint</text>
+<g fill="#f7c54e" stroke-width="2"><use href="#star" x="184" y="119"/><use href="#star" x="432" y="119"/></g>
+<path d="M127 151h364l35 61H92z" fill="#fff7df"/>
+<path fill="url(#green)" d="M127 151h52l-25 61H92zM231 151h52l-5 61h-62zM335 151h52l15 61h-62zM439 151h52l35 61h-62z"/>
+<g transform="translate(92 212)" fill="#198465"><use href="#stripe"/><use href="#stripe" x="62" fill="#ffe9b8"/><use href="#stripe" x="124"/><use href="#stripe" x="186" fill="#ffe9b8"/><use href="#stripe" x="248"/><use href="#stripe" x="310" fill="#ffe9b8"/><use href="#stripe" x="372"/></g>
+<path d="M109 391q-57-24-55-63 33-4 55 51-19-77 3-93 28 15 7 89 13-43 49-42-5 39-59 58Z" fill="#55c891"/>
+<path d="M111 388q-11-19-36-40m38 41 31-40m-32 28v-65" fill="none" stroke-width="2"/>
+<path d="M78 388h69l-10 51H88Z" fill="#f8986d"/><rect x="74" y="380" width="77" height="14" rx="5" fill="#ffc186"/>
+<use href="#box" x="456" y="380"/><use href="#box" transform="translate(470 332) scale(.78)"/>
+<path d="M49 440h521m-528 0h-9m550 0h13" fill="none"/>
+<g fill="#ffce65" stroke-width="2"><use href="#star" x="61" y="198"/><use href="#star" x="541" y="274"/><use href="#star" x="359" y="50"/></g>
+<path d="M549 168l15-14m-10 28 23-3m-41-25 4-16" fill="none" stroke-width="5"/>
+</g></svg></div><div class="loginarea"><form class="loginbox stack" id="login-form"><div class="eyebrow muted">管理員專用</div><h2>管理員登入</h2><label hidden>管理員帳號<input id="admin-name" maxlength="40" autocomplete="username" autocapitalize="none"></label><label>管理員密碼<input id="token" type="password" autocomplete="current-password" required maxlength="1024"></label><label hidden>六位數驗證碼<input id="admin-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"></label><button type="submit" id="load">登入管理後台</button><button type="button" class="secondary" id="join-admin">接受管理員邀請</button><p id="login-error" role="status" class="status bad"></p></form></div></section>
+<div id="workspace" class="shell" hidden><aside><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><small class="eyebrow">平台管理 · ADMIN</small><nav aria-label="管理後台導覽"><button data-view="overview" aria-current="page"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>營運總覽</button><button data-view="billing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>訂閱及授權</button><button data-view="invite"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M19 7v7M15.5 10.5h7"/></svg>試用邀請</button><button data-view="audit"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h6M12 7v5l4 2"/></svg>操作紀錄</button><button data-view="security"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 6v5c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V6zM8.5 12l2.5 2.5 5-5"/></svg>安全設定</button></nav><div class="navfoot"><small><span id="operator">平台管理員</span></small><a href="/" target="_blank" rel="noopener noreferrer">開啟商戶網站 ↗</a></div></aside>
+<main class="main"><header class="top"><div><div class="eyebrow muted">平台管理中心</div><div class="title-wrap"><h1 id="view-title">營運總覽</h1><svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></div></div>
+<svg class="chapter" viewBox="0 0 172 104" aria-hidden="true">
+ <ellipse cx="85" cy="94" rx="67" ry="5" fill="#143e30" opacity=".1"/>
+ <ellipse cx="86" cy="50" rx="63" ry="44" fill="#cdf2df"/>
+ <g fill="#f7c54e" stroke="#14463c" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M17 17q1 10 9 11-8 1-9 11-1-10-9-11 8-1 9-11zm133 24q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9Z" stroke-width="1.6"/>
+ <path d="M12 94h144m-152 0h-2m162 0h3"/>
+ <defs>
+ <g id="chapter-overview">
+  <path fill="#fff8e9" d="M43 34h86v59H43z"/><path fill="#aadfcd" d="M51 51h39v31H51z"/>
+  <path d="M67 68v-5a5 5 0 1 1 10 0v5" fill="none"/><path d="M62 67h19l2 15H60Z" fill="#ff9369"/>
+  <path d="M98 51h23v42H98z" fill="#198465"/><path d="M102 57h15v21h-15z" fill="#cdf2df" stroke-width="1.7"/>
+  <path d="M43 17h86l10 17H33Z" fill="#fff8e9"/><path d="M43 17h17l-6 17H33zm34 0h18l1 17H76zm35 0h17l10 17h-21z" fill="#5cd6a4"/>
+  <path d="M33 34h106q-1 17-21 8-11 8-22 0-10 8-20 0-11 8-22 0-20 9-21-8Z" fill="#198465"/>
+  <rect x="108" y="76" width="32" height="17" rx="2" fill="#fac17a"/><path d="M119 76h8v7h-8Z" fill="#fff8e9" stroke-width="1.6"/>
+ </g>
+ <g id="chapter-billing">
+  <g transform="rotate(-10 79 49)"><rect x="35" y="22" width="89" height="60" rx="9" fill="#57d29f"/><path d="M35 34h89v12H35z" fill="#167a64"/><path d="M48 65h27m6 0h7" fill="none"/><rect x="98" y="56" width="15" height="11" rx="2" fill="#ffdc95"/></g>
+  <circle cx="117" cy="72" r="21"/><circle cx="117" cy="72" r="16" fill="#ffebbd" stroke-width="1.5"/>
+  <path fill="none" d="M123 65q-12-4-12 2 0 4 6 5 7 0 7 5 0 5-13 2m6-18v21"/>
+ </g>
+ <g id="chapter-invite">
+  <path d="M38 44l48-33 48 33v43H38z" fill="#e39458"/>
+  <rect x="52" y="23" width="68" height="63" rx="6" fill="#fff8e9"/>
+  <path d="M86 55C56 38 80 30 86 39c6-9 30-1 0 16Z" fill="#ff9369" stroke-width="2"/>
+  <path d="M38 44l48 27 48-27v42q0 6-6 6H44q-6 0-6-6Z" fill="#5cd6a4"/>
+  <path d="M40 90l38-26q8-6 16 0l38 26" fill="#a8f0ce"/>
+ </g>
+ <g id="chapter-audit">
+  <rect x="46" y="15" width="71" height="78" rx="6" fill="#49bc8f"/>
+  <path d="M54 23h55v62H54z" fill="#fff8e9"/>
+  <rect x="65" y="10" width="33" height="18" rx="5" fill="#ffce79"/>
+  <path d="M62 42h37M62 53h25M62 64h17M62 75h21" fill="none"/>
+  <path d="M115 70l20 16q4 7-5 7l-20-18" fill="#ff9369"/>
+  <circle cx="103" cy="61" r="19" fill="#d7f8f1"/><path d="M94 61l7 7 11-14" fill="none"/>
+ </g>
+ <g id="chapter-security">
+  <path d="M86 9q18 14 42 15-1 54-42 69-41-15-42-69Q68 23 86 9Z" fill="#5cd6a4"/>
+  <path d="M86 19q15 10 33 12-3 40-33 53-30-13-33-53Q71 29 86 19Z" fill="#defff0" stroke-width="1.6"/>
+  <path d="M74 47V40a12 12 0 0 1 24 0v7" fill="none" stroke-width="5"/>
+  <rect x="67" y="45" width="38" height="26" rx="5" fill="#f7c54e"/>
+  <circle cx="86" cy="55" r="3" fill="#14463c"/><path d="M86 55v8"/>
+ </g>
+ </defs>
+ <use id="chapter-art" href="#chapter-overview"/>
+ </g>
+</svg><div class="actions"><button class="secondary" id="refresh"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>重新整理</button><button class="secondary" id="logout"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/></svg>登出</button></div></header><p id="error" class="status" role="status"></p>
 <div id="setup-notice" class="notice" hidden>尚未設定自訂管理員密碼。<button data-view="security" class="secondary">前往安全設定</button></div>
-<section data-page="overview"><div id="summary" class="grid" aria-live="polite"></div><div class="card"><h2>商戶管理</h2><p class="muted">查看方案、驗證狀態與授權期限。有效授權不代表已收到實際款項。</p><div class="toolbar"><label>搜尋商戶<input id="search" type="search" placeholder="帳號或電郵"></label><label>狀態<select id="shopFilter"><option value="all">全部商戶</option><option value="trial">有效試用</option><option value="paid">有效訂閱授權</option><option value="soon">7 日內到期</option><option value="expired">無有效授權</option><option value="unverified">未驗證電郵</option></select></label></div><p id="shop-count" class="muted"></p><div class="tablewrap"><table><thead><tr><th>帳號／電郵</th><th>電郵驗證</th><th>方案</th><th>授權狀態</th><th>到期（香港時間）</th><th>操作</th></tr></thead><tbody id="shops"></tbody></table></div></div></section>
+<section data-page="overview"><div id="summary" class="grid" aria-live="polite"></div>
+<p id="sample-warning" class="notice" hidden>商戶清單超過上限。下方圖表只統計已載入的 1,000 間商戶。</p>
+<div class="split charts">
+<section class="card"><h2>有效授權分佈</h2><p class="muted">按方案分類，包含試用</p>
+<div class="allocation"><div id="ring" aria-hidden="true"></div><ul id="legend" aria-label="各方案有效商戶數"></ul></div></section>
+<section class="card"><h2>授權到期時間</h2><p class="muted">按剩餘日數分類，僅計有效授權</p><ul id="horizon"></ul></section>
+</div><div class="card"><h2>商戶管理</h2><p class="muted">有效授權不代表已收到實際款項。</p><div class="toolbar"><label>搜尋商戶<input id="search" type="search" placeholder="帳號或電郵"></label><label>狀態<select id="shopFilter"><option value="all">全部商戶</option><option value="trial">有效試用</option><option value="paid">有效訂閱授權</option><option value="soon">7 日內到期</option><option value="expired">無有效授權</option><option value="unverified">未驗證電郵</option></select></label></div><p id="shop-count" class="muted"></p><div class="tablewrap"><table><thead><tr><th>帳號／電郵</th><th>電郵驗證</th><th>方案</th><th>授權狀態</th><th>到期（香港時間）</th><th>操作</th></tr></thead><tbody id="shops"></tbody></table></div></div></section>
 <section data-page="billing" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">MANUAL BILLING</div><h2>人工開通／續期</h2><p class="muted">先核實 FPS 或銀行轉帳，再更新指定商戶授權。此操作不會收取款項。</p><label>店舖帳號<input id="grantUser" maxlength="40" autocomplete="off"></label><div class="formgrid"><label>方案<select id="grantPlan"><option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option><option value="trial">Trial</option></select></label><label>延長日數<input id="grantDays" type="number" value="30" min="1" max="3660"></label></div><button id="grant">覆核授權設定</button></div><div class="card stack"><div class="eyebrow muted">SINGLE USE LICENSE</div><h2>一次性授權碼</h2><p class="muted">沿用左側店舖帳號、方案及延長日數；Trial 不適用。授權碼綁定指定商戶。</p><label>有效期（日）<input id="licenseValid" type="number" value="7" min="1" max="30"></label><button id="license">產生授權碼</button><code class="codebox" id="licenseCode"></code><button id="copyLicense" class="secondary">複製授權碼</button></div></div></section>
 <section data-page="invite" hidden><div class="card stack"><div class="eyebrow muted">ONBOARDING</div><h2>建立試用邀請</h2><p class="muted">供需要邀請碼的註冊模式使用；新版自助註冊毋須邀請碼。</p><div class="formgrid"><label>試用日數<input id="days" type="number" value="14" min="1" max="3660"></label><label>邀請有效期（日）<input id="valid" type="number" value="7" min="1" max="30"></label></div><button id="invite">產生邀請碼</button><code id="code" class="codebox"></code><button id="copyInvite" class="secondary">複製邀請碼</button></div></section>
 <section data-page="audit" hidden><div class="card"><div class="toolbar"><div><h2>管理操作紀錄</h2><small>最近 200 筆紀錄 · 香港時間</small></div><button id="audit" class="secondary">載入紀錄</button></div><div class="tablewrap"><table><thead><tr><th>時間</th><th>操作</th><th>對象</th><th>詳情</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section>
-<section data-page="security" hidden><div class="split"><div class="card stack"><h2>更改管理員密碼</h2><p id="security-state" class="security-state">讀取中</p><form id="password-form" class="stack"><label>目前密碼<input id="current-password" type="password" autocomplete="current-password" required maxlength="1024"></label><label>新密碼<input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><label>確認新密碼<input id="confirm-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><small>使用至少 12 個字元的獨立密碼。更改後所有管理員登入將失效，請重新登入；不影響商戶帳戶。</small><button type="submit">儲存新密碼</button></form></div><div class="card stack"><h2>存取與安全</h2><p>管理員工作階段最多 60 分鐘，使用 Secure、HttpOnly Cookie。</p><p>自訂密碼只保存加鹽雜湊。設定後初始密碼及舊 Bearer 管理 API 不再接受。</p><p class="muted">目前是單一管理員模式，尚未支援獨立員工管理員身份及 MFA。本機忘記密碼時，先停止伺服器，再於專案目錄執行 <code>python main.py --reset-admin-password</code>。</p></div></div></section>
+<section data-page="security" hidden><div class="split"><div class="card stack"><h2>更改管理員密碼</h2><p id="security-state" class="security-state">讀取中</p><form id="password-form" class="stack"><label>目前密碼<input id="current-password" type="password" autocomplete="current-password" required maxlength="1024"></label><label>新密碼<input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><label>確認新密碼<input id="confirm-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><small>使用至少 12 個字元的獨立密碼。更改後此帳號的所有登入將失效，請重新登入；不影響商戶帳戶。</small><button type="submit">儲存新密碼</button></form></div><div class="card stack"><h2>存取與安全</h2><p>登入一小時後，請重新登入。</p><p>設定新密碼後，初始密碼便會失效。</p><details><summary>忘記密碼或遺失驗證器？</summary><p class="muted">如需重設本機管理員，先停止伺服器，再執行 <code>python main.py --reset-admin-password</code>。此操作會清除所有平台管理員、邀請及雙重驗證設定。</p></details>
+<button id="enrol-admin" hidden>啟用個人管理員及雙重驗證</button>
+<div id="team-panel" class="stack" hidden><h2>平台管理員</h2><div id="team-list" class="stack"></div>
+<form class="stack" id="team-form">
+<label>新增帳號<input id="team-name" required pattern="[a-z0-9_.\-]{3,40}" maxlength="40" autocomplete="off" autocapitalize="none"></label>
+<label>權限<select id="team-role"><option value="auditor">唯讀（商戶及操作紀錄）</option><option value="operator">營運（含授權及邀請商戶）</option></select></label>
+<label>你的密碼（邀請或移除前填寫）<input type="password" autocomplete="current-password" required id="team-password"></label>
+<button>產生一小時有效的邀請碼</button><small>請透過安全渠道將帳號和一次性邀請碼交給對方。</small><code id="team-code"></code></form></div></div></div></section>
 </main></div>
+<dialog id="identity-dialog" aria-labelledby="identity-title">
+<form id="identity-form" class="stack">
+<h2 id="identity-title">啟用個人管理員</h2>
+<p id="enrol-warning" class="notice">你將成為平台主管。這會停用共用登入並登出所有管理員。</p>
+<label>個人管理員帳號<input required id="identity-name" pattern="[a-z0-9_.\-]{3,40}" title="3 至 40 個小寫英文字母、數字、點、底線或短橫" maxlength="40" autocapitalize="none" autocomplete="username"></label>
+<label id="identity-proof-label"><span></span><input id="identity-proof" type="password" required></label>
+<label>新個人密碼（12 至 200 個字元）<input required type="password" minlength="12" maxlength="200" id="identity-password" autocomplete="new-password"></label>
+<p>填好帳號後，用認證器掃描 QR Code。請勿分享或截圖。</p>
+<div id="adminQr"></div><details><summary>無法掃描？手動輸入密鑰</summary><code class="codebox" id="identity-seed"></code></details>
+<label>驗證器六位數字<input required id="identity-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"></label>
+<p role="alert" class="status bad" id="identity-error"></p>
+<div class="row"><button>確認並啟用</button><button type="button" class="secondary" id="identity-cancel">取消</button></div>
+</form></dialog>
 <dialog id="grant-confirm" aria-labelledby="confirm-title"><div class="stack"><h2 id="confirm-title">確認開通／續期</h2><p id="grant-detail"></p><p class="muted">請確認已核實實際付款及商戶帳號。每次操作都會延長授權期限。</p><div class="row"><button id="confirm-grant">確認套用授權</button><button class="secondary" id="cancel-grant">取消</button></div></div></dialog>
 <script>
 'use strict';
@@ -21,24 +258,120 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc
 let shops=[],truncated=false,view='overview',generation=0,busy=false,grantDraft=null;
 const labels={overview:'營運總覽',billing:'訂閱及授權',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Starter',pro:'Pro',business:'Business'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
 function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.textContent=msg;el.classList.toggle('bad',bad)}
-function locked(){generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error'])$('#'+id).textContent='';for(const id of ['token','grantUser','search','current-password','new-password','confirm-password'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
-async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(r.status===403&&path!=='/api/admin/login')locked();throw Error(x.error||r.status)}return x}
+function namedLogin(enabled){
+ for(const id of ['admin-name','admin-code']){
+  const field=$('#'+id)
+  field.closest('label').hidden=!enabled
+  field.required=enabled
+ }
+ $('#join-admin').hidden=!enabled
+}
+function locked(){$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
+async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/shops'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Error(x.error||r.status)}return x}
 const active=(s,t=Date.now()/1000)=>s.until>t&&['active','trialing'].includes(s.status);
 const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='paid'&&active(s,t)&&['starter','pro','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
 function renderShops(){let t=Date.now()/1000,q=$('#search').value.trim().toLowerCase(),k=$('#shopFilter').value,rows=shops.filter(s=>match(s,k,t)&&[s.user,s.email].join(' ').toLowerCase().includes(q));$('#shops').innerHTML=rows.map(s=>'<tr><td><b>'+esc(s.user)+'</b><br><small>'+esc(s.email||'未設定電郵')+'</small></td><td><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td><td>'+esc(plans[s.plan]||s.plan)+'</td><td><span class="pill '+(active(s,t)?'good':'warn')+'">'+(active(s,t)?'有效':'無有效授權')+'</span></td><td>'+esc(fmt(s.until))+'</td><td><button class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">沒有符合條件的商戶</td></tr>';$('#shop-count').textContent='顯示 '+rows.length+' / '+shops.length+' 間已載入店舖'+(truncated?'（最多載入 1,000 間；不是全平台總數）':'');}
-function renderSummary(){let t=Date.now()/1000;$('#summary').innerHTML=[['已載入商戶',shops.length,'商戶帳戶'],['有效試用',shops.filter(s=>match(s,'trial',t)).length,'目前試用授權'],['有效訂閱授權',shops.filter(s=>match(s,'paid',t)).length,'非實際收入'],['7 日內到期',shops.filter(s=>match(s,'soon',t)).length,'需要跟進']].map(([k,v,n])=>'<div class="metric"><small>'+k+'</small><b>'+v+'</b><small>'+n+'</small></div>').join('');}
+const metricIcons=['<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7Q19 15 15 11Q12 15 9 11Q5 15 3 10M5 14v7h14v-7M10 21v-5h4v5"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M12 13v2m0 3h.01"/></svg>'];
+function renderSummary(){
+ const t=Date.now()/1000,valid=shops.filter(s=>active(s,t)),count=k=>shops.filter(s=>match(s,k,t)).length;
+ $('#sample-warning').hidden=!truncated;
+ $('#summary').innerHTML=[['已載入商戶',shops.length,'all'],['有效試用',count('trial'),'trial'],['有效訂閱授權',count('paid'),'paid'],['7 日內到期',count('soon'),'soon']].map(([label,n,k],i)=>
+  '<button class="metric" data-filter="'+k+'" aria-controls="shops"><span>'+label+'</span><b>'+n+'</b>'+metricIcons[i]+'</button>').join('');
+ const series=[['trial','#53bb99'],['starter','#267b73'],['pro','#173e39'],['business','#dd9e50'],['free','#8393b6']];
+ const other=valid.filter(s=>!series.some(([k])=>s.plan===k)).length;
+ const totals=series.map(([k,color])=>[plans[k],color,valid.filter(s=>s.plan===k).length]);
+ if(other)totals.push(['其他','#83939a',other]);
+ const stops=[];
+ let sum=0;
+ $('#legend').innerHTML=totals.filter(([label,,n])=>label!=='Free'||n).map(([label,color,n])=>{
+  if(n){stops.push(color+' '+100*sum/valid.length+'% '+100*(sum+n)/valid.length+'%');sum+=n}
+  return '<li><i style="background:'+color+'"></i>'+label+'<b>'+n+'</b></li>'
+ }).join('');
+ $('#ring').style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#edf2f0';
+ $('#ring').innerHTML='<div><b>'+valid.length+'</b><small>有效商戶</small></div>';
+ const bins=[0,0,0,0];
+ for(const s of valid){
+  const d=(s.until-t)/86400;
+  bins[d<=7?0:d<=14?1:d<=30?2:3]++;
+ }
+ const max=Math.max(1,...bins);
+ $('#horizon').innerHTML=['7 日內','8–14 日','15–30 日','30 日後'].map((label,i)=>
+  '<li>'+label+'<div aria-hidden="true"><i style="width:'+100*bins[i]/max+'%"></i></div><b>'+bins[i]+'</b></li>').join('');
+}
+$('#summary').onclick=e=>{
+ const metric=e.target.closest('[data-filter]');
+ if(!metric||busy)return;
+ $('#search').value='';$('#shopFilter').value=metric.dataset.filter;
+ renderShops();$('#shopFilter').focus();
+};
 async function loadShops(){let x=await api('/api/admin/shops');shops=x.shops;truncated=!!x.truncated;renderShops();renderSummary();}
-async function loadSecurity(){let x=await api('/api/admin/security');$('#setup-notice').hidden=x.password_configured;$('#security-state').textContent=x.password_configured?'已設定自訂密碼 · 上次更改 '+fmt(x.changed):'目前使用初始密碼，建議立即更改。'}
+async function loadSecurity(){let x=await api('/api/admin/security');
+ $('#operator').textContent=x.name||'平台管理員';
+ namedLogin(!!x.name);document.body.classList.toggle('auditor',x.role==='auditor');
+ $('#enrol-admin').hidden=!(x.named_supported&&x.password_configured&&!x.name);
+ $('#team-panel').hidden=x.role!=='owner';
+ if(x.role==='owner'){
+  let team=await api('/api/admin/team');
+  $('#team-list').innerHTML=team.admins.map(a=>'<div class="row">'+esc(a.name)+' · '+({owner:'主管',operator:'營運',auditor:'唯讀'})[a.role]+(a.changed?'':a.expires*1000<Date.now()?'（已過期）':'（待接受）')+(a.role==='owner'?'':' <button class="secondary" data-remove="'+esc(a.name)+'">移除</button>')+'</div>').join('');
+ }
+ if(x.name){$('#setup-notice').hidden=true;$('#security-state').textContent=x.name+' · 已啟用雙重驗證 · 上次更改密碼 '+fmt(x.changed);return}
+ $('#setup-notice').hidden=x.password_configured;$('#security-state').textContent=x.password_configured?'已設定自訂密碼 · 上次更改 '+fmt(x.changed):'目前使用初始密碼，建議立即更改。'}
 async function loadAudit(){let x=await api('/api/admin/audit');$('#auditRows').innerHTML=x.events.map(a=>'<tr><td>'+esc(fmt(a.created))+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">未有操作紀錄</td></tr>';}
-function selectView(k){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});}
-async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){say(e.message,true)}finally{busy=false}}
-async function enter(){await loadShops();await loadSecurity();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView('overview');say('已載入 '+shops.length+' 間店舖');}
+function selectView(k){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$('#chapter-art').setAttribute('href','#chapter-'+k);$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});}
+async function run(fn){
+ if(busy)return
+ busy=true
+ const buttons=$$('button:not(:disabled)')
+ buttons.forEach(b=>b.disabled=true)
+ try{await fn()}catch(e){say(e.message,true)}
+ finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+}
+async function enter(){await loadShops();await loadSecurity();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView('overview');say('');}
 async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請先產生代碼');await navigator.clipboard.writeText(code);say('已複製，請私下交給指定商戶')}
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
 function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{3,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
 $('#search').oninput=renderShops;$('#shopFilter').onchange=renderShops;
 document.addEventListener('click',e=>{let b=e.target.closest('[data-view],[data-merchant]');if(!b||busy||$('#workspace').hidden)return;if(b.dataset.merchant){$('#grantUser').value=b.dataset.merchant;selectView('billing');return}selectView(b.dataset.view);if(view==='audit')run(loadAudit);if(view==='security')run(loadSecurity)});
-$('#login-form').onsubmit=e=>{e.preventDefault();run(async()=>{try{await api('/api/admin/login','POST',{password:$('#token').value});await enter()}finally{$('#token').value=''}})};
+$('#login-form').onsubmit=e=>{e.preventDefault();run(async()=>{try{await api('/api/admin/login','POST',{name:$('#admin-name').value.trim(),code:$('#admin-code').value,password:$('#token').value});await enter()}finally{$('#admin-code').value=$('#token').value=''}})};
+function openIdentity(mode){
+ const join=mode==='join',d=$('#identity-dialog');
+ $('#identity-form').reset();d.dataset.mode=mode;
+ $('#identity-title').textContent=join?'接受管理員邀請':'啟用個人管理員';
+ $('#enrol-warning').hidden=join;
+ $('#identity-proof-label span').textContent=join?'一次性管理員邀請碼':'目前共用密碼';
+ $('#identity-proof').autocomplete=join?'off':'current-password';
+ $('#identity-error').textContent='';
+ $('#identity-seed').textContent=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[n&31]).join('');
+ d.showModal();
+}
+$('#identity-name').oninput=()=>{
+ const name=$('#identity-name')
+ window.renderTotpQR?.($('#adminQr'),$('#identity-seed').textContent,name.validity.valid?name.value:'','Tallymint Admin')
+}
+$('#join-admin').onclick=()=>openIdentity('join');
+$('#enrol-admin').onclick=()=>openIdentity('enrol');
+$('#identity-cancel').onclick=()=>$('#identity-dialog').close();
+$('#identity-dialog').onclose=()=>{$('#identity-form').reset();$('#identity-seed').textContent='';$('#adminQr').replaceChildren();$('#identity-dialog details').open=false};
+$('#identity-form').onsubmit=e=>{e.preventDefault();run(async()=>{
+ const mode=$('#identity-dialog').dataset.mode,name=$('#identity-name').value.trim();
+ try{
+  await api('/api/admin/'+mode,'POST',{name,password:$('#identity-password').value,code:$('#identity-code').value,seed:$('#identity-seed').textContent,[mode==='join'?'invite':'current_password']:$('#identity-proof').value});
+  locked();namedLogin(true);$('#admin-name').value=name;say('已啟用。請等候驗證器顯示下一組驗證碼再登入。')
+ }catch(err){if($('#identity-dialog').open)$('#identity-error').textContent=err.message;else say(err.message,true)}
+})};
+function teamAction(action,name){run(async()=>{
+ let field=$('#team-password');
+ if(!field.value){field.focus();throw Error('請先填寫你的密碼')}
+ if(action==='remove-admin'&&!confirm('移除 '+name+' 並撤銷所有登入及邀請？'))return;
+ $('#team-code').textContent='';
+ try{
+  let x=await api('/api/admin/'+action,'POST',{name,role:$('#team-role').value,current_password:field.value});
+  $('#team-code').textContent=x.invite||'';$('#team-name').value='';
+  await loadSecurity();say(x.invite?'已產生邀請碼':'已移除管理員')
+ }finally{field.value=''}
+})}
+$('#team-form').onsubmit=e=>{e.preventDefault();teamAction('invite-admin',$('#team-name').value.trim())};
+$('#team-list').onclick=e=>{if(e.target.dataset.remove)teamAction('remove-admin',e.target.dataset.remove)};
 $('#logout').onclick=()=>run(async()=>{await api('/api/admin/logout','POST',{});locked();say('已登出')});
 $('#refresh').onclick=()=>run(async()=>{await loadShops();await loadSecurity();if(view==='audit')await loadAudit();say('已更新資料')});
 $('#audit').onclick=()=>run(loadAudit);
@@ -49,5 +382,5 @@ $('#license').onclick=()=>run(async()=>{let x=draft();if(x.plan==='trial')throw 
 $('#copyLicense').onclick=()=>run(()=>copy('licenseCode'));$('#copyInvite').onclick=()=>run(()=>copy('code'));
 $('#invite').onclick=()=>run(async()=>{let x=await api('/api/admin/invites','POST',{days:number('days',1,3660),valid:number('valid',1,30)});$('#code').textContent=x.invite;say('已產生邀請碼')});
 $('#password-form').onsubmit=e=>{e.preventDefault();run(async()=>{let old=$('#current-password').value,next=$('#new-password').value;try{if(next!==$('#confirm-password').value)throw Error('兩次新密碼不一致');await api('/api/admin/password','POST',{current_password:old,new_password:next});locked();say('已更改密碼，請使用新密碼重新登入')}finally{for(const id of ['current-password','new-password','confirm-password'])$('#'+id).value=''}})};
-run(async()=>{try{await enter()}catch(e){if($('#workspace').hidden&&e.message==='管理員驗證失敗')return;throw e}});
+run(async()=>{try{await enter()}catch(e){$('#login-panel').hidden=false;if(e.message!=='管理員驗證失敗')throw e}});
 </script></body></html>

@@ -1,4 +1,205 @@
-<!doctype html><html lang="zh-HK"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>訂單查詢 · Tallymint</title><style>body{font:16px system-ui,sans-serif;background:#f8f9f5;color:#172923;margin:0;padding:24px}main{max-width:540px;margin:auto}section{background:white;border:1px solid #dae4d9;border-radius:18px;padding:22px;margin:16px 0}h1{font-size:28px;margin:0 0 12px}h2{font-size:21px}small{color:#53655b}p{overflow-wrap:anywhere}li{padding:10px 0;border-bottom:1px solid #eee}ul{list-style:none;padding:0}button{border:0;border-radius:10px;padding:12px 18px;background:#22563e;color:white;font:inherit}footer{text-align:center;color:#53655b;font-size:13px}a{color:inherit}</style><main><section><small>客戶訂單查詢</small><h1 id="shop">Tallymint</h1><p id="status" role="status">正在查詢訂單…</p><div id="detail" hidden><p id="number"></p><h2 id="total"></h2><ul id="lines"></ul><p id="delivery"></p><p id="tracking"></p><p id="expiry"></p><small>收款及交付狀態由商戶更新，並非銀行或物流公司的即時確認。</small></div><p><button id="refresh">重新整理</button></p></section><footer><a href="/">Powered by Tallymint</a> · 請勿公開分享此專屬連結</footer></main><script>
-const $=id=>document.getElementById(id),token=location.hash.slice(1),money=n=>new Intl.NumberFormat('zh-HK',{style:'currency',currency:'HKD'}).format(n/100),states={hold:'等待付款',paid:'商戶已確認收款 · 待交付',sent:'商戶已登記交付／寄件',expired:'留貨已過期',cancelled:'訂單已取消',refunded:'商戶已記錄退款'};
-async function load(){$('detail').hidden=true;$('shop').textContent='Tallymint';$('status').textContent='正在查詢訂單…';$('refresh').disabled=true;try{if(!/^[a-f0-9]{64}$/.test(token))throw Error('連結無效或已過期');let r=await fetch('/api/public/order',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});if(!r.ok)throw Error(r.status===429?'查詢太頻繁，請稍後重試':r.status===404?'連結無效或已過期':'暫時無法查詢，請重試');let x=await r.json();$('shop').textContent=x.shop;$('status').textContent=states[x.state]||'請聯絡商戶';$('number').textContent='訂單 '+x.order;$('total').textContent=money(x.total);$('lines').replaceChildren(...x.lines.map(l=>{let el=document.createElement('li');el.textContent=l.name+' · '+l.color+' · '+l.size+' × '+l.qty+' ｜ '+money(l.qty*l.price);return el}));$('delivery').textContent='交收方式：'+x.ship;$('tracking').textContent=x.tracking?'運單號：'+x.tracking:'';$('expiry').textContent=x.state==='hold'?'留貨至：'+new Date(x.until*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong'})+' HKT':'';$('detail').hidden=false}catch(e){$('status').textContent=e.message}finally{$('refresh').disabled=false}}$('refresh').onclick=load;load();
-</script></html>
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>訂單查詢 · Tallymint</title>
+<style>
+:root{--ink:#103d34;--mint:#08785d;--paper:#fcfbf6;--line:#dae4da;--muted:#4d685f}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.6 system-ui,"PingFang HK","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+header,main,footer{width:min(760px,92%);margin:auto}
+header,.brand,button,.row,li,.hero,.lock{display:flex;align-items:center}
+header,.row,li,.hero{justify-content:space-between;gap:16px}
+header{padding:26px 0}
+.brand{gap:9px;font-size:25px;font-weight:850;letter-spacing:-1px;text-decoration:none;color:inherit}
+.brand svg{width:36px}
+button{color:var(--ink);font:inherit;font-size:15px;font-weight:700;border:1px solid #a9c6b9;gap:8px;background:white;cursor:pointer;padding:10px 16px;border-radius:13px}
+button:hover{background:#e4f7ec}
+button:disabled{cursor:wait;opacity:.65}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+main{border-radius:26px;overflow:hidden;background:white;box-shadow:0 14px 45px #103d340b;border:1px solid var(--line)}
+.hero{background:#ddf6e7;padding:24px 36px;min-height:236px}
+.hero[data-tone=quiet]{background:#fff1da}
+.scene{width:35%;flex:none}
+h1,h2,p,ul{margin:0}
+h1{font-size:15px;color:var(--mint);font-weight:750}
+#status{font-size:clamp(24px,4vw,33px);line-height:1.3;font-weight:850;margin:9px 0;letter-spacing:-.02em}
+#hint,#expiry{font-size:15px;color:#314f45}
+#expiry{font-weight:700;margin-top:6px}
+#detail{padding:0 36px 26px}
+.row{flex-wrap:wrap;gap:4px 16px}
+.shop{padding:21px 0;border-bottom:1px solid var(--line)}
+h2{font-size:20px}
+#number,.variant,footer,.note{color:var(--muted);font-size:14px}
+ul{list-style:none;padding:5px 0}
+li{padding:13px 0;align-items:baseline}
+li+li{border-top:1px dashed var(--line)}
+.variant{margin-top:2px}
+.money{font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+.total{padding:14px 0 20px;border-top:1px solid var(--line);font-weight:700}
+#total{font-size:23px}
+.delivery{background:#f4f7f3;padding:15px 20px;border-radius:14px;font-size:15px}
+.delivery .row+.row{margin-top:7px}
+.note{margin-top:16px}
+footer{padding:20px 0 32px}
+.lock{justify-content:center;gap:7px}
+.lock svg{flex:none}
+[hidden]{display:none!important}
+@media(max-width:560px){
+ header{padding:18px 0}.brand{font-size:21px;gap:6px}.brand svg{width:31px}
+ button{padding:10px 12px;font-size:14px;gap:5px}
+ main{border-radius:19px}
+ .hero{padding:24px 20px;display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:6px 4px;min-height:0}
+ .hero .message{display:contents}h1,#status{grid-column:1}#status{margin:0;align-self:start}h1{align-self:end}
+ .scene{grid-column:2;grid-row:1/3;width:100%}
+ #hint,#expiry{grid-column:1/-1;font-size:14px;margin-top:4px}
+ #detail{padding:0 20px 20px}.shop{padding:16px 0}h2{font-size:18px}
+ .delivery{padding:13px 14px}li{gap:8px;font-size:15px}.money{font-size:14px}
+ #total{font-size:21px}footer{font-size:13px}
+}
+@media(max-width:350px){.hero{grid-template-columns:minmax(0,1fr) 85px;padding:18px 15px}#detail{padding:0 15px 16px}#status{font-size:22px}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</a>
+<button id="refresh" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10a9 9 0 1 0-1 7M21 4v6h-6"/></svg>重新整理</button>
+</header>
+<main>
+<div class="hero" id="hero">
+<div class="message" role="status" aria-atomic="true">
+<h1>客戶訂單查詢</h1>
+<p id="status">正在查詢訂單…</p>
+<p id="hint"></p>
+<p id="expiry" hidden></p>
+</div>
+<svg class="scene" viewBox="0 0 256 200" aria-hidden="true">
+<defs>
+ <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#90ddca"/><stop offset="1" stop-color="#d3f8e1"/></linearGradient>
+ <path id="twinkle" d="M0-13Q1-1 11 0Q1 1 0 13Q-1 1-11 0Q-1-1 0-13Z"/>
+</defs>
+<circle cx="123" cy="98" r="91" fill="#b9ebd1"/>
+<ellipse cx="129" cy="178" rx="107" ry="9" fill="#103d34" opacity=".12"/>
+<use href="#twinkle" x="25" y="68" fill="#08785d"/>
+<use href="#twinkle" x="219" y="34" fill="#f0ab33"/>
+<use href="#twinkle" x="232" y="56" fill="#08785d" transform="translate(58 14) scale(.75)"/>
+<g stroke="#103d34" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+ <rect x="56" y="59" width="131" height="112" rx="4" fill="#fff9e8"/>
+ <rect x="69" y="91" width="62" height="56" rx="4" fill="url(#glass)"/>
+ <path d="M76 111l12-12m-11 22 21-21m15 2 10-10" stroke="#fffc" stroke-width="4"/>
+ <path d="M143 171V91h32v80" fill="#2aa47f"/>
+ <path d="M150 100h18v30h-18z" fill="#c2f4df"/>
+ <path d="M150 139v8" stroke="#fff8db"/>
+ <path d="M65 145h70v7H65z" fill="#79d7ab"/>
+ <path d="M87 125h24l3 20H84z" fill="#fa956f"/>
+ <path d="M93 127v-5a6 6 0 0 1 12 0v5" fill="none"/>
+ <rect x="51" y="168" width="145" height="8" rx="4" fill="#4fb998"/>
+ <path d="M62 35h120l18 30H44Z" fill="#fffcf2"/>
+ <path d="M62 35h24L75 65H44Zm48 0h24l4 30h-32Zm48 0h24l18 30h-31Z" fill="#34b689"/>
+ <path d="M44 65h156v3a15.6 15.6 0 0 1-31.2 0 15.6 15.6 0 0 1-31.2 0 15.6 15.6 0 0 1-31.2 0 15.6 15.6 0 0 1-31.2 0 15.6 15.6 0 0 1-31.2 0Z" fill="#fffdf1"/>
+ <path d="M44 65h31.2v3A15.6 15.6 0 0 1 44 68Zm62.4 0h31.2v3a15.6 15.6 0 0 1-31.2 0Zm62.4 0H200v3a15.6 15.6 0 0 1-31.2 0Z" fill="#26aa7e"/>
+ <path d="M43 153q-27-10-21-34 19 6 21 34Zm0-3q-7-25 8-39 8 18-8 39Zm2 4q7-19 21-18-2 18-21 18Z" fill="#39b986"/>
+ <path d="M28 150h32l-5 26H33Z" fill="#fc8e68"/>
+ <path d="M27 150h34v7H27Z" fill="#ffb490"/>
+ <path d="M158 125l23-16h55l-20 16z" fill="#ffe0a3"/>
+ <path d="M216 125l20-16v53l-20 16z" fill="#df9751"/>
+ <path d="M158 125h58v53h-58z" fill="#ffc475"/>
+ <path d="M181 125l22-16h12l-21 16v16l-6-4-7 4z" fill="#fff1cf" stroke-width="1.6"/>
+ <rect x="165" y="150" width="28" height="19" rx="2" fill="#fffaf0" stroke-width="1.6"/>
+ <path d="M171 156h15m-15 6h9" stroke-width="1.7"/>
+</g>
+</svg>
+</div>
+<section id="detail" hidden>
+<div class="row shop"><h2 id="shop"></h2><span id="number"></span></div>
+<ul id="lines" aria-label="訂購貨品"></ul>
+<div class="row total">訂單總額 <span id="total" class="money"></span></div>
+<div class="delivery">
+<div class="row">交收方式 <strong id="delivery"></strong></div>
+<div class="row" id="waybill" hidden>運單號碼 <strong id="tracking"></strong></div>
+</div>
+<p class="note">訂單狀態由商戶更新。請向銀行查詢款項，向速遞公司查詢派送進度。</p>
+</section>
+</main>
+<footer class="lock"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3"/></svg>任何持有連結的人都可查看此訂單，請勿轉發。</footer>
+<script>
+const $=id=>document.getElementById(id)
+const currency=new Intl.NumberFormat('zh-HK',{style:'currency',currency:'HKD',currencyDisplay:'code'})
+const money=n=>currency.format(n/100)
+const states={
+ hold:['等待付款','請按商戶指示付款。已付款請等候商戶確認，毋須再次付款。'],
+ paid:['商戶已確認收款','貨品待交付，請留意商戶的寄件或交收安排。'],
+ sent:['商戶已登記交付／寄件','如對交收安排有疑問，請直接聯絡商戶。'],
+ expired:['留貨已過期','如仍想購買，請先向商戶查詢存貨。','quiet'],
+ cancelled:['訂單已取消','如需重新落單，請直接聯絡商戶。','quiet'],
+ refunded:['商戶已記錄退款','如款項尚未到帳，請聯絡商戶或付款機構。','quiet']
+}
+function message(title,hint='',tone='mint'){
+ $('hero').dataset.tone=tone
+ $('status').textContent=title
+ $('hint').textContent=hint
+}
+function line(item){
+ const li=document.createElement('li'),spec=document.createElement('div'),variant=document.createElement('div'),amount=document.createElement('span')
+ spec.textContent=item.name
+ variant.className='variant'
+ variant.textContent=[item.color?.trim(),item.size?.trim(),'數量 '+item.qty].filter(Boolean).join(' · ')
+ spec.append(variant)
+ amount.className='money'
+ amount.textContent=money(item.qty*item.price)
+ li.append(spec,amount)
+ return li
+}
+function render(order){
+ if(!Object.hasOwn(states,order.state)||!Array.isArray(order.lines)||!order.lines.length)throw Error()
+ const lines=order.lines.map(line)
+ $('shop').textContent=order.shop
+ $('number').textContent='訂單 '+order.order
+ $('total').textContent=money(order.total)
+ $('lines').replaceChildren(...lines)
+ $('delivery').textContent=order.ship
+ if(order.state==='sent'&&order.tracking){
+  $('tracking').textContent=order.tracking
+  $('waybill').hidden=false
+ }
+ if(order.state==='hold'){
+  $('expiry').textContent='留貨至 '+new Date(order.until*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong'})+' HKT'
+  $('expiry').hidden=false
+ }
+ message(...states[order.state])
+ $('detail').hidden=false
+}
+let request
+async function load(){
+ const token=location.hash.slice(1)
+ request?.abort()
+ const current=request=new AbortController()
+ $('detail').hidden=$('expiry').hidden=$('waybill').hidden=true
+ for(const id of ['shop','number','total','lines','delivery','tracking','expiry'])$(id).replaceChildren()
+ message('正在查詢訂單…')
+ $('refresh').disabled=true
+ const invalid=()=>message('連結無效或已過期','請開啟完整查單連結，或向商戶索取新連結。','quiet')
+ try{
+  if(!/^[a-f0-9]{64}$/.test(token))return invalid()
+  const response=await fetch('/api/public/order',{method:'POST',credentials:'omit',cache:'no-store',signal:current.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+  if(current!==request)return
+  if(response.status===404)return invalid()
+  if(response.status===429)return message('查詢太頻繁','請稍後再按「重新整理」。','quiet')
+  if(!response.ok)throw Error()
+  const order=await response.json()
+  if(current===request)render(order)
+ }catch{
+  if(current===request)message('暫時無法查詢','請檢查網絡連線，再按「重新整理」。','quiet')
+ }finally{
+  if(current===request)$('refresh').disabled=false
+ }
+}
+$('refresh').onclick=load
+window.addEventListener('hashchange',load)
+load()
+</script>
+</body>
+</html>

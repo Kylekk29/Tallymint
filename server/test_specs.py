@@ -1,0 +1,93 @@
+"""Managed product variant, order snapshot and tracking compatibility."""
+import unittest
+from copy import deepcopy
+
+import managed_validation as ledger
+
+
+def product(**fields):
+    return dict(dict(id="A",sku="A-1",name="Tea",color="Green",size="M",
+                     price=4500,cost=1200,stock=10,low=1),**fields)
+
+
+def shop(*items):
+    return dict(v=1,id="C"*16,name="Demo",serial=0,items=list(items),
+                orders=[],money=[],moves=[],methods=[],pre=[])
+
+
+def reserve(data):
+    result=deepcopy(data)
+    line={k:v for k,v in result["items"][0].items() if k not in ("stock","low")}
+    result.update(serial=1,orders=[dict(id="O",at=1000,until=100000,customer="@guest",
+        ship="自取",method="現金",tracking="",fee=0,total=4500,state="hold",
+        lines=[dict(line,qty=1)],portal=dict(token="a"*64,expires=50000))])
+    return result
+
+
+class SpecificationTests(unittest.TestCase):
+    def test_optional_and_legacy_forms(self):
+        for item in (product(),product(color="",size="",specs=[]),
+                     product(color="容量：100g",size="",specs=[dict(label="容量",value="100g")])):
+            data=shop(item)
+            held=reserve(data)
+            self.assertTrue(ledger.validate(held,"demo"))
+            self.assertTrue(ledger.valid_transition(data,held,2000))
+        for item in (product(color=""),product(size=""),product(size="M"*31),
+                     product(color="G"*41),product(specs=[]),product(specs=None)):
+            self.assertFalse(ledger.validate(shop(item),"demo"))
+
+    def test_full_length_projection_and_public_allowlist(self):
+        specs=[dict(label=str(n)*16,value="茶"*40) for n in range(6)]
+        color=" · ".join(str(n)*16+"："+"茶"*40 for n in range(3))
+        size=" · ".join(str(n)*16+"："+"茶"*40 for n in range(3,6))
+        data=reserve(shop(product(specs=specs,color=color,size=size)))
+        self.assertTrue(ledger.validate(data,"demo"))
+        public,=ledger.public_orders(data,2000)
+        self.assertEqual(public["lines"],[dict(name="Tea",color=color,size=size,qty=1,price=4500)])
+        data["orders"][0]["lines"][0]["size"]=""
+        self.assertFalse(ledger.validate(data,"demo"))
+
+    def test_malformed_specs_rejected_on_item_and_line(self):
+        invalid=[None,{},[None],[dict(label="x")],[dict(label="x",value="a",price=10)],
+                 [dict(label="A",value="1"),dict(label="a",value="2")],
+                 [dict(label=str(n),value="x") for n in range(7)]]
+        for key,limit in (("label",16),("value",40)):
+            for value in ([],3,""," x","x ","x\ny","x\x7fy","x\x80y","m"*(limit+1)):
+                invalid.append([{**dict(label="x",value="1"),key:value}])
+        for specs in invalid:
+            with self.subTest(specs=specs):
+                display=[str(p.get("label"))+"："+str(p.get("value"))
+                         for p in (specs or []) if isinstance(p,dict)]
+                fields=dict(specs=specs,color=" · ".join(display[:3]),size=" · ".join(display[3:]))
+                self.assertFalse(ledger.validate(shop(product(**fields)),"demo"))
+                held=reserve(shop(product()))
+                held["orders"][0]["lines"][0].update(fields)
+                self.assertFalse(ledger.validate(held,"demo"))
+
+    def test_variant_identity_ignores_label_case_and_order(self):
+        first=product(color="Type：Black · Pack：20",size="",
+                      specs=[dict(label="Type",value="Black"),dict(label="Pack",value="20")])
+        second=product(id="B",sku="B",color="PACK：20 · type：Black",size="",
+                       specs=[dict(label="PACK",value="20"),dict(label="type",value="Black")])
+        self.assertFalse(ledger.validate(shop(first,second),"demo"))
+        self.assertTrue(ledger.validate(shop(first,dict(second,name="Other")),"demo"))
+        modern=product(id="B",sku="B",color="尺碼：M · 顏色：Green",size="",
+                       specs=[dict(label="尺碼",value="M"),dict(label="顏色",value="Green")])
+        self.assertFalse(ledger.validate(shop(product(),modern),"demo"))
+        self.assertTrue(ledger.validate(shop(product(size="L"),modern),"demo"))
+
+    def test_exact_snapshot_even_when_display_is_ambiguous(self):
+        first=product(color="A：1 · B：2",size="",specs=[dict(label="A",value="1 · B：2")])
+        other=dict(first,specs=[dict(label="A",value="1"),dict(label="B",value="2")])
+        held=reserve(shop(first))
+        changed=dict(held,items=[other])
+        self.assertTrue(ledger.validate(changed,"demo"))
+        self.assertFalse(ledger.valid_transition(shop(other),changed,2000))
+        self.assertFalse(ledger.valid_transition(held,changed,2000))
+        held["orders"][0]["state"]="paid"
+        self.assertFalse(ledger.valid_transition(held,changed,2000))
+        held["orders"][0]["state"]="sent"
+        self.assertTrue(ledger.valid_transition(held,changed,2000))
+        rewritten=deepcopy(changed)
+        rewritten["orders"][0]["lines"][0]["specs"]=other["specs"]
+        self.assertFalse(ledger.valid_transition(held,rewritten,2000))

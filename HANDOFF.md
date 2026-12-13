@@ -1,14 +1,27 @@
 # Tallymint — commercial development handoff
 
-Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: 8deada3093c849527263728184a705d234f253d7. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
+This update started from main at a8ceb28. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+
+## 2026-12-14 handoff
+
+These notes supersede older progress entries below. The target is a general small-shop app. Keep everyday screens simple, use the illustrated storefront style and show identifiers only when useful. The customer-facing app uses Hong Kong Traditional Chinese. Legal pages use formal English.
+
+- A product needs no preset colour or size. Up to six labelled values describe one variant. Preserve existing colour and size fields for historical orders and CSV compatibility. Advanced settings retain editable merchant codes and reorder controls. Automatic codes remain in exports.
+- Payments, refunds and shipping are recorded by the merchant after the real action. Tallymint does not move funds, verify bank deposits or book deliveries. Retain the distinction between dispatched and collected orders. Public tracking links are bearer links.
+- SQLite staff access lives in server/staff.py. A verified owner creates a username and password under 設定 → 新增員工. The full login combines the stable shop slug, underscore and suffix. Login ignores case. No separate shop or email is needed. Viewer is the default. Both roles can read costs, customer data and payment instructions. Editor can update operational records. Pausing, removing and resetting revoke sessions. Restored staff start paused. Separate cross-shop access remains in server/workspaces.py.
+- Merchant owners and named platform administrators can enrol with an authenticator QR code generated locally in web/totp.js or use manual entry. Direct staff accounts do not yet have MFA. Admin recovery removes all named administrators and invitations. Protect the separate MFA key and rehearse recovery before any deployment.
+- English /privacy and /terms name Kyle Huang and info@tallymint.store. The signup notice links both documents before submission. Treat them as Hong Kong pilot drafts pending review. No external email delivery was tested. The local python main.py launcher uses simulated mail and self-signed HTTPS. Keep local logs, keys and databases private.
+- Run python build.py after source changes. It regenerates both app bundles and embeds artwork from web/landing.html. Keep the browser QR scripts in the static allowlist. The WSGI backend requires a restart for Python changes. Production rollout remains separate.
+- Local verification included 80 passing Python tests with 48 skips, the launcher smoke test, 19 JS groups, merchant UI and specs tests, responsive landing and tracking checks and Chromium registration, product, employee, administrator and MFA flows. Both QR payloads were decoded locally with jsQR. Physical phone scanning, PostgreSQL, production SMTP, Docker and Linux deployment were not verified locally. Check CI for the pushed SHA.
+- Before live use, review narrower staff permissions for costs and customer records, test recovery with real deployment configuration and verify production mail and privacy arrangements. Preserve the existing migration block for unsupported SQLite identities.
 
 ## Product direction and approved decisions
 
 - Hong Kong Instagram and small independent merchants; Traditional Chinese (zh-HK) with natural local wording, HKD and Hong Kong order/fulfillment conventions. Responsive web/PWA and Windows launcher share a central API and database in production.
 - Preserve Tallymint branding. Build a practical merchant workspace: inventory and variant images, reservations/orders, customers, dispatch/pickup, payment records, cashbook, reports, settings and platform administration. Demo uses fictional data only.
 - Owner login passwords authenticate; new managed shop documents are not encrypted with the login password. Password reset must preserve business data. Keep private login email separate from public shop contact. New signup without invitation in the managed mode; verified email required. Do not silently reintroduce password-dependent data encryption or claim zero-knowledge.
-- Product direction: independent personal identity, shop workspace and membership model; existing main still has one shop/account. Implement stable identifiers and safe migrations before multi-shop/staff launch.
+- Product direction: independent personal identity, shop workspace and membership model; SQLite keeps one original shop per owner login. Owners can create shop-scoped employees or grant cross-shop membership to verified owners. Ownership transfer is not implemented.
 - Managed trial: 90 days, 500 variants, unlimited orders subject to 4 MiB document limit. Proposed pricing HK$39 Starter, HK$79 Pro, HK$149 Business; not approved public prices or actual charges. Manual subscription/license grants first, Stripe off by default.
 
 ## Source of truth and branch policy
@@ -72,7 +85,14 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - Persistent salted scrypt admin password (SQLite and experimental PostgreSQL singleton credential table); authenticated cookie session plus current password required, CSRF and rate checks remain in place, password update/audit and revocation atomic. First custom password disables bootstrap login and legacy bearer API; environment secret still signs sessions. Local interactive offline recovery is available with the server stopped. Credential hashes excluded from recovery/migration archives; use a fresh deployment bootstrap after restoring. No actual deployment or credential change performed.
 - Added API regression covering restart, bootstrap rejection, revocation, merchant isolation, CSRF and offline recovery, plus browser password change and login. Admin is maintained directly as web/admin.html, no merchant bundle changes. Added encrypted SQLite backup/restore credential-stripping assertions and desktop merchant filter/grant confirmation plus mobile admin browser regression. Latest CI pending. Named administrator roles, MFA, production recovery runbook validation, full pagination and security audit remain outstanding.
 
-## Next work (prioritized)
+## Local P0/P1 increment after a8ceb28
+
+- Managed writes compare the locked prior document against order, cash and stock deltas. Historical discrepancies remain visible. Tracking projections are derived on the server. Image backup and restore validate content hashes and managed references. No bank reconciliation or live billing.
+- SQLite adds identity, workspace and membership records at startup. Existing verified managed accounts can join other shops as editors or viewers. Each can read the full document. Named platform roles use TOTP. Merchant TOTP requires TALLY_MFA_KEY (preview creates a local key). Follow README.md before restoring or resetting administrator access. PostgreSQL migration rejects SQLite identity records.
+- Merchant login shows a second factor only on challenge. Empty shops start with product creation or CSV import. Merchant cash and inventory charts and administrator trial and expiry charts derive from actual loaded records. No new runtime JS dependencies. Include `node tests/merchant_ui.cjs` in local regression.
+- Pilot only. No production changes. Before launch verify a real staging restore with key escrow, reconcile membership and MFA changes, review image storage and remote object recovery, conduct independent access-control review, and test on physical devices. Historical priorities below are the original roadmap, not an assertion that all items remain open.
+
+## Original roadmap (prioritized)
 
 P0: check latest CI/logs, reproduce reported failures, improve test coverage; security audit of account isolation, recovery/session expiry and revocation, administrator access, rate limits, input/financial/inventory invariants, concurrency, data export and backup restore. Verify real Windows/Linux launch and browser UX. Never relax CSRF/HTTPS to fix development bugs.
 

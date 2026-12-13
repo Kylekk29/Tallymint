@@ -7,6 +7,69 @@ class BackupTests(unittest.TestCase):
  def setUp(self):
   self.env=patch.dict(os.environ);self.env.start();self.addCleanup(self.env.stop)
   os.environ.pop('TALLY_S3_BUCKET',None);os.environ.pop('TALLY_BACKUP_S3_BUCKET',None)
+ def test_reject_unsafe_image_members(self):
+  import backup
+  for name in ("../escape","images/../escape","images/shop/foo:stream","images/shop/NUL","images/shop\\foo"):
+   with self.subTest(name=name),self.assertRaises(ValueError):backup.verify_archive([tarfile.TarInfo(name)])
+  for kind in (tarfile.SYMTYPE,tarfile.LNKTYPE):
+   link=tarfile.TarInfo("images/demo/picture");link.type=kind;link.linkname="tallymint.sqlite3"
+   with self.assertRaises(ValueError):backup.verify_archive([link])
+ def test_managed_image_integrity_local_and_cloud(self):
+  import backup,restore,hashlib,json,sys,types
+  for cloud in (False,True):
+   with self.subTest(cloud=cloud),tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);db=root/"store.sqlite3";key=b"k"*32
+    os.environ.update(TALLY_DB=str(db),TALLY_DATA=tmp,TALLY_BACKUP_KEY=base64.b64encode(key).decode(),TALLY_S3_BUCKET="private" if cloud else "")
+    image=b"\xff\xd8\xffphoto";digest=hashlib.sha256(image).hexdigest()
+    name=f"shops/demo/images/{digest}"
+    doc=json.dumps(dict(format="Tallymint-2",data=dict(items=[dict(img=f"/api/images/demo/{digest}")])))
+    with closing(sqlite3.connect(db)) as c,c:
+     c.execute("CREATE TABLE shops(user TEXT,document TEXT)")
+     c.execute("INSERT INTO shops VALUES('demo',?)",(doc,))
+    objects={};uploads=[]
+    class FakeS3:
+     def list_objects_v2(self,**kw):return {"Contents":[{"Key":k} for k in objects]}
+     def download_file(self,bucket,key,path):Path(path).write_bytes(objects[key])
+     def put_object(self,**kw):uploads.append((kw["Key"],kw["Body"]))
+    image_file=root/"images"/"demo"/digest
+    image_file.parent.mkdir(parents=True)
+    def put(raw):
+     if cloud:objects[name]=raw
+     else:image_file.write_bytes(raw)
+    fake=types.SimpleNamespace(client=lambda *a,**kw:FakeS3())
+    with patch.dict(sys.modules,{"boto3":fake}),patch.object(backup,"DB",db),patch.object(backup,"DATA",root):
+     with self.assertRaisesRegex(ValueError,"Missing managed"):backup.main()
+     put(image+b"modified")
+     with self.assertRaisesRegex(ValueError,"hash mismatch"):backup.main()
+     if cloud:
+      objects["shops/../images/escape"]=image
+      with self.assertRaisesRegex(ValueError,"Unsafe"):backup.main()
+      del objects["shops/../images/escape"]
+     self.assertEqual(list((root/"backups").glob("*.enc")),[])
+     put(image);backup.main()
+     enc=next((root/"backups").glob("*.enc"))
+     with closing(sqlite3.connect(db)) as c,c:c.execute("DELETE FROM shops")
+     image_file.write_bytes(b"existing")
+     # Authenticated legacy archives may still contain damaged or missing files.
+     for corrupt in (False,True):
+      snapshot=root/"legacy.sqlite3"
+      with closing(sqlite3.connect(snapshot)) as c,c:
+       c.execute("CREATE TABLE IF NOT EXISTS shops(user TEXT,document TEXT)")
+       c.execute("INSERT INTO shops VALUES('demo',?)",(doc,))
+      archive=root/"old.tar.gz"
+      with tarfile.open(archive,"w:gz") as t:
+       t.add(snapshot,arcname="tallymint.sqlite3")
+       if corrupt:t.add(image_file,arcname="s3-images/"+name if cloud else "images/demo/"+digest)
+      nonce=os.urandom(12);legacy=root/"old.enc"
+      legacy.write_bytes(backup.MAGIC+nonce+AESGCM(key).encrypt(nonce,archive.read_bytes(),backup.AAD))
+      with patch("sys.argv",["restore.py",str(legacy)]),self.assertRaisesRegex(ValueError,"hash mismatch" if corrupt else "Missing managed"):restore.main()
+      self.assertEqual(image_file.read_bytes(),b"existing")
+      self.assertEqual(uploads,[])
+      with closing(sqlite3.connect(db)) as c:self.assertEqual(c.execute("SELECT count(*) FROM shops").fetchone()[0],0)
+     with patch("sys.argv",["restore.py",str(enc)]):restore.main()
+     if cloud:self.assertEqual(uploads,[(name,image)])
+     else:self.assertEqual(image_file.read_bytes(),image)
+     with closing(sqlite3.connect(db)) as c:self.assertEqual(c.execute("SELECT document FROM shops").fetchone()[0],doc)
  def test_backup_is_authenticated_and_contains_db_and_images(self):
   with tempfile.TemporaryDirectory() as tmp:
    os.environ["TALLY_DB"]=str(Path(tmp)/"db.sqlite3");os.environ["TALLY_DATA"]=tmp;os.environ["TALLY_BACKUP_KEY"]=base64.b64encode(b"k"*32).decode();os.environ.pop("TALLY_BACKUP_S3_BUCKET",None)
@@ -29,13 +92,14 @@ class BackupTests(unittest.TestCase):
    root=Path(tmp);db=root/"db.sqlite3";key=b"k"*32
    os.environ.update({"TALLY_DB":str(db),"TALLY_DATA":str(root),"TALLY_BACKUP_KEY":base64.b64encode(key).decode()})
    with closing(sqlite3.connect(db)) as c, c:
-    c.executescript("CREATE TABLE sample(v TEXT); INSERT INTO sample VALUES('business'); CREATE TABLE sessions(hash TEXT); INSERT INTO sessions VALUES('old-session'); CREATE TABLE email_tokens(hash TEXT); INSERT INTO email_tokens VALUES('old-link'); CREATE TABLE admin_sessions(hash TEXT); INSERT INTO admin_sessions VALUES('old-admin-session'); CREATE TABLE admin_credentials(id INTEGER, salt TEXT, pw TEXT, changed INTEGER); INSERT INTO admin_credentials VALUES(1,'test-salt','test-hash',1);")
+    c.executescript("CREATE TABLE sample(v TEXT); INSERT INTO sample VALUES('business'); CREATE TABLE staff_sessions(hash TEXT); INSERT INTO staff_sessions VALUES('staff-session'); CREATE TABLE sessions(hash TEXT); INSERT INTO sessions VALUES('old-session'); CREATE TABLE email_tokens(hash TEXT); INSERT INTO email_tokens VALUES('old-link'); CREATE TABLE admin_sessions(hash TEXT); INSERT INTO admin_sessions VALUES('old-admin-session'); CREATE TABLE admin_credentials(id INTEGER, salt TEXT, pw TEXT, changed INTEGER); INSERT INTO admin_credentials VALUES(1,'test-salt','test-hash',1);")
    with patch.object(backup,"DB",db),patch.object(backup,"DATA",root):backup.main()
    archive=next((root/"backups").glob("*.enc")).read_bytes()
    with tarfile.open(fileobj=io.BytesIO(AESGCM(key).decrypt(archive[8:20],archive[20:],b"TallymintBackupV1")),mode="r:gz") as t:
     snap=root/"snapshot.sqlite3";snap.write_bytes(t.extractfile("tallymint.sqlite3").read())
    with closing(sqlite3.connect(snap)) as c, c:
     self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT count(*) FROM staff_sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM admin_sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM admin_credentials").fetchone()[0],0)
@@ -50,6 +114,7 @@ class BackupTests(unittest.TestCase):
    with patch("sys.argv",["restore.py",str(enc)]):restore.main()
    with closing(sqlite3.connect(db)) as c, c:
     self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT count(*) FROM staff_sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM admin_sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM admin_credentials").fetchone()[0],0)

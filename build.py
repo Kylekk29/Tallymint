@@ -4,10 +4,14 @@ def rd(name):return P(name).read_text(encoding='utf8')
 def write(name,s):P(name).write_text(s,encoding='utf8')
 pub=rd('public.json')
 code=(rd('core.js')+'\n'+rd('ui.js')).replace('__PUBLIC__',pub)
-page=rd('page.html').replace('__CODE__',code)
+# Embed the storefront once so even the standalone client works without fetching artwork.
+landing=rd('web/landing.html')
+scene=landing.split('<svg class="scene"',1)[1].split('>',1)[1].split('</svg>',1)[0]
+page=rd('page.html').replace('__STOREFRONT__',scene).replace('__CODE__',code)
 P("web").mkdir(exist_ok=True)
 write('Tallymint.html',page.replace('__META__',''))
-write('web/index.html',page.replace('__META__','<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png">'))
+web_page=page.replace("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'")
+write('web/index.html',web_page.replace('__META__','<script defer src="/qrcode.js"></script><script defer src="/totp.js"></script><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png">'))
 write('License-Desk.html',rd('issuer.html').replace('__PUBLIC__',pub))
 write('web/app.webmanifest',json.dumps(dict(name="Tallymint 小店管家",short_name="Tallymint",scope="./",start_url="./app",display="standalone",theme_color="#5140bd",background_color="#f6f6fa",icons=[dict(src=f"icon-{n}.png",sizes=f"{n}x{n}",type="image/png") for n in (192,512)])))
 for n in (192,512):

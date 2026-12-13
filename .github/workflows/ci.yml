@@ -40,7 +40,10 @@ jobs:
           node --check test.cjs
           node --check web/sw.js
       - name: Existing client tests
-        run: node test.cjs
+        run: |
+          node test.cjs
+          node tests/merchant_ui.cjs
+          node tests/specs.cjs
       - name: Python syntax and API tests
         env:
           TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci
@@ -49,9 +52,11 @@ jobs:
           cd server && python -m unittest discover -v
       - name: Real browser regression (Chromium)
         run: |
-          npm install --no-save --no-package-lock playwright@1.57.0
+          npm install --no-save --no-package-lock playwright@1.57.0 jsqr@1.4.0
           npx playwright install --with-deps chromium
-          node tests/browser.cjs
+          node tests/landing.cjs
+          node tests/track.cjs
+          TALLY_TEST_QR_DECODER=node_modules/jsqr/dist/jsQR.js node tests/browser.cjs
       - name: Upload browser screenshots
         if: always()
         uses: actions/upload-artifact@v4

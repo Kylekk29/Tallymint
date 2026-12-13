@@ -1,0 +1,71 @@
+// Run with node tests/merchant_ui.cjs. Network responses are fixtures, not a live API.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
+const nodes=new Map(),calls=[]
+const document={
+ querySelector(selector){
+  if(!nodes.has(selector))nodes.set(selector,{querySelector:this.querySelector.bind(this),value:'',focus(){},showModal(){this.open=true},close(){this.open=false}})
+  return nodes.get(selector)
+ },
+ querySelectorAll(){return []},addEventListener(){}
+}
+const context=vm.createContext({
+ document,calls,assert,crypto,TextEncoder,TextDecoder,structuredClone,btoa,atob,location:{protocol:'file:'},
+ navigator:{},window:{scrollTo(){}},setTimeout(){},clearTimeout(){},setInterval(fn){this.poll=fn},
+ async fetch(path,opts){
+  calls.push({path,...opts})
+  return {ok:true,json:async()=>context.response}
+ }
+})
+const read=file=>fs.readFileSync(file,'utf8')
+vm.runInContext((read('core.js')+'\n'+read('ui.js')).replace('__PUBLIC__',read('public.json')),context)
+const run=code=>vm.runInContext(code,context)
+async function test(){
+ const series=run(`cashSeries({money:[
+  {date:'2026-12-13',amount:1200},{date:'2026-12-13',amount:-350},
+  {date:'2026-12-12',amount:800},{date:'2026-12-11',amount:200}
+ ]},2,Date.parse('2026-12-12T16:00:00Z'))`)
+ assert.deepEqual(JSON.parse(JSON.stringify(series)),[
+  {date:'2026-12-12',income:800,expense:0},
+  {date:'2026-12-13',income:1200,expense:350}
+ ])
+ run("session={user:'owner',managed:true,role:'owner',entitlement:{active:true}}")
+ context.response={user:'owner',workspaces:[{user:'owner',role:'owner'},{user:'away',role:'editor'}],members:[{user:'reader',role:'viewer'}]}
+ await run("dispatch('workspaces')")
+ assert.match(run("$('dialog').innerHTML"),/teamMember:reader/)
+ assert.match(run("$('dialog').innerHTML"),/switch:away/)
+ assert.equal(calls[0].headers['X-Tally-Workspace'],undefined)
+ run("clearImageCache=async()=>{};const awayData=blank('Away')")
+ context.response={role:'viewer',file:{user:'away',format:'Tallymint-2',data:run('awayData')},revision:4,entitlement:{active:true,plan:'trial'}}
+ await run("dispatch('switch:away')")
+ assert.equal(calls.at(-1).headers['X-Tally-Workspace'],'away')
+ assert.equal(run('session.role'),'viewer')
+ assert.equal(run('session.revision'),4)
+ assert.equal(run('d.name'),'Away')
+ await run("cloud('/api/entitlement')")
+ assert.equal(calls.at(-1).headers['X-Tally-Workspace'],'away')
+ await run("cloud('/api/auth/session')")
+ assert.equal(calls.at(-1).headers['X-Tally-Workspace'],'away')
+ assert.doesNotMatch(run('settings()'),/deleteAccount|billing|data-do="mfa"/)
+ assert.doesNotMatch(run('catalog()'),/data-do="new"/)
+ await assert.rejects(run('update(()=>{})'),/唯讀/)
+ run("session.role='editor'")
+ assert.match(run('catalog()'),/data-do="new"/)
+ await assert.rejects(run("dispatch('deleteAccount')"),/權限/)
+ run("cart={one:1}")
+ await assert.rejects(run("dispatch('switch:owner')"),/清空/)
+ run("cart={};session.role='owner';session.user='owner'")
+ context.response={enabled:false}
+ await run("dispatch('mfa')")
+ assert.match(run("$('dialog').innerHTML"),/啟用雙重認證/)
+ context.response={enabled:true}
+ await run("dispatch('mfa')")
+ assert.match(run("$('dialog').innerHTML"),/停用雙重認證/)
+ run("session=null;d=demoShop();filter='noImage';d.items[0].img='';delete d.items[0].art")
+ assert.equal(run('stockRows().length'),1)
+ run("shippingFilter='pickup';showShipping(d.orders.find(o=>o.state==='paid').lines[0].sku)")
+ assert.match(run("$('#shippingCount').textContent"),/^1 張/)
+ run("showShipping('missing tracking code')")
+ assert.match(run("$('#shippingCount').textContent"),/^0 張/)
+ console.log('PASS workspace selection, role controls, MFA settings, missing image filter and fulfilment search')
+}
+test().catch(e=>{console.error(e);process.exitCode=1})

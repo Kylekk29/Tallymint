@@ -1,8 +1,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 let script=fs.readFileSync('Tallymint.html','utf8').split('<script>')[1].split('</script>')[0]
 let nodes={},events={}
-function el(){return {value:'',disabled:false,innerHTML:'',open:false,textContent:'',querySelector:s=>nodes[s]??=el(),showModal(){this.open=true},close(){this.open=false},focus(){},select(){}}}
-const document={...el(),querySelectorAll:()=>[],addEventListener(k,f){events[k]=f}}
+function el(){return {addEventListener(){},children:[],append(child){this.children.push(child)},value:'',disabled:false,innerHTML:'',open:false,textContent:'',querySelector:s=>nodes[s]??=el(),showModal(){this.open=true},close(){this.open=false},focus(){},select(){}}}
+const document={...el(),createElement:el,querySelectorAll:()=>[],addEventListener(k,f){events[k]=f}}
 let context={scrollY:0,crypto,console,TextEncoder,TextDecoder,structuredClone,Uint8Array,btoa,atob,document,location:{protocol:'file:'},window:{scrollTo(){}},scrollTo(){},navigator:{},setInterval(){},setTimeout(){},clearTimeout(){},assert}
 vm.createContext(context)
 vm.runInContext(script,context)

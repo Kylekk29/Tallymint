@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Restore a Tallymint encrypted backup. Stop the app container before running."""
-import os,sys,tarfile,tempfile,base64,shutil,sqlite3
+import os,sys,tarfile,tempfile,base64,shutil,sqlite3,secrets
 from contextlib import closing
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+if __package__:
+ from .backup import image_mime,image_references,verify_archive
+else:
+ from backup import image_mime,image_references,verify_archive
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
 def main():
  if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite restore is disabled in PostgreSQL mode")
@@ -17,43 +21,54 @@ def main():
  with tempfile.TemporaryDirectory() as tmp:
   p=Path(tmp)/"backup.tar.gz";p.write_bytes(archive);out=Path(tmp)/"extract";out.mkdir()
   with tarfile.open(p,"r:gz") as t:
-   for member in t.getmembers():
-    dest=(out/member.name).resolve()
-    if out.resolve() not in dest.parents and dest!=out.resolve():raise SystemExit("Unsafe archive path")
+   archived=verify_archive(t)
    t.extractall(out,filter="data")
   restored=out/"tallymint.sqlite3"
   if not restored.is_file():raise SystemExit("Database missing in backup")
   # Validate and sanitize the extracted database before changing live data.
   with closing(sqlite3.connect(restored)) as check, check:
    if check.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise SystemExit("Backup database failed integrity check")
+   if not image_references(check,bool(os.environ.get("TALLY_S3_BUCKET")))<=archived:raise ValueError("Missing managed image in backup")
    tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+   if "staff_sessions" in tables:check.execute("DELETE FROM staff_sessions")
+   if "staff_accounts" in tables:check.execute("UPDATE staff_accounts SET paused=1")
    if "sessions" in tables:check.execute("DELETE FROM sessions")
+   if "admin_links" in tables:check.execute("DELETE FROM admin_links")
+   if "admin_accounts" in tables:check.execute("DELETE FROM admin_accounts")
+   if "pending_factors" in tables:check.execute("DELETE FROM pending_factors")
+   if "recovery_codes" in tables:check.execute("DELETE FROM recovery_codes")
    if "admin_sessions" in tables:check.execute("DELETE FROM admin_sessions")
    if "admin_credentials" in tables:check.execute("DELETE FROM admin_credentials")
    if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
   remote=out/"s3-images"
   if remote.is_dir() and not os.environ.get("TALLY_S3_BUCKET",""):raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")
-  images=out/"images"
-  if images.is_dir():
-   target=data/"images"
-   if target.exists():shutil.rmtree(target)
-   shutil.copytree(images,target)
-  remote=out/"s3-images"
   if remote.is_dir():
    bucket=os.environ.get("TALLY_S3_BUCKET","")
-   if not bucket:raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")
    import boto3
    client=boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
    for file in remote.rglob("*"):
     if not file.is_file():continue
-    raw=file.read_bytes();mime="image/jpeg" if raw.startswith(b"\xff\xd8\xff") else "image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "image/webp" if raw.startswith(b"RIFF") and raw[8:12]==b"WEBP" else None
-    if not mime:raise SystemExit("Unsupported image in S3 backup: "+file.name)
+    raw=file.read_bytes();mime=image_mime(raw)
     client.put_object(Bucket=bucket,Key=file.relative_to(remote).as_posix(),Body=raw,ContentType=mime,CacheControl="private, max-age=86400, immutable")
   # Use SQLite's backup API instead of replacing a file underneath stale WAL sidecars.
   # App and backup writer must remain stopped throughout recovery.
   db.parent.mkdir(parents=True,exist_ok=True)
-  source=sqlite3.connect(restored);target=sqlite3.connect(db,timeout=20)
-  try:source.backup(target)
-  finally:target.close();source.close()
+  images=out/"images";live=data/"images"
+  data.mkdir(parents=True,exist_ok=True)
+  with tempfile.TemporaryDirectory(dir=data) as staging:
+   pending=Path(staging)/"new";old=data/(".previous-images-"+secrets.token_hex(12))
+   if images.is_dir():
+    if live.is_symlink() or live.resolve() in db.resolve().parents or (live.exists() and not live.is_dir()):raise ValueError("Unsafe live image directory")
+    shutil.copytree(images,pending)
+    if live.exists():live.rename(old)
+   try:
+    if pending.exists():pending.rename(live)
+    with closing(sqlite3.connect(restored)) as source,closing(sqlite3.connect(db,timeout=20)) as target:
+     source.backup(target)
+   except BaseException:
+    if images.is_dir() and live.exists():live.rename(pending)
+    if old.exists():old.rename(live)
+    raise
+   if old.exists():shutil.rmtree(old)
  print("Restore completed. All sessions and verification links were invalidated. Restart the Tallymint app and verify the shop.")
 if __name__=="__main__":main()

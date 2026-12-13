@@ -1,0 +1,126 @@
+"""Exercise account upgrades and workspace boundaries against disposable SQLite."""
+import base64
+import os
+import unittest
+import uuid
+from unittest.mock import patch
+
+import admin_identity
+import app
+import migrate_postgres
+import test_app
+import workspaces
+
+class WorkspaceTests(unittest.TestCase):
+    call = test_app.ApiTests.call
+    password = "WorkspaceExample123!"
+    scope = {"HTTP_X_TALLY_WORKSPACE":"studio"}
+
+    def setUp(self):
+        test_app.ApiTests.setUp(self)
+        self.addCleanup(self.tmp.cleanup)
+        env = patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_MFA_KEY=base64.b64encode(os.urandom(32)).decode())
+        env.start()
+        self.addCleanup(env.stop)
+        self.cookies = {}
+        for user in ("studio","worker"):
+            data = dict(v=1,id="A"*16,name=user,items=[],orders=[],moves=[],money=[],methods=[],pre=[],serial=0)
+            doc = dict(format="Tallymint-2",user=user,data=data)
+            with patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email"):
+                result = self.call("/api/register","POST",dict(user=user,email=user+"@example.org",password=self.password,file=doc))
+            self.assertEqual(result["status"],"201 Created")
+            self.cookies[user] = result["headers"]["Set-Cookie"].split(";")[0]
+        with app.db() as c:
+            c.execute("UPDATE shops SET email_verified=1")
+
+    def member(self,role):
+        return self.call("/api/workspaces","POST",dict(user="worker",role=role,password=self.password),self.cookies["studio"])
+
+    def test_roles_revocation_and_isolation(self):
+        staff = self.cookies["worker"]
+        def read():
+            return self.call("/api/shop",cookie=staff,headers=self.scope)
+        self.assertNotEqual(read()["status"],"200 OK")
+        self.assertEqual(self.member("viewer")["status"],"200 OK")
+        doc = read()["json"]["file"]
+        self.assertEqual(doc["user"],"studio")
+        self.assertEqual(self.call("/api/shop",cookie=staff)["json"]["file"]["user"],"worker")
+        def write():
+            return self.call("/api/shop","PUT",dict(file=doc,revision=1,operation_id=str(uuid.uuid4())),staff,self.scope)
+        self.assertNotEqual(write()["status"],"200 OK")
+        self.assertEqual(self.member("editor")["status"],"200 OK")
+        doc["data"]["name"]="replacement"
+        self.assertEqual(write()["status"],"403 Forbidden")
+        doc["data"]["name"]="studio"
+        self.assertEqual(write()["status"],"200 OK")
+        self.assertNotEqual(self.call("/api/auth/sessions",cookie=staff,headers=self.scope)["status"],"200 OK")
+        self.assertNotEqual(self.call("/api/account/delete","POST",dict(password=self.password),staff,self.scope)["status"],"200 OK")
+        self.assertEqual(self.member("remove")["status"],"200 OK")
+        self.assertNotEqual(read()["status"],"200 OK")
+        self.assertEqual(self.call("/api/shop",cookie=self.cookies["studio"])["json"]["revision"],2)
+
+    def test_image_permission_and_missing_reference(self):
+        cookie = self.cookies["worker"]
+        self.member("editor")
+        raw = b"\x89PNG\r\n\x1a\nexample"
+        image = self.call("/api/images","POST",{"data":"data:image/png;base64,"+base64.b64encode(raw).decode()},cookie,self.scope)
+        self.assertEqual(image["status"],"201 Created")
+        url = image["json"]["url"]
+        self.assertEqual(self.call(url,cookie=cookie)["body"],raw)
+        doc = self.call("/api/shop",cookie=cookie,headers=self.scope)["json"]["file"]
+        doc["data"]["items"].append(dict(id="sku",sku="A",name="Bag",size="M",color="Black",cost=10,price=20,stock=1,low=0,img="/api/images/studio/"+"0"*64))
+        body = dict(file=doc,revision=1,operation_id=str(uuid.uuid4()))
+        self.assertEqual(self.call("/api/shop","PUT",body,cookie,self.scope)["status"],"400 Bad Request")
+        doc["data"]["items"][0]["img"] = url
+        self.assertEqual(self.call("/api/shop","PUT",body,cookie,self.scope)["status"],"200 OK")
+        self.member("remove")
+        self.assertEqual(self.call(url,cookie=cookie)["status"],"404 Not Found")
+
+    def test_mfa_replay_recovery_and_session_revocation(self):
+        def login(code=""):
+            return self.call("/api/login","POST",dict(user="studio",password=self.password,code=code))
+        def change(action,code=""):
+            return self.call("/api/auth/mfa","POST",dict(action=action,password=self.password,code=code),self.cookies["studio"])
+        old = login()["headers"]["Set-Cookie"].split(";")[0]
+        secret = base64.b32decode(change("start")["json"]["secret"])
+        step = app.now()//30
+        code = admin_identity.totp(secret,step)
+        codes = change("confirm",code)["json"]["codes"]
+        self.assertEqual(self.call("/api/shop",cookie=old)["status"],"401 Unauthorized")
+        app.init()
+        self.assertEqual(login()["status"],"401 Unauthorized")
+        self.assertEqual(login(code)["status"],"401 Unauthorized")
+        self.assertEqual(login(admin_identity.totp(secret,step+1))["status"],"200 OK")
+        self.assertEqual(login(codes[0])["status"],"200 OK")
+        self.assertEqual(login(codes[0])["status"],"401 Unauthorized")
+        self.assertEqual(change("disable",codes[1])["status"],"200 OK")
+        self.assertEqual(login()["status"],"200 OK")
+
+    def test_migration_rollback_restart_and_account_reuse(self):
+        with app.db() as c:
+            baseline = [tuple(r) for r in c.execute("SELECT * FROM shops ORDER BY user")]
+            c.execute("DELETE FROM workspaces")
+            c.execute("DELETE FROM identities")
+        original = workspaces.provision
+        def interrupt(c,user):
+            original(c,user)
+            raise RuntimeError("simulated interruption")
+        with patch.object(workspaces,"provision",interrupt),self.assertRaises(RuntimeError):
+            app.init()
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM identities").fetchone()[0],0)
+        app.init()
+        self.member("editor")
+        with app.db() as c:
+            identifiers = [tuple(r) for r in c.execute("SELECT * FROM memberships ORDER BY identity_id,workspace_id")]
+            self.assertEqual(len(identifiers),3)
+        app.init()
+        with app.db() as c:
+            self.assertEqual(baseline,[tuple(r) for r in c.execute("SELECT * FROM shops ORDER BY user")])
+            self.assertEqual(identifiers,[tuple(r) for r in c.execute("SELECT * FROM memberships ORDER BY identity_id,workspace_id")])
+            c.execute("DELETE FROM sessions WHERE user='worker'")
+            c.execute("DELETE FROM shops WHERE user='worker'")
+            self.assertEqual(c.execute("SELECT count(*) FROM memberships").fetchone()[0],1)
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+        with self.assertRaisesRegex(ValueError,"cannot preserve"),migrate_postgres.source_snapshot(app.DB):
+            pass

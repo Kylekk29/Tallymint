@@ -26,6 +26,10 @@ def source_snapshot(path):
             raise ValueError("Source SQLite integrity check failed")
         if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise ValueError("Source SQLite foreign-key check failed")
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for name in ("identities", "admin_accounts", "staff_accounts"):
+            if name in tables and conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone():
+                raise ValueError("PostgreSQL cannot preserve SQLite identity, membership and MFA data")
         yield conn
 
 def sqlite_rows(conn, table, columns, keys):

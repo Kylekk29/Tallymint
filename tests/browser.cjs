@@ -8,6 +8,26 @@ let browser,api;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const heading=(p,s)=>p.getByRole('heading',{name:s,exact:true}).waitFor();
 const fill=(p,name,value)=>p.locator('dialog [name="'+name+'"]').fill(value);
+async function checkQr(page,selector,secret,issuer,user){
+ const canvas=page.locator(selector+' canvas')
+ await canvas.waitFor({state:'visible'})
+ const pixels=await canvas.evaluate(c=>{
+  const ctx=c.getContext('2d')
+  return {width:c.width,rgba:Array.from(ctx.getImageData(0,0,c.width,c.height).data)}
+ })
+ assert.ok(pixels.rgba.includes(16)&&pixels.rgba.includes(255))
+ if(process.env.TALLY_TEST_QR_DECODER){
+  const decoded=require(path.resolve(process.env.TALLY_TEST_QR_DECODER))(new Uint8ClampedArray(pixels.rgba),pixels.width,pixels.width)
+  assert.ok(decoded,'Scan TOTP QR')
+  const url=new URL(decoded.data)
+  assert.equal(url.protocol,'otpauth:')
+  assert.equal(url.host,'totp')
+  assert.equal(decodeURIComponent(url.pathname),'/'+issuer+':'+user)
+  assert.equal(url.searchParams.get('issuer'),issuer)
+  assert.ok(url.searchParams.get('secret')===secret,'QR secret should match manual entry')
+  console.log('PASS decoded '+issuer+' QR')
+ }
+}
 async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){let mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(let m of mails.reverse()){let link=m.body.match(/https:\/\/localhost:8765\/app[?#][A-Za-z0-9_=&%-]+/);if(link&&link[0].includes(kind+'='))return link[0]}}await wait(100)}throw Error('Test email not captured: '+kind)}
 (async()=>{try{
  api=await request.newContext({ignoreHTTPSErrors:true});let ready=false;for(let i=0;i<50;i++){try{ready=(await api.get(base+'/api/health',{timeout:1000})).ok()}catch{}if(ready)break;await wait(150)}assert.ok(ready,'HTTPS test server not ready');
@@ -15,15 +35,185 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1366,height:900}}),p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  await p.goto(base);await p.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();await p.screenshot({path:path.join(artifacts,'landing-desktop.png'),fullPage:true});
- await p.goto(base+'/demo');await heading(p,'營運總覽');await heading(p,'今日工作台');await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
+ await p.goto(base+'/demo');await heading(p,'營運總覽');await heading(p,'今日工作台');
+ await p.screenshot({path:path.join(artifacts,'overview.png')});
+ await p.locator('[data-do="range:30"]').click();
+ assert.equal(await p.locator('.probes button').count(),30);
+ await p.locator('.probes button').last().focus();
+ await p.locator('.probes button span').last().waitFor();
+ await p.locator('[data-do="range:7"]').click();
+ await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
  await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'瀏覽器測試店',user:'browser-shop',contact:'public@example.com',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
+ assert.match(await p.locator('.agreement').innerText(),/read and agree/);
+ for(const route of ['/terms','/privacy']){
+  const [legal]=await Promise.all([context.waitForEvent('page'),p.locator('.agreement a[href="'+route+'"]').click()]);
+  await legal.locator('a[href="mailto:info@tallymint.store"]').first().waitFor();
+  assert.match(await legal.locator('main').innerText(),/Kyle Huang/);
+  await legal.close();
+ }
+ assert.equal(await p.locator('dialog [name=user]').inputValue(),'browser-shop');
  await p.getByRole('button',{name:'建立免費帳戶',exact:true}).click();await heading(p,'請先驗證店舖電郵');assert.ok(p.url().endsWith('/shop/browser-shop'));console.log('PASS live registration');
  const verifyResponse=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');await p.goto(await mailLink('verify'));assert.equal((await verifyResponse).status(),200);console.log('PASS live email verification');await p.waitForFunction(()=>!location.search.includes('verify='));
- await context.clearCookies();await p.goto(base+'/shop/browser-shop#login');await p.reload();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('瀏覽器測試店',{exact:true}).waitFor();
- await heading(p,'開始營運');await p.getByRole('button',{name:'已有 Excel？匯入商品 CSV'}).waitFor();
+ await context.clearCookies();await p.goto(base+'/shop/browser-shop#login');await p.reload();await heading(p,'登入 Tallymint');
+ assert.equal(await p.locator('dialog [name=code]').isVisible(),false)
+ await p.locator('.toast').waitFor({state:'hidden'})
+ await p.screenshot({path:path.join(artifacts,'login.png')});
+ await p.locator('[data-do="reveal"]').click();
+ assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'text');
+ await p.locator('[data-do="reveal"]').click();
+ assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'password');
+ await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('瀏覽器測試店',{exact:true}).waitFor();
+ await heading(p,'開始營運');
+ await p.screenshot({path:path.join(artifacts,'first-product.png')});
+ await p.getByRole('button',{name:'已有 Excel？匯入商品 CSV'}).waitFor();
  await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'查看雲端圖片用量'}).click();await p.getByRole('dialog',{name:'雲端圖片用量'}).waitFor();await p.getByText('0.00 / 128.00 MiB',{exact:true}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('nav [data-do="tab:5"]').click();console.log('PASS image quota visibility and named dialog');
- await p.getByRole('button',{name:'新增貨品',exact:true}).click();for(let [k,v] of Object.entries({name:'測試帆布袋',color:'奶白',size:'均碼',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
+ await p.getByRole('button',{name:'新增貨品',exact:true}).click();
+ await p.locator('#addSpec').click();await p.locator('.spec-label').fill('物料');await p.locator('.spec-value').fill('帆布');
+ await p.locator('.product-details summary').click();
+ for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
+ await p.getByRole('button',{name:'查看 測試帆布袋',exact:true}).click();
+ await p.getByRole('button',{name:'新增同款規格'}).click();
+ assert.equal(await p.locator('.spec-label').inputValue(),'物料');
+ await p.locator('.spec-value').fill('棉');await fill(p,'stock','5');
+ await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ await p.locator('button.spec-choice').filter({hasText:'帆布'}).click();
+ await p.setViewportSize({width:360,height:800});
+ await p.locator('nav [data-do="tab:5"]').click();await p.getByRole('button',{name:'新增貨品',exact:true}).click();
+ await fill(p,'name','試用單品');await fill(p,'price','25');await fill(p,'stock','1');
+ await p.screenshot({path:path.join(artifacts,'simple-product.png')});
+ await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ await p.setViewportSize({width:1360,height:900});await p.reload();await heading(p,'營運總覽');
+ await p.locator('nav [data-do="tab:0"]').click();
+ await p.getByRole('heading',{name:'試用單品',exact:true}).waitFor();
+ assert.equal(await p.locator('.spec-choice').filter({hasText:/^(帆布|棉)$/}).count(),2);
+ console.log('PASS custom variants and mobile single product with automatic SKU');
+ await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
  await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');await p.goto(await mailLink('reset'));await heading(p,'設定新密碼');await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
+ // Use an independent account and browser session for delegated workspace access.
+ const staff=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:820,height:1050}})
+ const worker=await staff.newPage()
+ worker.on('pageerror',e=>errors.push(e.message))
+ const headers={Origin:base},user='browser-worker'
+ const data={v:1,id:'DEADBEEFDEADBEEF',name:'職員測試店',serial:0,items:[],orders:[],money:[],methods:[],moves:[],pre:[]}
+ const created=await staff.request.post(base+'/api/register',{headers,data:{user,email:'employee@example.com',password:require('node:crypto').randomBytes(18).toString('hex'),file:{format:'Tallymint-2',user,data}}})
+ assert.equal(created.status(),201)
+ const token=new URL(await mailLink('verify')).searchParams.get('verify')
+ assert.equal((await staff.request.post(base+'/api/auth/verify/confirm',{headers,data:{token}})).status(),200)
+ await p.locator('nav [data-do="tab:4"]').click()
+ await p.locator('[data-do=workspaces]').click()
+ await p.locator('[data-do=teamMember]').click()
+ await fill(p,'user',user)
+ await fill(p,'password','BrowserNewPass456!')
+ await p.locator('dialog button[type=submit]').click()
+ await p.locator('[data-do="teamMember:browser-worker"]').waitFor()
+ await p.locator('dialog [data-do=close]').click()
+ await worker.goto(base+'/app')
+ await heading(worker,'營運總覽')
+ await worker.locator('nav [data-do="tab:4"]').click()
+ await worker.locator('[data-do=workspaces]').click()
+ await worker.locator('[data-do="switch:browser-shop"]').click()
+ await worker.locator('.workspace').getByText(/唯讀/).waitFor()
+ assert.equal(await worker.locator('[data-do=new]').count(),0)
+ assert.ok(await worker.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'tablet overflow')
+ await staff.close()
+ console.log('PASS tablet workspace membership and read-only switch')
+ await p.locator('[data-do=staffNew]').click()
+ await fill(p,'username','Alex')
+ assert.equal(await p.locator('#staffPreview').innerText(),'browser-shop_alex')
+ const firstPassword=require('node:crypto').randomBytes(16).toString('hex')
+ await fill(p,'new_password',firstPassword)
+ assert.ok(await p.locator('dialog [name=role][value=viewer]').isChecked())
+ await p.locator('dialog button[type=submit]').click()
+ const manage=p.locator('[data-do="staffManage:browser-shop_alex"]')
+ await manage.waitFor()
+ const employee=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:360,height:800}})
+ const handset=await employee.newPage()
+ handset.on('pageerror',e=>errors.push(e.message))
+ await handset.goto(base+'/app#login')
+ await fill(handset,'user','Browser-Shop_Alex')
+ await fill(handset,'pw',firstPassword)
+ await handset.locator('dialog button[type=submit]').click()
+ await heading(handset,'營運總覽')
+ await handset.reload()
+ await heading(handset,'營運總覽')
+ await handset.locator('nav [data-do="tab:4"]').click()
+ assert.equal(await handset.locator('[data-do=staffNew],[data-do=workspaces]').count(),0)
+ await handset.locator('[data-do=staffPassword]').click()
+ await fill(handset,'password',firstPassword)
+ const changed=require('node:crypto').randomBytes(16).toString('hex')
+ await fill(handset,'new_password',changed)
+ await fill(handset,'again',changed)
+ await handset.locator('dialog button[type=submit]').click()
+ await handset.locator('dialog').waitFor({state:'hidden'})
+ await manage.click()
+ await p.locator('[data-do="staffPause:browser-shop_alex"]').click()
+ await p.locator('dialog button[type=submit]').click()
+ await manage.waitFor()
+ assert.equal((await employee.request.get(base+'/api/shop')).status(),401)
+ await employee.close()
+ await p.locator('dialog [data-do=close]').click()
+ console.log('PASS employee creation, direct mobile login, reload, password change and pause')
+ await p.locator('[data-do=mfa]').click()
+ await fill(p,'password','BrowserNewPass456!')
+ await p.locator('dialog button[type=submit]').click()
+ const merchantSeed=await p.locator('dialog code').textContent()
+ await checkQr(p,'#merchantQr',merchantSeed,'Tallymint','browser-shop')
+ const merchantBits=[...merchantSeed].map(c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('')
+ const merchantKey=Buffer.from(merchantBits.match(/.{8}/g).map(b=>parseInt(b,2)))
+ await fill(p,'code',otp(Math.floor(Date.now()/30000),merchantKey))
+ await p.locator('dialog button[type=submit]').click()
+ const recovery=(await p.locator('dialog pre').textContent()).split('\n')[0]
+ await p.getByRole('button',{name:'已安全保存'}).click()
+ await p.locator('header [data-do=out]').click()
+ await heading(p,'登入 Tallymint')
+ await fill(p,'user','browser-shop')
+ await fill(p,'pw','BrowserNewPass456!')
+ await p.locator('dialog button[type=submit]').click()
+ await fill(p,'code',recovery)
+ await p.locator('dialog button[type=submit]').click()
+ await heading(p,'營運總覽')
+ console.log('PASS merchant MFA enrolment, challenge and recovery login')
  await p.goto(base+'/admin');await p.locator('#token').fill('browser-test-admin');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.screenshot({path:path.join(artifacts,'admin.png')});await p.locator('#search').fill('nonexistent-shop');await p.getByText('沒有符合條件的商戶').waitFor();await p.locator('#search').fill('browser-shop');await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'管理授權'}).click();assert.equal(await p.locator('#grantUser').inputValue(),'browser-shop');await p.getByRole('button',{name:'覆核授權設定'}).click();await p.getByRole('dialog',{name:'確認開通／續期'}).waitFor();await p.getByRole('button',{name:'取消',exact:true}).click();await p.locator('nav [data-view="security"]').click();await p.locator('#current-password').fill('browser-test-admin');await p.locator('#new-password').fill('BrowserAdminNewPass123!');await p.locator('#confirm-password').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'儲存新密碼'}).click();await p.locator('#workspace').waitFor({state:'hidden'});await p.locator('#token').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'登出',exact:true}).click();await p.locator('#workspace').waitFor({state:'hidden'});
- const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
- }catch(e){console.error(e);console.error(output.slice(-2500));process.exitCode=1}finally{await browser?.close();await api?.dispose();server.kill();fs.rmSync(root,{recursive:true,force:true})}})();
+ const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/app#login');
+ await heading(m,'登入 Tallymint');
+ await m.locator('.toast').waitFor({state:'hidden'})
+ await m.screenshot({path:path.join(artifacts,'login-mobile.png')});
+ assert.ok(await m.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile login overflows');
+ await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
+ await m.locator('#token').fill('BrowserAdminNewPass123!');
+ await m.locator('#load').click();
+ await m.locator('nav [data-view="security"]').click();
+ await m.locator('#enrol-admin').click();
+ await m.locator('#identity-name').fill('platform-owner');
+ await m.locator('#identity-proof').fill('BrowserAdminNewPass123!');
+ const crypto=require('node:crypto'), personalPassword=crypto.randomBytes(24).toString('hex');
+ await m.locator('#identity-password').fill(personalPassword);
+ const secret=await m.locator('#identity-seed').textContent();
+ await checkQr(m,'#adminQr',secret,'Tallymint Admin','platform-owner');
+ assert.ok(/^[A-Z2-7]{32}$/.test(secret),'invalid authenticator seed format');
+ const bits=[...secret].map(c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('');
+ const seed=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
+ function otp(step,key=seed){
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(step));
+  const mac=require('node:crypto').createHmac('sha1',key).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,'0');
+ }
+ const step=Math.floor(Date.now()/30000);
+ await m.locator('#identity-code').fill(otp(step));
+ await m.locator('#identity-form button').first().click();
+ await m.locator('#workspace').waitFor({state:'hidden'});
+ assert.equal(await m.locator('#admin-name').inputValue(),'platform-owner');
+ await m.reload();
+ await m.locator('#admin-name').fill('platform-owner');
+ await m.locator('#token').fill(personalPassword);
+ // Simulate an authenticator one step ahead to avoid reusing the enrolment code.
+ await m.locator('#admin-code').fill(otp(step+1));
+ await m.locator('#load').click();
+ await m.locator('nav [data-view="security"]').click();
+ await m.locator('#team-list').getByText('platform-owner',{exact:false}).waitFor();
+ assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin team overflows');
+ await m.locator('#logout').click();
+ await m.locator('#workspace').waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);
+ console.log('PASS mobile named administrator enrolment, TOTP login and logout');
+ }catch(e){console.error(e);console.error(output.slice(-2500).replace(/(verify|reset)=[^ &]+/g,'$1=[redacted]'));process.exitCode=1}finally{await browser?.close();await api?.dispose();server.kill();fs.rmSync(root,{recursive:true,force:true})}})();

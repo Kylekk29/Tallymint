@@ -76,19 +76,49 @@ function normalizeOrderNumbers(base,local,remote,out){
 function held(d,id){return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
+function specFields(specs){
+ check(Array.isArray(specs)&&specs.length<=6,'每款貨品最多可設定 6 項規格')
+ const seen=new Set(),pairs=[],display=[]
+ function field(text,max){
+  check(typeof text==='string'&&!/[\x00-\x1f\x7f-\x9f]/.test(text)&&text.trim()&&[...text.trim()].length<=max,'規格名稱及內容不可留空，名稱最多 16 字，內容最多 40 字')
+  return text.trim()
+ }
+ for(const pair of specs){
+  check(pair&&typeof pair==='object'&&!Array.isArray(pair)&&Object.keys(pair).length===2&&Object.hasOwn(pair,'label')&&Object.hasOwn(pair,'value'),'請檢查規格格式')
+  const label=field(pair.label,16),value=field(pair.value,40),key=label.toLowerCase()
+  check(!seen.has(key),'規格名稱不可重複');seen.add(key)
+  pairs.push({label,value});display.push(label+'：'+value)
+ }
+ return {color:display.slice(0,3).join(' · '),size:display.slice(3).join(' · '),specs:pairs}
+}
+function variantKey(i){
+ const pairs=Object.hasOwn(i,'specs')?i.specs.map(s=>[s.label.toLowerCase(),s.value]):[['顏色',i.color],['尺碼',i.size]]
+ pairs.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)
+ return JSON.stringify([i.name,pairs])
+}
+function validateVariant(i){
+ if(Object.hasOwn(i,'specs')){
+  const f=specFields(i.specs)
+  check(mergeEqual(f.specs,i.specs)&&f.color===i.color&&f.size===i.size,'規格與顯示資料不一致，請核對後重試')
+ }else{clean(i.color,40);clean(i.size,30)}
+}
+function sameVariant(a,b){return ['sku','name','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
 function upsert(d,i,pro){
 let old=d.items.find(v=>v.id===i.id)
-i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.color=clean(i.color,40);i.size=clean(i.size,30)
-check(!d.items.some(v=>v.id!==i.id&&v.sku===i.sku),'SKU 已有記錄')
-check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&v.color===i.color&&v.size===i.size),'同款同色同尺碼已存在，請修改原貨品')
+i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60)
+if(Object.hasOwn(i,'specs'))Object.assign(i,specFields(i.specs))
+else{i.color=clean(i.color,40);i.size=clean(i.size,30)}
+check(!d.items.some(v=>v.id!==i.id&&v.sku===i.sku),'此貨號已使用')
+const key=variantKey(i)
+check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同名及相同規格的貨品已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
-if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有歷史訂單的 SKU 不可修改');check(!held(d,i.id)||['sku','name','color','size'].every(k=>old[k]===i[k]),'未完成訂單的款式不可更名');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');Object.assign(old,i)}
+if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有訂單紀錄，無法更改貨號');check(!held(d,i.id)||sameVariant(old,i),'未完成訂單的款式不可更名或修改規格');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
 else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
-let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost}})
+let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
 check(lines.length>0,'請先選擇貨品')
 let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
@@ -108,7 +138,7 @@ else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.portal}
 else throw Error('未知操作')}
-function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^[\s\uFEFF]*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
+function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
 function readCSV(s){
 let rows=[],r=[],v='',mode='start';s=s.replace(/^\uFEFF/,'')
 function field(){r.push(v);v='';mode='start'}
@@ -121,12 +151,38 @@ if(ch==='"'){check(mode==='start','CSV 引號位置不正確');mode='quoted';con
 check(mode!=='closed','CSV 引號後有不正確字元');mode='plain';v+=ch}
 check(mode!=='quoted','CSV 引號不完整');if(r.length||v||mode!=='start')row();return rows}
 const header=['SKU','名稱','顏色','尺碼','售價','成本','現貨','低庫存線']
+const specHeader=[...header,...Array.from({length:6},(_,n)=>['規格'+(n+1)+'名稱','規格'+(n+1)+'內容']).flat()]
+function productCSV(items){
+ const columns=items.some(i=>Object.hasOwn(i,'specs'))?specHeader:header
+ return [columns,...items.map(i=>{
+  const named=Object.hasOwn(i,'specs')
+  const row=[i.sku,i.name,named?'':i.color,named?'':i.size,i.price/100,i.cost/100,i.stock,i.low]
+  if(named)for(const pair of i.specs)row.push(pair.label,pair.value)
+  while(row.length<columns.length)row.push('')
+  return row
+ })]
+}
 function loadCSV(d,text,pro){
-let rows=readCSV(text);check(rows.shift()?.join(',')===header.join(',')&&rows.length,'請使用下載的商品 CSV 格式')
+let rows=readCSV(text),columns=rows.shift()
+check((mergeEqual(columns,header)||mergeEqual(columns,specHeader))&&rows.length,'請使用下載的商品 CSV 格式')
 let used=new Set()
-for(let r of rows){check(r.length===8,'每行須有八欄');let [sku,name,color,size,price,cost,stock,low]=r.map(v=>v.replace(/^'(?=\s*[=+@-])/,'').trim())
-sku=sku.toUpperCase();check(!used.has(sku),'CSV 有重複 SKU');used.add(sku)
-let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,color,size,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
+for(let r of rows){
+ check(r.length===columns.length,'每行欄數須與標題相同')
+ const cells=r.map(v=>v.replace(/^'(?='*\s*[=+@-])/,''))
+ let [sku,name,color,size,price,cost,stock,low]=cells.slice(0,8).map(v=>v.trim())
+ const variant={color,size}
+ if(columns.length>8){
+  if(color||size)check(cells.slice(8).every(v=>!v.trim()),'顏色及尺碼欄不可與自訂規格同時填寫')
+  else{
+   variant.specs=[]
+   for(let j=8;j<cells.length;j+=2){
+    const label=cells[j],value=cells[j+1]
+    if(label||value)variant.specs.push({label,value})
+   }
+  }
+ }
+sku=sku.toUpperCase();check(!used.has(sku),'匯入檔案有重複貨號');used.add(sku)
+let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,...variant,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
 
 
 function publicOrders(d,now=Date.now()){
@@ -169,9 +225,23 @@ function pickingList(shop,mode='all'){
 }
 
 function validateMergedShop(d){
- const ids=new Set(),skus=new Set(),orders=new Set(),numbers=new Set();
- for(const i of d.items){check(!ids.has(i.id)&&!skus.has(i.sku),'合併後出現重複商品');ids.add(i.id);skus.add(i.sku);check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')}
- for(const o of d.orders){check(!orders.has(o.id)&&!numbers.has(orderNo(o)),'合併後訂單重複');orders.add(o.id);numbers.add(orderNo(o));if(pending(o))for(const l of o.lines)check(ids.has(l.id),'合併後訂單貨品不存在')}
+ const items=new Map(),skus=new Set(),variants=new Set(),orders=new Set(),numbers=new Set();
+ for(const i of d.items){
+  check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')
+  validateVariant(i)
+  const key=variantKey(i)
+  check(!items.has(i.id)&&!skus.has(i.sku)&&!variants.has(key),'合併後出現重複商品')
+  items.set(i.id,i);skus.add(i.sku);variants.add(key)
+ }
+ for(const o of d.orders){
+  check(!orders.has(o.id)&&!numbers.has(orderNo(o)),'合併後訂單重複');orders.add(o.id);numbers.add(orderNo(o))
+  for(const l of o.lines){
+   validateVariant(l)
+   const item=items.get(l.id)
+   if(item)check(item.sku===l.sku,'已有訂單紀錄，無法更改貨號')
+   if(pending(o))check(item&&sameVariant(item,l),'合併後未完成訂單的貨品或規格有變，請核對後重試')
+  }
+ }
 }
 
 function allocate(n,id,pro){

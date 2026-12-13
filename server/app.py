@@ -1,5 +1,5 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+import sys,os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -7,9 +7,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff
 except ImportError:
- import postgres_runtime, managed_validation
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def now():return int(time.time())
@@ -47,6 +47,7 @@ def init():
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
   for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
+  c.executescript(admin_identity.DDL)
   # Existing receipts lack a reliable committed revision; leave them unverifiable.
   c.execute("BEGIN IMMEDIATE")
   cols={x["name"] for x in c.execute("PRAGMA table_info(operations)")}
@@ -58,6 +59,8 @@ def init():
   c.execute("UPDATE sessions SET session_id=lower(hex(randomblob(16))) WHERE session_id IS NULL")
   c.execute("CREATE UNIQUE INDEX IF NOT EXISTS session_public_id ON sessions(session_id)")
   c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
+  workspaces.migrate(c)
+  staff.migrate(c)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -74,7 +77,17 @@ def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; Http
 def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
  if not token or len(token)>200:return None,None
- r=c.execute("SELECT s.* FROM shops s JOIN sessions t ON t.user=s.user WHERE t.hash=? AND t.expires>?",(digest(token),now())).fetchone();return r,token
+ r=c.execute("SELECT s.* FROM shops s JOIN sessions t ON t.user=s.user WHERE t.hash=? AND t.expires>?",(digest(token),now())).fetchone()
+ if not postgres_runtime.configured():
+  r=workspaces.select(c,e,r) if r else staff.select(sys.modules[__name__],c,e,token)
+ return r,token
+def staff_info(e,r):
+ if not e.get("tally.staff"):return {}
+ return {"staff":True,"actor":e["tally.actor"],"role":e["tally.role"],"user":r["user"]}
+def revoke_token(c,token):
+ if token:
+  c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
+  if not postgres_runtime.configured():c.execute("DELETE FROM staff_sessions WHERE hash=?",(digest(token),))
 def device_label(e):
  ua=e.get("HTTP_USER_AGENT","")[:512].lower()
  os_name="iPhone" if "iphone" in ua else "iPad" if "ipad" in ua else "Android" if "android" in ua else "Windows" if "windows" in ua else "macOS" if "macintosh" in ua else "Linux" if "linux" in ua else "未知裝置"
@@ -134,6 +147,7 @@ def entitlement(r):
  modern_trial=plan=="trial" and managed(json.loads(r["document"]))
  limits={"items":500 if modern_trial else 30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":-1 if modern_trial else 30 if plan in ("trial","free") else -1}
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
+PREVIEW_MAIL=False
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
@@ -211,13 +225,16 @@ def write_admin_password(c,password):
 def reset_admin_password(password):
  if not admin_password_valid(password):raise ValueError("Admin password must be 12–200 characters without control characters")
  with db() as c:
-  c.execute("BEGIN IMMEDIATE");write_admin_password(c,password);c.commit()
+  c.execute("BEGIN IMMEDIATE")
+  if not postgres_runtime.configured():admin_identity.clear(c)
+  write_admin_password(c,password);c.commit()
 def admin_cookie_ok(e,c):
  token=admin_session_token(e)
  return bool(os.environ.get("TALLY_ADMIN_TOKEN") and 20<=len(token)<=200 and c.execute("SELECT 1 FROM admin_sessions WHERE hash=? AND expires>?",(admin_digest(token),now())).fetchone())
 def admin_ok(e,c=None):
  secret=os.environ.get("TALLY_ADMIN_TOKEN","")
  if not secret or c is None:return False
+ if not postgres_runtime.configured() and admin_identity.enabled(c):return admin_cookie_ok(e,c) and bool(admin_identity.actor(c,admin_digest(admin_session_token(e))))
  # Legacy bearer access is available only before the first password is set.
  if not admin_credential(c) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION","").encode(),("Bearer "+secret).encode()):return True
  return admin_cookie_ok(e,c)
@@ -376,7 +393,7 @@ def public_projection(rows):
    if not isinstance(l,dict) or set(l)!={"name","color","size","qty","price"}:raise ValueError("invalid shared line")
    qty=number(l["qty"],9999)
    if not qty:raise ValueError("invalid shared quantity")
-   safe.append({"name":string(l["name"],60),"color":string(l["color"],40),"size":string(l["size"],30),"qty":qty,"price":number(l["price"],99999999)})
+   safe.append({"name":string(l["name"],60),"color":string(l["color"],180),"size":string(l["size"],180),"qty":qty,"price":number(l["price"],99999999)})
   h=digest(token)
   if h in out:raise ValueError("duplicate shared token")
   body={"order":string(row["order"],80),"shop":string(row["shop"],80),"state":row["state"],"until":number(row["until"],4102444800),"ship":string(row["ship"],40),"total":number(row["total"],99999999999),"tracking":string(row["tracking"],80) if row["state"]=="sent" else "","lines":safe}
@@ -389,11 +406,12 @@ def application(e,start):
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
   name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{3,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
-  if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  if path in ("/privacy","/terms"):name=path[1:]+".html"
+  if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready()})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -463,11 +481,13 @@ def application(e,start):
      if not rate(c,"email-login:"+digest(u)) or not rate(c,"ip-email-login:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
      rows=email_accounts(c,u);u=rows[0]["user"] if len(rows)==1 and managed(json.loads(rows[0]["document"])) else ""
      if not u:derive(pw,bytes(16));return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
-    if not USER.fullmatch(u):return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
+    staff_login=path.endswith("login") and not postgres_runtime.configured() and "_" in u and re.fullmatch(r"[a-z0-9_.-]{5,65}",u)
+    if not USER.fullmatch(u) and not staff_login:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
     if not rate(c,"user:"+u) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
      modern=managed(f)
+     if u.endswith(".") or re.fullmatch(r"con|prn|aux|nul|com[0-9]|lpt[0-9]",u.split(".")[0]):return send("400 Bad Request",{"error":"請選擇其他店舖帳號"})
      if not modern and account_v2_enabled():return send("409 Conflict",{"error":"請使用新版註冊頁面"})
      if modern and not account_v2_enabled():return send("409 Conflict",{"error":"新帳戶模式尚未啟用"})
      require_verify=modern or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
@@ -478,10 +498,12 @@ def application(e,start):
      if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"]):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品資料"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
-     if (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     reserved=not postgres_runtime.configured() and c.execute("SELECT 1 FROM staff_accounts WHERE login=?",(u,)).fetchone()
+     if reserved or (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=now()+90*86400 if modern else inv["until"] if inv else now()+14*86400
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
+     if not postgres_runtime.configured():workspaces.provision(c,u)
      verify_token=""
      if require_verify:
       verify_token=secrets.token_urlsafe(32);c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),u,"verify",now()+86400))
@@ -491,25 +513,32 @@ def application(e,start):
       try:send_email(email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
       except Exception:return send("503 Service Unavailable",{"error":"帳戶已建立，但驗證郵件未能寄出；請登入後重新發送驗證郵件"},[h])
      return send("201 Created",{"file":f,"revision":1,"entitlement":entitlement(r)},[h])
-    r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone();candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
+    r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+    if not r and staff_login:return staff.login(sys.modules[__name__],c,e,u,pw,send)
+    candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
     if not r or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
     # Recheck the verifier before issuing a session; password rotation may have raced.
     c.execute("BEGIN IMMEDIATE")
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    if not postgres_runtime.configured() and not workspaces.second_factor(sys.modules[__name__],c,u,p.get("code")):
+     c.rollback();return send("401 Unauthorized",{"error":"請輸入有效的驗證碼或備用碼","mfa_required":True})
     prior,prior_token=auth(c,e)
-    if prior_token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(prior_token),))
+    revoke_token(c,prior_token)
     h=issue(c,u,e);c.commit()
     return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
-    if token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
+    revoke_token(c,token)
     return send("200 OK",{"ok":True},[cookie()])
+   if path.startswith("/api/admin/") and not postgres_runtime.configured():
+    result=admin_identity.route(sys.modules[__name__],c,e,path,method,p,send)
+    if result is not None:return result
    if path=="/api/admin/login" and method=="POST":
     if not rate(c,"admin-login:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"登入太頻繁，請稍後再試"})
     provided=p.get("password")
     c.execute("BEGIN IMMEDIATE")
-    if not admin_password_ok(c,provided):c.rollback();return send("403 Forbidden",{"error":"管理員密碼不正確"})
+    if (not postgres_runtime.configured() and admin_identity.enabled(c)) or not admin_password_ok(c,provided):c.rollback();return send("403 Forbidden",{"error":"管理員密碼不正確"})
     old=admin_session_token(e)
     if old and len(old)<=200:c.execute("DELETE FROM admin_sessions WHERE hash=?",(admin_digest(old),))
     token=secrets.token_urlsafe(32);c.execute("DELETE FROM admin_sessions WHERE expires<=?",(now(),));c.execute("INSERT INTO admin_sessions VALUES(?,?)",(admin_digest(token),now()+3600));audit(c,"admin.login","platform");c.commit()
@@ -523,13 +552,13 @@ def application(e,start):
     if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/security" and method=="GET":
      row=admin_credential(c)
-     return send("200 OK",{"password_configured":bool(row),"changed":row["changed"] if row else None,"session_minutes":60})
+     return send("200 OK",{"named_supported":not postgres_runtime.configured(),"password_configured":bool(row),"changed":row["changed"] if row else None,"session_minutes":60})
     if path=="/api/admin/password" and method=="POST":
      if not rate(c,"admin-password:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
      old,new=p.get("current_password"),p.get("new_password")
      if not admin_password_valid(new) or new==old or hmac.compare_digest(new.encode(),os.environ.get("TALLY_ADMIN_TOKEN","").encode()):return send("400 Bad Request",{"error":"請設定不同於目前及初始密碼的新密碼（12–200 字元，不含控制字元）"})
      c.execute("BEGIN IMMEDIATE")
-     if not admin_cookie_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"請重新登入管理後台"})
+     if (not postgres_runtime.configured() and admin_identity.enabled(c)) or not admin_cookie_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"請重新登入管理後台"})
      if not admin_password_ok(c,old):c.rollback();return send("400 Bad Request",{"error":"目前密碼不正確"})
      write_admin_password(c,new);c.commit()
      return send("200 OK",{"ok":True},[admin_cookie()])
@@ -544,7 +573,7 @@ def application(e,start):
      if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
-     code=issue_invite(c,days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}");c.commit()
+     code=issue_invite(c,days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
     if path=="/api/admin/licenses" and method=="POST":
      u,plan,days,valid=p.get("user"),p.get("plan"),p.get("days"),p.get("valid",7)
@@ -554,7 +583,7 @@ def application(e,start):
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      if not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
      c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
-     audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}");c.commit()
+     audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
     if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{3,40}/grant",path) and method=="POST":
      u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro")
@@ -562,11 +591,12 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
-     audit(c,"shop.grant",u,f"plan={plan}; days={days}");c.commit()
+     audit(c,"shop.grant",u,f"plan={plan}; days={days}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("200 OK",{"ok":True})
     return send("404 Not Found",{"error":"not found"})
    if path.startswith("/api/images/") and method=="GET":
     r,_=auth(c,e)
+    if not r and "tally.actor" in e:return send("404 Not Found",{"error":"not found"})
     if not r:return send("401 Unauthorized",{"error":"請先登入"})
     if (managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if path=="/api/images/usage":
@@ -586,9 +616,13 @@ def application(e,start):
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
    allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path in ("/api/staff","/api/staff/password") and not postgres_runtime.configured():
+    return staff.route(sys.modules[__name__],c,e,p,r,send)
+   if path in ("/api/workspaces","/api/auth/mfa") and not postgres_runtime.configured():
+    return workspaces.route(sys.modules[__name__],c,e,p,r,send)
    if path=="/api/auth/session" and method=="GET":
     f=json.loads(r["document"])
-    return send("200 OK",{"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
+    return send("200 OK",{**staff_info(e,r),"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
    if path=="/api/auth/sessions" and method=="GET":
     rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
     return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})
@@ -682,7 +716,7 @@ def application(e,start):
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
-   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
+   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
     if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})
@@ -700,6 +734,28 @@ def application(e,start):
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
+    if managed(f):
+     previous=json.loads(current["document"])["data"]
+     data=f["data"]
+     existing_images={i.get("img") for i in previous["items"]}
+     new_images={i.get("img","") for i in data["items"]}-existing_images
+     for url in new_images:
+      if url.startswith("/api/images/"):
+       h=url.rsplit("/",1)[1]
+       try:
+        raw,_=load_image(r["user"],h)
+       except Exception:
+        c.rollback();return send("503 Service Unavailable",{"error":"未能確認商品圖片"})
+       if not raw or hashlib.sha256(raw).hexdigest()!=h:
+        c.rollback();return send("400 Bad Request",{"error":"商品圖片缺失或損壞，請重新上載"})
+     if e.get("tally.role")=="editor":
+      editable={"items","orders","money","pre","moves","serial"}
+      if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
+       c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
+      audit(c,"member.write",r["user"],e["tally.actor"])
+     if not managed_validation.valid_transition(previous,data,now()*1000):
+      c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
+     p["public_orders"]=managed_validation.public_orders(data,now()*1000)
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:
      shared=public_projection(p["public_orders"])
