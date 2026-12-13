@@ -19,6 +19,23 @@ def preview_origin(env, port=8000):
         raise ValueError("GitHub Codespaces forwarding domain is missing or invalid.")
     return f"https://{name}-{port}.{domain}"
 
+def preview_application(application, origin, port=8000):
+    """Normalize only the known Codespaces tunnel rewrite in private preview.
+    Fetch Metadata is browser-controlled: cross-origin forms and fetches cannot
+    assert same-origin. The production WSGI application is not changed.
+    """
+    local_origins = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
+    def wrapped(environ, start_response):
+        if (environ.get("HTTP_ORIGIN") in local_origins
+                and environ.get("HTTP_SEC_FETCH_SITE") == "same-origin"
+                and environ.get("CONTENT_TYPE", "").split(";")[0] == "application/json"):
+            environ = dict(environ, HTTP_ORIGIN=origin)
+        elif (environ.get("REQUEST_METHOD") in ("POST", "PUT")
+                and environ.get("HTTP_ORIGIN") != origin):
+            print("[Preview] Rejected origin; check Codespaces forwarded port and same-origin request.", flush=True)
+        return application(environ, start_response)
+    return wrapped
+
 def main():
     try:
         origin = preview_origin(os.environ)
@@ -46,7 +63,7 @@ def main():
         print("Admin:", origin + "/admin", flush=True)
         print("Temporary admin password:", password, flush=True)
         print("Use fictional data. Email links appear here. Database resets on exit.", flush=True)
-        with make_server("0.0.0.0", 8000, app.application) as server:
+        with make_server("127.0.0.1", 8000, preview_application(app.application, origin)) as server:
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
