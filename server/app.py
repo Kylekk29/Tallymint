@@ -1,5 +1,5 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+import os,json,math,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -150,12 +150,37 @@ def response(start,status,data,headers=()):
  b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
 def send_file(start,status,b,mime,headers=()):
  start(status,[("Content-Type",mime),("Content-Length",str(len(b))),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Referrer-Policy","no-referrer"),*headers]);return [b]
+def json_pairs(pairs):
+ out={}
+ for key,value in pairs:
+  if key in out:raise ValueError("duplicate JSON key")
+  out[key]=value
+ return out
+
+def json_float(value):
+ number=float(value)
+ if not math.isfinite(number):raise ValueError("non-finite JSON number")
+ return number
+
+def json_constant(value):raise ValueError("invalid JSON constant")
+
+def json_depth(value,depth=0):
+ if depth>64:raise ValueError("JSON nesting too deep")
+ if isinstance(value,dict):
+  for child in value.values():json_depth(child,depth+1)
+ elif isinstance(value,list):
+  for child in value:json_depth(child,depth+1)
+
 def payload(e):
  if e.get("CONTENT_TYPE","").split(";")[0]!="application/json":raise ValueError("JSON required")
  n=int(e.get("CONTENT_LENGTH") or 0)
  if n<=0 or n>100_000_000:raise ValueError("invalid body size")
- p=json.loads(e["wsgi.input"].read(n))
+ raw=e["wsgi.input"].read(n)
+ if len(raw)!=n:raise ValueError("incomplete JSON body")
+ try:p=json.loads(raw,object_pairs_hook=json_pairs,parse_float=json_float,parse_constant=json_constant)
+ except RecursionError as ex:raise ValueError("JSON nesting too deep") from ex
  if not isinstance(p,dict):raise ValueError("invalid JSON")
+ json_depth(p)
  return p
 ADMIN_COOKIE="__Host-tallymint-admin"
 def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
@@ -605,6 +630,9 @@ def application(e,start):
     if not isinstance(code,str) or not 20<=len(code)<=100:return send("400 Bad Request",{"error":"授權碼無效"})
     if not rate(c,"redeem:"+r["user"],10):return send("429 Too Many Requests",{"error":"請稍後再試"})
     c.execute("BEGIN IMMEDIATE")
+    current,_=auth(c,e)
+    if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     row=c.execute("SELECT * FROM license_codes WHERE hash=? AND user=? AND expires>? AND redeemed IS NULL",(digest(code.strip()),r["user"],now())).fetchone()
     if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不屬於此店舖"})
     c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))

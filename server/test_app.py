@@ -166,6 +166,16 @@ class ApiTests(unittest.TestCase):
   result=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":op},self.cookie)
   self.assertEqual(result["status"].split()[0],"409")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+ def test_json_boundary_rejects_ambiguous_or_excessive_payloads(self):
+  self.register()
+  invalid=(b'{"x":1,"x":2}',b'{"nested":{"x":1,"x":2}}',b'{"x":NaN}',b'{"x":Infinity}',b'{"x":-Infinity}',b'{"x":1e999}',b'{"x":'+b'['*65+b'0'+b']'*65+b'}',b'{"x":'+b'['*2000+b'0'+b']'*2000+b'}',b'[]')
+  for raw in invalid:
+   with self.subTest(raw=raw[:80]):
+    self.assertEqual(self.call("/api/shop","PUT",cookie=self.cookie,raw=raw)["status"].split()[0],"400")
+  self.assertEqual(self.call("/api/shop","PUT",cookie=self.cookie,raw=b"{}",headers={"CONTENT_LENGTH":"3"})["status"].split()[0],"400")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+  ok=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie)
+  self.assertEqual(ok["status"].split()[0],"200")
  def test_invalid_sync_revision_and_operation_id(self):
   self.register()
   for rev,op in ((True,str(uuid.uuid4())),(0,str(uuid.uuid4())),(1,"-"*36)):
@@ -310,6 +320,27 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/admin/shops",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["status"].split()[0],"200")
   del os.environ["TALLY_ADMIN_TOKEN"]
 
+ def test_revoked_session_cannot_redeem_license_after_initial_auth(self):
+  from unittest.mock import patch
+  self.register();merchant=self.cookie
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"secret","TALLY_ENABLE_STRIPE":"0"}):
+   issued=self.call("/api/admin/licenses","POST",{"user":"merchant","plan":"pro","days":30,"valid":7},headers={"HTTP_AUTHORIZATION":"Bearer secret"})
+   self.assertEqual(issued["status"].split()[0],"201");code=issued["json"]["code"]
+   initial=self.call("/api/entitlement",cookie=merchant)["json"]
+   original=app.auth;calls=[]
+   def revoke_after_auth(c,e):
+    row,token=original(c,e);calls.append(1)
+    if len(calls)==1:c.execute("DELETE FROM sessions WHERE hash=?",(app.digest(token),))
+    return row,token
+   with patch("app.auth",side_effect=revoke_after_auth):
+    result=self.call("/api/licenses/redeem","POST",{"code":code},merchant)
+   self.assertEqual(result["status"].split()[0],"401")
+   with app.db() as c:
+    self.assertIsNone(c.execute("SELECT redeemed FROM license_codes WHERE hash=?",(app.digest(code),)).fetchone()[0])
+   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
+   self.assertEqual(login["status"].split()[0],"200");new_cookie=login["headers"]["Set-Cookie"].split(";",1)[0]
+   self.assertEqual(self.call("/api/entitlement",cookie=new_cookie)["json"]["until"],initial["until"])
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":code},new_cookie)["status"].split()[0],"200")
  def test_manual_license_bound_to_shop_and_single_use(self):
   from unittest.mock import patch
   self.register();merchant=self.cookie

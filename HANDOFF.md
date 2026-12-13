@@ -1,7 +1,7 @@
 # Tallymint — commercial development handoff
 
 Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
-Baseline inspected: 22a14834137db77e010ce148b07618a1d649817b. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+Baseline inspected: 4908ecd369be4828517eae2d9c1385da88a2aebe. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
 ## Product direction and approved decisions
 
@@ -36,6 +36,13 @@ main.py builds the frontend then starts the full isolated development API. Local
 ## Verified status at baseline
 
 GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin smoke jobs passed; main CI client tests, Python API tests, Chromium integration, Windows launcher build, Compose/Caddy and Docker build passed; dependency audit/package steps were still running at last inspection. Static security run 49098512438 passed. macOS is designed to work but no macOS smoke run observed. No production deployment or production DB/SMTP test has been performed. Earlier failure causes: Ubuntu 26.04 Playwright incompatibility (runner pinned 24.04), managed write attempted legacy iv (fixed), hash-only login test navigation and transient toast assertions (fixed). Do not describe launch readiness as proven.
+
+## 2026-12-13 P0 security increment
+
+- Inspected the canonical main commit and tracked file tree, API validation/authentication and redemption paths, launcher and selected UI sources. Baseline Actions 49098798929 (CI) and 49098798933 (static security) both completed successfully. CI steps including Chromium, Windows/Linux smoke, Docker/Caddy, dependency audit and packaging succeeded.
+- JSON request boundary now rejects duplicate keys (including nested objects), non-finite numbers, incomplete bodies and nesting beyond 64 levels; parser recursion becomes a controlled bad request. License redemption rechecks the authenticated session and verification state within its write transaction before consuming the code.
+- Added API regression tests for malformed JSON and a simulated session revocation before license redemption. Seven isolated Python tests of the exact replacement JSON parser passed locally; the full repository suite must be verified in Actions for this commit. The local execution environment cannot clone the private repository (DNS unavailable). No frontend source changed and no local bundle rebuild was necessary. README now distinguishes legacy encryption and managed account recovery/quotas.
+- Remaining P0: inspect all other mutating endpoints for stale authentication and external-effect races (account deletion, image upload, email verification, admin writes); investigate rate-limit cleanup, storage abuse, stronger accounting invariants and recovery. UI source review is partial; visually verify accessibility/dialog naming and desktop/mobile workflows. Do not mark P0 complete or enable production signup. P1/P2 remain gated.
 
 ## Next work (prioritized)
 
