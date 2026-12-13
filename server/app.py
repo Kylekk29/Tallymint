@@ -83,12 +83,15 @@ def stripe_delete(path):
 def delete_images(user):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
  if bucket:
-  client=s3();prefix=f"shops/{user}/images/"
+  client=s3();prefix=f"shops/{user}/images/";token=None
   while True:
-   page=client.list_objects_v2(Bucket=bucket,Prefix=prefix)
+   args={"Bucket":bucket,"Prefix":prefix}
+   if token:args["ContinuationToken"]=token
+   page=client.list_objects_v2(**args)
    keys=[{"Key":x["Key"]} for x in page.get("Contents",[])]
    if keys:client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
    if not page.get("IsTruncated"):break
+   token=page.get("NextContinuationToken")
  else:
   import shutil
   shutil.rmtree(DATA/"images"/user,ignore_errors=True)
@@ -230,7 +233,9 @@ def application(e,start):
     pw=p.get("password")
     if not isinstance(pw,str) or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
-    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
+    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):
+     stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
+     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(r["user"],))
     try:delete_images(r["user"])
     except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
     c.execute("BEGIN IMMEDIATE")

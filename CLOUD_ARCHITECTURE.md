@@ -3,7 +3,7 @@
 ## Architecture
 The hosted web app is the canonical client for Windows, macOS, iOS and Android. Each merchant signs into one shop account. The server stores one encrypted shop document and revision per shop. Clients submit compare-and-swap writes; the client can rebase one operation on the newest document. Conflicting edits are saved as an encrypted local draft rather than silently overwriting another device.
 
-Product photos are uploaded separately to private S3-compatible object storage or, for a single-node pilot, the persistent server volume. Image URLs are shop-scoped and require an authenticated session. Browser/PWA caching is enabled for 24 hours.
+Product photos are uploaded separately to private S3-compatible object storage or, for a single-node pilot, the persistent server volume. Image URLs are shop-scoped and require an authenticated session. Private images are fetched only through an authenticated request and are not placed in the browser HTTP cache or Service Worker CacheStorage. The client stores previously viewed images in per-account IndexedDB encrypted with the shop data key; logout clears that image cache.
 
 ## Deployment
 1. Obtain a domain and a Linux VPS with Docker Compose.
@@ -28,7 +28,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 - SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily, retains 14 days locally and uploads to TALLY_BACKUP_S3_BUCKET when configured. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop the app and run server/restore.py to restore. Verify S3 encryption, retention and restore drills.
 - S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
 - Stripe checkout is implemented but requires a real Stripe account, recurring HKD price IDs and verified webhook configuration. Display prices in the client are sample copy until configured.
-- No email verification, password reset, MFA, employee seats, complete admin audit log or automated retention/deletion workflow is included yet.
+- Email verification, password reset and MFA are not included yet. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days. MFA and employee seats remain future work.
 - The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
 - Because the shop document is end-to-end encrypted, the server cannot inspect order/product counts. Plan limits are not yet server-enforced.
 - Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.
