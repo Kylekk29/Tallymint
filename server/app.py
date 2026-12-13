@@ -117,11 +117,17 @@ def document_limit(r):
 def document_usage(r):return file_size(json.loads(r["document"]))
 def document_allowed(r,f):
  # Existing oversized documents can be preserved or reduced following a downgrade.
- return file_size(f)<=max(document_limit(r),document_usage(r))
+ if file_size(f)>max(document_limit(r),document_usage(r)):return False
+ if managed(f) and managed(json.loads(r["document"])):
+  prior=json.loads(r["document"])["data"];limits=entitlement(r)["limits"]
+  if len(f["data"]["items"])>max(limits["items"],len(prior["items"])):return False
+  if limits["orders"]!=-1 and f["data"]["serial"]>max(limits["orders"],prior["serial"]):return False
+ return True
 def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
- limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
+ modern_trial=plan=="trial" and managed(json.loads(r["document"]))
+ limits={"items":500 if modern_trial else 30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":-1 if modern_trial else 30 if plan in ("trial","free") else -1}
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
@@ -284,7 +290,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready()})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -364,6 +370,7 @@ def application(e,start):
      require_verify=modern or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
      if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None

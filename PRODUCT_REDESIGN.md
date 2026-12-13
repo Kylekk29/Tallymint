@@ -13,3 +13,5 @@ Legacy migration now requires a fresh successful verification within 24 hours, n
 
 ## Frontend opt-in
 New signup and reset screens and /shop/<slug> sign-in entry use TALLY_ACCOUNT_V2=1. Managed drafts remain in memory; image cache uses an ephemeral session key. Separate identity/membership tables remain outstanding. Public pricing is proposed pending deployment validation.
+
+Managed pilot entitlement: 90 days, 500 variants, unlimited orders subject to 4 MiB document quota. Server rejects new writes beyond applicable item limits; legacy quotas remain unchanged. Public and login emails are distinct, but the storage model still supports exactly one workspace per account. No actual payment plan has been activated.

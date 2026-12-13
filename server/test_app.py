@@ -28,6 +28,7 @@ class ApiTests(unittest.TestCase):
    result=self.call("/api/register","POST",{"user":user,"password":pw,"email":email,"file":doc})
    self.assertEqual(result["status"].split()[0],"201");ck=result["headers"]["Set-Cookie"].split(";",1)[0]
    self.assertGreater(result["json"]["entitlement"]["until"],(app.now()+89*86400)*1000)
+   self.assertEqual(result["json"]["entitlement"]["limits"],{"items":500,"orders":-1})
    self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
    import re
    verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
