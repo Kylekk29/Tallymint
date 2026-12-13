@@ -196,6 +196,18 @@ def application(e,start):
     return send_file(start,"200 OK",b,m,[("Cache-Control","private, no-store"),("ETag",'"'+parts[4]+'"')])
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
+   if path=="/api/auth/password/change" and method=="POST":
+    old,new=p.get("current_password"),p.get("new_password");f,rev=p.get("file"),p.get("revision")
+    if not isinstance(old,str) or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or not isinstance(rev,int):return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})
+    if not rate(c,"password:"+r["user"],5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
+    candidate=derive(old,bytes.fromhex(r["salt"]))
+    if not hmac.compare_digest(candidate,r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
+    c.execute("BEGIN IMMEDIATE");current=c.execute("SELECT revision FROM shops WHERE user=?",(r["user"],)).fetchone()
+    if not current or current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
+    salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
+    c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
+    c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
+    return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")

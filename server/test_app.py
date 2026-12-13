@@ -30,6 +30,17 @@ class ApiTests(unittest.TestCase):
   dup=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertTrue(dup["json"]["duplicate"])
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});cookie2=login["headers"]["Set-Cookie"].split(";",1)[0]
   stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},cookie2);self.assertEqual(stale["status"].split()[0],"409")
+ def test_password_change_reencrypts_and_revokes_other_sessions(self):
+  self.register()
+  login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
+  other=login["headers"]["Set-Cookie"].split(";",1)[0]
+  f=self.makefile("merchant");f["salt"]=base64.b64encode(b"z"*16).decode();f["iv"]=base64.b64encode(b"y"*12).decode()
+  changed=self.call("/api/auth/password/change","POST",{"current_password":"CorrectHorseBattery1!","new_password":"NewCorrectHorseBattery2!","file":f,"revision":1},self.cookie)
+  self.assertEqual(changed["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/shop",cookie=other)["status"].split()[0],"401")
+  self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})["status"].split()[0],"401")
+  self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":"NewCorrectHorseBattery2!"})["status"].split()[0],"200")
  def test_private_image_upload_and_fetch(self):
   self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
