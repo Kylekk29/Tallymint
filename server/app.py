@@ -49,7 +49,9 @@ def valid_file(f,user):
  except (ValueError,TypeError):return False
 def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
- return {"active":active,"plan":r["plan"] if active else "free","status":r["status"],"until":r["until"]*1000,"revision":r["revision"]}
+ plan=r["plan"] if active else "free"
+ limits={"items":30 if plan=="trial" else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan=="trial" else -1}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits}
 def response(start,status,data,headers=()):
  b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
 def send_file(start,status,b,mime,headers=()):
