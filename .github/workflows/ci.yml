@@ -1,0 +1,65 @@
+name: Tallymint CI
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install server dependencies
+        run: pip install -r server/requirements.txt
+      - name: Build all client bundles
+        run: python build.py
+      - name: JavaScript syntax
+        run: |
+          node --check core.js
+          node --check ui.js
+          node --check test.cjs
+          node --check web/sw.js
+      - name: Existing client tests
+        run: node test.cjs
+      - name: Python syntax and API tests
+        run: |
+          python -m compileall -q server
+          cd server && python -m unittest discover -v
+      - name: Install LLVM COFF backend
+        run: sudo apt-get update && sudo apt-get install -y llvm-19-dev
+      - name: Build Windows cloud launcher
+        run: bash desktop/build.sh
+      - name: Validate Compose configuration
+        run: TALLY_DOMAIN=app.example.com TALLY_ADMIN_TOKEN=ci-test-secret TALLY_BACKUP_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= docker compose config --quiet
+      - name: Validate Caddy configuration
+        run: docker run --rm -e TALLY_DOMAIN=app.example.com -v ${{ github.workspace }}/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Build Docker image
+        run: docker build -t tallymint:ci .
+      - name: Upload Windows launcher artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tallymint-Windows-Launcher
+          path: |
+            desktop/Tallymint.exe
+            desktop/Tallymint.ini.example
+          retention-days: 30
+      - name: Dependency audit
+        run: pip install pip-audit && pip-audit -r server/requirements.txt
+      - name: Package tracked source files
+        run: |
+          mkdir -p /tmp/tallymint-source
+          git archive HEAD | tar -x -C /tmp/tallymint-source
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tallymint-Source
+          path: /tmp/tallymint-source/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

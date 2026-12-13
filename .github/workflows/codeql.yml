@@ -1,0 +1,25 @@
+name: Static Security Checks
+on:
+  push:
+    branches: [main, release/commercial-hardening]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 2 * * 1'
+permissions:
+  contents: read
+jobs:
+  python-bandit:
+    name: Python security lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Bandit
+        run: python -m pip install --upgrade bandit
+      - name: Scan server code
+        run: bandit -r server -x server/test_app.py,server/test_backup.py -ll

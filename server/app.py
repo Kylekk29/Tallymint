@@ -1,0 +1,506 @@
+"""Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
+import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+from email.message import EmailMessage
+from pathlib import Path
+from contextlib import contextmanager
+DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
+USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
+def now():return int(time.time())
+def client_ip(e):
+ raw=e.get('HTTP_X_REAL_IP','').strip()
+ try:return str(ipaddress.ip_address(raw))
+ except ValueError:return str(e.get('REMOTE_ADDR','unknown'))[:80]
+def digest(s):return hashlib.sha256(s.encode()).hexdigest()
+def derive(p,s):return hashlib.scrypt(p.encode(),salt=s,n=32768,r=8,p=1,maxmem=64*1024*1024).hex()
+@contextmanager
+def db():
+ Path(DB).parent.mkdir(parents=True,exist_ok=True);c=sqlite3.connect(DB,timeout=20,isolation_level=None);c.row_factory=sqlite3.Row;c.execute("PRAGMA foreign_keys=ON");c.execute("PRAGMA busy_timeout=20000")
+ try:yield c
+ finally:c.close()
+def init():
+ with db() as c:
+  c.execute("PRAGMA journal_mode=WAL")
+  c.executescript("""CREATE TABLE IF NOT EXISTS shops(user TEXT PRIMARY KEY,salt TEXT NOT NULL,pw TEXT NOT NULL,document TEXT NOT NULL,iv TEXT NOT NULL,until INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL,until INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
+  CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS license_codes(hash TEXT PRIMARY KEY,user TEXT NOT NULL,plan TEXT NOT NULL,days INTEGER NOT NULL,expires INTEGER NOT NULL,created INTEGER NOT NULL,redeemed INTEGER);
+  CREATE TABLE IF NOT EXISTS public_orders(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user) ON DELETE CASCADE,expires INTEGER NOT NULL,body TEXT NOT NULL);CREATE INDEX IF NOT EXISTS public_orders_user ON public_orders(user);""")
+  cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
+  for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
+   if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
+  # Existing receipts lack a reliable committed revision; leave them unverifiable.
+  c.execute("BEGIN IMMEDIATE")
+  cols={x["name"] for x in c.execute("PRAGMA table_info(operations)")}
+  if "committed_revision" not in cols:c.execute("ALTER TABLE operations ADD COLUMN committed_revision INTEGER")
+  if "request_hash" not in cols:c.execute("ALTER TABLE operations ADD COLUMN request_hash TEXT")
+  cols={x["name"] for x in c.execute("PRAGMA table_info(sessions)")}
+  for name,decl in (("session_id","TEXT"),("created","INTEGER NOT NULL DEFAULT 0"),("device","TEXT NOT NULL DEFAULT ''")):
+   if name not in cols:c.execute(f"ALTER TABLE sessions ADD COLUMN {name} {decl}")
+  c.execute("UPDATE sessions SET session_id=lower(hex(randomblob(16))) WHERE session_id IS NULL")
+  c.execute("CREATE UNIQUE INDEX IF NOT EXISTS session_public_id ON sessions(session_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
+  c.commit()
+def invite(days=90,valid=7):
+ if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
+ token=secrets.token_urlsafe(32)
+ with db() as c:c.execute("INSERT INTO invites VALUES(?,?,?)",(digest(token),now()+valid*86400,now()+days*86400))
+ return token
+def rate(c,key,limit=12):
+ t=now()
+ if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
+ c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window<=?-900 THEN 1 ELSE count+1 END,window=CASE WHEN window<=?-900 THEN ? ELSE window END",(key,t,t,t,t))
+ return c.execute("SELECT count FROM attempts WHERE key=?",(key,)).fetchone()[0]<=limit
+def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
+def auth(c,e):
+ token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
+ if not token or len(token)>200:return None,None
+ r=c.execute("SELECT s.* FROM shops s JOIN sessions t ON t.user=s.user WHERE t.hash=? AND t.expires>?",(digest(token),now())).fetchone();return r,token
+def device_label(e):
+ ua=e.get("HTTP_USER_AGENT","")[:512].lower()
+ os_name="iPhone" if "iphone" in ua else "iPad" if "ipad" in ua else "Android" if "android" in ua else "Windows" if "windows" in ua else "macOS" if "macintosh" in ua else "Linux" if "linux" in ua else "未知裝置"
+ browser="Edge" if "edg/" in ua or "edgios/" in ua else "Firefox" if "firefox/" in ua or "fxios/" in ua else "Chrome" if "chrome/" in ua or "crios/" in ua else "Safari" if "safari/" in ua else "瀏覽器"
+ return os_name+" · "+browser
+def issue(c,user,e):
+ token=secrets.token_urlsafe(32);created=now()
+ c.execute("DELETE FROM sessions WHERE expires<=?",(created,))
+ c.execute("INSERT INTO sessions(hash,user,expires,session_id,created,device) VALUES(?,?,?,?,?,?)",(digest(token),user,created+43200,secrets.token_hex(16),created,device_label(e)))
+ return cookie(token,43200)
+def valid_file(f,user):
+ if not isinstance(f,dict) or set(f)!={"format","user","salt","iv","blob"} or f.get("format")!="Tallymint-1" or f.get("user")!=user:return False
+ try:
+  if not all(isinstance(f[k],str) for k in ("salt","iv","blob")) or len(f["salt"])!=24 or len(f["iv"])!=16 or not 24<=len(f["blob"])<=95_000_000:return False
+  return len(base64.b64decode(f["salt"],validate=True))==16 and len(base64.b64decode(f["iv"],validate=True))==12 and len(base64.b64decode(f["blob"],validate=True))>=16
+ except (ValueError,TypeError):return False
+def stripe_enabled():return os.environ.get("TALLY_ENABLE_STRIPE","0")=="1"
+# Limit the encoded encrypted document, not merchant contents or image objects.
+DOCUMENT_LIMITS={"free":4*1024*1024,"trial":4*1024*1024,"starter":16*1024*1024,"pro":32*1024*1024,"business":90*1024*1024}
+def document_limit(r):
+ plan=r["plan"] if r["until"]>now() and r["status"] in ("active","trialing") else "free"
+ return DOCUMENT_LIMITS.get(plan,DOCUMENT_LIMITS["free"])
+def document_usage(r):return len(json.loads(r["document"])["blob"])
+def document_allowed(r,f):
+ # Existing oversized documents can be preserved or reduced following a downgrade.
+ return len(f["blob"])<=max(document_limit(r),document_usage(r))
+def entitlement(r):
+ active=r["until"]>now() and r["status"] in ("active","trialing")
+ plan=r["plan"] if active else "free"
+ limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
+def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
+def send_email(to,subject,body):
+ host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
+ if not host or not sender:raise RuntimeError("電郵服務尚未設定")
+ port=int(os.environ.get("TALLY_SMTP_PORT","587"));msg=EmailMessage();msg["From"]=sender;msg["To"]=to;msg["Subject"]=subject;msg.set_content(body)
+ cls=smtplib.SMTP_SSL if port==465 else smtplib.SMTP
+ with cls(host,port,timeout=20) as smtp:
+  if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")=="1":smtp.starttls()
+  user=os.environ.get("TALLY_SMTP_USER","")
+  if user:smtp.login(user,os.environ.get("TALLY_SMTP_PASSWORD",""))
+  smtp.send_message(msg)
+def verify_url(token):return ORIGIN+"/app?"+urllib.parse.urlencode({"verify":token})
+def audit(c,action,target,detail=""):
+ c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
+ c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
+def response(start,status,data,headers=()):
+ b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
+def send_file(start,status,b,mime,headers=()):
+ start(status,[("Content-Type",mime),("Content-Length",str(len(b))),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Referrer-Policy","no-referrer"),*headers]);return [b]
+def payload(e):
+ if e.get("CONTENT_TYPE","").split(";")[0]!="application/json":raise ValueError("JSON required")
+ n=int(e.get("CONTENT_LENGTH") or 0)
+ if n<=0 or n>100_000_000:raise ValueError("invalid body size")
+ p=json.loads(e["wsgi.input"].read(n))
+ if not isinstance(p,dict):raise ValueError("invalid JSON")
+ return p
+def admin_ok(e):
+ token=os.environ.get("TALLY_ADMIN_TOKEN","");return bool(token) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION",""),"Bearer "+token)
+def stripe_request(path,params):
+ key=os.environ.get("STRIPE_SECRET_KEY","")
+ if not key:raise RuntimeError("Stripe 尚未設定")
+ if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
+ req=urllib.request.Request("https://api.stripe.com/v1/"+path,data=urllib.parse.urlencode(params).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/x-www-form-urlencoded"})
+ with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
+def plan_for_price(price):return next((p for p in PLANS if os.environ.get("STRIPE_PRICE_"+p.upper())==price),"free")
+def stripe_delete(path):
+ key=os.environ.get("STRIPE_SECRET_KEY","")
+ if not key:raise RuntimeError("Stripe 尚未設定，請先取消訂閱")
+ if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
+ req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
+ with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
+def delete_images(user):
+ bucket=os.environ.get("TALLY_S3_BUCKET","")
+ if bucket:
+  client=s3();prefix=f"shops/{user}/images/";token=None
+  while True:
+   args={"Bucket":bucket,"Prefix":prefix}
+   if token:args["ContinuationToken"]=token
+   page=client.list_objects_v2(**args)
+   keys=[{"Key":x["Key"]} for x in page.get("Contents",[])]
+   if keys:client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
+   if not page.get("IsTruncated"):break
+   token=page.get("NextContinuationToken")
+ else:
+  import shutil
+  shutil.rmtree(DATA/"images"/user,ignore_errors=True)
+
+def s3():
+ import boto3
+ return boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
+def store_image(user,h,b,mime):
+ bucket=os.environ.get("TALLY_S3_BUCKET","")
+ if bucket:s3().put_object(Bucket=bucket,Key=f"shops/{user}/images/{h}",Body=b,ContentType=mime,CacheControl="private, max-age=86400, immutable",Metadata={"sha256":h})
+ else:
+  p=DATA/"images"/user/h;p.parent.mkdir(parents=True,exist_ok=True)
+  if not p.exists():p.write_bytes(b)
+def load_image(user,h):
+ bucket=os.environ.get("TALLY_S3_BUCKET","")
+ if bucket:
+  o=s3().get_object(Bucket=bucket,Key=f"shops/{user}/images/{h}");return o["Body"].read(),o.get("ContentType","image/jpeg")
+ p=DATA/"images"/user/h
+ if not p.is_file():return None,None
+ b=p.read_bytes();m="image/jpeg" if b.startswith(b"\xff\xd8") else "image/png" if b.startswith(b"\x89PNG\r\n\x1a\n") else "image/webp";return b,m
+def stripe_webhook(e,start,send):
+ raw=e["wsgi.input"].read(10_000_001);secret=os.environ.get("STRIPE_WEBHOOK_SECRET","")
+ if len(raw)>10_000_000 or not secret:return send("503 Service Unavailable",{"error":"webhook not configured"})
+ parts={}
+ for x in e.get("HTTP_STRIPE_SIGNATURE","").split(","):
+  if "=" in x:k,v=x.split("=",1);parts.setdefault(k,[]).append(v)
+ ts=(parts.get("t") or [""])[0]
+ if not ts.isdigit() or abs(now()-int(ts))>300:return send("400 Bad Request",{"error":"invalid webhook timestamp"})
+ expected=hmac.new(secret.encode(),ts.encode()+b"."+raw,hashlib.sha256).hexdigest()
+ if not any(hmac.compare_digest(expected,x) for x in parts.get("v1",[])):return send("400 Bad Request",{"error":"invalid webhook signature"})
+ event=json.loads(raw);eid=event.get("id")
+ if not eid:return send("400 Bad Request",{"error":"invalid event"})
+ obj=event.get("data",{}).get("object",{});typ=event.get("type","")
+ with db() as c:
+  c.execute("BEGIN IMMEDIATE")
+  if c.execute("SELECT 1 FROM webhook_events WHERE id=?",(eid,)).fetchone():c.commit();return send("200 OK",{"received":True})
+  if typ=="checkout.session.completed":
+   u=obj.get("client_reference_id") or obj.get("metadata",{}).get("shop_user");plan=obj.get("metadata",{}).get("plan","starter")
+   if u and plan in PLANS:
+    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status='active' WHERE user=?",(obj.get("customer") or "",obj.get("subscription") or "",plan,u))
+    audit(c,"stripe.checkout.completed",u,f"plan={plan}")
+  elif typ in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
+   u=obj.get("metadata",{}).get("shop_user");sub=obj.get("id","");status=obj.get("status","canceled");price=(((obj.get("items") or {}).get("data") or [{}])[0].get("price") or {}).get("id","")
+   plan=plan_for_price(price);until=int(obj.get("current_period_end") or now())
+   if plan=="free":status="past_due"
+   if u:
+    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=?",(obj.get("customer") or "",sub,plan,status,until,u))
+    audit(c,"stripe.subscription.updated",u,f"plan={plan}; status={status}")
+   elif sub:
+    c.execute("UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=?",(plan,status,until,sub))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.subscription.updated",owner["user"],f"plan={plan}; status={status}")
+  elif typ=="invoice.payment_failed":
+   sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
+   if sub:
+    c.execute("UPDATE shops SET status='past_due' WHERE stripe_subscription=?",(sub,))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.invoice.payment_failed",owner["user"],"status=past_due")
+  elif typ=="invoice.paid":
+   sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
+   if sub:
+    c.execute("UPDATE shops SET status='active' WHERE stripe_subscription=?",(sub,))
+    owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
+    if owner:audit(c,"stripe.invoice.paid",owner["user"],"status=active")
+  c.execute("INSERT INTO webhook_events VALUES(?,?)",(eid,now()))
+  c.execute("DELETE FROM webhook_events WHERE created<?",(now()-180*86400,));c.commit()
+ return send("200 OK",{"received":True})
+
+def public_projection(rows):
+ if not isinstance(rows,list) or len(rows)>2000:raise ValueError("invalid shared orders")
+ out={}
+ def string(v,n):
+  if not isinstance(v,str) or len(v)>n or any(ord(ch)<32 for ch in v):raise ValueError("invalid shared field")
+  return v
+ def number(v,maximum):
+  if type(v) is not int or not 0<=v<=maximum:raise ValueError("invalid shared number")
+  return v
+ for row in rows:
+  if not isinstance(row,dict) or set(row)!={"token","expires","order","shop","state","until","ship","total","tracking","lines"}:raise ValueError("invalid shared order")
+  token=row["token"]
+  if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
+  expiry=number(row["expires"],now()+31*86400)
+  if expiry<=now():continue
+  if row["state"] not in ("hold","paid","sent","expired","cancelled","refunded"):raise ValueError("invalid shared state")
+  lines=row["lines"]
+  if not isinstance(lines,list) or not 1<=len(lines)<=500:raise ValueError("invalid shared lines")
+  safe=[]
+  for l in lines:
+   if not isinstance(l,dict) or set(l)!={"name","color","size","qty","price"}:raise ValueError("invalid shared line")
+   qty=number(l["qty"],9999)
+   if not qty:raise ValueError("invalid shared quantity")
+   safe.append({"name":string(l["name"],60),"color":string(l["color"],40),"size":string(l["size"],30),"qty":qty,"price":number(l["price"],99999999)})
+  h=digest(token)
+  if h in out:raise ValueError("duplicate shared token")
+  body={"order":string(row["order"],80),"shop":string(row["shop"],80),"state":row["state"],"until":number(row["until"],4102444800),"ship":string(row["ship"],40),"total":number(row["total"],99999999999),"tracking":string(row["tracking"],80) if row["state"]=="sent" else "","lines":safe}
+  out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
+ return out
+
+def application(e,start):
+ path=e.get("PATH_INFO","");method=e.get("REQUEST_METHOD","GET")
+ def send(code,data,headers=()):return response(start,code,data,headers)
+ if not path.startswith("/api/"):
+  if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
+  name="index.html" if path=="/app" or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  try:b=(WEB/name).read_bytes()
+  except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
+  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
+ if path=="/api/health" and method=="GET":
+  with db() as c:c.execute("SELECT 1").fetchone()
+  return send("200 OK",{"status":"ok","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
+ if path=="/api/webhooks/stripe" and method=="POST":
+  if not stripe_enabled():return send("404 Not Found",{"error":"not found"})
+  return stripe_webhook(e,start,send)
+ if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
+ if method!="GET" and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
+ try:
+  p=payload(e) if method!="GET" else {}
+  with db() as c:
+   if path=="/api/public/order" and method=="POST":
+    token=p.get("token")
+    if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if not isinstance(token,str) or not HASH.fullmatch(token):return send("404 Not Found",{"error":"連結無效或已過期"})
+    row=c.execute("SELECT body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+    if not row:return send("404 Not Found",{"error":"連結無效或已過期"})
+    body=json.loads(row["body"])
+    if body["state"]=="hold" and body["until"]<=now():body["state"]="expired"
+    return send("200 OK",body)
+   if path=="/api/auth/verify/confirm" and method=="POST":
+    token=p.get("token")
+    if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='verify' AND expires>?",(digest(token),now())).fetchone()
+    if not row:c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE hash=?",(digest(token),));audit(c,"email.verified",row["user"],"email address verified");c.commit()
+    return send("200 OK",{"ok":True})
+   if path in ("/api/register","/api/login") and method=="POST":
+    u,pw=p.get("user"),p.get("password")
+    if not isinstance(u,str) or not USER.fullmatch(u) or not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
+    if not rate(c,"user:"+u) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if path.endswith("register"):
+     f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
+     require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
+     if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
+     if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     if len(f["blob"])>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
+     if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
+     c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
+     if (not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=inv["until"] if inv else now()+14*86400
+     verified=0 if require_verify else 1
+     c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],until,email,verified))
+     verify_token=""
+     if require_verify:
+      verify_token=secrets.token_urlsafe(32);c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),u,"verify",now()+86400))
+     if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
+     h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+     if require_verify:
+      try:send_email(email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
+      except Exception:return send("503 Service Unavailable",{"error":"帳戶已建立，但驗證郵件未能寄出；請登入後重新發送驗證郵件"},[h])
+     return send("201 Created",{"file":f,"revision":1,"entitlement":entitlement(r)},[h])
+    r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone();candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
+    if not r or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    # Recheck the verifier before issuing a session; password rotation may have raced.
+    c.execute("BEGIN IMMEDIATE")
+    current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+    if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    h=issue(c,u,e);c.commit()
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
+   if path=="/api/logout" and method=="POST":
+    _,token=auth(c,e)
+    if token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
+    return send("200 OK",{"ok":True},[cookie()])
+   if path.startswith("/api/admin/"):
+    if not admin_ok(e):return send("403 Forbidden",{"error":"管理員驗證失敗"})
+    if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
+    if path=="/api/admin/shops" and method=="GET":
+     rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
+     return send("200 OK",{"shops":[dict(x) for x in rows]})
+    if path=="/api/admin/audit" and method=="GET":
+     rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
+     return send("200 OK",{"events":[dict(x) for x in rows]})
+    if path=="/api/admin/invites" and method=="POST":
+     days=int(p.get("days",90));valid=int(p.get("valid",7))
+     if not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
+     code=invite(days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}")
+     return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
+    if path=="/api/admin/licenses" and method=="POST":
+     u,plan,days,valid=p.get("user"),p.get("plan"),p.get("days"),p.get("valid",7)
+     if not isinstance(u,str) or not USER.fullmatch(u) or plan not in PLANS or type(days) is not int or not 1<=days<=3660 or type(valid) is not int or not 1<=valid<=30:return send("400 Bad Request",{"error":"授權設定不正確"})
+     code="TM-"+secrets.token_urlsafe(24);created=now()
+     c.execute("BEGIN IMMEDIATE")
+     if not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
+     audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}");c.commit()
+     return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
+    if path.startswith("/api/admin/shops/") and path.endswith("/grant") and method=="POST":
+     u=path.split("/")[4];days=int(p.get("days",30));plan=p.get("plan","pro")
+     if not USER.fullmatch(u) or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
+     c.execute("BEGIN IMMEDIATE")
+     if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     audit(c,"shop.grant",u,f"plan={plan}; days={days}");c.commit()
+     return send("200 OK",{"ok":True})
+    return send("404 Not Found",{"error":"not found"})
+   if path.startswith("/api/images/") and method=="GET":
+    r,_=auth(c,e)
+    if not r:return send("401 Unauthorized",{"error":"請先登入"})
+    if os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1" and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    parts=path.split("/")
+    if len(parts)!=5 or parts[3]!=r["user"] or not re.fullmatch(r"[a-f0-9]{64}",parts[4]):return send("404 Not Found",{"error":"not found"})
+    try:b,m=load_image(r["user"],parts[4])
+    except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
+    if b is None:return send("404 Not Found",{"error":"找不到圖片"})
+    return send_file(start,"200 OK",b,m,[("Cache-Control","private, no-store"),("ETag",'"'+parts[4]+'"')])
+   r,token=auth(c,e)
+   if not r:return send("401 Unauthorized",{"error":"請重新登入"})
+   require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
+   allowed_unverified={"/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
+   if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/auth/sessions" and method=="GET":
+    rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
+    return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})
+   if path=="/api/auth/sessions/revoke" and method=="POST":
+    target=p.get("id");all_others=p.get("all_others") is True
+    if (all_others and set(p)!={"all_others"}) or (not all_others and (set(p)!={"id"} or not isinstance(target,str) or not re.fullmatch(r"[0-9a-f]{32}",target))):return send("400 Bad Request",{"error":"裝置識別碼不正確"})
+    if not rate(c,"sessions:"+r["user"],30):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    own=digest(token)
+    if all_others:
+     removed=c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],own)).rowcount
+    else:
+     removed=c.execute("DELETE FROM sessions WHERE user=? AND session_id=? AND hash<>? AND expires>?",(r["user"],target,own,now())).rowcount
+     if not removed:c.rollback();return send("404 Not Found",{"error":"找不到其他有效登入"})
+    c.commit()
+    return send("200 OK",{"ok":True,"revoked":removed})
+   if path=="/api/auth/verify/request" and method=="POST":
+    if r["email_verified"]:return send("200 OK",{"ok":True,"verified":True})
+    if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
+    if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
+    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
+    try:send_email(r["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
+    except Exception:return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
+    return send("200 OK",{"ok":True})
+   if path=="/api/auth/password/change" and method=="POST":
+    old,new=p.get("current_password"),p.get("new_password");f,rev=p.get("file"),p.get("revision")
+    if not isinstance(old,str) or not 10<=len(old)<=200 or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or type(rev) is not int or rev<1:return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})
+    if not rate(c,"password:"+r["user"],5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
+    candidate=derive(old,bytes.fromhex(r["salt"]))
+    if not hmac.compare_digest(candidate,r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
+    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
+    salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
+    c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
+    c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
+    return send("200 OK",{"ok":True,"revision":rev+1})
+   if path=="/api/account/delete" and method=="POST":
+    pw=p.get("password")
+    if not isinstance(pw,str) or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
+    if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
+    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):
+     stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
+     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(r["user"],))
+    try:delete_images(r["user"])
+    except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
+    c.execute("BEGIN IMMEDIATE")
+    audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
+    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
+    return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
+   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
+   if path=="/api/shop" and method=="PUT":
+    f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
+    if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})
+    if not valid_file(f,r["user"]) or type(rev) is not int or rev<1 or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"同步資料格式不符"})
+    fingerprint=digest(json.dumps(p,sort_keys=True,separators=(",",":")))
+    c.execute("BEGIN IMMEDIATE")
+    current,_=auth(c,e)
+    if not current:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
+    if receipt:
+     if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
+     c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
+    if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
+    if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
+    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限，請縮減資料或升級方案"})
+    if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
+    if "public_orders" in p:
+     shared=public_projection(p["public_orders"])
+     c.execute("DELETE FROM public_orders WHERE expires<=?",(now(),))
+     for h,(expiry,body) in shared.items():
+      existing=c.execute("SELECT user,expires FROM public_orders WHERE hash=?",(h,)).fetchone()
+      if existing and (existing["user"]!=r["user"] or expiry>existing["expires"]):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
+     c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
+     c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
+    c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
+    c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),rev+1,fingerprint));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
+    return send("200 OK",{"ok":True,"revision":rev+1})
+   if path=="/api/images" and method=="POST":
+    if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
+    if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})
+    data=p.get("data")
+    if not isinstance(data,str) or len(data)>17_000_000:return send("400 Bad Request",{"error":"圖片太大"})
+    m=re.fullmatch(r"data:(image/jpeg|image/png|image/webp);base64,([A-Za-z0-9+/=]+)",data)
+    if not m:return send("400 Bad Request",{"error":"圖片格式不支援"})
+    b=base64.b64decode(m.group(2),validate=True);mime=m.group(1)
+    valid=(mime=="image/jpeg" and b.startswith(b"\xff\xd8\xff")) or (mime=="image/png" and b.startswith(b"\x89PNG\r\n\x1a\n")) or (mime=="image/webp" and b.startswith(b"RIFF") and b[8:12]==b"WEBP")
+    if not valid or len(b)>12_000_000:return send("400 Bad Request",{"error":"圖片內容不正確"})
+    h=hashlib.sha256(b).hexdigest()
+    try:store_image(r["user"],h,b,mime)
+    except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
+    return send("201 Created",{"url":f"/api/images/{r['user']}/{h}","hash":h})
+   if path=="/api/licenses/redeem" and method=="POST":
+    code=p.get("code")
+    if not isinstance(code,str) or not 20<=len(code)<=100:return send("400 Bad Request",{"error":"授權碼無效"})
+    if not rate(c,"redeem:"+r["user"],10):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    c.execute("BEGIN IMMEDIATE")
+    row=c.execute("SELECT * FROM license_codes WHERE hash=? AND user=? AND expires>? AND redeemed IS NULL",(digest(code.strip()),r["user"],now())).fetchone()
+    if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不屬於此店舖"})
+    c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
+    c.execute("UPDATE license_codes SET redeemed=? WHERE hash=?",(now(),row["hash"]))
+    audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
+    updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
+    return send("200 OK",{"entitlement":entitlement(updated)})
+   if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
+   if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
+   if path=="/api/billing/checkout" and method=="POST":
+    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):return send("409 Conflict",{"error":"已有有效或待處理訂閱，請使用訂閱管理頁更改方案，避免重複收費"})
+    plan=p.get("plan")
+    if plan not in PLANS:return send("400 Bad Request",{"error":"方案不正確"})
+    price=os.environ.get("STRIPE_PRICE_"+plan.upper(),"")
+    if not price:return send("503 Service Unavailable",{"error":"此訂閱方案尚未設定"})
+    params={"mode":"subscription","success_url":ORIGIN+"/?billing=success","cancel_url":ORIGIN+"/?billing=cancel","client_reference_id":r["user"],"metadata[shop_user]":r["user"],"metadata[plan]":plan,"line_items[0][price]":price,"line_items[0][quantity]":"1","subscription_data[metadata][shop_user]":r["user"]}
+    if r["stripe_customer"]:params["customer"]=r["stripe_customer"]
+    elif r["email"]:params["customer_email"]=r["email"]
+    return send("200 OK",{"url":stripe_request("checkout/sessions",params)["url"]})
+   if path=="/api/billing/portal" and method=="POST":
+    if not r["stripe_customer"]:return send("400 Bad Request",{"error":"尚未建立付款紀錄"})
+    url=stripe_request("billing_portal/sessions",{"customer":r["stripe_customer"],"return_url":ORIGIN+"/"})["url"];return send("200 OK",{"url":url})
+   return send("404 Not Found",{"error":"not found"})
+ except (ValueError,TypeError,UnicodeError,json.JSONDecodeError):return send("400 Bad Request",{"error":"請求格式不符"})
+ except RuntimeError as ex:return send("503 Service Unavailable",{"error":str(ex)})
+ except urllib.error.HTTPError as ex:
+  try:msg=json.loads(ex.read()).get("error",{}).get("message","付款服務錯誤")
+  except Exception:msg="付款服務錯誤"
+  return send("502 Bad Gateway",{"error":msg})
+ except (urllib.error.URLError,TimeoutError):return send("503 Service Unavailable",{"error":"外部服務暫時不可用"})
+ except sqlite3.Error:return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
+if __name__=="__main__":
+ import argparse
+ p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True);sub.add_parser("init")
+ a=sub.add_parser("invite");a.add_argument("--days",type=int,default=14);a.add_argument("--valid",type=int,default=7)
+ a=sub.add_parser("renew");a.add_argument("user");a.add_argument("--days",type=int,required=True)
+ args=p.parse_args();init()
+ if args.command=="invite":print(invite(args.days,args.valid))
+ elif args.command=="renew":
+  if not 1<=args.days<=3660:raise SystemExit("invalid days")
+  with db() as c:
+   if not c.execute("UPDATE shops SET until=max(until,?)+?,status='active' WHERE user=?",(now(),args.days*86400,args.user)).rowcount:raise SystemExit("unknown shop")

@@ -1,0 +1,14 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY server/requirements.txt /app/server/requirements.txt
+RUN pip install --no-cache-dir -r /app/server/requirements.txt && useradd --system --uid 10001 tally && mkdir -p /data && chown tally:tally /data
+COPY server /app/server
+COPY web /app/web
+COPY core.js ui.js page.html public.json issuer.html build.py /app/
+RUN python build.py && python -m compileall -q server && chown -R tally:tally /app /data
+USER tally
+ENV TALLY_DB=/data/tallymint.sqlite3 TALLY_DATA=/data
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"
+CMD ["sh","-c","python server/app.py init && gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 120 server.app:application"]

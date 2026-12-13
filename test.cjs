@@ -9,6 +9,46 @@ vm.runInContext(script,context)
 let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
+
+await test('three-way multi-device merge and conflict preservation',()=>{
+ const base={name:'Shop',items:[{id:'p1',name:'Mug',price:100,stock:5},{id:'p2',name:'Cap',price:200,stock:3}],orders:[],serial:0};
+ const local=structuredClone(base),remote=structuredClone(base);
+ local.items[0].name='Cup';remote.items[0].price=120;
+ local.items.push({id:'p3',name:'Bag',price:300,stock:2});remote.items.push({id:'p4',name:'Bottle',price:400,stock:4});
+ const merged=merge3(base,local,remote);
+ assert.equal(merged.items.find(x=>x.id==='p1').name,'Cup');assert.equal(merged.items.find(x=>x.id==='p1').price,120);
+ assert.ok(merged.items.some(x=>x.id==='p3')&&merged.items.some(x=>x.id==='p4'));
+ const conflict=structuredClone(remote);conflict.items[0].name='Thermos';
+ assert.throws(()=>merge3(base,local,conflict),/同一欄位/);
+ const deletion=structuredClone(base);deletion.items=deletion.items.filter(x=>x.id!=='p1');
+ const edited=structuredClone(base);edited.items[0].price=111;
+ assert.throws(()=>merge3(base,deletion,edited),/同一資料/);
+ assert.throws(()=>merge3({address:null},{address:{where:'A'}},{address:{where:'B'}}),/同一欄位/);
+});
+
+
+await test('simultaneous order creation keeps unique serials',()=>{
+ const base={serial:0,orders:[]};
+ const shop=demoShop(),item=shop.items[0],f={ship:'自取',customer:'demo',hours:24,method:'現金'};const first=place(shop,{[item.id]:1},f,true),second=place(shop,{[item.id]:1},f,true);assert.notEqual(first.id,second.id);assert.notEqual(first.number,second.number);
+ const local={serial:1,orders:[{id:'local-order',number:'TM-00001',total:100}]};
+ const remote={serial:1,orders:[{id:'remote-order',number:'TM-00001',total:200}]};
+ const merged=merge3(base,local,remote);
+ assert.equal(merged.orders.length,2);
+ assert.equal(new Set(merged.orders.map(orderNo)).size,2);
+ assert.equal(merged.serial,2);
+});
+await test('forecast uses paid demand, excludes refunds and accounts for inbound stock',()=>{
+ const s=blank('Forecast'),now=Date.now(),item={id:'x',sku:'X',name:'X',color:'Black',size:'M',stock:5,cost:100,price:300,low:2,createdAt:now-28*86400000,leadDays:7,bufferDays:3,inbound:2};s.items.push(item);
+ for(let j=1;j<=28;j++){let id='o'+j,t=now-(j-1)*86400000;s.orders.push({id,at:t,state:j===28?'refunded':'sent',lines:[{id:'x',qty:2}]});s.money.push({order:id,amount:600,date:day(t)})}
+ let x=inventoryInsights(s,now)[0];assert.equal(x.sold,54);assert.equal(x.forecast,14);assert.equal(x.suggested,13);assert.equal(x.cost,1300);
+ s.money=[];x=inventoryInsights(s,now)[0];assert.equal(x.forecast,null);assert.equal(x.suggested,0);
+});
+await test('merge validation rejects overselling',()=>{
+ const s=blank('Shop');s.items=[{id:'x',sku:'X',stock:1}];s.orders=[{id:'a',state:'hold',lines:[{id:'x',qty:1}]},{id:'b',state:'hold',lines:[{id:'x',qty:1}]}];assert.throws(()=>validateMergedShop(s),/庫存不足/);
+});
+await test('public projection excludes customer and internal fields',()=>{
+ let s=demoShop(),o=s.orders[0];o.portal={token:'a'.repeat(64),expires:Date.now()+86400000};let x=publicOrders(s)[0];assert.equal(x.token,'a'.repeat(64));assert.ok(!('customer' in x)&&!('address' in x)&&!('cost' in x.lines[0]));o.portal.expires=0;assert.equal(publicOrders(s).length,0)
+});
 await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))

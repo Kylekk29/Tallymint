@@ -1,0 +1,73 @@
+# Tallymint Cloud — one shop account, one shared dataset
+
+## Architecture
+The hosted web app is the canonical client for Windows, macOS, iOS and Android. Each merchant signs into one shop account. The server stores one encrypted shop document and revision per shop. Clients submit compare-and-swap writes. Each order has a random internal ID and a human-readable sequential TM number. Concurrent order creation therefore cannot collapse into one record or reuse a serial number: the three-way merge assigns a fresh TM number when two devices created an order from the same sequence. On a revision conflict, separate fields and separate ID-keyed records can merge, while same-field edits, delete-vs-edit, and ambiguous list edits are rejected. The encrypted local draft is preserved instead of silently overwriting another device.
+
+Product photos are uploaded separately to private S3-compatible object storage or, for a single-node pilot, the persistent server volume. Image URLs are shop-scoped and require an authenticated session. Private images are fetched only through an authenticated request and are not placed in the browser HTTP cache or Service Worker CacheStorage. The client stores previously viewed images in per-account IndexedDB encrypted with the shop data key; logout clears that image cache.
+
+## Deployment
+1. Obtain a domain and a Linux VPS with Docker Compose.
+2. Copy .env.example to .env. Set TALLY_DOMAIN and generate a long random TALLY_ADMIN_TOKEN.
+3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Keep TALLY_ENABLE_STRIPE=0 (default). Confirm payment outside Tallymint and grant access directly in /admin or issue an account-bound, one-time code. To enable automated billing in future, configure Stripe prices and webhook secret, then explicitly set TALLY_ENABLE_STRIPE=1.
+4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
+5. Run docker compose up -d --build.
+6. Open /admin and create a trial invite.
+7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test manual grant and redemption, and restore a backup. Test Stripe in sandbox only if enabling it.
+
+## API and admin
+- POST /api/register and /api/login: shop-level authentication. Production registration requires a verified email; SMTP settings are mandatory. Until verified, a merchant can sign in to see their encrypted snapshot and request a new link, but cannot sync writes or fetch private product images.
+- POST /api/auth/verify/confirm and POST /api/auth/verify/request: one-time, 24-hour email verification link and resend.
+- GET /api/shop and PUT /api/shop: canonical encrypted document and revisioned updates.
+- POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
+- POST /api/billing/checkout and /api/billing/portal: Stripe subscription flow.
+- POST /api/webhooks/stripe: signed Stripe event processing.
+- /admin: admin-token-protected shop list, invitations, direct grants and one-time account-bound codes.
+- POST /api/admin/licenses: issue a code for a registered shop after confirming external payment. POST /api/licenses/redeem: atomic redemption; codes are hashed at rest and cannot be reused. Direct grants and codes extend the existing expiry (or start from now if expired).
+- CLI: python server/app.py invite --days 14 --valid 7.
+
+## Important production limits
+- The server stores a client-encrypted shop document and a scrypt password verifier. The login password is transmitted to the server over HTTPS; this is not zero-knowledge encryption.
+- SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily. If TALLY_S3_BUCKET is configured, it also snapshots the private cloud image objects. Archives retain 14 days locally and the backup sidecar prunes off-site daily/ archives older than 14 days when the bucket permits deletion; configure an S3 lifecycle policy as a second layer. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop the app and run server/restore.py to restore; if the archive contains S3 images, provide the original image bucket and credentials so those objects can be restored. Verify S3 encryption, retention and restore drills.
+- S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
+- Stripe is optional and disabled by default. When disabled, Checkout, Portal and webhook routes are unavailable. Manual grants and redemption are independent of Stripe. Expired accounts can read and export but cannot modify cloud data.
+- Password reset and MFA are not included yet. Email verification is enabled by default in Compose and requires a working SMTP sender; existing migrated accounts are grandfathered as verified. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days. MFA and employee seats remain future work.
+- The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
+- Because the shop document is end-to-end encrypted, the server cannot inspect order/product counts. Plan limits are not yet server-enforced.
+- Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.
+
+## Tests
+Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and python build.py. CI performs build, syntax checks, client tests, API tests and dependency audit.
+
+
+## Windows client
+
+The Windows EXE is a lightweight launcher for the same hosted HTTPS application used by the website and mobile PWA. Copy desktop/Tallymint.ini.example to Tallymint.ini beside the EXE and set the Server value to your actual HTTPS deployment URL. This launcher opens the default browser; it is not a native embedded WebView or an offline-capable Windows executable.
+
+
+## Merchant data and privacy
+
+The encrypted shop document is end-to-end encrypted by the client. The server necessarily retains the shop username, contact email if supplied, subscription identifiers/status, revision metadata and private product images. Product images are served only through authenticated shop-scoped URLs and are cached on the signed-in device. Configure S3 bucket encryption and access logging, define retention/deletion procedures, and obtain a privacy/legal review for Hong Kong PDPO obligations before accepting live merchant/customer data.
+
+
+## Marketing website
+The landing page is at /, merchant workspace at /app, and /app#login or /app#register open the relevant forms. Existing /index.html remains available. Configure the Windows launcher URL with /app. The landing page advertises implemented features only.
+
+
+## Inventory Intelligence
+Reports > 智能補貨 displays a transparent trailing 28-day paid-unit rate and seven-day forecast when a variant has at least 14 observed days and sales on at least three days. Otherwise only the low-stock threshold applies. Target = max(low threshold, ceiling(daily units × (lead days + buffer days))); suggested = max(0, target − available − manually recorded inbound). Refunds and unpaid orders are excluded; committed reservations reduce availability. This is descriptive, not a validated predictive model; stockouts, seasonality and promotions can bias it. Procurement remains manual. Legacy items use the first order date as a rough observation start. CSV export available.
+
+
+## Customer order portal
+Order detail allows the merchant to explicitly publish a 30-day bearer link. The token is stored in the encrypted shop document and hashed on the server. A minimal public projection is synchronized atomically with the shop revision, excluding customer identity, address, phone, payment accounts and costs. Anyone holding the link can view the order lines, total, status and dispatch tracking. Links can be revoked while merchant access is active; deleting the account or erasing customer data removes its links. Public status is merchant-reported, not live carrier tracking. Customer projections are server-readable by design and included in encrypted backups. Browser and live privacy testing required before rollout.
+
+## Transaction and replay hardening
+Startup adds nullable committed_revision and request_hash columns to operations, preserving existing encrypted data. New successful writes record their original committed revision and SHA-256 of the canonical JSON request in the same transaction. Identical retries return the recorded revision even after another device writes; changed payloads or pre-migration receipts fail closed with 409 (reload and reconcile). Receipts retain the existing 30-day pruning policy. Sync and password change recheck the session inside the write transaction; login checks the current password verifier before creating a session. These protections do not replace a full inventory ledger, PostgreSQL migration or independent security review.
+
+## Session management
+The SQLite startup migration assigns each session an independent public identifier and adds a creation timestamp and coarse device label. Existing cookies remain valid until expiry unless revoked. GET /api/auth/sessions lists at most 50 active sessions scoped to the current shop; POST /api/auth/sessions/revoke accepts exactly one public id or all_others:true, preserves the current session, and rechecks authentication under the write lock. The API does not expose session bearer hashes or raw user-agent/IP. Session management remains available to expired/unverified shops for security. This is shop-level session control, not employee RBAC or MFA, and cannot revoke copies already downloaded or requests that have already completed.
+
+## Recovery security
+Backup snapshots omit session and pending email-token rows without changing the live database. Restore validates the authenticated archive and SQLite integrity, clears those rows even in legacy archives, checks the required S3 bucket setting before writing data, and restores the database via SQLite's backup API rather than copying over a possibly stale WAL database. Stop both app and backup writer, retain a pre-restore recovery point, and rehearse recovery on an isolated environment. Object-store and database restore are not one atomic transaction; reconcile images, payments, grants, redeemed codes and post-snapshot deletions before allowing merchants to reconnect. This does not yet implement PostgreSQL recovery or point-in-time recovery.
+
+## Encrypted document allowance
+DOCUMENT_LIMITS defines provisional server-side plan allowances in encoded bytes (MiB = 1048576 bytes): trial/free 4, starter 16, pro 32, business 90. Registration uses the trial limit. PUT /api/shop and password rotation validate against the current locked database row, rejecting growth above the greater of plan allowance and current usage with HTTP 413. Existing oversized records are not truncated or locked out of password rotation when their encrypted size stays the same. GET /api/entitlement includes document_storage. No plaintext or untrusted client-declared count is used. These limits do not enforce product/order counts or image-object storage; those require a different authoritative data model and image accounting. Final allowances require load testing and commercial review.
