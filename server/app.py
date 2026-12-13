@@ -256,7 +256,7 @@ def application(e,start):
  def send(code,data,headers=()):return response(start,code,data,headers)
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
-  name="index.html" if path=="/app" or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  name="index.html" if path in ("/app","/demo") or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
   if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})

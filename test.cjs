@@ -53,7 +53,7 @@ await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))
 assert.equal(free(d,d.items[0]),10)
-for(let x=0;x<5;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
+for(let x=0;x<6;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
 await dispatch('tab:0')
 await dispatch('plus:'+d.items[1].id);assert.equal(cartTotal(),16800);await dispatch('minus:'+d.items[1].id);assert.equal(cartTotal(),0)})
 await test('products, settings, reports and modal rendering',async()=>{
