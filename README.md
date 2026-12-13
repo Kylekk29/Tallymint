@@ -23,3 +23,8 @@ The client checks signed ECDSA P-256 licences for the local shop ID and device t
 ## Limits
 
 Local pilot only. No automatic transfer, settlement, direct message, courier dispatch, cross-device synchronisation, shared roles or background server job. Waiting list supports full allocation to a pickup hold only. Confirm funds and refunds separately. Stock checks and expiry apply while running or on reopening. Account reset, modified software or a changed system clock can defeat local limits. Maximum encrypted snapshot size is about 95 MB. The limits are pilot product settings, not a throughput benchmark. No native mobile binary is included.
+
+
+## Tallymint Cloud
+
+This repository includes a single-server cloud API, shared shop account, revisioned sync, private product-image storage, Stripe Checkout/Portal integration, admin invite portal and deployment scaffolding. See CLOUD_ARCHITECTURE.md. The Windows launcher opens the hosted HTTPS app using desktop/Tallymint.ini; it is not a native offline client. Configure Stripe, domain, server and object storage before selling subscriptions.

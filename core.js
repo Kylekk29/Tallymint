@@ -30,6 +30,7 @@ let key=await keyFor(password,file.salt)
 try{let data=await openSealed(file,key);return {data,key}}
 catch{throw Error('密碼不符或備份已損壞')}}
 const pending=o=>o.state==='hold'||o.state==='paid'
+const methodId=(d,label)=>d.methods.find(m=>m.type+' · '+m.label===label)?.id||null
 function held(d,id){return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}

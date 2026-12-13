@@ -5,7 +5,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for lib in kernel32 shell32 user32; do
     case $lib in
-        kernel32) functions="GetModuleFileNameW GetFileAttributesW ExitProcess";;
+        kernel32) functions="GetModuleFileNameW GetPrivateProfileStringW ExitProcess";;
         shell32) functions="ShellExecuteW";;
         user32) functions="MessageBoxW";;
     esac
