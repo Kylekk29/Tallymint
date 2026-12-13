@@ -50,7 +50,7 @@ await test('public projection excludes customer and internal fields',()=>{
  let s=demoShop(),o=s.orders[0];o.portal={token:'a'.repeat(64),expires:Date.now()+86400000};let x=publicOrders(s)[0];assert.equal(x.token,'a'.repeat(64));assert.ok(!('customer' in x)&&!('address' in x)&&!('cost' in x.lines[0]));o.portal.expires=0;assert.equal(publicOrders(s).length,0)
 });
 await test('sample, catalogue and variant illustrations',async()=>{
-assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
+await dispatch('tab:0');assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))
 assert.equal(free(d,d.items[0]),10)
 for(let x=0;x<6;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
