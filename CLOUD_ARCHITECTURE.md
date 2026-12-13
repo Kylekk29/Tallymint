@@ -15,7 +15,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test manual grant and redemption, and restore a backup. Test Stripe in sandbox only if enabling it.
 
 ## API and admin
-- POST /api/register and /api/login: shop-level authentication. Production registration requires a verified email; SMTP settings are mandatory.
+- POST /api/register and /api/login: shop-level authentication. Production registration requires a verified email; SMTP settings are mandatory. Until verified, a merchant can sign in to see their encrypted snapshot and request a new link, but cannot sync writes or fetch private product images.
 - POST /api/auth/verify/confirm and POST /api/auth/verify/request: one-time, 24-hour email verification link and resend.
 - GET /api/shop and PUT /api/shop: canonical encrypted document and revisioned updates.
 - POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
