@@ -583,7 +583,7 @@ def application(e,start):
       if existing and (existing["user"]!=r["user"] or expiry>existing["expires"]):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
      c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
      c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
-    c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
+    c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),file_iv(f),r["user"],rev))
     c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),rev+1,fingerprint));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":

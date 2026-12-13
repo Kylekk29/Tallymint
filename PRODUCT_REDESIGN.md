@@ -23,3 +23,5 @@ Session audit: managed accounts resume from the secure server session on refresh
 Merchant UX: new derived customer records and fulfillment queues, mobile More navigation, Hong Kong shipping labels, refresh regression. Customer records are derived from existing order customer identifiers, not a standalone CRM or Instagram integration.
 
 Managed-data audit: server-side schema validation checks duplicate SKU/variants, item and order identities, stock reservation totals, line totals, monetary bounds, tenant-scoped image URLs, date formats and prototype-shaped keys. Rejects invalid snapshots without revision changes; new managed registration accepts empty business records only. Legacy conversion requires validation and is rejected without changes if data needs repair. No automatic repair of merchant records.
+
+Real-browser regression detected a remaining legacy IV lookup in managed PUT /api/shop (HTTP 500). Replaced with format-aware file_iv. Added server-side successful managed-write assertions in the integrity test; no production data affected.
