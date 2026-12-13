@@ -26,6 +26,8 @@ jobs:
           node --check test.cjs
       - name: Existing client tests
         run: node test.cjs
+      - name: Install LLVM COFF backend
+        run: sudo apt-get update && sudo apt-get install -y llvm-19-dev
       - name: Build Windows cloud launcher
         run: bash desktop/build.sh
       - name: Python syntax and API tests
