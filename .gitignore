@@ -11,3 +11,4 @@ TM-*.json
 *.csv
 .env*
 __pycache__/
+.venv/

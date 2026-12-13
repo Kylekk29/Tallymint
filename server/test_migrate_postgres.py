@@ -2,6 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 import psycopg
@@ -15,7 +16,7 @@ class PostgresMigrationTests(unittest.TestCase):
         self.path = Path(self.tmp.name) / "source.sqlite3"
         with patch.object(app, "DB", str(self.path)):
             app.init()
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("INSERT INTO shops(user,salt,pw,document,iv,until) VALUES(?,?,?,?,?,?)",
                       ("shop","salt","verifier",'{"blob":"encrypted"}',"iv",12345678900))
             c.execute("INSERT INTO sessions(hash,user,expires,session_id) VALUES(?,?,?,?)",
@@ -37,7 +38,7 @@ class PostgresMigrationTests(unittest.TestCase):
                 pass
         self.assertFalse(missing.exists())
     def test_missing_columns_fail_instead_of_becoming_sqlite_literals(self):
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("ALTER TABLE operations DROP COLUMN request_hash")
         with source_snapshot(self.path) as c:
             with self.assertRaisesRegex(ValueError, "Missing migration columns"):
@@ -62,5 +63,5 @@ class PostgresMigrationTests(unittest.TestCase):
             self.assertEqual(c.execute("INSERT INTO tallymint_stage.admin_audit(created,action,target,detail) VALUES(1,'test','shop','') RETURNING id").fetchone()[0],43)
         with self.assertRaises(psycopg.errors.DuplicateSchema):
             migrate(self.path,dsn)
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],1)
