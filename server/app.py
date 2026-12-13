@@ -50,7 +50,7 @@ def valid_file(f,user):
 def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
- limits={"items":30 if plan=="trial" else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan=="trial" else -1}
+ limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits}
 def response(start,status,data,headers=()):
  b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
@@ -109,6 +109,7 @@ def stripe_webhook(e,start,send):
   elif typ in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
    u=obj.get("metadata",{}).get("shop_user");sub=obj.get("id","");status=obj.get("status","canceled");price=(((obj.get("items") or {}).get("data") or [{}])[0].get("price") or {}).get("id","")
    plan=plan_for_price(price);until=int(obj.get("current_period_end") or now())
+   if plan=="free":status="past_due"
    if u:c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=?",(obj.get("customer") or "",sub,plan,status,until,u))
    elif sub:c.execute("UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=?",(plan,status,until,sub))
   elif typ=="invoice.payment_failed":

@@ -40,3 +40,8 @@ Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and pyth
 ## Windows client
 
 The Windows EXE is a lightweight launcher for the same hosted HTTPS application used by the website and mobile PWA. Copy desktop/Tallymint.ini.example to Tallymint.ini beside the EXE and set the Server value to your actual HTTPS deployment URL. This launcher opens the default browser; it is not a native embedded WebView or an offline-capable Windows executable.
+
+
+## Merchant data and privacy
+
+The encrypted shop document is end-to-end encrypted by the client. The server necessarily retains the shop username, contact email if supplied, subscription identifiers/status, revision metadata and private product images. Product images are served only through authenticated shop-scoped URLs and are cached on the signed-in device. Configure S3 bucket encryption and access logging, define retention/deletion procedures, and obtain a privacy/legal review for Hong Kong PDPO obligations before accepting live merchant/customer data.
