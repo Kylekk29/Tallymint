@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 import psycopg
 import app
-from migrate_postgres import migrate, source_snapshot, checksum
+from migrate_postgres import migrate, source_snapshot, checksum, sqlite_rows
 
 class PostgresMigrationTests(unittest.TestCase):
     def setUp(self):
@@ -36,6 +36,12 @@ class PostgresMigrationTests(unittest.TestCase):
             with source_snapshot(missing):
                 pass
         self.assertFalse(missing.exists())
+    def test_missing_columns_fail_instead_of_becoming_sqlite_literals(self):
+        with sqlite3.connect(self.path) as c:
+            c.execute("ALTER TABLE operations DROP COLUMN request_hash")
+        with source_snapshot(self.path) as c:
+            with self.assertRaisesRegex(ValueError, "Missing migration columns"):
+                sqlite_rows(c, "operations", ("user","op_id","created","committed_revision","request_hash"), ("user","op_id"))
     def test_checksum_is_ordered_and_delimited(self):
         self.assertNotEqual(checksum([("ab","c")]), checksum([("a","bc")]))
         self.assertNotEqual(checksum([(1,),(2,)]), checksum([(2,),(1,)]))

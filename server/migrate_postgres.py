@@ -32,16 +32,11 @@ def sqlite_rows(conn, table, columns, keys):
     # Every identifier comes from the static schema allowlist, never CLI input.
     if (table, columns, keys) not in TABLES:
         raise ValueError("Unknown migration table")
+    actual = {row[0] for row in conn.execute("SELECT name FROM pragma_table_info(?)", (table,))}
+    if not set(columns).issubset(actual):
+        raise ValueError("Missing migration columns in " + table)
     query = 'SELECT ' + ','.join('"' + c + '"' for c in columns)
     query += ' FROM "' + table + '" ORDER BY ' + ','.join('"' + c + '"' for c in keys)
-    return conn.execute(query)
-
-def pg_rows(conn, table, columns, keys):
-    ordering = [sql.Identifier(k) if k == "id" and table == "admin_audit"
-                else sql.SQL('{} COLLATE "C"').format(sql.Identifier(k)) for k in keys]
-    query = sql.SQL("SELECT {} FROM {} ORDER BY {}").format(
-        sql.SQL(",").join(map(sql.Identifier, columns)),
-        sql.Identifier("tallymint_stage", table), sql.SQL(",").join(ordering))
     return conn.execute(query)
 
 def checksum(rows):
