@@ -20,16 +20,19 @@ let k=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['
 return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bin(salt),iterations:600000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function seal(state,key,salt,user){
 let iv=random(12);return {format:'Tallymint-1',user,salt,iv:b64(iv),blob:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(user)},key,enc.encode(JSON.stringify(state))))}}
+async function openSealed(file,key){
+check(file&&file.format==='Tallymint-1'&&/^[a-z0-9_.-]{3,40}$/.test(file.user)&&typeof file.salt==='string'&&typeof file.iv==='string'&&typeof file.blob==='string','備份格式不符')
+let str=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(file.iv),additionalData:enc.encode(file.user)},key,bin(file.blob)))
+let data=JSON.parse(str);check(data.v===1&&/^[0-9A-F]{16}$/.test(data.id)&&Array.isArray(data.items)&&Array.isArray(data.orders),'店舖資料結構不符');return data}
 async function decrypt(file,password){
 check(file.format==='Tallymint-1'&&/^[a-z0-9_.-]{3,40}$/.test(file.user),'備份格式不符')
 let key=await keyFor(password,file.salt)
-try{let str=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(file.iv),additionalData:enc.encode(file.user)},key,bin(file.blob)))
-let data=JSON.parse(str);check(data.v===1&&/^[0-9A-F]{16}$/.test(data.id));return {data,key}}
+try{let data=await openSealed(file,key);return {data,key}}
 catch{throw Error('密碼不符或備份已損壞')}}
 const pending=o=>o.state==='hold'||o.state==='paid'
 function held(d,id){return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
-function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),sku:i.sku,delta,after:i.stock,reason})}
+function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
 function upsert(d,i,pro){
 let old=d.items.find(v=>v.id===i.id)
 i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.color=clean(i.color,40);i.size=clean(i.size,30)
@@ -37,7 +40,7 @@ check(!d.items.some(v=>v.id!==i.id&&v.sku===i.sku),'SKU 已有記錄')
 check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&v.color===i.color&&v.size===i.size),'同款同色同尺碼已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
-if(old){check(!held(d,i.id)||['sku','name','color','size'].every(k=>old[k]===i[k]),'未完成訂單的款式不可更名');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');Object.assign(old,i)}
+if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有歷史訂單的 SKU 不可修改');check(!held(d,i.id)||['sku','name','color','size'].every(k=>old[k]===i[k]),'未完成訂單的款式不可更名');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');Object.assign(old,i)}
 else{check(d.items.length<(pro?500:30),'已達款式上限，請到授權頁查看');movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 function place(d,cart,f,pro){
@@ -48,24 +51,32 @@ let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
 check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼')}
 let fee=cents(f.fee||'0',true),total=lines.reduce((a,l)=>a+l.qty*l.price,fee);check(Number.isSafeInteger(total)&&total<=99999999999,'請拆分為較小訂單')
-let o={id:'TM-'+String(++d.serial).padStart(5,'0'),at:Date.now(),customer:clean(f.customer),ship:f.ship,address,fee,total,until:Date.now()+integer(f.hours,1,720)*3600000,state:'hold',lines,method:f.method,tracking:''}
+let o={id:'TM-'+String(++d.serial).padStart(5,'0'),at:Date.now(),customer:clean(f.customer),ship:f.ship,address,fee,total,until:Date.now()+integer(f.hours,1,720)*3600000,state:'hold',lines,method:f.method,methodId:d.methods.find(m=>m.type+' · '+m.label===f.method)?.id||null,tracking:''}
 d.orders.unshift(o);return o}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
-let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,at:Date.now()})
-if(action==='pay'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value);o.state='paid';add(o.total,'訂單收款')}
+let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
+if(action==='pay'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款')}
 else if(action==='cancel'){check(o.state==='hold');o.state='cancelled'}
 else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)
 for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty,'庫存不足');i.stock-=l.qty;movement(d,i,-l.qty,'交付 '+id)}
 o.state='sent'}
-else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes')for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}o.state='refunded';add(-o.total,'全額退款')}
+else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes'){for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);check(i&&i.stock+l.qty<=999999,'退貨後庫存超出上限')}
+for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款')}
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking=''}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^[\s\uFEFF]*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
-function readCSV(s){let rows=[],r=[],v='',quoted=false;s=s.replace(/^\uFEFF/,'')
-for(let j=0;j<s.length;j++){let ch=s[j];if(ch==='"'){if(quoted&&s[j+1]==='"'){v+='"';j++}else quoted=!quoted}
-else if(!quoted&&[',','\n','\r'].includes(ch)){r.push(v);v='';if(ch!==','){if(r.some(x=>x.trim()))rows.push(r);r=[];if(ch==='\r'&&s[j+1]==='\n')j++}}
-else v+=ch}check(!quoted,'CSV 引號不完整');if(r.length||v)rows.push([...r,v]);return rows}
+function readCSV(s){
+let rows=[],r=[],v='',mode='start';s=s.replace(/^\uFEFF/,'')
+function field(){r.push(v);v='';mode='start'}
+function row(){field();if(r.some(x=>x.trim()))rows.push(r);r=[]}
+for(let j=0;j<s.length;j++){let ch=s[j]
+if(mode==='quoted'){if(ch==='"'){if(s[j+1]==='"'){v+='"';j++}else mode='closed'}else v+=ch;continue}
+if(ch===','){field();continue}
+if(ch==='\r'||ch==='\n'){row();if(ch==='\r'&&s[j+1]==='\n')j++;continue}
+if(ch==='"'){check(mode==='start','CSV 引號位置不正確');mode='quoted';continue}
+check(mode!=='closed','CSV 引號後有不正確字元');mode='plain';v+=ch}
+check(mode!=='quoted','CSV 引號不完整');if(r.length||v||mode!=='start')row();return rows}
 const header=['SKU','名稱','顏色','尺碼','售價','成本','現貨','低庫存線']
 function loadCSV(d,text,pro){
 let rows=readCSV(text);check(rows.shift()?.join(',')===header.join(',')&&rows.length,'請使用下載的商品 CSV 格式')
