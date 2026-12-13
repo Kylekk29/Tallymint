@@ -43,7 +43,7 @@ async function clearPending(user){let db=await vault();return new Promise((ok,no
 async function cloud(path,method='GET',body=null){let r=await fetch(path,{method,credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});let data={};try{data=await r.json()}catch{}if(!r.ok){let e=Error(data.error||'雲端服務暫時不可用');e.status=r.status;e.data=data;throw e}return data}
 async function uploadImages(n){let cache=new Map();for(let i of n.items||[])if(typeof i.img==='string'&&i.img.startsWith('data:image/')){if(!cache.has(i.img)){let x=await cloud('/api/images','POST',{data:i.img});cache.set(i.img,x.url)}i.img=cache.get(i.img)}}
 async function update(fn,msg='已儲存',dismiss=true){
-check(!busy,'處理中，請稍候');check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');busy=true
+check(!busy,'處理中，請稍候');check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
 try{
 let base=structuredClone(d),n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null
 let result=fn(n);await uploadImages(n)
