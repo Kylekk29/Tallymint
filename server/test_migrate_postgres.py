@@ -43,6 +43,24 @@ class PostgresMigrationTests(unittest.TestCase):
         with source_snapshot(self.path) as c:
             with self.assertRaisesRegex(ValueError, "Missing migration columns"):
                 sqlite_rows(c, "operations", ("user","op_id","created","committed_revision","request_hash"), ("user","op_id"))
+    def test_identity_tables_guard_fails_closed(self):
+        for name, create, insert in (
+            ("identities", "CREATE TABLE identities (id INTEGER)", "INSERT INTO identities VALUES (1)"),
+            ("admin_accounts", "CREATE TABLE admin_accounts (id INTEGER)", "INSERT INTO admin_accounts VALUES (1)"),
+            ("staff_accounts", "CREATE TABLE staff_accounts (id INTEGER)", "INSERT INTO staff_accounts VALUES (1)"),
+        ):
+            with self.subTest(table=name):
+                path = Path(self.tmp.name) / (name + ".sqlite3")
+                with closing(sqlite3.connect(path)) as conn, conn:
+                    conn.execute(create)
+                with source_snapshot(path):
+                    pass
+                with closing(sqlite3.connect(path)) as conn, conn:
+                    conn.execute(insert)
+                with self.assertRaisesRegex(ValueError, "cannot preserve SQLite identity"):
+                    with source_snapshot(path):
+                        self.fail("Migration guard allowed unsupported identity records")
+
     def test_checksum_is_ordered_and_delimited(self):
         self.assertNotEqual(checksum([("ab","c")]), checksum([("a","bc")]))
         self.assertNotEqual(checksum([(1,),(2,)]), checksum([(2,),(1,)]))
