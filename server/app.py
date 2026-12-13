@@ -181,7 +181,7 @@ def application(e,start):
     try:b,m=load_image(r["user"],parts[4])
     except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
     if b is None:return send("404 Not Found",{"error":"找不到圖片"})
-    return send_file(start,"200 OK",b,m,[("Cache-Control","private, max-age=86400, immutable"),("ETag",'"'+parts[4]+'"')])
+    return send_file(start,"200 OK",b,m,[("Cache-Control","private, no-store"),("ETag",'"'+parts[4]+'"')])
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})

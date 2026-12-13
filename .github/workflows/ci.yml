@@ -24,6 +24,7 @@ jobs:
           node --check core.js
           node --check ui.js
           node --check test.cjs
+          node --check web/sw.js
       - name: Existing client tests
         run: node test.cjs
       - name: Install LLVM COFF backend

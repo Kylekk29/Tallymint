@@ -33,7 +33,7 @@ class ApiTests(unittest.TestCase):
  def test_private_image_upload_and_fetch(self):
   self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
-  image=self.call(u["json"]["url"],cookie=self.cookie);self.assertEqual(image["body"],raw)
+  image=self.call(u["json"]["url"],cookie=self.cookie);self.assertEqual(image["body"],raw);self.assertEqual(image["headers"]["Cache-Control"],"private, no-store")
   denied=self.call(u["json"]["url"]);self.assertEqual(denied["status"].split()[0],"401")
  def test_wrong_origin_rejected(self):
   self.register();r=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie,{"HTTP_ORIGIN":"https://evil.example"});self.assertEqual(r["status"].split()[0],"403")
