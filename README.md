@@ -2,6 +2,9 @@
 
 Shared-account inventory, orders, shipping and cashbook web application for independent Instagram merchants. The hosted HTTPS application is the canonical client across browser, installable PWA and Windows launcher.
 
+## Development handoff
+Read [HANDOFF.md](HANDOFF.md) for the current product direction, launch commands, architecture, test status and next development priorities. Use main as the canonical branch.
+
 ## Start
 - Read CLOUD_ARCHITECTURE.md and .env.example.
 - Set a real domain, random admin token and backup encryption key. Configure SMTP for email verification, then start Docker Compose.

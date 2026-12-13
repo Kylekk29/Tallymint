@@ -1,0 +1,53 @@
+# Tallymint — commercial development handoff
+
+Updated 2026-12-13. Canonical branch: main. Repository: Kylekk29/Tallymint.
+Baseline inspected: 22a14834137db77e010ce148b07618a1d649817b. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
+
+## Product direction and approved decisions
+
+- Hong Kong Instagram and small independent merchants; Traditional Chinese (zh-HK) with natural local wording, HKD and Hong Kong order/fulfillment conventions. Responsive web/PWA and Windows launcher share a central API and database in production.
+- Preserve Tallymint branding. Build a practical merchant workspace: inventory and variant images, reservations/orders, customers, dispatch/pickup, payment records, cashbook, reports, settings and platform administration. Demo uses fictional data only.
+- Owner login passwords authenticate; new managed shop documents are not encrypted with the login password. Password reset must preserve business data. Keep private login email separate from public shop contact. New signup without invitation in the managed mode; verified email required. Do not silently reintroduce password-dependent data encryption or claim zero-knowledge.
+- Product direction: independent personal identity, shop workspace and membership model; existing main still has one shop/account. Implement stable identifiers and safe migrations before multi-shop/staff launch.
+- Managed trial: 90 days, 500 variants, unlimited orders subject to 4 MiB document limit. Proposed pricing HK$39 Starter, HK$79 Pro, HK$149 Business; not approved public prices or actual charges. Manual subscription/license grants first, Stripe off by default.
+
+## Source of truth and branch policy
+
+Work from current main only. The old commercial-hardening, PostgreSQL foundation/runtime/recovery, HK product redesign and inventory UX histories are incorporated in main. PR #6 (dev/merchant-workflows) was closed unmerged and its final two commits diverge from main. Inspect its implementation for reusable concepts (supplier purchasing, deposits, partial refunds, staff permissions, operational ledger, recovery, modularization); selectively port compatible improvements after review. Do not merge wholesale or overwrite main with its conflicting password-encrypted model. No branch deletion or force-push. Use short-lived branches only if required for isolated risky changes; return validated work to main.
+
+## Run on Windows, Linux, macOS and Codespaces
+
+```
+git pull origin main
+python -m pip install -r server/requirements.txt
+python main.py
+```
+
+main.py builds the frontend then starts the full isolated development API. Local: https://localhost:8000; /admin and /demo are available. Self-signed loopback certificate may cause browser warning; verify exact localhost and do not disable browser security globally. Local records survive restarts in ignored .tallymint-local/. Admin secret rotates each launch and is printed in terminal. Test email links print in terminal, not sent. `python main.py --temporary` uses disposable records; `--port 8443` changes port. Codespaces detects private forwarded HTTPS URL, uses temporary SQLite and limited same-origin proxy normalization. Keep forwarded port private. Production remains Docker Compose/Caddy with real HTTPS, secrets, SMTP, backups and persistent data; do not deploy main.py as public production server.
+
+## Implementation map
+
+- main.py, server/preview.py: local development launcher and test mail; tests/local_smoke.py and server/test_preview.py test launch/origin/TLS.
+- page.html, core.js, ui.js, public.json, build.py: source and generator; Tallymint.html and web/index.html generated. Edit source then regenerate, do not independently edit generated bundles. web/landing.html, web/admin.html, web/sw.js: landing/admin/PWA.
+- server/app.py, server/managed_validation.py: WSGI API, account/session, schema validation, revision/idempotency, image privacy, license/admin and reset/migration.
+- server/postgres_schema.py, server/postgres_runtime.py, server/migrate_postgres.py, server/postgres_backup.py, server/backup.py, server/restore.py: database and backup/recovery. SQLite default, PostgreSQL experimental and requires staging verification.
+- PRODUCT_REDESIGN.md, PILOT.md, CLOUD_ARCHITECTURE.md, README.md, docs/POSTGRES_RECOVERY.md: history and operational context. Where legacy documentation conflicts, check actual code and approved product direction above.
+
+## Verified status at baseline
+
+GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin smoke jobs passed; main CI client tests, Python API tests, Chromium integration, Windows launcher build, Compose/Caddy and Docker build passed; dependency audit/package steps were still running at last inspection. Static security run 49098512438 passed. macOS is designed to work but no macOS smoke run observed. No production deployment or production DB/SMTP test has been performed. Earlier failure causes: Ubuntu 26.04 Playwright incompatibility (runner pinned 24.04), managed write attempted legacy iv (fixed), hash-only login test navigation and transient toast assertions (fixed). Do not describe launch readiness as proven.
+
+## Next work (prioritized)
+
+P0: check latest CI/logs, reproduce reported failures, improve test coverage; security audit of account isolation, recovery/session expiry and revocation, administrator access, rate limits, input/financial/inventory invariants, concurrency, data export and backup restore. Verify real Windows/Linux launch and browser UX. Never relax CSRF/HTTPS to fix development bugs.
+
+P1: personal identity/workspace/membership schema with migration, clear roles, separate named admin identities and MFA; safe legacy conversion; preserve history and old records, use transactional migration and rollback rehearsal. Strengthen product/order forms, onboarding, mobile/iPad/desktop, stock list/photo views, fulfillment queues, privacy and accessibility. Review useful unmerged merchant workflows against current model; avoid duplicate sources of truth. Server-authoritative commercial operations and accounting invariants before real customer use.
+
+P2: real SMTP and production deployment rehearsal, encrypted storage/backup restore, operational monitoring, license/renewal workflows, customer pilot with consent and fictional records initially, measurable business validation. No claims of paying customers or real revenue without evidence.
+
+## Engineering workflow
+
+1. Read current repository, commits and Actions; reproduce before claiming a bug fixed. Inspect related source and docs. Use GitHub connector or Codex/local repo when available.
+2. Make coherent changes in source, regenerate bundles, add tests and inspect diffs. Commands: `python build.py`; `node test.cjs` (Node 22+); `python -m unittest discover -s server -p "test_*.py"`; `python tests/local_smoke.py`; Chromium `node tests/browser.cjs` after installing Playwright 1.57.0 and chromium. CI covers additional PostgreSQL, deployment/build and security checks. Never fabricate a test result.
+3. Commit actual changes with clear messages, push validated work to main using a checked expected head. Preserve history; no destructive operations, secrets or live data without explicit authorization. Keep managed signup production flag off until gates pass.
+4. Recheck Actions, fix failures, update this handoff when architecture, implementation or test status changes. Final report in Traditional Chinese: changes, actual test outcomes, commit/link, unresolved risks and next priority. Do not repeatedly ask for permission for routine approved development; ask only for genuinely necessary external credentials or destructive/production actions. No background promises.
