@@ -33,6 +33,12 @@ def init():
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
   for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
+  # Existing receipts lack a reliable committed revision; leave them unverifiable.
+  c.execute("BEGIN IMMEDIATE")
+  cols={x["name"] for x in c.execute("PRAGMA table_info(operations)")}
+  if "committed_revision" not in cols:c.execute("ALTER TABLE operations ADD COLUMN committed_revision INTEGER")
+  if "request_hash" not in cols:c.execute("ALTER TABLE operations ADD COLUMN request_hash TEXT")
+  c.commit()
 def invite(days=90,valid=7):
  if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
  token=secrets.token_urlsafe(32)
@@ -275,7 +281,12 @@ def application(e,start):
      return send("201 Created",{"file":f,"revision":1,"entitlement":entitlement(r)},[h])
     r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone();candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
     if not r or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
-    return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"],"entitlement":entitlement(r)},[issue(c,u)])
+    # Recheck the verifier before issuing a session; password rotation may have raced.
+    c.execute("BEGIN IMMEDIATE")
+    current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+    if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    h=issue(c,u);c.commit()
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
     if token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
@@ -340,8 +351,9 @@ def application(e,start):
     if not rate(c,"password:"+r["user"],5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
     candidate=derive(old,bytes.fromhex(r["salt"]))
     if not hmac.compare_digest(candidate,r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
-    c.execute("BEGIN IMMEDIATE");current=c.execute("SELECT revision FROM shops WHERE user=?",(r["user"],)).fetchone()
-    if not current or current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
     salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
     c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
@@ -363,11 +375,16 @@ def application(e,start):
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
     if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})
-    if not valid_file(f,r["user"]) or not isinstance(rev,int) or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f-]{36}",op):return send("400 Bad Request",{"error":"同步資料格式不符"})
+    if not valid_file(f,r["user"]) or type(rev) is not int or rev<1 or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"同步資料格式不符"})
+    fingerprint=digest(json.dumps(p,sort_keys=True,separators=(",",":")))
     c.execute("BEGIN IMMEDIATE")
-    if c.execute("SELECT 1 FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone():
-     latest=c.execute("SELECT revision FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit();return send("200 OK",{"ok":True,"revision":latest["revision"],"duplicate":True})
-    current=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone()
+    current,_=auth(c,e)
+    if not current:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
+    if receipt:
+     if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
+     c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
@@ -380,7 +397,7 @@ def application(e,start):
      c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
      c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
     c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
-    c.execute("INSERT INTO operations VALUES(?,?,?)",(r["user"],op,now()));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
+    c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),rev+1,fingerprint));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":
     if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})

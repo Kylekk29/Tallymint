@@ -15,3 +15,6 @@ Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s
 Shop records are encrypted on the client with a password-derived AES-GCM key and synchronized using revision checks. Product images are private and locally cached with encryption. The server receives the login password over HTTPS for authentication; this is not zero-knowledge protection. No recovery of forgotten encryption passwords. Do not commit .env, signing keys, backups or merchant records. Product/order count limits are client-side, while access expiry is enforced by the server. Pilot database is single-node SQLite. Browser integration, restore drills, independent security review and privacy compliance are required before live sales.
 
 The legacy License-Desk and keys.py are retained for old offline builds; cloud codes are issued by the server, not the legacy signing tool. See CLOUD_ARCHITECTURE.md for limitations.
+
+## Sync integrity
+Operation receipts bind the exact request to its committed revision. Replays never claim a later writer's revision; reused IDs with different content or legacy unverifiable receipts return a conflict. SQLite adds receipt columns at startup without rewriting merchant ciphertext. Sync and password changes recheck sessions within their write transaction. See CLOUD_ARCHITECTURE.md.

@@ -46,6 +46,45 @@ class ApiTests(unittest.TestCase):
   dup=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertTrue(dup["json"]["duplicate"])
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});cookie2=login["headers"]["Set-Cookie"].split(";",1)[0]
   stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},cookie2);self.assertEqual(stale["status"].split()[0],"409")
+ def test_idempotency_receipt_never_advances_stale_client(self):
+  self.register()
+  first=self.makefile("merchant");first["iv"]=base64.b64encode(b"d"*12).decode()
+  second=self.makefile("merchant");second["iv"]=base64.b64encode(b"e"*12).decode()
+  original={"file":first,"revision":1,"operation_id":str(uuid.uuid4()),"public_orders":[]}
+  self.assertEqual(self.call("/api/shop","PUT",original,self.cookie)["json"]["revision"],2)
+  self.assertEqual(self.call("/api/shop","PUT",{"file":second,"revision":2,"operation_id":str(uuid.uuid4())},self.cookie)["json"]["revision"],3)
+  self.assertEqual(self.call("/api/shop","PUT",original,self.cookie)["json"],{"ok":True,"revision":2,"duplicate":True})
+  self.assertEqual(self.call("/api/shop","PUT",dict(original,file=second),self.cookie)["status"].split()[0],"409")
+  self.assertEqual(self.call("/api/shop","PUT",dict(original,public_orders=[{}]),self.cookie)["status"].split()[0],"409")
+  stale=self.call("/api/shop","PUT",{"file":first,"revision":2,"operation_id":str(uuid.uuid4())},self.cookie)
+  self.assertEqual(stale["status"].split()[0],"409")
+  latest=self.call("/api/shop",cookie=self.cookie)["json"]
+  self.assertEqual(latest["revision"],3);self.assertEqual(latest["file"],second)
+ def test_legacy_operation_migration_fails_closed(self):
+  self.register();op=str(uuid.uuid4())
+  with app.db() as c:
+   c.execute("DROP TABLE operations")
+   c.execute("CREATE TABLE operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id))")
+   c.execute("INSERT INTO operations VALUES(?,?,?)",("merchant",op,app.now()))
+  app.init();app.init()
+  result=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":op},self.cookie)
+  self.assertEqual(result["status"].split()[0],"409")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+ def test_invalid_sync_revision_and_operation_id(self):
+  self.register()
+  for rev,op in ((True,str(uuid.uuid4())),(0,str(uuid.uuid4())),(1,"-"*36)):
+   self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":rev,"operation_id":op},self.cookie)["status"].split()[0],"400")
+ def test_revoked_session_cannot_commit_after_initial_auth(self):
+  from unittest.mock import patch
+  self.register();original=app.auth;calls=[]
+  def revoke_after_auth(c,e):
+   row,token=original(c,e);calls.append(1)
+   if len(calls)==1:c.execute("DELETE FROM sessions WHERE hash=?",(app.digest(token),))
+   return row,token
+  with patch("app.auth",side_effect=revoke_after_auth):
+   result=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie)
+  self.assertEqual(result["status"].split()[0],"401")
+  with app.db() as c:self.assertEqual(c.execute("SELECT revision FROM shops WHERE user='merchant'").fetchone()[0],1)
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
