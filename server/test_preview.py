@@ -1,11 +1,13 @@
 import unittest
-from preview import preview_origin, preview_application
+import tempfile
+import ssl
+from preview import preview_origin, preview_application, local_tls
 
 class PreviewTests(unittest.TestCase):
     def test_codespaces_origin(self):
         self.assertEqual(preview_origin({"CODESPACE_NAME":"test-123","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}), "https://test-123-8000.app.github.dev")
     def test_missing_or_invalid_environment(self):
-        for env in ({}, {"CODESPACE_NAME":"test","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"https://evil.example/"}, {"CODESPACE_NAME":"test/other","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}):
+        for env in ({"CODESPACES":"true"}, {"CODESPACE_NAME":"test","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"https://evil.example/"}, {"CODESPACE_NAME":"test/other","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}):
             with self.assertRaises(ValueError):
                 preview_origin(env)
 
@@ -24,3 +26,10 @@ class PreviewTests(unittest.TestCase):
             self.assertEqual(wrapped(dict(e,HTTP_ORIGIN="https://other.example"),None),"https://other.example")
         self.assertEqual(wrapped({"HTTP_ORIGIN":origin},None),origin)
         self.assertIsNone(wrapped({},None))
+
+    def test_local_origin_and_certificate(self):
+        self.assertEqual(preview_origin({}), "https://localhost:8000")
+        self.assertEqual(preview_origin({}, 8443), "https://localhost:8443")
+        with tempfile.TemporaryDirectory() as tmp:
+            context = local_tls(tmp)
+            self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)

@@ -92,3 +92,16 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
+
+  local-launcher:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r server/requirements.txt
+      - run: python tests/local_smoke.py

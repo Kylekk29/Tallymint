@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Disposable private Codespaces preview. Never use for production."""
+"""Local HTTPS and private Codespaces development runtime. Not production."""
 import os
+import argparse
+import ipaddress
+import ssl
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 import re
 import secrets
 import sys
@@ -13,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def preview_origin(env, port=8000):
     name = env.get("CODESPACE_NAME", "")
     domain = env.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
+    if not name and not domain and env.get("CODESPACES") != "true":
+        return f"https://localhost:{port}"
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
         raise ValueError("Open a GitHub Codespace first (CODESPACE_NAME is missing or invalid).")
     if not re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)+", domain):
@@ -36,20 +43,56 @@ def preview_application(application, origin, port=8000):
         return application(environ, start_response)
     return wrapped
 
-def main():
+def local_tls(folder):
+    """Generate a short-lived, self-signed loopback-only TLS certificate."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(days=2))
+            .add_extension(x509.SubjectAlternativeName([
+                x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))
+            ]), critical=False)
+            .sign(key, hashes.SHA256()))
+    cert_file, key_file = Path(folder)/"localhost.pem", Path(folder)/"localhost-key.pem"
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(key.private_bytes(serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert_file, key_file)
+    return context
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Start Tallymint locally or in a private Codespace")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
+    args = parser.parse_args(argv)
+    if not 1024 <= args.port <= 65535:
+        parser.error("port must be between 1024 and 65535")
     try:
-        origin = preview_origin(os.environ)
+        origin = preview_origin(os.environ, args.port)
     except ValueError as exc:
         raise SystemExit(str(exc))
-    # Discard production settings: use only a fresh SQLite database,
-    # synthetic mail capture and a new randomly generated admin secret.
+    # Isolate development from all production credentials and settings.
     for key in list(os.environ):
         if key.startswith(("TALLY_", "STRIPE_")):
             del os.environ[key]
-    with tempfile.TemporaryDirectory(prefix="tallymint-preview-") as tmp:
+    local = origin.startswith("https://localhost:")
+    with ExitStack() as stack:
+        scratch = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tallymint-dev-")))
+        disposable = args.temporary or not local
+        data = scratch if disposable else ROOT/".tallymint-local"
+        data.mkdir(parents=True, exist_ok=True)
         password = secrets.token_urlsafe(24)
-        os.environ.update(TALLY_ORIGIN=origin, TALLY_DB=str(Path(tmp)/"preview.sqlite3"),
-                          TALLY_DATA=tmp, TALLY_ACCOUNT_V2="1",
+        os.environ.update(TALLY_ORIGIN=origin, TALLY_DB=str(data/"tallymint.sqlite3"),
+                          TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",
                           TALLY_REQUIRE_EMAIL_VERIFICATION="1",
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
         sys.path.insert(0, str(ROOT))
@@ -58,12 +101,22 @@ def main():
         app.send_email = lambda to, subject, body: print(
             "\n[TEST MAIL — NOT DELIVERED]\n" + subject + "\n" + body, flush=True)
         app.init()
-        print("\nPrivate preview only — keep Codespaces port 8000 Private.", flush=True)
+        application = app.application if local else preview_application(app.application, origin, args.port)
+        context = local_tls(scratch) if local else None
+        print("\nLocal HTTPS development — use this loopback URL only." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
+        if local:
+            print("TLS certificate:", scratch/"localhost.pem", flush=True)
+            print("Your browser may warn about the temporary self-signed certificate.", flush=True)
         print("Open exactly:", origin, flush=True)
         print("Admin:", origin + "/admin", flush=True)
         print("Temporary admin password:", password, flush=True)
-        print("Use fictional data. Email links appear here. Database resets on exit.", flush=True)
-        with make_server("127.0.0.1", 8000, preview_application(app.application, origin)) as server:
+        print("Use fictional data. Test emails appear here.", flush=True)
+        print("Database:", data/"tallymint.sqlite3", flush=True)
+        print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)
+        with make_server("127.0.0.1", args.port, application) as server:
+            if context:
+                server.socket = context.wrap_socket(server.socket, server_side=True)
+            print("Tallymint ready.", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

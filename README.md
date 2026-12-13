@@ -8,14 +8,18 @@ Shared-account inventory, orders, shipping and cashbook web application for inde
 - Visit /admin to invite merchants. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
 
-## Private GitHub Codespaces preview (synthetic data only)
-In a Codespace on main, keep port 8000 **Private**. Run:
+## Run locally (Windows, macOS, Linux) or in private Codespaces
+
+From the project root:
 ```bash
 python -m pip install -r server/requirements.txt
-python build.py
-python server/preview.py
+python main.py
 ```
-Open the exact HTTPS URL printed in the terminal (or Ports → 8000 → Open in Browser). Do not open localhost or a different forwarding URL. The preview derives TALLY_ORIGIN from the Codespaces environment, discards inherited Tallymint/Stripe settings, uses disposable SQLite, prints simulated verification/reset emails, and creates a fresh admin password. Stop with Ctrl+C; preview data is deleted. Never use real customer data or make this port public. If you see 來源驗證失敗, the browser origin must exactly match the printed URL; restart with the correct environment. Codespaces can rewrite Origin to http://localhost:8000 or http://127.0.0.1:8000. The private preview wrapper normalizes only those exact origins for browser same-origin JSON requests; missing, unrelated and cross-site origins still fail. Production CSRF checks remain unchanged. Do not disable CSRF checks.
+The launcher builds the web assets and starts the complete development API. On a local computer, open exactly https://localhost:8000. A short-lived self-signed certificate is generated for loopback only; your browser may display a certificate warning. Never accept unrelated certificate warnings. Local test data is stored in the Git-ignored .tallymint-local directory and survives restart. Use `python main.py --temporary` for disposable data, or `python main.py --port 8443` to change the port. The admin password is printed in the terminal and changes each launch. Test verification and reset emails are printed, not delivered. Stop with Ctrl+C.
+
+In Codespaces the same command detects the forwarded HTTPS hostname and uses disposable data. Keep the port Private and open the exact printed URL. The known Codespaces loopback Origin rewrite is handled only in its private preview middleware; other origins remain rejected. Local HTTPS and production retain exact Origin verification.
+
+This development launcher binds only to loopback, clears inherited production settings, disables Stripe, and uses local SQLite and simulated mail. It is not a public deployment method. Use synthetic records only. For a real deployment, use the documented Docker Compose and HTTPS configuration with actual SMTP and backups. The old `python server/preview.py` remains a compatible development entry point (without auto-build).
 
 ## Build and verify
 Run python build.py, node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
