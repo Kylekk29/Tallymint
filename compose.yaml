@@ -22,6 +22,21 @@ services:
       - tally_data:/data
     expose:
       - "8000"
+  backup:
+    build: .
+    restart: unless-stopped
+    environment:
+      TALLY_DB: /data/tallymint.sqlite3
+      TALLY_DATA: /data
+      TALLY_BACKUP_S3_BUCKET: \${TALLY_BACKUP_S3_BUCKET:-}
+      TALLY_BACKUP_SSE: \${TALLY_BACKUP_SSE:-AES256}
+      TALLY_S3_ENDPOINT: \${TALLY_S3_ENDPOINT:-}
+      TALLY_S3_REGION: \${TALLY_S3_REGION:-auto}
+      TALLY_S3_ACCESS_KEY: \${TALLY_S3_ACCESS_KEY:-}
+      TALLY_S3_SECRET_KEY: \${TALLY_S3_SECRET_KEY:-}
+    volumes:
+      - tally_data:/data
+    command: ["sh", "-c", "while true; do python server/backup.py; sleep 86400; done"]
   proxy:
     image: caddy:2
     restart: unless-stopped
