@@ -30,6 +30,13 @@ class ApiTests(unittest.TestCase):
   dup=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertTrue(dup["json"]["duplicate"])
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});cookie2=login["headers"]["Set-Cookie"].split(";",1)[0]
   stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},cookie2);self.assertEqual(stale["status"].split()[0],"409")
+ def test_account_deletion_removes_sessions_and_local_images(self):
+  self.register();raw=b"\\xff\\xd8\\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
+  uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201")
+  image_path=app.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
+  deleted=self.call("/api/account/delete","POST",{"password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"401")
+  self.assertFalse(image_path.exists())
  def test_password_change_reencrypts_and_revokes_other_sessions(self):
   self.register()
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})

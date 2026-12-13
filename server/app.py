@@ -75,6 +75,24 @@ def stripe_request(path,params):
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,data=urllib.parse.urlencode(params).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/x-www-form-urlencoded"})
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read())
 def plan_for_price(price):return next((p for p in PLANS if os.environ.get("STRIPE_PRICE_"+p.upper())==price),"free")
+def stripe_delete(path):
+ key=os.environ.get("STRIPE_SECRET_KEY","")
+ if not key:raise RuntimeError("Stripe 尚未設定，請先取消訂閱")
+ req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
+ with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read())
+def delete_images(user):
+ bucket=os.environ.get("TALLY_S3_BUCKET","")
+ if bucket:
+  client=s3();prefix=f"shops/{user}/images/"
+  while True:
+   page=client.list_objects_v2(Bucket=bucket,Prefix=prefix)
+   keys=[{"Key":x["Key"]} for x in page.get("Contents",[])]
+   if keys:client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
+   if not page.get("IsTruncated"):break
+ else:
+  import shutil
+  shutil.rmtree(DATA/"images"/user,ignore_errors=True)
+
 def s3():
  import boto3
  return boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
@@ -208,6 +226,17 @@ def application(e,start):
     c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
+   if path=="/api/account/delete" and method=="POST":
+    pw=p.get("password")
+    if not isinstance(pw,str) or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
+    if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
+    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
+    try:delete_images(r["user"])
+    except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
+    c.execute("BEGIN IMMEDIATE")
+    audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
+    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
+    return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
