@@ -117,6 +117,34 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/auth/sessions/revoke","POST",{"all_others":True},current)["json"]["revoked"],1)
   self.assertEqual(self.call("/api/shop",cookie=other)["status"].split()[0],"401")
   self.assertEqual(self.call("/api/shop",cookie=current)["status"].split()[0],"200")
+ def test_server_document_quota_and_non_destructive_downgrade(self):
+  from unittest.mock import patch
+  self.register()
+  def write(size,rev):
+   f=self.makefile("merchant");f["blob"]=base64.b64encode(b"x"*size).decode()
+   return self.call("/api/shop","PUT",{"file":f,"revision":rev,"operation_id":str(uuid.uuid4())},self.cookie)
+  with patch.dict(app.DOCUMENT_LIMITS,{"trial":100,"free":100,"starter":200,"pro":400}):
+   self.assertEqual(self.call("/api/entitlement",cookie=self.cookie)["json"]["document_storage"],{"encoded_bytes":88,"limit_bytes":100})
+   self.assertEqual(write(100,1)["status"].split()[0],"413")
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+   with app.db() as c:c.execute("UPDATE shops SET plan='pro' WHERE user='merchant'")
+   self.assertEqual(write(200,1)["status"].split()[0],"200")
+   with app.db() as c:c.execute("UPDATE shops SET plan='starter' WHERE user='merchant'")
+   self.assertEqual(write(201,2)["status"].split()[0],"200") # same encoded size
+   self.assertEqual(write(204,3)["status"].split()[0],"413")
+   self.assertEqual(write(150,3)["status"].split()[0],"200") # shrink to limit
+   self.assertEqual(write(151,4)["status"].split()[0],"413")
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],4)
+ def test_document_quota_applies_to_registration_and_password_rotation(self):
+  from unittest.mock import patch
+  with patch.dict(app.DOCUMENT_LIMITS,{"trial":100,"free":100}):
+   file=self.makefile("oversize");file["blob"]=base64.b64encode(b"x"*100).decode()
+   self.assertEqual(self.call("/api/register","POST",{"user":"oversize","password":"CorrectHorseBattery1!","file":file})["status"].split()[0],"413")
+   self.register()
+   f=self.makefile("merchant");f["blob"]=file["blob"]
+   result=self.call("/api/auth/password/change","POST",{"current_password":"CorrectHorseBattery1!","new_password":"NewCorrectHorseBattery2!","file":f,"revision":1},self.cookie)
+   self.assertEqual(result["status"].split()[0],"413")
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])

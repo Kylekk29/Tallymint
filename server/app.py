@@ -77,11 +77,20 @@ def valid_file(f,user):
   return len(base64.b64decode(f["salt"],validate=True))==16 and len(base64.b64decode(f["iv"],validate=True))==12 and len(base64.b64decode(f["blob"],validate=True))>=16
  except (ValueError,TypeError):return False
 def stripe_enabled():return os.environ.get("TALLY_ENABLE_STRIPE","0")=="1"
+# Limit the encoded encrypted document, not merchant contents or image objects.
+DOCUMENT_LIMITS={"free":4*1024*1024,"trial":4*1024*1024,"starter":16*1024*1024,"pro":32*1024*1024,"business":90*1024*1024}
+def document_limit(r):
+ plan=r["plan"] if r["until"]>now() and r["status"] in ("active","trialing") else "free"
+ return DOCUMENT_LIMITS.get(plan,DOCUMENT_LIMITS["free"])
+def document_usage(r):return len(json.loads(r["document"])["blob"])
+def document_allowed(r,f):
+ # Existing oversized documents can be preserved or reduced following a downgrade.
+ return len(f["blob"])<=max(document_limit(r),document_usage(r))
 def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
  limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
@@ -279,6 +288,7 @@ def application(e,start):
      require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
      if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     if len(f["blob"])>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
      if (not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
@@ -386,6 +396,7 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
+    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
     salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
     c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
@@ -419,6 +430,7 @@ def application(e,start):
      c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
+    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限，請縮減資料或升級方案"})
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:
      shared=public_projection(p["public_orders"])

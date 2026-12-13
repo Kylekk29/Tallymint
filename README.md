@@ -24,3 +24,6 @@ In 店舖設定 → 登入裝置管理, merchants can view active sessions, revo
 
 ## Recovery safety
 Stop both the app and scheduled backup writer before restoring. New archives omit active sessions and pending verification tokens; restore also strips them from older archives and checks SQLite integrity. All devices must sign in again. Reconcile billing, redeemed codes, deletions and image objects against the recovery point before reopening access.
+
+## Server-enforced storage allowance
+Trial/free 4 MiB, Starter 16 MiB, Pro 32 MiB, Business 90 MiB of base64-encoded encrypted document. The API enforces this at registration, sync and password rotation; a downgraded existing document may remain the same encoded size or shrink until within the allowance. This is a provisional technical storage policy, not a final price plan. Product/order counts remain client-side; image storage is not included.
