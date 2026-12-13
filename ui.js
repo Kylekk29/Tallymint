@@ -45,17 +45,17 @@ async function uploadImages(n){let cache=new Map();for(let i of n.items||[])if(t
 async function update(fn,msg='已儲存',dismiss=true){
 check(!busy,'處理中，請稍候');check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');busy=true
 try{
-let n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null
+let base=structuredClone(d),n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null
 let result=fn(n);await uploadImages(n)
 let sealed=await seal(n,session.key,session.salt,session.user),op=crypto.randomUUID(),saved
 try{saved=await cloud('/api/shop','PUT',{file:sealed,revision:session.revision,operation_id:op})}
 catch(err){
  if(err.status!==409||!err.data?.file)throw err
  try{
-  let remote=await openSealed(err.data.file,session.key),rebased=structuredClone(remote),rr=fn(rebased)
+  let remote=await openSealed(err.data.file,session.key),rebased=merge3(base,n,remote)
   await uploadImages(rebased);sealed=await seal(rebased,session.key,session.salt,session.user)
   saved=await cloud('/api/shop','PUT',{file:sealed,revision:err.data.revision,operation_id:op})
-  n=rebased;result=rr
+  n=rebased
  }catch(rebaseError){
   try{await savePending(session.user,sealed)}catch{}
   throw Error('另一部裝置同時修改相同資料，雲端版本未被覆蓋。本次變更已加密暫存在此裝置，請下載衝突草稿並核對。 '+(rebaseError.message||'資料衝突'))

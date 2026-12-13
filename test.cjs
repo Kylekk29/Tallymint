@@ -9,6 +9,22 @@ vm.runInContext(script,context)
 let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
+
+await test('three-way multi-device merge and conflict preservation',()=>{
+ const base={name:'Shop',items:[{id:'p1',name:'Mug',price:100,stock:5},{id:'p2',name:'Cap',price:200,stock:3}],orders:[],serial:0};
+ const local=structuredClone(base),remote=structuredClone(base);
+ local.items[0].name='Cup';remote.items[0].price=120;
+ local.items.push({id:'p3',name:'Bag',price:300,stock:2});remote.items.push({id:'p4',name:'Bottle',price:400,stock:4});
+ const merged=merge3(base,local,remote);
+ assert.equal(merged.items.find(x=>x.id==='p1').name,'Cup');assert.equal(merged.items.find(x=>x.id==='p1').price,120);
+ assert.ok(merged.items.some(x=>x.id==='p3')&&merged.items.some(x=>x.id==='p4'));
+ const conflict=structuredClone(remote);conflict.items[0].name='Thermos';
+ assert.throws(()=>merge3(base,local,conflict),/同一欄位/);
+ const deletion=structuredClone(base);deletion.items=deletion.items.filter(x=>x.id!=='p1');
+ const edited=structuredClone(base);edited.items[0].price=111;
+ assert.throws(()=>merge3(base,deletion,edited),/同一資料/);
+});
+
 await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))

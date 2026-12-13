@@ -29,6 +29,40 @@ check(file.format==='Tallymint-1'&&/^[a-z0-9_.-]{3,40}$/.test(file.user),'備份
 let key=await keyFor(password,file.salt)
 try{let data=await openSealed(file,key);return {data,key}}
 catch{throw Error('密碼不符或備份已損壞')}}
+
+const MERGE_MISSING=Symbol('missing');
+function mergeEqual(a,b){
+ if(a===MERGE_MISSING||b===MERGE_MISSING)return a===b;
+ if(Object.is(a,b))return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>mergeEqual(v,b[i]));
+ const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();
+ return ak.length===bk.length&&ak.every((k,i)=>k===bk[i]&&mergeEqual(a[k],b[k]));
+}
+function merge3(base,local,remote,path='店舖資料'){
+ if(mergeEqual(local,base))return remote===MERGE_MISSING?MERGE_MISSING:structuredClone(remote);
+ if(mergeEqual(remote,base))return local===MERGE_MISSING?MERGE_MISSING:structuredClone(local);
+ if(mergeEqual(local,remote))return local===MERGE_MISSING?MERGE_MISSING:structuredClone(local);
+ if(base===MERGE_MISSING||local===MERGE_MISSING||remote===MERGE_MISSING)throw Error('同一資料「'+path+'」在另一裝置同時被刪除或修改，請核對後重試。');
+ if(Array.isArray(base)&&Array.isArray(local)&&Array.isArray(remote)){
+  const keyed=a=>a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string')&&new Set(a.map(x=>x.id)).size===a.length;
+  if(!keyed(base)||!keyed(local)||!keyed(remote))throw Error('清單「'+path+'」在兩部裝置同時被修改，請核對後重試。');
+  const bm=new Map(base.map(x=>[x.id,x])),lm=new Map(local.map(x=>[x.id,x])),rm=new Map(remote.map(x=>[x.id,x]));
+  const common=base.map(x=>x.id).filter(id=>lm.has(id)&&rm.has(id));
+  const order=a=>a.filter(x=>common.includes(x.id)).map(x=>x.id),bo=order(base),lo=order(local),ro=order(remote);
+  if(!mergeEqual(lo,bo)&&!mergeEqual(ro,bo)&&!mergeEqual(lo,ro))throw Error('清單「'+path+'」的排序在兩部裝置同時改變，請核對後重試。');
+  const ids=[...remote.map(x=>x.id),...local.map(x=>x.id).filter(id=>!rm.has(id))],out=[];
+  for(const id of ids){const v=merge3(bm.has(id)?bm.get(id):MERGE_MISSING,lm.has(id)?lm.get(id):MERGE_MISSING,rm.has(id)?rm.get(id):MERGE_MISSING,path+'['+id+']');if(v!==MERGE_MISSING)out.push(v)}
+  return out;
+ }
+ if(!Array.isArray(base)&&!Array.isArray(local)&&!Array.isArray(remote)&&typeof base==='object'&&typeof local==='object'&&typeof remote==='object'){
+  const out={},keys=new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)]);
+  for(const k of keys){const v=merge3(Object.prototype.hasOwnProperty.call(base,k)?base[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(local,k)?local[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:MERGE_MISSING,path+'.'+k);if(v!==MERGE_MISSING)out[k]=v}
+  return out;
+ }
+ throw Error('同一欄位「'+path+'」在另一裝置也被修改，雲端版本未被覆蓋。請核對後重試。');
+}
+
 const pending=o=>o.state==='hold'||o.state==='paid'
 const methodId=(d,label)=>d.methods.find(m=>m.type+' · '+m.label===label)?.id||null
 function held(d,id){return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
