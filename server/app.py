@@ -279,7 +279,7 @@ def application(e,start):
  def send(code,data,headers=()):return response(start,code,data,headers)
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
-  name="index.html" if path in ("/app","/demo") or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{3,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
   if name not in {"landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
@@ -330,7 +330,7 @@ def application(e,start):
      c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(reset_token),r["user"],"reset",now()+1800))
     c.commit()
     if reset_token:
-     try:send_email(r["email"],"重設你的 Tallymint 密碼",ORIGIN+"/app?"+urllib.parse.urlencode({"reset":reset_token})+"\n連結 30 分鐘內有效，只可使用一次。如果不是你提出要求，請忽略。")
+     try:send_email(r["email"],"重設你的 Tallymint 密碼",ORIGIN+"/app#"+urllib.parse.urlencode({"reset":reset_token})+"\n連結 30 分鐘內有效，只可使用一次。如果不是你提出要求，請忽略。")
      except Exception:pass
     return send("200 OK",{"ok":True})
    if path=="/api/auth/password/reset/confirm" and method=="POST":
@@ -359,6 +359,7 @@ def application(e,start):
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
      modern=managed(f)
+     if not modern and account_v2_enabled():return send("409 Conflict",{"error":"請使用新版註冊頁面"})
      if modern and not account_v2_enabled():return send("409 Conflict",{"error":"新帳戶模式尚未啟用"})
      require_verify=modern or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
      if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
@@ -366,7 +367,7 @@ def application(e,start):
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
-     if (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (modern and email_accounts(c,email)):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=now()+90*86400 if modern else inv["until"] if inv else now()+14*86400
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
@@ -455,7 +456,8 @@ def application(e,start):
     c.commit()
     return send("200 OK",{"ok":True,"revoked":removed})
    if path=="/api/auth/verify/request" and method=="POST":
-    if r["email_verified"]:return send("200 OK",{"ok":True,"verified":True})
+    force=p.get("force") is True and account_v2_enabled() and not managed(json.loads(r["document"]))
+    if r["email_verified"] and not force:return send("200 OK",{"ok":True,"verified":True})
     if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
     if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
     verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
@@ -470,7 +472,7 @@ def application(e,start):
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if current["revision"]!=rev or not current["email_verified"] or not EMAIL.fullmatch(current["email"]) or len(email_accounts(c,current["email"]))!=1:c.rollback();return send("409 Conflict",{"error":"請先同步資料並確認唯一的已驗證電郵"})
+    if current["revision"]!=rev or not current["email_verified"] or not EMAIL.fullmatch(current["email"]) or len(email_accounts(c,current["email"]))!=1 or not c.execute("SELECT 1 FROM admin_audit WHERE action='email.verified' AND target=? AND created>?",(r["user"],now()-86400)).fetchone():c.rollback();return send("409 Conflict",{"error":"請先同步資料並確認唯一的已驗證電郵"})
     old=json.loads(current["document"])
     if managed(old):c.rollback();return send("409 Conflict",{"error":"店舖已升級"})
     try:f=legacy_to_managed(old,pw,r["user"])
@@ -497,6 +499,7 @@ def application(e,start):
     if not hmac.compare_digest(candidate,r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"請使用新版應用程式更改密碼"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
     salt=secrets.token_bytes(16);pw_hash=derive(new,salt)

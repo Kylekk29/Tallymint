@@ -53,7 +53,11 @@ class ApiTests(unittest.TestCase):
   f={"format":"Tallymint-1","user":user,"salt":base64.b64encode(salt).decode(),"iv":base64.b64encode(iv).decode(),"blob":base64.b64encode(blob).decode()}
   r=self.call("/api/register","POST",{"user":user,"password":pw,"email":"legacy@example.com","file":f})
   self.assertEqual(r["status"].split()[0],"201");ck=r["headers"]["Set-Cookie"].split(";",1)[0]
-  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}):
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   import re
+   self.assertEqual(self.call("/api/auth/verify/request","POST",{"force":True},ck)["status"].split()[0],"200")
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"].split()[0],"200")
    bad=self.call("/api/auth/migrate","POST",{"password":pw,"revision":2},ck);self.assertEqual(bad["status"].split()[0],"409")
    self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],f)
    ok=self.call("/api/auth/migrate","POST",{"password":pw,"revision":1},ck);self.assertEqual(ok["status"].split()[0],"200");self.assertEqual(ok["json"]["file"]["data"],d)
@@ -61,6 +65,7 @@ class ApiTests(unittest.TestCase):
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
+  workspace=self.call("/shop/123studio");self.assertEqual(workspace["status"].split()[0],"200")
   demo=self.call("/demo");self.assertEqual(demo["status"].split()[0],"200");self.assertIn(b"<dialog>",demo["body"])
   track=self.call("/track");self.assertEqual(track["status"].split()[0],"200");self.assertIn(b'noindex,nofollow',track["body"]);self.assertIn(b'no-referrer',track["body"])
  def test_public_order_projection_atomic_and_revocable(self):

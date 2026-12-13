@@ -8,3 +8,5 @@ Pilot proposed 90 days, HK$39 Starter, HK$79 Pro, HK$149 Business (not yet offer
 
 ## Account backend increment
 Opt-in TALLY_ACCOUNT_V2=1 introduces managed documents, verified unique email sign-in, 90-day self-service registration, password reset and explicit authenticated legacy conversion. Do not enable until SMTP, encrypted backups, restore and browser integration have been validated. Legacy conversion decrypts the exact stored ciphertext on the server and checks the expected revision; existing legacy users without a unique verified email must resolve that before conversion. No legacy ciphertext can overwrite a managed document. Managed documents are readable by the server; protect database storage and backups. Personal identity/membership tables and frontend integration are separate outstanding work.
+
+Legacy migration now requires a fresh successful verification within 24 hours, not only the historical email_verified flag. Reset tokens use a URL fragment rather than a server-visible query string. /shop/<slug> serves the application shell, not shop data.
