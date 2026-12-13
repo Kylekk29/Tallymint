@@ -55,7 +55,7 @@ function merge3(base,local,remote,path='店舖資料'){
   for(const id of ids){const v=merge3(bm.has(id)?bm.get(id):MERGE_MISSING,lm.has(id)?lm.get(id):MERGE_MISSING,rm.has(id)?rm.get(id):MERGE_MISSING,path+'['+id+']');if(v!==MERGE_MISSING)out.push(v)}
   return out;
  }
- if(!Array.isArray(base)&&!Array.isArray(local)&&!Array.isArray(remote)&&typeof base==='object'&&typeof local==='object'&&typeof remote==='object'){
+ if(base!==null&&local!==null&&remote!==null&&!Array.isArray(base)&&!Array.isArray(local)&&!Array.isArray(remote)&&typeof base==='object'&&typeof local==='object'&&typeof remote==='object'){
   const out={},keys=new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)]);
   for(const k of keys){const v=merge3(Object.prototype.hasOwnProperty.call(base,k)?base[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(local,k)?local[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:MERGE_MISSING,path+'.'+k);if(v!==MERGE_MISSING)out[k]=v}
   return out;
