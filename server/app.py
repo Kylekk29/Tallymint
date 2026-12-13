@@ -257,6 +257,7 @@ def application(e,start):
    if path.startswith("/api/images/") and method=="GET":
     r,_=auth(c,e)
     if not r:return send("401 Unauthorized",{"error":"請先登入"})
+    if os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1" and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     parts=path.split("/")
     if len(parts)!=5 or parts[3]!=r["user"] or not re.fullmatch(r"[a-f0-9]{64}",parts[4]):return send("404 Not Found",{"error":"not found"})
     try:b,m=load_image(r["user"],parts[4])
@@ -272,7 +273,7 @@ def application(e,start):
     if r["email_verified"]:return send("200 OK",{"ok":True,"verified":True})
     if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
     if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
-    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
+    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
     try:send_email(r["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
     except Exception:return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True})
