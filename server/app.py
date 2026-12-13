@@ -27,7 +27,8 @@ def init():
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);""")
+  CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS license_codes(hash TEXT PRIMARY KEY,user TEXT NOT NULL,plan TEXT NOT NULL,days INTEGER NOT NULL,expires INTEGER NOT NULL,created INTEGER NOT NULL,redeemed INTEGER);""")
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
   for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
@@ -54,11 +55,12 @@ def valid_file(f,user):
   if not all(isinstance(f[k],str) for k in ("salt","iv","blob")) or len(f["salt"])!=24 or len(f["iv"])!=16 or not 24<=len(f["blob"])<=95_000_000:return False
   return len(base64.b64decode(f["salt"],validate=True))==16 and len(base64.b64decode(f["iv"],validate=True))==12 and len(base64.b64decode(f["blob"],validate=True))>=16
  except (ValueError,TypeError):return False
+def stripe_enabled():return os.environ.get("TALLY_ENABLE_STRIPE","0")=="1"
 def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
  limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"email_verified":bool(r["email_verified"])}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
@@ -190,7 +192,9 @@ def application(e,start):
  if path=="/api/health" and method=="GET":
   with db() as c:c.execute("SELECT 1").fetchone()
   return send("200 OK",{"status":"ok","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
- if path=="/api/webhooks/stripe" and method=="POST":return stripe_webhook(e,start,send)
+ if path=="/api/webhooks/stripe" and method=="POST":
+  if not stripe_enabled():return send("404 Not Found",{"error":"not found"})
+  return stripe_webhook(e,start,send)
  if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
  if method!="GET" and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
  try:
@@ -247,11 +251,21 @@ def application(e,start):
      if not 1<=days<=3660 or not 1<=valid<=30:return send("400 Bad Request",{"error":"邀請期限不正確"})
      code=invite(days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}")
      return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
+    if path=="/api/admin/licenses" and method=="POST":
+     u,plan,days,valid=p.get("user"),p.get("plan"),p.get("days"),p.get("valid",7)
+     if not isinstance(u,str) or not USER.fullmatch(u) or plan not in PLANS or type(days) is not int or not 1<=days<=3660 or type(valid) is not int or not 1<=valid<=30:return send("400 Bad Request",{"error":"授權設定不正確"})
+     code="TM-"+secrets.token_urlsafe(24);created=now()
+     c.execute("BEGIN IMMEDIATE")
+     if not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
+     audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}");c.commit()
+     return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
     if path.startswith("/api/admin/shops/") and path.endswith("/grant") and method=="POST":
      u=path.split("/")[4];days=int(p.get("days",30));plan=p.get("plan","pro")
      if not USER.fullmatch(u) or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
-     if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:return send("404 Not Found",{"error":"找不到店舖"})
-     audit(c,"shop.grant",u,f"plan={plan}; days={days}")
+     c.execute("BEGIN IMMEDIATE")
+     if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     audit(c,"shop.grant",u,f"plan={plan}; days={days}");c.commit()
      return send("200 OK",{"ok":True})
     return send("404 Not Found",{"error":"not found"})
    if path.startswith("/api/images/") and method=="GET":
@@ -300,7 +314,7 @@ def application(e,start):
     except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
     c.execute("BEGIN IMMEDIATE")
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
-    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
+    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
@@ -317,6 +331,7 @@ def application(e,start):
     c.execute("INSERT INTO operations VALUES(?,?,?)",(r["user"],op,now()));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":
+    if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})
     data=p.get("data")
     if not isinstance(data,str) or len(data)>17_000_000:return send("400 Bad Request",{"error":"圖片太大"})
@@ -329,7 +344,20 @@ def application(e,start):
     try:store_image(r["user"],h,b,mime)
     except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
     return send("201 Created",{"url":f"/api/images/{r['user']}/{h}","hash":h})
+   if path=="/api/licenses/redeem" and method=="POST":
+    code=p.get("code")
+    if not isinstance(code,str) or not 20<=len(code)<=100:return send("400 Bad Request",{"error":"授權碼無效"})
+    if not rate(c,"redeem:"+r["user"],10):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    c.execute("BEGIN IMMEDIATE")
+    row=c.execute("SELECT * FROM license_codes WHERE hash=? AND user=? AND expires>? AND redeemed IS NULL",(digest(code.strip()),r["user"],now())).fetchone()
+    if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不屬於此店舖"})
+    c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
+    c.execute("UPDATE license_codes SET redeemed=? WHERE hash=?",(now(),row["hash"]))
+    audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
+    updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
+    return send("200 OK",{"entitlement":entitlement(updated)})
    if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
+   if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
    if path=="/api/billing/checkout" and method=="POST":
     plan=p.get("plan")
     if plan not in PLANS:return send("400 Bad Request",{"error":"方案不正確"})
