@@ -99,8 +99,32 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/admin/shops",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["status"].split()[0],"200")
   del os.environ["TALLY_ADMIN_TOKEN"]
 
+ def test_manual_license_bound_to_shop_and_single_use(self):
+  from unittest.mock import patch
+  self.register();merchant=self.cookie
+  self.register("other");other=self.cookie
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"secret","TALLY_ENABLE_STRIPE":"0"}):
+   headers={"HTTP_AUTHORIZATION":"Bearer secret"}
+   initial=self.call("/api/entitlement",cookie=merchant)["json"]
+   issued=self.call("/api/admin/licenses","POST",{"user":"merchant","plan":"pro","days":30,"valid":7},headers=headers)
+   self.assertEqual(issued["status"].split()[0],"201");code=issued["json"]["code"]
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":code},other)["status"].split()[0],"409")
+   result=self.call("/api/licenses/redeem","POST",{"code":code},merchant)
+   self.assertEqual(result["status"].split()[0],"200")
+   self.assertEqual(result["json"]["entitlement"]["plan"],"pro")
+   self.assertEqual(result["json"]["entitlement"]["until"],initial["until"]+30*86400*1000)
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":code},merchant)["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/billing/checkout","POST",{"plan":"pro"},merchant)["status"].split()[0],"404")
+   self.assertEqual(self.call("/api/webhooks/stripe","POST",raw=b"{}")["status"].split()[0],"404")
+   self.assertFalse(self.call("/api/entitlement",cookie=merchant)["json"]["stripe_enabled"])
+   grant=self.call("/api/admin/shops/merchant/grant","POST",{"plan":"business","days":30},headers=headers)
+   self.assertEqual(grant["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/entitlement",cookie=merchant)["json"]["plan"],"business")
+   expired=self.call("/api/admin/licenses","POST",{"user":"merchant","plan":"pro","days":1,"valid":1},headers=headers)["json"]["code"]
+   with app.db() as c:c.execute("UPDATE license_codes SET expires=? WHERE hash=?",(app.now()-1,app.digest(expired)))
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":expired},merchant)["status"].split()[0],"409")
  def test_stripe_webhook_entitlement_and_idempotency(self):
-  self.register();os.environ["STRIPE_WEBHOOK_SECRET"]="whsec_test";os.environ["STRIPE_PRICE_PRO"]="price_pro"
+  self.register();os.environ["TALLY_ENABLE_STRIPE"]="1";os.environ["STRIPE_WEBHOOK_SECRET"]="whsec_test";os.environ["STRIPE_PRICE_PRO"]="price_pro"
   event={"id":"evt_test_001","type":"customer.subscription.updated","data":{"object":{"id":"sub_test","customer":"cus_test","metadata":{"shop_user":"merchant"},"status":"active","current_period_end":app.now()+86400*30,"items":{"data":[{"price":{"id":"price_pro"}}]}}}}
   raw=json.dumps(event,separators=(",",":")).encode();stamp=str(app.now())
   import hashlib,hmac
@@ -112,6 +136,6 @@ class ApiTests(unittest.TestCase):
   os.environ["TALLY_ADMIN_TOKEN"]="secret"
   events=self.call("/api/admin/audit",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["json"]["events"]
   self.assertTrue(any(x["action"]=="stripe.subscription.updated" for x in events))
-  del os.environ["TALLY_ADMIN_TOKEN"];del os.environ["STRIPE_WEBHOOK_SECRET"];del os.environ["STRIPE_PRICE_PRO"]
+  del os.environ["TALLY_ADMIN_TOKEN"];del os.environ["STRIPE_WEBHOOK_SECRET"];del os.environ["STRIPE_PRICE_PRO"];del os.environ["TALLY_ENABLE_STRIPE"]
 
 if __name__=="__main__":unittest.main()

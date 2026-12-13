@@ -51,3 +51,15 @@ jobs:
           retention-days: 30
       - name: Dependency audit
         run: pip install pip-audit && pip-audit -r server/requirements.txt
+      - name: Package tracked source files
+        run: |
+          mkdir -p /tmp/tallymint-source
+          git archive HEAD | tar -x -C /tmp/tallymint-source
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tallymint-Source
+          path: /tmp/tallymint-source/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

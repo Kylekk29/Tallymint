@@ -8,11 +8,11 @@ Product photos are uploaded separately to private S3-compatible object storage o
 ## Deployment
 1. Obtain a domain and a Linux VPS with Docker Compose.
 2. Copy .env.example to .env. Set TALLY_DOMAIN and generate a long random TALLY_ADMIN_TOKEN.
-3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Configure Stripe recurring HKD prices and webhook endpoint /api/webhooks/stripe. Add the matching Price IDs and webhook secret.
+3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Keep TALLY_ENABLE_STRIPE=0 (default). Confirm payment outside Tallymint and grant access directly in /admin or issue an account-bound, one-time code. To enable automated billing in future, configure Stripe prices and webhook secret, then explicitly set TALLY_ENABLE_STRIPE=1.
 4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
 5. Run docker compose up -d --build.
 6. Open /admin and create a trial invite.
-7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test Stripe checkout/webhooks and restore a backup.
+7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test manual grant and redemption, and restore a backup. Test Stripe in sandbox only if enabling it.
 
 ## API and admin
 - POST /api/register and /api/login: shop-level authentication. Production registration requires a verified email; SMTP settings are mandatory.
@@ -21,14 +21,15 @@ Product photos are uploaded separately to private S3-compatible object storage o
 - POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
 - POST /api/billing/checkout and /api/billing/portal: Stripe subscription flow.
 - POST /api/webhooks/stripe: signed Stripe event processing.
-- /admin: admin-token-protected shop list and invite creation.
+- /admin: admin-token-protected shop list, invitations, direct grants and one-time account-bound codes.
+- POST /api/admin/licenses: issue a code for a registered shop after confirming external payment. POST /api/licenses/redeem: atomic redemption; codes are hashed at rest and cannot be reused. Direct grants and codes extend the existing expiry (or start from now if expired).
 - CLI: python server/app.py invite --days 14 --valid 7.
 
 ## Important production limits
-- The server stores the encrypted shop document and a scrypt password verifier. It cannot decrypt merchant data.
+- The server stores a client-encrypted shop document and a scrypt password verifier. The login password is transmitted to the server over HTTPS; this is not zero-knowledge encryption.
 - SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily. If TALLY_S3_BUCKET is configured, it also snapshots the private cloud image objects. Archives retain 14 days locally and upload to TALLY_BACKUP_S3_BUCKET when configured. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop the app and run server/restore.py to restore; if the archive contains S3 images, provide the original image bucket and credentials so those objects can be restored. Verify S3 encryption, retention and restore drills.
 - S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
-- Stripe checkout is implemented but requires a real Stripe account, recurring HKD price IDs and verified webhook configuration. Display prices in the client are sample copy until configured.
+- Stripe is optional and disabled by default. When disabled, Checkout, Portal and webhook routes are unavailable. Manual grants and redemption are independent of Stripe. Expired accounts can read and export but cannot modify cloud data.
 - Password reset and MFA are not included yet. Email verification is enabled by default in Compose and requires a working SMTP sender; existing migrated accounts are grandfathered as verified. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days. MFA and employee seats remain future work.
 - The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
 - Because the shop document is end-to-end encrypted, the server cannot inspect order/product counts. Plan limits are not yet server-enforced.
