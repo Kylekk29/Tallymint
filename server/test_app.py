@@ -75,6 +75,16 @@ class ApiTests(unittest.TestCase):
     self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
    self.assertEqual(self.call("/api/admin/logout","POST",{},ck)["status"].split()[0],"200")
    self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+ def test_session_metadata_and_no_cross_tenant_read(self):
+  self.assertEqual(self.call("/api/auth/session")["status"].split()[0],"401")
+  self.register("first");first=self.cookie
+  self.register("second");second=self.cookie
+  info=self.call("/api/auth/session",cookie=first)
+  self.assertEqual(info["json"]["user"],"first")
+  self.assertNotIn("file",info["json"]);self.assertNotIn("pw",info["json"])
+  self.assertEqual(self.call("/api/shop",cookie=second)["json"]["file"]["user"],"second")
+  self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile("first"),"revision":1,"operation_id":str(uuid.uuid4())},second)["status"].split()[0],"400")
+  self.assertEqual(self.call("/api/shop",cookie=first)["json"]["revision"],1)
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])

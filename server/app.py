@@ -404,6 +404,8 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    prior,prior_token=auth(c,e)
+    if prior_token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(prior_token),))
     h=issue(c,u,e);c.commit()
     return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
    if path=="/api/logout" and method=="POST":
@@ -466,8 +468,11 @@ def application(e,start):
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
-   allowed_unverified={"/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
+   allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/auth/session" and method=="GET":
+    f=json.loads(r["document"])
+    return send("200 OK",{"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
    if path=="/api/auth/sessions" and method=="GET":
     rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
     return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})
