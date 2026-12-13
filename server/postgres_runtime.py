@@ -56,50 +56,61 @@ class Connection:
         self.raw = raw
 
     def begin(self):
-        self.raw.execute("BEGIN")
+        if self.raw.info.transaction_status != TransactionStatus.IDLE:
+            raise RuntimeError("Nested PostgreSQL transactions are unsupported")
+        # Under repeatable read the advisory lock SELECT would freeze a snapshot
+        # before the previous writer commits. Fresh snapshots after waiting matter.
+        self.raw.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
         try:
             self.raw.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK_ID,))
         except BaseException:
-            self.raw.execute("ROLLBACK")
+            self._abort()
             raise
 
     def commit(self):
+        # COMMIT in an aborted PostgreSQL transaction silently means ROLLBACK.
+        if self.raw.info.transaction_status != TransactionStatus.INTRANS:
+            self._abort()
+            raise RuntimeError("No healthy PostgreSQL transaction to commit")
         self.raw.execute("COMMIT")
 
     def rollback(self):
-        self.raw.execute("ROLLBACK")
+        if self.raw.info.transaction_status in (TransactionStatus.INTRANS, TransactionStatus.INERROR):
+            self.raw.execute("ROLLBACK")
+
+    def _abort(self):
+        try:
+            self.rollback()
+        except psycopg.Error:
+            # Preserve the original failure and discard a broken connection.
+            self.raw.close()
+
+    @contextmanager
+    def _write(self):
+        standalone = self.raw.info.transaction_status == TransactionStatus.IDLE
+        if standalone:
+            self.begin()
+        try:
+            yield
+            if standalone:
+                self.commit()
+        except BaseException:
+            if standalone:
+                self._abort()
+            raise
 
     def execute(self, query, params=()):
         if query == "BEGIN IMMEDIATE":
             self.begin()
             return None
-        write = query.lstrip().split(None, 1)[0].upper() in ("INSERT", "UPDATE", "DELETE")
-        standalone = write and self.raw.info.transaction_status == TransactionStatus.IDLE
-        if standalone:
-            self.begin()
-        try:
-            cursor = self.raw.execute(translate(query), params)
-            if standalone:
-                self.commit()
-            return cursor
-        except BaseException:
-            if standalone:
-                self.rollback()
-            raise
+        if query.lstrip().split(None, 1)[0].upper() in ("INSERT", "UPDATE", "DELETE"):
+            with self._write():
+                return self.raw.execute(translate(query), params)
+        return self.raw.execute(translate(query), params)
 
     def executemany(self, query, params):
-        standalone = self.raw.info.transaction_status == TransactionStatus.IDLE
-        if standalone:
-            self.begin()
-        try:
-            with self.raw.cursor() as cursor:
-                cursor.executemany(translate(query), params)
-            if standalone:
-                self.commit()
-        except BaseException:
-            if standalone:
-                self.rollback()
-            raise
+        with self._write(), self.raw.cursor() as cursor:
+            cursor.executemany(translate(query), params)
 
 @contextmanager
 def connect():
@@ -108,17 +119,24 @@ def connect():
         raw.execute(sql.SQL("SET search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
         raw.execute("SET lock_timeout TO '15s'")
         raw.execute("SET statement_timeout TO '60s'")
+        raw.execute("SET idle_in_transaction_session_timeout TO '30s'")
+        connection = Connection(raw)
         try:
-            yield Connection(raw)
-        finally:
+            yield connection
+        except BaseException:
+            connection._abort()
+            raise
+        else:
             # Match SQLite close semantics: an uncommitted explicit transaction
             # must never be committed implicitly by the psycopg context manager.
-            if raw.info.transaction_status in (TransactionStatus.INTRANS, TransactionStatus.INERROR):
-                raw.execute("ROLLBACK")
+            connection.rollback()
 
 def initialize():
     dsn, schema = settings()
     with psycopg.connect(dsn, connect_timeout=10) as raw:
+        raw.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        raw.execute("SET LOCAL statement_timeout TO '60s'")
+        raw.execute("SET LOCAL idle_in_transaction_session_timeout TO '30s'")
         raw.execute("SET LOCAL lock_timeout TO '15s'")
         raw.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK_ID,))
         present = raw.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name=%s", (schema,)).fetchone()

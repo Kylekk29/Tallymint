@@ -1,4 +1,5 @@
 import base64,os,sqlite3,tempfile,tarfile,unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -27,13 +28,13 @@ class BackupTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);db=root/"db.sqlite3";key=b"k"*32
    os.environ.update({"TALLY_DB":str(db),"TALLY_DATA":str(root),"TALLY_BACKUP_KEY":base64.b64encode(key).decode()})
-   with sqlite3.connect(db) as c:
+   with closing(sqlite3.connect(db)) as c, c:
     c.executescript("CREATE TABLE sample(v TEXT); INSERT INTO sample VALUES('business'); CREATE TABLE sessions(hash TEXT); INSERT INTO sessions VALUES('old-session'); CREATE TABLE email_tokens(hash TEXT); INSERT INTO email_tokens VALUES('old-link');")
    with patch.object(backup,"DB",db),patch.object(backup,"DATA",root):backup.main()
    archive=next((root/"backups").glob("*.enc")).read_bytes()
    with tarfile.open(fileobj=io.BytesIO(AESGCM(key).decrypt(archive[8:20],archive[20:],b"TallymintBackupV1")),mode="r:gz") as t:
     snap=root/"snapshot.sqlite3";snap.write_bytes(t.extractfile("tallymint.sqlite3").read())
-   with sqlite3.connect(snap) as c:
+   with closing(sqlite3.connect(snap)) as c, c:
     self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT v FROM sample").fetchone()[0],"business")
@@ -41,11 +42,11 @@ class BackupTests(unittest.TestCase):
    legacy=root/"legacy.tar.gz"
    with tarfile.open(legacy,"w:gz") as t:t.add(db,arcname="tallymint.sqlite3")
    nonce=b"n"*12;enc=root/"legacy.enc";enc.write_bytes(b"TALLYBK1"+nonce+AESGCM(key).encrypt(nonce,legacy.read_bytes(),b"TallymintBackupV1"))
-   with sqlite3.connect(db) as c:
+   with closing(sqlite3.connect(db)) as c, c:
     self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],1)
     c.execute("UPDATE sample SET v='after-backup'")
    with patch("sys.argv",["restore.py",str(enc)]):restore.main()
-   with sqlite3.connect(db) as c:
+   with closing(sqlite3.connect(db)) as c, c:
     self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
     self.assertEqual(c.execute("SELECT v FROM sample").fetchone()[0],"business")

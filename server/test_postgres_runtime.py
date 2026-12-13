@@ -2,14 +2,28 @@
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 import psycopg
 import test_app
 import app
-from postgres_runtime import translate
+from postgres_runtime import Connection, TransactionStatus, translate
 
 class RuntimeTranslationTests(unittest.TestCase):
+    def test_failed_lock_and_broken_rollback_preserve_original_error(self):
+        raw = Mock()
+        raw.info.transaction_status = TransactionStatus.IDLE
+        def execute(query, *args):
+            if "pg_advisory_xact_lock" in query:
+                raw.info.transaction_status = TransactionStatus.INERROR
+                raise psycopg.errors.LockNotAvailable("busy")
+            if query == "ROLLBACK":
+                raise psycopg.OperationalError("disconnected")
+        raw.execute.side_effect = execute
+        with self.assertRaises(psycopg.errors.LockNotAvailable):
+            Connection(raw).execute("DELETE FROM invites")
+        raw.close.assert_called_once()
+
     def test_reserved_identifiers_and_literals(self):
         self.assertEqual(translate("SELECT user,window FROM attempts WHERE user=? AND key='user?'"),
                          'SELECT "user","window" FROM attempts WHERE "user"=%s AND key=\'user?\'')
@@ -67,6 +81,34 @@ class PostgresApiTests(test_app.ApiTests):
             c.execute("INSERT INTO invites VALUES(?,?,?)",("abandoned",1,2))
         with app.db() as c:
             self.assertIsNone(c.execute("SELECT hash FROM invites WHERE hash=?",("abandoned",)).fetchone())
+    def test_explicit_isolation_and_aborted_commit(self):
+        with app.db() as c:
+            c.execute("SET default_transaction_isolation = 'repeatable read'")
+            c.execute("BEGIN IMMEDIATE")
+            self.assertEqual(c.execute("SHOW transaction_isolation").fetchone()[0], "read committed")
+            self.assertEqual(c.execute("SHOW idle_in_transaction_session_timeout").fetchone()[0], "30s")
+            with self.assertRaisesRegex(RuntimeError, "Nested"):
+                c.execute("BEGIN IMMEDIATE")
+            with self.assertRaises(psycopg.errors.DivisionByZero):
+                c.execute("SELECT 1/0")
+            with self.assertRaisesRegex(RuntimeError, "No healthy"):
+                c.commit()
+            self.assertEqual(c.raw.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_lock_timeout_and_batch_failure_leave_no_partial_writes(self):
+        with app.db() as holder, app.db() as contender:
+            holder.execute("BEGIN IMMEDIATE")
+            contender.execute("SET lock_timeout TO '100ms'")
+            insert = "INSERT INTO invites VALUES(?,?,?)"
+            with self.assertRaises(psycopg.errors.LockNotAvailable):
+                contender.execute(insert, ("blocked", 1, 2))
+            holder.rollback()
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                contender.executemany(insert, [("duplicate", 1, 2)] * 2)
+            self.assertEqual(contender.execute("SELECT count(*) FROM invites").fetchone()[0], 0)
+            contender.execute(insert, ("retry", 1, 2))
+            self.assertEqual(holder.execute("SELECT count(*) FROM invites").fetchone()[0], 1)
+
     def test_rate_counter_handles_post_2038_timestamps(self):
         with patch.object(app,"now",return_value=2200000000):
             with app.db() as c:

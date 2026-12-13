@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Restore a Tallymint encrypted backup. Stop the app container before running."""
 import os,sys,tarfile,tempfile,base64,shutil,sqlite3
+from contextlib import closing
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
@@ -23,7 +24,7 @@ def main():
   restored=out/"tallymint.sqlite3"
   if not restored.is_file():raise SystemExit("Database missing in backup")
   # Validate and sanitize the extracted database before changing live data.
-  with sqlite3.connect(restored) as check:
+  with closing(sqlite3.connect(restored)) as check, check:
    if check.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise SystemExit("Backup database failed integrity check")
    tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
    if "sessions" in tables:check.execute("DELETE FROM sessions")
