@@ -11,8 +11,10 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 try:
+    from . import extensions
     from .postgres_schema import SCHEMA, TABLES, EPHEMERAL
 except ImportError:
+    import extensions
     from postgres_schema import SCHEMA, TABLES, EPHEMERAL
 
 @contextmanager
@@ -30,7 +32,7 @@ def source_snapshot(path):
 
 def sqlite_rows(conn, table, columns, keys):
     # Every identifier comes from the static schema allowlist, never CLI input.
-    if (table, columns, keys) not in TABLES:
+    if (table, columns, keys) not in TABLES + extensions.TABLES:
         raise ValueError("Unknown migration table")
     actual = {row[0] for row in conn.execute("SELECT name FROM pragma_table_info(?)", (table,))}
     if not set(columns).issubset(actual):
@@ -61,7 +63,13 @@ def migrate(source_path, dsn):
             target.execute("SET LOCAL search_path TO tallymint_stage, pg_catalog")
             for statement in SCHEMA:
                 target.execute(statement)
-            for table, columns, keys in TABLES:
+            present = {r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            modern = any(t in present and t != "share_blocks" for t,_,_ in extensions.TABLES)
+            additional = extensions.TABLES if modern else tuple(
+                spec for spec in extensions.TABLES if spec[0] in present)
+            for statement in extensions.SCHEMA:
+                target.execute(statement)
+            for table, columns, keys in TABLES + additional:
                 expected = checksum(sqlite_rows(source, table, columns, keys))
                 insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
                     sql.Identifier("tallymint_stage", table),
@@ -83,7 +91,8 @@ def migrate(source_path, dsn):
                 if expected != actual:
                     raise ValueError("Row verification failed for " + table)
                 report[table] = expected[0]
-            for table in EPHEMERAL:
+            extensions.initialize(target)
+            for table in EPHEMERAL + extensions.EPHEMERAL:
                 count = target.execute(sql.SQL("SELECT count(*) FROM {}").format(
                     sql.Identifier("tallymint_stage", table))).fetchone()[0]
                 if count:

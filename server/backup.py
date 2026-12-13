@@ -3,6 +3,10 @@
 import os,sqlite3,time,tarfile,tempfile,base64,secrets,sys
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
+try:
+ from . import extensions
+except ImportError:
+ import extensions
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 DB=Path(os.environ.get("TALLY_DB","/data/tallymint.sqlite3"));DATA=Path(os.environ.get("TALLY_DATA","/data"))
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
@@ -24,8 +28,7 @@ def main():
    src.backup(dst)
    # Authentication sessions and pending verification links are not business data.
    tables={r[0] for r in dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-   if "sessions" in tables:dst.execute("DELETE FROM sessions")
-   if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
+   extensions.sanitize_snapshot(dst,tables)
    dst.commit()
   finally:dst.close();src.close()
   s3_images=None;image_bucket=os.environ.get("TALLY_S3_BUCKET","")

@@ -89,6 +89,16 @@ let salt=b64(random(16)),password='TEST ONLY - 1234',key=await keyFor(password,s
 assert.ok(!JSON.stringify(file).includes('DEMO999'));let r=await decrypt(file,password);assert.equal(JSON.stringify(r.data),JSON.stringify(s))
 await assert.rejects(decrypt(file,password+'!'));await assert.rejects(decrypt({...file,user:'other'},password))
 await assert.rejects(decrypt({...file,blob:file.blob.slice(1)},password))})
+await test('recovery envelope preserves v1 data and rejects wrong secrets',async()=>{
+const state=demoShop(),salt=b64(random(16)),password='synthetic-recovery'
+const file=await seal(state,await keyFor(password,salt),salt,'shop')
+const {kit,envelope}=await recoveryWrap(file,password)
+assert.equal(JSON.stringify(await recoveryOpen(kit,envelope,file)),JSON.stringify(state))
+assert.ok(!JSON.stringify(envelope).includes(kit.secret))
+await assert.rejects(recoveryOpen({...kit,secret:b64(random(32))},envelope,file))
+await assert.rejects(recoveryOpen(kit,envelope,{...file,salt:b64(random(16))}))
+await assert.rejects(recoveryWrap(file,password+'!'))
+})
 let pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
 context.testJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);context.testSign=pair.privateKey
 await test('license validation and expiry',async()=>{

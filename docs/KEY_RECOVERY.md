@@ -1,6 +1,12 @@
 # Owner recovery and access control
 
-**Design only.** Baseline aaeada7 has no recovery envelope, MFA or employee accounts. Keep migration disabled until both databases, the PWA and backup tooling pass the gates below.
+## Implemented bridge for Tallymint-1
+
+An authenticated, verified owner re-enters the password and any enabled factor in 店舖. The browser derives the existing document key locally, wraps it with an independent random 256-bit AES-GCM key and verifies the envelope by opening the existing document. AAD binds the recovery format, shop login and legacy salt. No existing document is rewritten at enrollment. The downloadable Tallymint-Recovery-1 kit contains the wrapping key and a separate 256-bit bearer token. Store it offline. Never email it to support.
+
+The server stores the token digest and ciphertext. Presenting the token and enabled second factor releases the envelope and document with a five-minute replacement ticket bound to the current revision. The wrapping key remains in the browser. A bearer token exposed to the API is sensitive because the ticket can authorize replacing the document even without decrypting it. Use TLS and never log request bodies. The browser verifies decryption and re-encryption before submitting the new verifier input and ciphertext. Reset revokes owner and staff sessions and invalidates outstanding invitations, verification links, pending enrollment, tickets and the kit itself. Re-enroll after reset or password change. Old exports still require the previous password. An interrupted download requires re-enrollment. Lost password and kit together cannot be recovered through email.
+
+This compatibility bridge does not implement the proposed independent data key and signature protocol below. Authenticated servers still see passwords. Do not claim zero-knowledge. See [factor and membership controls](IDENTITY.md).
 
 ## Current exposure
 

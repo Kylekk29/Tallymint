@@ -37,3 +37,15 @@ For a disposable test environment only, set TALLY_POSTGRES_DSN and TALLY_POSTGRE
 
 ## PostgreSQL recovery and transaction boundaries
 See [the isolated database recovery drill](docs/POSTGRES_RECOVERY.md) and [owner key recovery design](docs/KEY_RECOVERY.md). The experimental runtime opens a connection per context. Writers start READ COMMITTED, take the shared transaction advisory lock before mutating rows, then commit or roll back. Connect, lock, statement and idle transaction limits are 10, 15, 60 and 30 seconds respectively. No automatic replay after failures. Check the original operation receipt and revision before retrying a sync, and reconcile any external effects separately. Tenant locking and automatic production failover remain open.
+
+## Merchant pilot
+
+Run the current server initialization before opening traffic. The additive operations schema v1 supports SQLite and experimental PostgreSQL. Read [pilot acceptance and provisional pricing](docs/PILOT_WORKFLOWS.md), [ledger semantics](docs/COMMERCE.md), [MFA and employee permissions](docs/IDENTITY.md) and [recovery limitations](docs/KEY_RECOVERY.md). Set an independent TALLY_MFA_KEY in the environment for owner TOTP. Build clients with python build.py. Test with node test.cjs, node test-merchant.cjs and python -m unittest discover -s server.
+
+The ledger is online only. Merchant aliases, inventory, prices, references and transactions in it are server-readable. Legacy private documents remain encrypted. An explicit stock import freezes legacy sync and revokes public links. Review physical counts, resolve drafts and holds, and export first. Keep the legacy history. Separate operational exports are readable JSON. Never commit them or recovery kits.
+
+## Local synthetic pilot
+
+From the repository root, install the server requirements in an isolated Python environment, run `python build.py`, then `python server/local_pilot.py`. Open http://localhost:8765/app#register in Chrome. Use only fictional data and a unique test password. The loopback launcher accepts local registration without an invitation for 14 days of free trial access, with no email delivery, external payments or remote storage. It ignores inherited TALLY and Stripe settings. Local SQLite and generated key files are under .local-pilot. For /admin use the private local admin-token.txt there. Never expose this launcher via a tunnel or public proxy. Stop with Ctrl+C when running in the foreground.
+
+Cloud registration remains invitation-based by default. Rebuild all clients before upgrading. Older clients must refresh before image upload, account deletion and recovery setup because those actions now require expected_shop. To run the optional browser smoke test use Playwright for Python and installed Chrome with `python tests/merchant_smoke.py`.

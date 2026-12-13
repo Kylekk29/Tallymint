@@ -1,0 +1,9 @@
+.git
+.venv
+.local-pilot
+.env*
+**/__pycache__
+**/*.key
+**/*.enc
+**/*.sqlite3
+owner

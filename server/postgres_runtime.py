@@ -11,8 +11,10 @@ import psycopg
 from psycopg import sql
 from psycopg.pq import TransactionStatus
 try:
+    from . import extensions
     from .postgres_schema import SCHEMA, TABLES, EPHEMERAL
 except ImportError:
+    import extensions
     from postgres_schema import SCHEMA, TABLES, EPHEMERAL
 
 LOCK_ID = 713684219
@@ -147,7 +149,9 @@ def initialize():
             raw.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
             for statement in SCHEMA:
                 raw.execute(statement)
-        for table, columns, _ in TABLES:
+        raw.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
+        extensions.initialize(raw)
+        for table, columns, _ in TABLES + extensions.TABLES:
             existing = {row[0] for row in raw.execute(
                 "SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s",
                 (schema, table))}

@@ -20,6 +20,54 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_recovery_rejects_stale_ticket_and_revokes_on_reset(self):
+  self.register()
+  access=base64.b64encode(os.urandom(32)).decode()
+  envelope={"iv":base64.b64encode(os.urandom(12)).decode(),"wrapped":base64.b64encode(os.urandom(48)).decode()}
+  setup={"expected_shop":"merchant","password":"CorrectHorseBattery1!","access":access,"envelope":envelope,"revision":1}
+  self.assertEqual(self.call("/api/recovery/setup","POST",setup,self.cookie)["status"][:3],"200")
+  def unlock(token):
+   return self.call("/api/recovery/open","POST",{"user":"merchant","access":token})
+  self.assertEqual(unlock(base64.b64encode(os.urandom(32)).decode())["status"][:3],"403")
+  result=unlock(access)["json"]
+  self.assertEqual(result["envelope"],envelope)
+  reset={"ticket":result["ticket"],"user":"merchant","password":"new-test-passphrase","file":self.makefile("merchant")}
+  with app.db() as c:c.execute("UPDATE shops SET revision=2")
+  self.assertEqual(self.call("/api/recovery/reset","POST",reset)["status"][:3],"403")
+  reset["ticket"]=unlock(access)["json"]["ticket"]
+  self.assertEqual(self.call("/api/recovery/reset","POST",reset)["status"][:3],"200")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"][:3],"401")
+  self.assertEqual(self.call("/api/recovery/reset","POST",reset)["status"][:3],"403")
+  self.assertEqual(unlock(access)["status"][:3],"403")
+  self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":reset["password"]})["json"]["revision"],3)
+ def test_cutover_blocks_stale_checkouts(self):
+  self.register()
+  data={"expected_shop":"merchant","action":"import","revision":1,"op":str(uuid.uuid4()),"items":[{"sku":"ABC","name":"Cup","qty":1,"cost":1,"price":10}]}
+  original=self.cookie
+  self.register("another")
+  stale={"expected_shop":"merchant","password":"CorrectHorseBattery1!"}
+  for endpoint in ("/api/images","/api/account/delete"):
+   self.assertEqual(self.call(endpoint,"POST",stale,self.cookie)["status"][:3],"409")
+  self.assertEqual(self.call("/api/identity","POST",dict(stale,action="status"),self.cookie)["status"][:3],"403")
+  self.assertEqual(self.call("/api/commerce","POST",data,self.cookie)["status"][:3],"409")
+  self.assertFalse(self.call("/api/commerce",cookie=self.cookie)["json"]["items"])
+  self.cookie=original
+  self.assertEqual(self.call("/api/commerce","POST",data,self.cookie)["status"][:3],"200")
+  self.assertEqual(self.call("/api/commerce","POST",data,self.cookie)["status"][:3],"200")
+  self.assertTrue(self.call("/api/entitlement",cookie=self.cookie)["json"]["legacy_readonly"])
+  sync={"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())}
+  self.assertEqual(self.call("/api/shop","PUT",sync,self.cookie)["status"][:3],"409")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+ def test_image_quota_counts_distinct_objects(self):
+  self.register()
+  raw=b"\xff\xd8\xffsample"
+  def upload(data):
+   return self.call("/api/images","POST",{"expected_shop":"merchant","data":"data:image/jpeg;base64,"+base64.b64encode(data).decode()},self.cookie)["status"][:3]
+  self.assertEqual(upload(raw),"201")
+  with app.db() as c:
+   c.executemany("INSERT INTO image_index VALUES(?,?)",[("merchant",str(i)) for i in range(59)])
+  self.assertEqual(upload(raw),"201")
+  self.assertEqual(upload(raw+b"second"),"413")
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
@@ -145,11 +193,23 @@ class ApiTests(unittest.TestCase):
    result=self.call("/api/auth/password/change","POST",{"current_password":"CorrectHorseBattery1!","new_password":"NewCorrectHorseBattery2!","file":f,"revision":1},self.cookie)
    self.assertEqual(result["status"].split()[0],"413")
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
+ def test_failed_image_cleanup_blocks_name_reuse_until_retry(self):
+  from unittest.mock import patch
+  self.register()
+  with patch.object(app,"delete_images",side_effect=OSError):
+   result=self.call("/api/account/delete","POST",{"expected_shop":"merchant","password":"CorrectHorseBattery1!"},self.cookie)
+  self.assertEqual(result["status"][:3],"202")
+  self.assertTrue(result["json"]["cleanup_pending"])
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"][:3],"401")
+  data={"user":"merchant","password":"CorrectHorseBattery1!","file":self.makefile("merchant")}
+  self.assertEqual(self.call("/api/register","POST",data)["status"][:3],"409")
+  self.assertTrue(app.finish_erasure("merchant"))
+  self.register()
  def test_account_deletion_removes_sessions_and_local_images(self):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
-  uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
+  uploaded=self.call("/api/images","POST",{"expected_shop":"merchant","data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
   image_path=app.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
-  deleted=self.call("/api/account/delete","POST",{"password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
+  deleted=self.call("/api/account/delete","POST",{"expected_shop":"merchant","password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"401")
   self.assertFalse(image_path.exists())
  def test_password_change_reencrypts_and_revokes_other_sessions(self):
@@ -165,7 +225,7 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.call("/api/login","POST",{"user":"merchant","password":"NewCorrectHorseBattery2!"})["status"].split()[0],"200")
  def test_private_image_upload_and_fetch(self):
   self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
-  u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
+  u=self.call("/api/images","POST",{"expected_shop":"merchant","data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
   image=self.call(u["json"]["url"],cookie=self.cookie);self.assertEqual(image["body"],raw);self.assertEqual(image["headers"]["Cache-Control"],"private, no-store")
   denied=self.call(u["json"]["url"]);self.assertEqual(denied["status"].split()[0],"401")
  def test_proxy_client_ip_for_rate_limiting(self):

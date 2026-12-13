@@ -3,7 +3,11 @@ import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,s
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
-import psycopg
+import psycopg,sys
+try:
+ from . import extensions,identity,objects
+except ImportError:
+ import extensions,identity,objects
 try:
  from . import postgres_runtime
 except ImportError:
@@ -54,6 +58,7 @@ def init():
   c.execute("UPDATE sessions SET session_id=lower(hex(randomblob(16))) WHERE session_id IS NULL")
   c.execute("CREATE UNIQUE INDEX IF NOT EXISTS session_public_id ON sessions(session_id)")
   c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
+  extensions.initialize(c)
   c.commit()
 def invite(days=90,valid=7):
  if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -95,11 +100,13 @@ def document_usage(r):return len(json.loads(r["document"])["blob"])
 def document_allowed(r,f):
  # Existing oversized documents can be preserved or reduced following a downgrade.
  return len(f["blob"])<=max(document_limit(r),document_usage(r))
-def entitlement(r):
+def entitlement(r,c=None):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
  limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
+ items,orders=extensions.commerce.LIMITS.get(plan,(0,0))
+ frozen=bool(c and c.execute("SELECT 1 FROM cm_receipts WHERE tenant=? AND action='import' LIMIT 1",(r["user"],)).fetchone())
+ return {"legacy_readonly":frozen,"commerce":{"items":items,"orders":orders,"seats":identity.SEATS.get(plan,0)},"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
@@ -141,6 +148,24 @@ def stripe_delete(path):
  if not isinstance(path,str) or not re.fullmatch(r"[A-Za-z0-9_/-]+",path):raise ValueError("Invalid Stripe API path")
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
+def finish_erasure(user):
+ # The committed job blocks username reuse while external effects are pending.
+ # Retry only with app workers stopped so no duplicate deleter can outlive the job.
+ try:
+  with db() as c:
+   row=c.execute("SELECT subscription FROM erasure_jobs WHERE shop=?",(user,)).fetchone()
+   if not row:return True
+   if c.execute("SELECT 1 FROM shops WHERE user=?",(user,)).fetchone():return False
+   if row[0]:
+    if not stripe_enabled():return False
+    stripe_delete("subscriptions/"+urllib.parse.quote(row[0],safe=""))
+    c.execute("UPDATE erasure_jobs SET subscription='' WHERE shop=?",(user,))
+   delete_images(user)
+   c.execute("DELETE FROM erasure_jobs WHERE shop=?",(user,))
+   return True
+ except Exception:
+  return False
+
 def delete_images(user):
  bucket=os.environ.get("TALLY_S3_BUCKET","")
  if bucket:
@@ -150,12 +175,13 @@ def delete_images(user):
    if token:args["ContinuationToken"]=token
    page=client.list_objects_v2(**args)
    keys=[{"Key":x["Key"]} for x in page.get("Contents",[])]
-   if keys:client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True})
+   if keys and client.delete_objects(Bucket=bucket,Delete={"Objects":keys,"Quiet":True}).get("Errors"):raise RuntimeError("Image deletion failed")
    if not page.get("IsTruncated"):break
    token=page.get("NextContinuationToken")
  else:
   import shutil
-  shutil.rmtree(DATA/"images"/user,ignore_errors=True)
+  folder=DATA/"images"/user
+  if folder.exists():shutil.rmtree(folder)
 
 def s3():
  import boto3
@@ -276,6 +302,9 @@ def application(e,start):
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:
+   if path=="/api/identity" and method=="POST":return identity.handle(c,e,p,send)
+   if path.startswith("/api/recovery/") and method=="POST":return extensions.recovery(sys.modules[__name__],c,e,path.split("/")[-1],p,send)
+   if path in ("/api/commerce","/api/staff/commerce"):return extensions.desk(sys.modules[__name__],c,e,path,method,p,send)
    if path=="/api/public/order" and method=="POST":
     token=p.get("token")
     if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
@@ -304,7 +333,7 @@ def application(e,start):
      if len(f["blob"])>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
-     if (not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if (not open_signup and not inv) or c.execute("SELECT 1 FROM erasure_jobs WHERE shop=?",(u,)).fetchone() or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=inv["until"] if inv else now()+14*86400
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],until,email,verified))
@@ -323,8 +352,9 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    if not identity.verify(c,u,p.get("mfa")):c.rollback();return send("403 Forbidden",{"error":"請輸入有效雙重驗證碼或備用碼","mfa_required":True})
     h=issue(c,u,e);c.commit()
-    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c)},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
     if token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
@@ -410,23 +440,29 @@ def application(e,start):
     if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
+    if not identity.verify(c,r["user"],p.get("mfa")):c.rollback();return send("403 Forbidden",{"error":"請輸入有效雙重驗證碼或備用碼","mfa_required":True})
+    extensions.invalidate(c,r["user"])
     salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
     c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
+   if method=="POST" and path in ("/api/images","/api/account/delete") and p.get("expected_shop")!=r["user"]:
+    return send("409 Conflict",{"error":"店舖已切換或版本過舊，請重新載入"})
    if path=="/api/account/delete" and method=="POST":
     pw=p.get("password")
-    if not isinstance(pw,str) or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
+    if not isinstance(pw,str) or not 10<=len(pw)<=200 or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
-    if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):
-     stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
-     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(r["user"],))
-    try:delete_images(r["user"])
-    except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
-    c.execute("BEGIN IMMEDIATE")
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    r=current
+    if not identity.verify(c,r["user"],p.get("mfa")):c.rollback();return send("403 Forbidden",{"error":"請輸入有效雙重驗證碼或備用碼","mfa_required":True})
+    subscription=r["stripe_subscription"] if r["status"] in ("active","trialing","past_due","unpaid") else ""
+    if subscription and not stripe_enabled():c.rollback();return send("409 Conflict",{"error":"請先聯絡管理員核對訂閱及取消安排"})
+    c.execute("INSERT INTO erasure_jobs VALUES(?,?,?)",(r["user"],subscription,now()))
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
-    return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
+    done=finish_erasure(r["user"])
+    return send("200 OK" if done else "202 Accepted",{"ok":True,"cleanup_pending":not done,"backup_retention_days":14},[cookie()])
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
@@ -441,12 +477,16 @@ def application(e,start):
     if receipt:
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
      c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
+    if c.execute("SELECT 1 FROM cm_receipts WHERE tenant=? AND action='import' LIMIT 1",(r["user"],)).fetchone():
+     c.rollback();return send("409 Conflict",{"error":"已匯入營運中心，舊清單僅供查閱及匯出"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限，請縮減資料或升級方案"})
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:
      shared=public_projection(p["public_orders"])
+     if shared and c.execute("SELECT 1 FROM share_blocks WHERE shop=? AND until>?",(r["user"],now())).fetchone():
+      c.rollback();return send("409 Conflict",{"error":"還原後暫停分享，請移除查單連結再同步"})
      c.execute("DELETE FROM public_orders WHERE expires<=?",(now(),))
      for h,(expiry,body) in shared.items():
       existing=c.execute("SELECT user,expires FROM public_orders WHERE hash=?",(h,)).fetchone()
@@ -467,7 +507,19 @@ def application(e,start):
     valid=(mime=="image/jpeg" and b.startswith(b"\xff\xd8\xff")) or (mime=="image/png" and b.startswith(b"\x89PNG\r\n\x1a\n")) or (mime=="image/webp" and b.startswith(b"RIFF") and b[8:12]==b"WEBP")
     if not valid or len(b)>12_000_000:return send("400 Bad Request",{"error":"圖片內容不正確"})
     h=hashlib.sha256(b).hexdigest()
-    try:store_image(r["user"],h,b,mime)
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or not entitlement(current)["active"]:c.rollback();return send("403 Forbidden",{"error":"請重新登入並核對方案"})
+    cap={"trial":60,"starter":1000,"pro":4000,"business":20000}.get(current["plan"],60)
+    if not c.execute("SELECT 1 FROM image_index WHERE shop=? LIMIT 1",(r["user"],)).fetchone():
+     bucket=os.environ.get("TALLY_S3_BUCKET")
+     try:existing=list(objects.names(r["user"],DATA,bucket,s3() if bucket else None))
+     except Exception:c.rollback();return send("503 Service Unavailable",{"error":"無法核對圖片清單"})
+     if existing:c.executemany("INSERT INTO image_index VALUES(?,?)",[(r["user"],name) for name in existing])
+    if not c.execute("SELECT 1 FROM image_index WHERE shop=? AND object_hash=?",(r["user"],h)).fetchone():
+     if c.execute("SELECT count(*) FROM image_index WHERE shop=?",(r["user"],)).fetchone()[0]>=cap:
+      c.rollback();return send("413 Content Too Large",{"error":"商品圖片已達方案上限"})
+     c.execute("INSERT INTO image_index VALUES(?,?)",(r["user"],h))
+    try:store_image(r["user"],h,b,mime);c.commit()
     except Exception:return send("503 Service Unavailable",{"error":"圖片儲存服務暫時不可用"})
     return send("201 Created",{"url":f"/api/images/{r['user']}/{h}","hash":h})
    if path=="/api/licenses/redeem" and method=="POST":
@@ -475,14 +527,15 @@ def application(e,start):
     if not isinstance(code,str) or not 20<=len(code)<=100:return send("400 Bad Request",{"error":"授權碼無效"})
     if not rate(c,"redeem:"+r["user"],10):return send("429 Too Many Requests",{"error":"請稍後再試"})
     c.execute("BEGIN IMMEDIATE")
+    if not auth(c,e)[0]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     row=c.execute("SELECT * FROM license_codes WHERE hash=? AND user=? AND expires>? AND redeemed IS NULL",(digest(code.strip()),r["user"],now())).fetchone()
     if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不屬於此店舖"})
     c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
     c.execute("UPDATE license_codes SET redeemed=? WHERE hash=?",(now(),row["hash"]))
     audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
-    return send("200 OK",{"entitlement":entitlement(updated)})
-   if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
+    return send("200 OK",{"entitlement":entitlement(updated,c)})
+   if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r,c))
    if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
    if path=="/api/billing/checkout" and method=="POST":
     if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):return send("409 Conflict",{"error":"已有有效或待處理訂閱，請使用訂閱管理頁更改方案，避免重複收費"})
@@ -499,7 +552,7 @@ def application(e,start):
     url=stripe_request("billing_portal/sessions",{"customer":r["stripe_customer"],"return_url":ORIGIN+"/"})["url"];return send("200 OK",{"url":url})
    return send("404 Not Found",{"error":"not found"})
  except (ValueError,TypeError,UnicodeError,json.JSONDecodeError):return send("400 Bad Request",{"error":"請求格式不符"})
- except RuntimeError as ex:return send("503 Service Unavailable",{"error":str(ex)})
+ except RuntimeError:return send("503 Service Unavailable",{"error":"服務暫時未能處理，請重試"})
  except urllib.error.HTTPError as ex:
   try:msg=json.loads(ex.read()).get("error",{}).get("message","付款服務錯誤")
   except Exception:msg="付款服務錯誤"
@@ -511,7 +564,11 @@ if __name__=="__main__":
  p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True);sub.add_parser("init")
  a=sub.add_parser("invite");a.add_argument("--days",type=int,default=14);a.add_argument("--valid",type=int,default=7)
  a=sub.add_parser("renew");a.add_argument("user");a.add_argument("--days",type=int,required=True)
+ a=sub.add_parser("retry-erasure");a.add_argument("user");a.add_argument("--offline",required=True,action="store_true")
  args=p.parse_args();init()
+ if args.command=="retry-erasure":
+  if not USER.fullmatch(args.user) or not finish_erasure(args.user):raise SystemExit("Pending cleanup needs operator reconciliation")
+
  if args.command=="invite":print(invite(args.days,args.valid))
  elif args.command=="renew":
   if not 1<=args.days<=3660:raise SystemExit("invalid days")

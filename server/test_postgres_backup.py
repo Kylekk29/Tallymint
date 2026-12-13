@@ -1,5 +1,6 @@
 import base64
 import io
+import hashlib
 import os
 from pathlib import Path
 import tempfile
@@ -70,7 +71,18 @@ class RecoveryTests(unittest.TestCase):
             c.execute("INSERT INTO public_orders VALUES ('share','shop',99,'{}')")
             c.execute("""INSERT INTO license_codes VALUES ('used','shop','pro',1,99,1,2),
                          ('unused','shop','pro',1,99,1,NULL)""")
+            c.execute("INSERT INTO cm_items VALUES ('shop','item',123,'sku','tea',3,1,900,200)")
+            c.execute("INSERT INTO cm_orders VALUES ('shop','order',123,'item',NULL,1,200,900,900,100,0,0,'reserved',9000000000)")
+            c.execute("INSERT INTO cm_payments VALUES ('shop','money',123,'order','payment',100,'cash','ref','fp')")
+            c.execute("INSERT INTO recovery_tickets VALUES ('expired','shop',1,9999)")
             c.execute("INSERT INTO admin_audit VALUES (42,1,'grant','shop','保留')")
+        os.environ["TALLY_S3_BUCKET"] = ""
+        os.environ["TALLY_DATA"] = str(self.root)
+        raw_image = b"\xff\xd8\xffdemo"
+        name = hashlib.sha256(raw_image).hexdigest()
+        image_folder = self.root/"images"/"shop"
+        image_folder.mkdir(parents=True)
+        (image_folder/name).write_bytes(raw_image)
         result = pg.backup(self.root)
         archive = self.root / result["archive"]
         raw = archive.read_bytes()
@@ -78,13 +90,19 @@ class RecoveryTests(unittest.TestCase):
         archive.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
         with self.assertRaises(InvalidTag):
             pg.restore(archive)
+        staged = archive.with_name(archive.name+".images")
+        self.assertFalse(staged.exists())
         archive.write_bytes(raw)
         self.assertEqual(pg.restore(archive), result["rows"])
+        self.assertEqual((staged/"shop"/name).read_bytes(),raw_image)
         with self.assertRaises(psycopg.errors.DuplicateSchema):
             pg.restore(archive)
         with psycopg.connect(dsn) as c:
             c.execute("SET LOCAL search_path TO tallymint_recovery")
             self.assertEqual(c.execute("SELECT document,until FROM shops").fetchone(), ("加密資料",9000000000))
+            self.assertEqual(c.execute("SELECT amount FROM cm_payments WHERE order_id='order'").fetchone(),(100,))
+            self.assertEqual(c.execute("SELECT count(*) FROM recovery_tickets").fetchone(),(0,))
+            self.assertEqual(c.execute("SELECT count(*) FROM share_blocks").fetchone(),(1,))
             self.assertEqual(c.execute("SELECT hash FROM license_codes").fetchall(), [("used",)])
             self.assertEqual(c.execute("""SELECT (SELECT count(*) FROM sessions) +
                 (SELECT count(*) FROM email_tokens) + (SELECT count(*) FROM invites) +
@@ -96,4 +114,4 @@ class RecoveryTests(unittest.TestCase):
             c.execute("ALTER TABLE tallymint_runtime.shops ADD COLUMN future_data TEXT")
         with self.assertRaisesRegex(ValueError, "Schema drift"):
             pg.backup(self.root)
-        self.assertEqual(list(self.root.iterdir()), [archive])
+        self.assertEqual(list(self.root.glob("*.enc")), [archive])

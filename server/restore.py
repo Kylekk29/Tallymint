@@ -3,6 +3,10 @@
 import os,sys,tarfile,tempfile,base64,shutil,sqlite3
 from contextlib import closing
 from pathlib import Path
+try:
+ from . import extensions
+except ImportError:
+ import extensions
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
 def main():
@@ -27,8 +31,10 @@ def main():
   with closing(sqlite3.connect(restored)) as check, check:
    if check.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise SystemExit("Backup database failed integrity check")
    tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-   if "sessions" in tables:check.execute("DELETE FROM sessions")
-   if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
+   extensions.sanitize_snapshot(check,tables)
+   if "shops" in tables:
+    check.execute(extensions.SHARE_BLOCK_SCHEMA)
+    check.execute("""INSERT OR REPLACE INTO share_blocks SELECT user,strftime('%s','now')+2764800 FROM shops""")
   remote=out/"s3-images"
   if remote.is_dir() and not os.environ.get("TALLY_S3_BUCKET",""):raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")
   images=out/"images"

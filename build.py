@@ -1,9 +1,9 @@
 from pathlib import Path as P
 import hashlib, json,struct,zlib
 def rd(name):return P(name).read_text(encoding='utf8')
-def write(name,s):P(name).write_text(s,encoding='utf8')
+def write(name,s):P(name).write_text(s,encoding='utf8',newline='\n')
 pub=rd('public.json')
-code=(rd('core.js')+'\n'+rd('ui.js')).replace('__PUBLIC__',pub)
+code=(rd('core.js')+'\n'+rd('ui.js')+'\n'+rd('recovery.js')+'\n'+rd('identity.js')+'\n'+rd('merchant.js')).replace('__PUBLIC__',pub)
 page=rd('page.html').replace('__CODE__',code)
 P("web").mkdir(exist_ok=True)
 write('Tallymint.html',page.replace('__META__',''))

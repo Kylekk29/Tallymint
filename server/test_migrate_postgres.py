@@ -49,6 +49,9 @@ class PostgresMigrationTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("TALLY_TEST_POSTGRES_DSN"), "Disposable PostgreSQL service required")
     def test_real_postgres_migration_and_existing_target_guard(self):
         dsn = os.environ["TALLY_TEST_POSTGRES_DSN"]
+        with psycopg.connect(dsn) as check:
+            self.assertEqual(check.info.dbname, "tally_ci")
+            check.execute("DROP SCHEMA IF EXISTS tallymint_stage CASCADE")
         report = migrate(self.path, dsn)
         self.assertEqual(report["shops"],1)
         self.assertEqual(report["operations"],1)

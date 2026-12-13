@@ -12,3 +12,8 @@ TM-*.json
 .env*
 __pycache__/
 .venv/
+.local-pilot/
+Tallymint-Recovery-*.json
+transactions.json
+*.enc
+*.enc.images/

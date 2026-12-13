@@ -37,10 +37,15 @@ jobs:
         run: |
           node --check core.js
           node --check ui.js
+          node --check identity.js
+          node --check recovery.js
+          node --check merchant.js
           node --check test.cjs
           node --check web/sw.js
       - name: Existing client tests
-        run: node test.cjs
+        run: |
+          node test.cjs
+          node test-merchant.cjs
       - name: Python syntax and API tests
         env:
           TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci

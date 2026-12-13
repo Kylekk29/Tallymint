@@ -19,7 +19,13 @@ from backup import backup_key, image_s3_client
 from postgres_runtime import settings, LOCK_ID
 from postgres_schema import SCHEMA, TABLES, EPHEMERAL
 
-MAGIC = b"TALLYPG1"
+import extensions
+import objects
+
+LEGACY = TABLES
+TABLES += extensions.TABLES
+EPHEMERAL += extensions.EPHEMERAL
+MAGIC = b"TALLYPG2"
 TARGET = "tallymint_recovery"
 LIMIT = 256 * 1024 * 1024
 # Never revive bearer links, invitation codes or unspent licences.
@@ -37,7 +43,7 @@ class Frames:
             stream.write(self.header)
         else:
             self.header = stream.read(24)
-            if len(self.header) != 24 or not self.header.startswith(MAGIC):
+            if len(self.header) != 24 or not self.header.startswith((MAGIC,b"TALLYPG1")):
                 raise ValueError("Unknown archive")
 
     def aad(self):
@@ -104,6 +110,22 @@ def snapshot(stream):
                 frames.write(row)
                 counts[table] += 1
             frames.write(b"")
+        frames.write(b"IMAGES")
+        counts["images"] = 0
+        bucket = os.environ.get("TALLY_S3_BUCKET")
+        data = os.environ.get("TALLY_DATA","/data")
+        client = image_s3_client() if bucket else None
+        for user, in conn.execute(sql.SQL('SELECT "user" FROM {}').format(sql.Identifier(schema,"shops"))):
+            expected = {row[0] for row in conn.execute(sql.SQL("SELECT object_hash FROM {} WHERE shop=%s").format(
+                sql.Identifier(schema,"image_index")), (user,))}
+            for name in objects.names(user,data,bucket,client):
+                frames.write(json.dumps([user,name]).encode())
+                frames.write(objects.contents(user,name,data,bucket,client))
+                expected.discard(name)
+                counts["images"] += 1
+            if expected:
+                raise ValueError("Missing indexed image")
+        frames.write(b"")
     frames.write(b"END")
     return counts
 
@@ -112,16 +134,16 @@ def restore(path):
     dsn = os.environ["TALLY_RESTORE_POSTGRES_DSN"]
     if not dsn.strip():
         raise ValueError("Missing recovery database")
-    with path.open("rb") as stream, psycopg.connect(dsn, connect_timeout=10) as conn:
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp, path.open("rb") as stream, psycopg.connect(dsn, connect_timeout=10) as conn:
         frames = Frames(stream, False)
         conn.execute("SET LOCAL lock_timeout = '15s'")
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK_ID,))
         conn.execute("CREATE SCHEMA tallymint_recovery")
         conn.execute("SET LOCAL search_path TO tallymint_recovery, pg_catalog")
-        for statement in SCHEMA:
+        for statement in SCHEMA + extensions.SCHEMA:
             conn.execute(statement)
         counts = {}
-        for table, columns, keys in TABLES:
+        for table, columns, keys in (TABLES if frames.header.startswith(MAGIC) else LEGACY):
             if frames.read() != table.encode():
                 raise ValueError("Table mismatch")
             insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
@@ -145,8 +167,36 @@ def restore(path):
                 counts[table] += 1
             if counts[table] != count or actual.digest() != expected.digest():
                 raise ValueError("Verification failed")
+        if frames.header.startswith(MAGIC):
+            if frames.read() != b"IMAGES":
+                raise ValueError("Missing image manifest")
+            counts["images"] = 0
+            root = Path(tmp)/"images"
+            while metadata := frames.read():
+                user,name = json.loads(metadata)
+                if not re.fullmatch("[a-z0-9_.-]{3,40}",user) or not re.fullmatch("[a-f0-9]{64}",name):
+                    raise ValueError("Unsafe image name")
+                if not conn.execute('SELECT 1 FROM shops WHERE "user"=%s',(user,)).fetchone():
+                    raise ValueError("Orphaned image")
+                raw = frames.read()
+                objects.check(raw,name)
+                if not counts["images"]:
+                    root.mkdir(mode=0o700)
+                folder = root/user
+                folder.mkdir(mode=0o700,exist_ok=True)
+                with (folder/name).open("xb") as image:
+                    image.write(raw)
+                counts["images"] += 1
         if frames.read() != b"END" or stream.read(1):
             raise ValueError("Invalid archive ending")
+        if counts.get("images"):
+            destination = path.with_name(path.name+".images")
+            if destination.exists() or destination.is_symlink():
+                raise FileExistsError("Existing image restore")
+            root.rename(destination)
+        extensions.initialize(conn)
+        conn.execute("""INSERT INTO share_blocks(shop,until) SELECT "user",%s FROM shops
+                        ON CONFLICT(shop) DO UPDATE SET until=EXCLUDED.until""",(int(time.time())+32*86400,))
         conn.execute("""SELECT setval(pg_get_serial_sequence('tallymint_recovery.admin_audit','id'),
                         COALESCE(max(id),1), count(*)>0) FROM tallymint_recovery.admin_audit""")
     return counts
@@ -170,7 +220,7 @@ def backup(folder):
         extra = {"ContentType": "application/octet-stream"}
         if sse := os.environ.get("TALLY_BACKUP_SSE"):
             extra["ServerSideEncryption"] = sse
-        image_s3_client().upload_file(str(target), bucket, "postgres/v1/" + target.name, ExtraArgs=extra)
+        image_s3_client().upload_file(str(target), bucket, "postgres/v2/" + target.name, ExtraArgs=extra)
     cutoff = time.time() - 13 * 86400
     for old in folder.iterdir():
         if (old != target and re.fullmatch(r"pg-\d{19}-[0-9a-f]{16}\.enc", old.name)
@@ -186,7 +236,7 @@ def main():
     args = parser.parse_args()
     try:
         result = backup(args.path) if args.action == "backup" else restore(args.path)
-        print(json.dumps({"database_only": True, "result": result}))
+        print(json.dumps({"isolated": True, "result": result}))
     except Exception as exc:
         print("Recovery command failed: " + type(exc).__name__, file=sys.stderr)
         return 1
