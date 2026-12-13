@@ -66,6 +66,19 @@ async function test(){
  assert.match(run("$('#shippingCount').textContent"),/^1 張/)
  run("showShipping('missing tracking code')")
  assert.match(run("$('#shippingCount').textContent"),/^0 張/)
+ // A successful 409 rebase renumbers the new order. The caller must receive
+ // the committed record, or the confirmation and customer DM show another order's number.
+ await run(`(async()=>{
+  d=blank('Concurrency');const item={id:'last',sku:'LAST',name:'Bag',color:'Black',size:'M',stock:2,cost:100,price:500,low:0};upsert(d,item,true);
+  session={user:'owner',managed:true,role:'owner',revision:1,entitlement:{active:true}};pro=true;
+  const remote=structuredClone(d),f={customer:'Remote',ship:'自取',method:'現金',hours:24};const other=place(remote,{last:1},f,true);
+  let calls=0;cloud=async(path,method,p)=>{if(++calls===1){const e=Error('conflict');e.status=409;e.data={file:{format:'Tallymint-2',user:'owner',data:remote},revision:2};throw e}assert.equal(p.revision,2);assert.equal(p.file.data.orders.length,2);return {revision:3}};
+  uploadImages=async()=>{};cacheUser=async()=>{};render=()=>{};closeBox=()=>{};toast=()=>{};
+  const result=await createOrder(n=>place(n,{last:1},{...f,customer:'Local'},true));
+  assert.equal(result.number,'TM-00002');assert.equal(other.number,'TM-00001');assert.equal(result,d.orders.find(o=>o.id===result.id));assert.equal(free(d,d.items[0]),0);
+  orderView(result);assert.match($('dialog').innerHTML,/TM-00002/);
+ })()`)
+ console.log('PASS committed order number after concurrent rebase')
  console.log('PASS workspace selection, role controls, MFA settings, missing image filter and fulfilment search')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
