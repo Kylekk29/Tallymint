@@ -25,7 +25,7 @@ class BackupTests(unittest.TestCase):
    class FakeS3:
     def list_objects_v2(self,**kw):return {"Contents":[{"Key":"shops/merchant/images/hash123"}],"IsTruncated":False}
     def download_file(self,bucket,key,path):Path(path).parent.mkdir(parents=True,exist_ok=True);Path(path).write_bytes(bytes([255,216,255])+b"photo")
-   sys.modules["boto3"]=types.SimpleNamespace(client=lambda **kw:FakeS3())
+   sys.modules["boto3"]=types.SimpleNamespace(client=lambda *args,**kw:FakeS3())
    import backup
    backup.DB=Path(os.environ["TALLY_DB"]);backup.DATA=Path(tmp);backup.main()
    raw=list((Path(tmp)/"backups").glob("*.enc"))[0].read_bytes()
