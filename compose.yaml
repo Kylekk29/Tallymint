@@ -34,6 +34,9 @@ services:
       TALLY_S3_REGION: \${TALLY_S3_REGION:-auto}
       TALLY_S3_ACCESS_KEY: \${TALLY_S3_ACCESS_KEY:-}
       TALLY_S3_SECRET_KEY: \${TALLY_S3_SECRET_KEY:-}
+    depends_on:
+      app:
+        condition: service_healthy
     volumes:
       - tally_data:/data
     command: ["sh", "-c", "while true; do python server/backup.py; sleep 86400; done"]

@@ -17,7 +17,9 @@ def main():
  if bucket:
   import boto3
   s3=boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
-  with target.open("rb") as stream:s3.put_object(Bucket=bucket,Key="daily/"+target.name,Body=stream,ContentType="application/gzip",ServerSideEncryption=os.environ.get("TALLY_BACKUP_SSE","AES256"))
+  extra={};sse=os.environ.get("TALLY_BACKUP_SSE","")
+  if sse:extra["ServerSideEncryption"]=sse
+  with target.open("rb") as stream:s3.put_object(Bucket=bucket,Key="daily/"+target.name,Body=stream,ContentType="application/gzip",**extra)
  cutoff=time.time()-14*86400
  for old in folder.glob("tallymint-*.tar.gz"):
   if old.stat().st_mtime<cutoff:old.unlink()
