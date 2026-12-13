@@ -20,6 +20,9 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_landing_and_app_routes(self):
+  landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
+  client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
  def test_register_login_and_shared_shop(self):
   self.register();r=self.call("/api/shop",cookie=self.cookie);self.assertEqual(r["json"]["revision"],1)
   login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});self.assertEqual(login["status"].split()[0],"200")

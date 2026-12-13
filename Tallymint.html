@@ -362,6 +362,7 @@ if(pro&&pro.until<=Date.now()){pro=null;render()}}catch(e){fail(e)}},30000)
 if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('離線快取未啟用'))
 if(typeof MutationObserver!=='undefined'){const imageObserver=new MutationObserver(records=>{for(let m of records)for(let n of m.addedNodes)if(n.nodeType===1)hydrateImages(n)});imageObserver.observe(document.body,{childList:true,subtree:true})}
 render()
+if(typeof location.hash==='string'&&['#login','#register'].includes(location.hash)){auth(location.hash.slice(1));if(typeof history!=='undefined')history.replaceState(null,'',location.pathname+location.search)}
 if(typeof URLSearchParams!=='undefined'&&typeof history!=='undefined'){let verifyToken=new URLSearchParams(location.search).get('verify');if(verifyToken)cloud('/api/auth/verify/confirm','POST',{token:verifyToken}).then(async()=>{history.replaceState(null,'',location.pathname);if(session){let ent=await cloud('/api/entitlement');if(ent.email_verified){closeBox();render()}}toast('店舖電郵已驗證，現在可以登入')}).catch(fail)}
 
 </script></body></html>

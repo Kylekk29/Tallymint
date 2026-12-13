@@ -9,7 +9,7 @@ P("web").mkdir(exist_ok=True)
 write('Tallymint.html',page.replace('__META__',''))
 write('web/index.html',page.replace('__META__','<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">'))
 write('License-Desk.html',rd('issuer.html').replace('__PUBLIC__',pub))
-write('web/app.webmanifest',json.dumps(dict(name="Tallymint 小店管家",short_name="Tallymint",scope="./",start_url="./",display="standalone",theme_color="#5140bd",background_color="#f6f6fa",icons=[dict(src=f"icon-{n}.png",sizes=f"{n}x{n}",type="image/png") for n in (192,512)])))
+write('web/app.webmanifest',json.dumps(dict(name="Tallymint 小店管家",short_name="Tallymint",scope="./",start_url="./app",display="standalone",theme_color="#5140bd",background_color="#f6f6fa",icons=[dict(src=f"icon-{n}.png",sizes=f"{n}x{n}",type="image/png") for n in (192,512)])))
 for n in (192,512):
  def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b))
  def pixel(x,y):

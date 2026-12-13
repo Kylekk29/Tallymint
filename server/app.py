@@ -72,7 +72,7 @@ def send_email(to,subject,body):
   user=os.environ.get("TALLY_SMTP_USER","")
   if user:smtp.login(user,os.environ.get("TALLY_SMTP_PASSWORD",""))
   smtp.send_message(msg)
-def verify_url(token):return ORIGIN+"/?"+urllib.parse.urlencode({"verify":token})
+def verify_url(token):return ORIGIN+"/app?"+urllib.parse.urlencode({"verify":token})
 def audit(c,action,target,detail=""):
  c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
  c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
@@ -186,8 +186,8 @@ def application(e,start):
  def send(code,data,headers=()):return response(start,code,data,headers)
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
-  name="index.html" if path in ("","/") else "admin.html" if path=="/admin" else path.lstrip("/")
-  if name not in {"index.html","admin.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  name="index.html" if path=="/app" or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else path.lstrip("/")
+  if name not in {"landing.html","index.html","admin.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])

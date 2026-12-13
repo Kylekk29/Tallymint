@@ -47,3 +47,7 @@ The Windows EXE is a lightweight launcher for the same hosted HTTPS application 
 ## Merchant data and privacy
 
 The encrypted shop document is end-to-end encrypted by the client. The server necessarily retains the shop username, contact email if supplied, subscription identifiers/status, revision metadata and private product images. Product images are served only through authenticated shop-scoped URLs and are cached on the signed-in device. Configure S3 bucket encryption and access logging, define retention/deletion procedures, and obtain a privacy/legal review for Hong Kong PDPO obligations before accepting live merchant/customer data.
+
+
+## Marketing website
+The landing page is at /, merchant workspace at /app, and /app#login or /app#register open the relevant forms. Existing /index.html remains available. Configure the Windows launcher URL with /app. The landing page advertises implemented features only.
