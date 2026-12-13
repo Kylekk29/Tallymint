@@ -35,7 +35,7 @@ def main():
    client=boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
    for file in remote.rglob("*"):
     if not file.is_file():continue
-    raw=file.read_bytes();mime="image/jpeg" if raw.startswith(b"\\xff\\xd8\\xff") else "image/png" if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n") else "image/webp" if raw.startswith(b"RIFF") and raw[8:12]==b"WEBP" else None
+    raw=file.read_bytes();mime="image/jpeg" if raw.startswith(b"\xff\xd8\xff") else "image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "image/webp" if raw.startswith(b"RIFF") and raw[8:12]==b"WEBP" else None
     if not mime:raise SystemExit("Unsupported image in S3 backup: "+file.name)
     client.put_object(Bucket=bucket,Key=file.relative_to(remote).as_posix(),Body=raw,ContentType=mime,CacheControl="private, max-age=86400, immutable")
  print("Restore completed. Restart the Tallymint app and verify the shop.")

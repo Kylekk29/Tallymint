@@ -35,4 +35,24 @@ class BackupTests(unittest.TestCase):
     with tarfile.open(p,"r:gz") as t:self.assertIn("s3-images/shops/merchant/images/hash123",t.getnames())
    os.environ.pop("TALLY_S3_BUCKET",None)
 
+
+ def test_restore_uploads_s3_images(self):
+  import sys,types
+  from unittest.mock import patch
+  uploaded=[]
+  class FakeS3:
+   def put_object(self,**kw):uploaded.append(kw)
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);dbfile=root/"source.sqlite3";c=sqlite3.connect(dbfile);c.execute("create table sample(v text)");c.commit();c.close()
+   images=root/"s3-images"/"shops"/"merchant"/"images";images.mkdir(parents=True);(images/"hash123").write_bytes(bytes([255,216,255])+b"photo")
+   archive_path=root/"restore.tar.gz"
+   with tarfile.open(archive_path,"w:gz") as t:t.add(dbfile,arcname="tallymint.sqlite3");t.add(root/"s3-images",arcname="s3-images")
+   raw=archive_path.read_bytes();key=b"r"*32;nonce=b"n"*12;enc=AESGCM(key).encrypt(nonce,raw,b"TallymintBackupV1");backup_file=root/"backup.enc";backup_file.write_bytes(b"TALLYBK1"+nonce+enc)
+   os.environ["TALLY_BACKUP_KEY"]=base64.b64encode(key).decode();os.environ["TALLY_S3_BUCKET"]="images-bucket";os.environ["TALLY_DB"]=str(root/"restored.sqlite3");os.environ["TALLY_DATA"]=str(root/"data")
+   fake=types.SimpleNamespace(client=lambda **kw:FakeS3())
+   import restore
+   with patch.dict(sys.modules,{"boto3":fake}),patch("sys.argv",["restore.py",str(backup_file)]):restore.main()
+   self.assertEqual(len(uploaded),1);self.assertEqual(uploaded[0]["Key"],"shops/merchant/images/hash123");self.assertEqual(uploaded[0]["ContentType"],"image/jpeg")
+   os.environ.pop("TALLY_S3_BUCKET",None)
+
 if __name__=="__main__":unittest.main()
