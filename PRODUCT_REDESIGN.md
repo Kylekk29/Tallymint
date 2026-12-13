@@ -19,3 +19,5 @@ Managed pilot entitlement: 90 days, 500 variants, unlimited orders subject to 4 
 Admin now uses a short-lived server-side revocable cookie session in the browser (legacy bearer API retained). Admin password rotation invalidates existing sessions; backups and restores omit admin sessions. This still uses a single platform secret; named administrator accounts and MFA are not yet implemented.
 
 Session audit: managed accounts resume from the secure server session on refresh; explicit login rotates the browser's previous session; /demo never resumes an authenticated session. Workspace mismatch falls back to login. Signed-out app screens use focused authentication layout instead of interactive-looking sample data. Legacy accounts still require password for decryption.
+
+Merchant UX: new derived customer records and fulfillment queues, mobile More navigation, Hong Kong shipping labels, refresh regression. Customer records are derived from existing order customer identifiers, not a standalone CRM or Instagram integration.
