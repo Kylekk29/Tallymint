@@ -7,9 +7,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime
+ from . import postgres_runtime, managed_validation
 except ImportError:
- import postgres_runtime
+ import postgres_runtime, managed_validation
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def now():return int(time.time())
@@ -90,8 +90,8 @@ def valid_managed(f,user):
  if not isinstance(d,dict) or d.get("v")!=1 or not isinstance(d.get("id"),str) or not re.fullmatch(r"[0-9A-F]{16}",d["id"]):return False
  if not isinstance(d.get("name"),str) or not 1<=len(d["name"].strip())<=80 or type(d.get("serial")) is not int or d["serial"]<0:return False
  if any(not isinstance(d.get(k),list) or any(not isinstance(x,dict) for x in d[k]) for k in ("items","orders","money","methods","pre","moves")):return False
- try:return len(json.dumps(f,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode())<=95_000_000
- except (TypeError,ValueError,UnicodeError):return False
+ try:return managed_validation.validate(d,user) and len(json.dumps(f,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode())<=95_000_000
+ except (TypeError,ValueError,UnicodeError,RecursionError,KeyError):return False
 def file_iv(f):return "" if managed(f) else f["iv"]
 def file_size(f):return len(json.dumps(f,separators=(",",":"),ensure_ascii=False).encode()) if managed(f) else len(f["blob"])
 def legacy_to_managed(f,pw,user):
@@ -121,6 +121,7 @@ def document_allowed(r,f):
  if file_size(f)>max(document_limit(r),document_usage(r)):return False
  if managed(f) and managed(json.loads(r["document"])):
   prior=json.loads(r["document"])["data"];limits=entitlement(r)["limits"]
+  if f["data"]["id"]!=prior["id"] or f["data"]["serial"]<prior["serial"]:return False
   if len(f["data"]["items"])>max(limits["items"],len(prior["items"])):return False
   if limits["orders"]!=-1 and f["data"]["serial"]>max(limits["orders"],prior["serial"]):return False
  return True
@@ -383,6 +384,7 @@ def application(e,start):
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
      if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
+     if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"]):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品資料"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
      if (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
@@ -543,7 +545,7 @@ def application(e,start):
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/account/delete" and method=="POST":
     pw=p.get("password")
-    if not isinstance(pw,str) or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
+    if not isinstance(pw,str) or not 10<=len(pw)<=200 or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
     if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):
      stripe_delete("subscriptions/"+urllib.parse.quote(r["stripe_subscription"],safe=""))
@@ -571,7 +573,7 @@ def application(e,start):
     if managed(f)!=managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"資料格式已變更，請重新登入及更新應用程式"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
-    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限，請縮減資料或升級方案"})
+    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:
      shared=public_projection(p["public_orders"])

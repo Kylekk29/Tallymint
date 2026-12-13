@@ -44,6 +44,29 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"401")
    login=self.call("/api/login","POST",{"user":email,"password":new})
    self.assertEqual(login["status"].split()[0],"200");self.assertEqual(login["json"]["file"],doc);self.assertEqual(login["json"]["revision"],1)
+ def test_managed_rejects_corrupt_inventory_and_order_totals(self):
+  from unittest.mock import patch
+  import copy
+  d={"v":1,"id":"C"*16,"name":"Test Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  f={"format":"Tallymint-2","user":"audit-shop","data":d}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   r=self.call("/api/register","POST",{"user":"audit-shop","password":"CorrectHorseBattery1!","email":"audit@example.com","file":f})
+   self.assertEqual(r["status"].split()[0],"201");ck=r["headers"]["Set-Cookie"].split(";",1)[0]
+   import re
+   self.call("/api/auth/verify/confirm","POST",{"token":re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)})
+   def put(data,rev):return self.call("/api/shop","PUT",{"file":dict(f,data=data),"revision":rev,"operation_id":str(uuid.uuid4())},ck)
+   item={"id":"SKU1","sku":"BAG-1","name":"Bag","color":"White","size":"M","price":12000,"cost":4000,"stock":2,"low":1,"img":""}
+   good=copy.deepcopy(d);good["items"]=[item];self.assertEqual(put(good,1)["status"].split()[0],"200")
+   bad=copy.deepcopy(good);bad["items"][0]["stock"]=-1;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad=copy.deepcopy(good);bad["items"][0]["img"]="/api/images/other/"+"a"*64;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad=copy.deepcopy(good);bad["items"][0]["__proto__"]={};self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   line={"id":"SKU1","sku":"BAG-1","name":"Bag","color":"White","size":"M","price":12000,"cost":4000,"qty":3}
+   bad=copy.deepcopy(good);bad["serial"]=1;bad["orders"]=[{"id":"ORDER1","number":"TM-00001","at":1000,"until":2000,"customer":"test","ship":"自取","method":"現金","tracking":"","address":None,"fee":0,"total":36000,"state":"hold","lines":[line]}]
+   self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad["orders"][0]["lines"][0]["qty"]=1;self.assertEqual(put(bad,2)["status"].split()[0],"400")
+   bad["orders"][0]["total"]=12000;self.assertEqual(put(bad,2)["status"].split()[0],"200")
+   stale=copy.deepcopy(good);self.assertEqual(put(stale,3)["status"].split()[0],"413")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["revision"],3)
  def test_managed_migration_preserves_legacy_data(self):
   from unittest.mock import patch
   from cryptography.hazmat.primitives.ciphers.aead import AESGCM

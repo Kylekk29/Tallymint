@@ -64,7 +64,7 @@ function merge3(base,local,remote,path='店舖資料'){
  }
  if(base!==null&&local!==null&&remote!==null&&!Array.isArray(base)&&!Array.isArray(local)&&!Array.isArray(remote)&&typeof base==='object'&&typeof local==='object'&&typeof remote==='object'){
   const out={},keys=new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)]);
-  for(const k of keys){const v=merge3(Object.prototype.hasOwnProperty.call(base,k)?base[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(local,k)?local[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:MERGE_MISSING,path+'.'+k);if(v!==MERGE_MISSING)out[k]=v}
+  for(const k of keys){const v=merge3(Object.prototype.hasOwnProperty.call(base,k)?base[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(local,k)?local[k]:MERGE_MISSING,Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:MERGE_MISSING,path+'.'+k);if(v!==MERGE_MISSING)Object.defineProperty(out,k,{value:v,enumerable:true,writable:true,configurable:true})}
   if(path==='店舖資料')normalizeOrderNumbers(base,local,remote,out)
   return out;
  }
@@ -367,7 +367,7 @@ if(a==='sessions'&&session){let result=await cloud('/api/auth/sessions');let lis
 if((a==='revokeSession'||a==='revokeOtherSessions')&&session){return modal('確認登出裝置',sub('將撤銷指定登入的伺服器 Session，目前裝置保持登入。')+submit('確認登出'),async()=>{await cloud('/api/auth/sessions/revoke','POST',a==='revokeSession'?{id:k}:{all_others:true});await dispatch('sessions');toast('已撤銷登入')})}
 if(a==='verifyEmail'&&session){await cloud('/api/auth/verify/request','POST',{});return toast('驗證郵件已重新寄出')}
 if(a==='deleteAccount'&&session){return modal('永久刪除雲端店舖',sub('此操作不可復原：會取消仍有效的 Stripe 訂閱、刪除雲端店舖資料及商品圖片，並清除此裝置的加密快取。加密備份最多保留 14 日後自動輪替。請先下載備份。')+input('pw','目前登入密碼','','password','required autocomplete="current-password"')+input('confirm','輸入 DELETE 確認','','text','required autocomplete="off"')+submit('永久刪除店舖'),async f=>{check(f.confirm==='DELETE','請輸入 DELETE 確認');let user=session.user;await cloud('/api/account/delete','POST',{password:f.pw});await deleteLocalAccount(user);session=null;pro=null;d=demoShop();reset();auth();toast('店舖及本機資料已刪除')})}
-if(a==='restore')return restore()
+if(a==='restore'){if(signupOptions.managed_accounts)return modal('資料匯入',sub('新版帳戶可以匯入商品 CSV。舊版店舖請登入原帳戶，在店舖設定使用安全升級功能。')+btn('import','匯入商品 CSV','wide'));return restore()}
 if(a==='backup'&&session){let latest=await cloud('/api/shop');return download('TM-'+d.id+'-'+day()+'.json',JSON.stringify(latest.file),'application/json')}
 if(a==='pending'&&session){let file=await readPending(session.user);check(file,'沒有待處理的草稿');return download('TM-'+d.id+'-conflict-'+day()+'.json',JSON.stringify(file),'application/json')}
 if(a==='refresh'&&session){let latest=await cloud('/api/shop'),data=await openDocument(latest.file);d=data;session.iv=latest.file.iv;session.revision=latest.revision;await cacheUser(latest.file,latest.revision);await clearPending(session.user);closeBox();render();return toast('已載入最新雲端資料')}
