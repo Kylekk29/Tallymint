@@ -53,6 +53,9 @@ class ApiTests(unittest.TestCase):
   u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
   image=self.call(u["json"]["url"],cookie=self.cookie);self.assertEqual(image["body"],raw);self.assertEqual(image["headers"]["Cache-Control"],"private, no-store")
   denied=self.call(u["json"]["url"]);self.assertEqual(denied["status"].split()[0],"401")
+ def test_proxy_client_ip_for_rate_limiting(self):
+  self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"203.0.113.7","REMOTE_ADDR":"172.20.0.2"}),"203.0.113.7")
+  self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"not-an-ip","REMOTE_ADDR":"172.20.0.2"}),"172.20.0.2")
  def test_wrong_origin_rejected(self):
   self.register();r=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie,{"HTTP_ORIGIN":"https://evil.example"});self.assertEqual(r["status"].split()[0],"403")
  def test_admin_actions_are_audited(self):

@@ -1,10 +1,14 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,urllib.parse,urllib.request,urllib.error
+import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,urllib.parse,urllib.request,urllib.error
 from pathlib import Path
 from contextlib import contextmanager
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def now():return int(time.time())
+def client_ip(e):
+ raw=e.get('HTTP_X_REAL_IP','').strip()
+ try:return str(ipaddress.ip_address(raw))
+ except ValueError:return str(e.get('REMOTE_ADDR','unknown'))[:80]
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def derive(p,s):return hashlib.scrypt(p.encode(),salt=s,n=32768,r=8,p=1,maxmem=64*1024*1024).hex()
 @contextmanager
@@ -167,7 +171,7 @@ def application(e,start):
    if path in ("/api/register","/api/login") and method=="POST":
     u,pw=p.get("user"),p.get("password")
     if not isinstance(u,str) or not USER.fullmatch(u) or not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
-    if not rate(c,"user:"+u) or not rate(c,"ip:"+e.get("REMOTE_ADDR","unknown")):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if not rate(c,"user:"+u) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254:return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
@@ -187,7 +191,7 @@ def application(e,start):
     return send("200 OK",{"ok":True},[cookie()])
    if path.startswith("/api/admin/"):
     if not admin_ok(e):return send("403 Forbidden",{"error":"管理員驗證失敗"})
-    if not rate(c,"admin:"+e.get("REMOTE_ADDR","unknown"),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
+    if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows]})
