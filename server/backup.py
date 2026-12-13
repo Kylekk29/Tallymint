@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Daily authenticated archive of the SQLite database and local product images."""
-import os,sqlite3,time,tarfile,tempfile,base64,secrets
+import os,sqlite3,time,tarfile,tempfile,base64,secrets,sys
+from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 DB=Path(os.environ.get("TALLY_DB","/data/tallymint.sqlite3"));DATA=Path(os.environ.get("TALLY_DATA","/data"))
@@ -47,6 +48,17 @@ def main():
   extra={};sse=os.environ.get("TALLY_BACKUP_SSE","")
   if sse:extra["ServerSideEncryption"]=sse
   with target.open("rb") as stream:s3.put_object(Bucket=bucket,Key="daily/"+target.name,Body=stream,ContentType="application/octet-stream",**extra)
+  try:
+   cutoff_remote=datetime.now(timezone.utc)-timedelta(days=14);token=None
+   while True:
+    args={"Bucket":bucket,"Prefix":"daily/"}
+    if token:args["ContinuationToken"]=token
+    page=s3.list_objects_v2(**args)
+    expired=[{"Key":x["Key"]} for x in page.get("Contents",[]) if x.get("LastModified") and x["LastModified"]<cutoff_remote]
+    if expired:s3.delete_objects(Bucket=bucket,Delete={"Objects":expired,"Quiet":True})
+    if not page.get("IsTruncated"):break
+    token=page.get("NextContinuationToken")
+  except Exception as exc:print("WARNING: off-site backup retention cleanup failed; configure an S3 lifecycle policy: "+str(exc),file=sys.stderr)
  cutoff=time.time()-14*86400
  for old in folder.glob("tallymint-*.tar.gz.enc"):
   if old.stat().st_mtime<cutoff:old.unlink()

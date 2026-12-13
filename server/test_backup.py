@@ -59,4 +59,23 @@ class BackupTests(unittest.TestCase):
    self.assertEqual(len(uploaded),1);self.assertEqual(uploaded[0]["Key"],"shops/merchant/images/hash123");self.assertEqual(uploaded[0]["ContentType"],"image/jpeg")
    os.environ.pop("TALLY_S3_BUCKET",None)
 
+
+ def test_remote_backup_bucket_prunes_archives_older_than_14_days(self):
+  import sys,types
+  from datetime import datetime,timezone,timedelta
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as tmp:
+   os.environ["TALLY_DB"]=str(Path(tmp)/"db.sqlite3");os.environ["TALLY_DATA"]=tmp;os.environ["TALLY_BACKUP_KEY"]=base64.b64encode(b"q"*32).decode();os.environ["TALLY_BACKUP_S3_BUCKET"]="backup-bucket";os.environ.pop("TALLY_S3_BUCKET",None)
+   c=sqlite3.connect(os.environ["TALLY_DB"]);c.execute("create table sample(v text)");c.commit();c.close()
+   class FakeS3:
+    deleted=[]
+    def put_object(self,**kw):pass
+    def list_objects_v2(self,**kw):return {"Contents":[{"Key":"daily/old.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=15)},{"Key":"daily/new.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=2)}],"IsTruncated":False}
+    def delete_objects(self,**kw):self.deleted.extend(x["Key"] for x in kw["Delete"]["Objects"])
+   fake=FakeS3();import backup
+   backup.DB=Path(os.environ["TALLY_DB"]);backup.DATA=Path(tmp)
+   with patch.dict(sys.modules,{"boto3":types.SimpleNamespace(client=lambda *a,**kw:fake)}):backup.main()
+   self.assertEqual(fake.deleted,["daily/old.enc"])
+   os.environ.pop("TALLY_BACKUP_S3_BUCKET",None)
+
 if __name__=="__main__":unittest.main()
