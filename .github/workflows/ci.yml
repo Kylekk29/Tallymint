@@ -7,6 +7,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tally_ci
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: tally_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tally_ci -d tally_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +42,8 @@ jobs:
       - name: Existing client tests
         run: node test.cjs
       - name: Python syntax and API tests
+        env:
+          TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci
         run: |
           python -m compileall -q server
           cd server && python -m unittest discover -v

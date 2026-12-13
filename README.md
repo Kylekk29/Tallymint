@@ -27,3 +27,6 @@ Stop both the app and scheduled backup writer before restoring. New archives omi
 
 ## Server-enforced storage allowance
 Trial/free 4 MiB, Starter 16 MiB, Pro 32 MiB, Business 90 MiB of base64-encoded encrypted document. The API enforces this at registration, sync and password rotation; a downgraded existing document may remain the same encoded size or shrink until within the allowance. This is a provisional technical storage policy, not a final price plan. Product/order counts remain client-side; image storage is not included.
+
+## PostgreSQL staging rehearsal (not a live backend)
+Install server/requirements.txt, take a verified SQLite snapshot, and supply TALLY_MIGRATION_POSTGRES_DSN through the environment or secret manager for a dedicated disposable PostgreSQL database. Run `python server/migrate_postgres.py /path/to/snapshot.sqlite3 --rehearse`. The migration creates the new tallymint_stage schema, copies encrypted records, verifies row counts and ordered checksums, and rolls back on error. It refuses an existing staging schema and omits active sessions, email tokens and rate counters. The app and Compose remain SQLite-only; do not point production traffic at the staging schema. See CLOUD_ARCHITECTURE.md.

@@ -1,7 +1,7 @@
 name: Static Security Checks
 on:
   push:
-    branches: [main, release/commercial-hardening]
+    branches: [main, "release/**"]
   pull_request:
     branches: [main]
   schedule:
