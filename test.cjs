@@ -37,6 +37,15 @@ await test('simultaneous order creation keeps unique serials',()=>{
  assert.equal(new Set(merged.orders.map(orderNo)).size,2);
  assert.equal(merged.serial,2);
 });
+await test('forecast uses paid demand, excludes refunds and accounts for inbound stock',()=>{
+ const s=blank('Forecast'),now=Date.now(),item={id:'x',sku:'X',name:'X',color:'Black',size:'M',stock:5,cost:100,price:300,low:2,createdAt:now-28*86400000,leadDays:7,bufferDays:3,inbound:2};s.items.push(item);
+ for(let j=1;j<=28;j++){let id='o'+j,t=now-(j-1)*86400000;s.orders.push({id,at:t,state:j===28?'refunded':'sent',lines:[{id:'x',qty:2}]});s.money.push({order:id,amount:600,date:day(t)})}
+ let x=inventoryInsights(s,now)[0];assert.equal(x.sold,54);assert.equal(x.forecast,14);assert.equal(x.suggested,13);assert.equal(x.cost,1300);
+ s.money=[];x=inventoryInsights(s,now)[0];assert.equal(x.forecast,null);assert.equal(x.suggested,0);
+});
+await test('merge validation rejects overselling',()=>{
+ const s=blank('Shop');s.items=[{id:'x',sku:'X',stock:1}];s.orders=[{id:'a',state:'hold',lines:[{id:'x',qty:1}]},{id:'b',state:'hold',lines:[{id:'x',qty:1}]}];assert.throws(()=>validateMergedShop(s),/庫存不足/);
+});
 await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))

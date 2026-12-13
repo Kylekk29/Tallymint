@@ -51,3 +51,7 @@ The encrypted shop document is end-to-end encrypted by the client. The server ne
 
 ## Marketing website
 The landing page is at /, merchant workspace at /app, and /app#login or /app#register open the relevant forms. Existing /index.html remains available. Configure the Windows launcher URL with /app. The landing page advertises implemented features only.
+
+
+## Inventory Intelligence
+Reports > 智能補貨 displays a transparent trailing 28-day paid-unit rate and seven-day forecast when a variant has at least 14 observed days and sales on at least three days. Otherwise only the low-stock threshold applies. Target = max(low threshold, ceiling(daily units × (lead days + buffer days))); suggested = max(0, target − available − manually recorded inbound). Refunds and unpaid orders are excluded; committed reservations reduce availability. This is descriptive, not a validated predictive model; stockouts, seasonality and promotions can bias it. Procurement remains manual. Legacy items use the first order date as a rough observation start. CSV export available.

@@ -84,7 +84,7 @@ check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&v.color===i.color&&v.size==
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
 if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有歷史訂單的 SKU 不可修改');check(!held(d,i.id)||['sku','name','color','size'].every(k=>old[k]===i[k]),'未完成訂單的款式不可更名');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');Object.assign(old,i)}
-else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
+else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
@@ -127,6 +127,25 @@ let used=new Set()
 for(let r of rows){check(r.length===8,'每行須有八欄');let [sku,name,color,size,price,cost,stock,low]=r.map(v=>v.replace(/^'(?=\s*[=+@-])/,'').trim())
 sku=sku.toUpperCase();check(!used.has(sku),'CSV 有重複 SKU');used.add(sku)
 let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,color,size,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
+
+
+function inventoryInsights(d,now=Date.now()){
+ const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=new Map();
+ for(const m of d.money)if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
+ for(const o of d.orders)if(['paid','sent'].includes(o.state)&&idx.has(paid.get(o.id)))for(const l of o.lines){let a=series.get(l.id);if(!a)series.set(l.id,a=Array(28).fill(0));a[idx.get(paid.get(o.id))]+=l.qty;}
+ const shopStart=d.orders.reduce((v,o)=>Math.min(v,o.at||now),now);
+ return d.items.map(i=>{
+  const a=series.get(i.id)||Array(28).fill(0),observed=Math.max(1,Math.min(28,Math.floor((now-(i.createdAt||shopStart))/86400000)+1)),sold=a.reduce((x,y)=>x+y,0),daysSold=a.filter(x=>x>0).length;
+  const lead=i.leadDays??7,buffer=i.bufferDays??3,inbound=i.inbound??0,available=Math.max(0,free(d,i)),reliable=observed>=14&&daysSold>=3;
+  const daily=reliable?sold/observed:null,forecast=daily===null?null:Math.ceil(daily*7),target=Math.max(i.low||0,daily===null?0:Math.ceil(daily*(lead+buffer))),suggested=Math.max(0,target-available-inbound),cover=daily>0?available/daily:null;
+  return {id:i.id,sold,observed,daysSold,daily,forecast,target,suggested,cover,available,inbound,lead,buffer,cost:suggested*i.cost,confidence:reliable?'rule-based':'insufficient',slow:observed>=28&&sold===0&&available>0};
+ }).sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0)||(a.cover??Infinity)-(b.cover??Infinity)||b.cost-a.cost);
+}
+function validateMergedShop(d){
+ const ids=new Set(),skus=new Set(),orders=new Set(),numbers=new Set();
+ for(const i of d.items){check(!ids.has(i.id)&&!skus.has(i.sku),'合併後出現重複商品');ids.add(i.id);skus.add(i.sku);check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')}
+ for(const o of d.orders){check(!orders.has(o.id)&&!numbers.has(orderNo(o)),'合併後訂單重複');orders.add(o.id);numbers.add(orderNo(o));if(pending(o))for(const l of o.lines)check(ids.has(l.id),'合併後訂單貨品不存在')}
+}
 
 function allocate(n,id,pro){
  let p=n.pre.find(x=>x.id===id)
