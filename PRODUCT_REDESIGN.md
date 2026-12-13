@@ -15,3 +15,5 @@ Legacy migration now requires a fresh successful verification within 24 hours, n
 New signup and reset screens and /shop/<slug> sign-in entry use TALLY_ACCOUNT_V2=1. Managed drafts remain in memory; image cache uses an ephemeral session key. Separate identity/membership tables remain outstanding. Public pricing is proposed pending deployment validation.
 
 Managed pilot entitlement: 90 days, 500 variants, unlimited orders subject to 4 MiB document quota. Server rejects new writes beyond applicable item limits; legacy quotas remain unchanged. Public and login emails are distinct, but the storage model still supports exactly one workspace per account. No actual payment plan has been activated.
+
+Admin now uses a short-lived server-side revocable cookie session in the browser (legacy bearer API retained). Admin password rotation invalidates existing sessions; backups and restores omit admin sessions. This still uses a single platform secret; named administrator accounts and MFA are not yet implemented.

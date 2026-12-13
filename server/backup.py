@@ -25,6 +25,7 @@ def main():
    # Authentication sessions and pending verification links are not business data.
    tables={r[0] for r in dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
    if "sessions" in tables:dst.execute("DELETE FROM sessions")
+   if "admin_sessions" in tables:dst.execute("DELETE FROM admin_sessions")
    if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
    dst.commit()
   finally:dst.close();src.close()

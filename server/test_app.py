@@ -63,6 +63,18 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],f)
    ok=self.call("/api/auth/migrate","POST",{"password":pw,"revision":1},ck);self.assertEqual(ok["status"].split()[0],"200");self.assertEqual(ok["json"]["file"]["data"],d)
    self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["revision"],2)
+ def test_admin_cookie_login_logout_and_rotation(self):
+  from unittest.mock import patch
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"admin-secret-test"}):
+   self.assertEqual(self.call("/api/admin/login","POST",{"password":"wrong"})["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")
+   r=self.call("/api/admin/login","POST",{"password":"admin-secret-test"});self.assertEqual(r["status"].split()[0],"200")
+   h=r["headers"]["Set-Cookie"];self.assertIn("HttpOnly",h);self.assertIn("Secure",h);self.assertIn("SameSite=Strict",h);ck=h.split(";",1)[0]
+   self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"200")
+   with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"rotated"}):
+    self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/admin/logout","POST",{},ck)["status"].split()[0],"200")
+   self.assertEqual(self.call("/api/admin/shops",cookie=ck)["status"].split()[0],"403")
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])

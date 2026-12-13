@@ -35,6 +35,7 @@ def init():
   c.executescript("""CREATE TABLE IF NOT EXISTS shops(user TEXT PRIMARY KEY,salt TEXT NOT NULL,pw TEXT NOT NULL,document TEXT NOT NULL,iv TEXT NOT NULL,until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL,until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS admin_sessions(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
@@ -155,8 +156,18 @@ def payload(e):
  p=json.loads(e["wsgi.input"].read(n))
  if not isinstance(p,dict):raise ValueError("invalid JSON")
  return p
-def admin_ok(e):
- token=os.environ.get("TALLY_ADMIN_TOKEN","");return bool(token) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION",""),"Bearer "+token)
+ADMIN_COOKIE="__Host-tallymint-admin"
+def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
+def admin_session_token(e):
+ return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(ADMIN_COOKIE+"=")),"")
+def admin_digest(token):
+ return hmac.new(os.environ.get("TALLY_ADMIN_TOKEN","").encode(),token.encode(),hashlib.sha256).hexdigest()
+def admin_ok(e,c=None):
+ secret=os.environ.get("TALLY_ADMIN_TOKEN","")
+ if not secret:return False
+ if hmac.compare_digest(e.get("HTTP_AUTHORIZATION",""),"Bearer "+secret):return True
+ token=admin_session_token(e)
+ return bool(c is not None and 20<=len(token)<=200 and c.execute("SELECT 1 FROM admin_sessions WHERE hash=? AND expires>?",(admin_digest(token),now())).fetchone())
 def stripe_request(path,params):
  key=os.environ.get("STRIPE_SECRET_KEY","")
  if not key:raise RuntimeError("Stripe 尚未設定")
@@ -399,8 +410,20 @@ def application(e,start):
     _,token=auth(c,e)
     if token:c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
     return send("200 OK",{"ok":True},[cookie()])
+   if path=="/api/admin/login" and method=="POST":
+    if not rate(c,"admin-login:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"登入太頻繁，請稍後再試"})
+    provided=p.get("password");secret=os.environ.get("TALLY_ADMIN_TOKEN","")
+    if not secret or not isinstance(provided,str) or len(provided)>1024 or not hmac.compare_digest(provided,secret):return send("403 Forbidden",{"error":"管理員密碼不正確"})
+    c.execute("BEGIN IMMEDIATE");old=admin_session_token(e)
+    if old and len(old)<=200:c.execute("DELETE FROM admin_sessions WHERE hash=?",(admin_digest(old),))
+    token=secrets.token_urlsafe(32);c.execute("DELETE FROM admin_sessions WHERE expires<=?",(now(),));c.execute("INSERT INTO admin_sessions VALUES(?,?)",(admin_digest(token),now()+3600));audit(c,"admin.login","platform");c.commit()
+    return send("200 OK",{"ok":True},[admin_cookie(token,3600)])
+   if path=="/api/admin/logout" and method=="POST":
+    token=admin_session_token(e)
+    if token and len(token)<=200:c.execute("DELETE FROM admin_sessions WHERE hash=?",(admin_digest(token),))
+    return send("200 OK",{"ok":True},[admin_cookie()])
    if path.startswith("/api/admin/"):
-    if not admin_ok(e):return send("403 Forbidden",{"error":"管理員驗證失敗"})
+    if not admin_ok(e,c):return send("403 Forbidden",{"error":"管理員驗證失敗"})
     if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
