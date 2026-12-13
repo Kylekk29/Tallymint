@@ -5,6 +5,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
 def main():
+ if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite restore is disabled in PostgreSQL mode")
  if len(sys.argv)!=2:raise SystemExit("usage: python server/restore.py /data/backups/file.tar.gz.enc")
  key=base64.b64decode(os.environ["TALLY_BACKUP_KEY"],validate=True)
  if len(key)!=32:raise SystemExit("TALLY_BACKUP_KEY must be 32 bytes")

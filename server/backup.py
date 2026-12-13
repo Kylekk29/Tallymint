@@ -15,6 +15,7 @@ def image_s3_client():
  import boto3
  return boto3.client("s3",endpoint_url=os.environ.get("TALLY_S3_ENDPOINT") or None,region_name=os.environ.get("TALLY_S3_REGION","auto"),aws_access_key_id=os.environ.get("TALLY_S3_ACCESS_KEY"),aws_secret_access_key=os.environ.get("TALLY_S3_SECRET_KEY"))
 def main():
+ if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite backup is disabled in PostgreSQL mode; use an isolated test database only")
  key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}.tar.gz.enc"
  with tempfile.TemporaryDirectory() as tmp:
   tmp=Path(tmp);snapshot=tmp/"tallymint.sqlite3";archive_path=tmp/"archive.tar.gz"

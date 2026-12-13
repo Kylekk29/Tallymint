@@ -3,6 +3,11 @@ import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,s
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
+import psycopg
+try:
+ from . import postgres_runtime
+except ImportError:
+ import postgres_runtime
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def now():return int(time.time())
@@ -14,10 +19,15 @@ def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def derive(p,s):return hashlib.scrypt(p.encode(),salt=s,n=32768,r=8,p=1,maxmem=64*1024*1024).hex()
 @contextmanager
 def db():
+ if postgres_runtime.configured():
+  with postgres_runtime.connect() as c:yield c
+  return
  Path(DB).parent.mkdir(parents=True,exist_ok=True);c=sqlite3.connect(DB,timeout=20,isolation_level=None);c.row_factory=sqlite3.Row;c.execute("PRAGMA foreign_keys=ON");c.execute("PRAGMA busy_timeout=20000")
  try:yield c
  finally:c.close()
 def init():
+ if postgres_runtime.configured():
+  postgres_runtime.initialize();return
  with db() as c:
   c.execute("PRAGMA journal_mode=WAL")
   c.executescript("""CREATE TABLE IF NOT EXISTS shops(user TEXT PRIMARY KEY,salt TEXT NOT NULL,pw TEXT NOT NULL,document TEXT NOT NULL,iv TEXT NOT NULL,until INTEGER NOT NULL);
@@ -53,8 +63,7 @@ def invite(days=90,valid=7):
 def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
- c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window<=?-900 THEN 1 ELSE count+1 END,window=CASE WHEN window<=?-900 THEN ? ELSE window END",(key,t,t,t,t))
- return c.execute("SELECT count FROM attempts WHERE key=?",(key,)).fetchone()[0]<=limit
+ return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
 def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
 def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
@@ -253,11 +262,15 @@ def application(e,start):
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name=="track.html" else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/health" and method=="GET":
-  with db() as c:c.execute("SELECT 1").fetchone()
-  return send("200 OK",{"status":"ok","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
+  try:
+   with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
+  except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"status":"unavailable"})
+  return send("200 OK",{"status":"ok","database":"postgresql" if postgres_runtime.configured() else "sqlite","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
  if path=="/api/webhooks/stripe" and method=="POST":
   if not stripe_enabled():return send("404 Not Found",{"error":"not found"})
-  return stripe_webhook(e,start,send)
+  try:return stripe_webhook(e,start,send)
+  except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
+  except (ValueError,TypeError):return send("400 Bad Request",{"error":"請求格式不符"})
  if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
  if method!="GET" and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
  try:
@@ -492,7 +505,7 @@ def application(e,start):
   except Exception:msg="付款服務錯誤"
   return send("502 Bad Gateway",{"error":msg})
  except (urllib.error.URLError,TimeoutError):return send("503 Service Unavailable",{"error":"外部服務暫時不可用"})
- except sqlite3.Error:return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
+ except (sqlite3.Error,psycopg.Error):return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
 if __name__=="__main__":
  import argparse
  p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True);sub.add_parser("init")
