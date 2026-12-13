@@ -1,0 +1,43 @@
+import base64,io,json,os,tempfile,unittest,uuid
+from pathlib import Path
+os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_DATA"]=tempfile.mkdtemp()
+import app
+class ApiTests(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();app.DB=str(Path(self.tmp.name)/"db.sqlite3");app.DATA=Path(self.tmp.name);app.init();self.cookie=""
+ def tearDown(self):self.tmp.cleanup()
+ def call(self,path,method="GET",data=None,cookie="",headers=None,raw=None):
+  body=raw if raw is not None else (json.dumps(data).encode() if data is not None else b"")
+  env={"PATH_INFO":path,"REQUEST_METHOD":method,"CONTENT_TYPE":"application/json","CONTENT_LENGTH":str(len(body)),"wsgi.input":io.BytesIO(body),"HTTP_ORIGIN":"https://test.example","REMOTE_ADDR":"127.0.0.1","HTTP_COOKIE":cookie}
+  env.update(headers or {});out={}
+  def start(status,hs):out.update(status=status,headers=dict(hs))
+  out["body"]=b"".join(app.application(env,start))
+  try:out["json"]=json.loads(out["body"])
+  except Exception:out["json"]={}
+  return out
+ def makefile(self,user):
+  return {"format":"Tallymint-1","user":user,"salt":base64.b64encode(b"a"*16).decode(),"iv":base64.b64encode(b"b"*12).decode(),"blob":base64.b64encode(b"c"*64).decode()}
+ def register(self,user="merchant"):
+  r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
+  self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_register_login_and_shared_shop(self):
+  self.register();r=self.call("/api/shop",cookie=self.cookie);self.assertEqual(r["json"]["revision"],1)
+  login=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"});self.assertEqual(login["status"].split()[0],"200")
+ def test_compare_and_swap_and_idempotency(self):
+  self.register();f=self.makefile("merchant");f["iv"]=base64.b64encode(b"d"*12).decode();op=str(uuid.uuid4())
+  a=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertEqual(a["status"].split()[0],"200")
+  dup=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":op},self.cookie);self.assertTrue(dup["json"]["duplicate"])
+  stale=self.call("/api/shop","PUT",{"file":f,"revision":1,"operation_id":str(uuid.uuid4())},self.cookie);self.assertEqual(stale["status"].split()[0],"409")
+ def test_private_image_upload_and_fetch(self):
+  self.register();raw=b"\xff\xd8\xffsample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
+  u=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(u["status"].split()[0],"201")
+  image=self.call(u["json"]["url"],cookie=self.cookie);self.assertEqual(image["body"],raw)
+  denied=self.call(u["json"]["url"]);self.assertEqual(denied["status"].split()[0],"401")
+ def test_wrong_origin_rejected(self):
+  self.register();r=self.call("/api/shop","PUT",{"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())},self.cookie,{"HTTP_ORIGIN":"https://evil.example"});self.assertEqual(r["status"].split()[0],"403")
+ def test_admin_auth(self):
+  os.environ["TALLY_ADMIN_TOKEN"]="secret"
+  self.assertEqual(self.call("/api/admin/shops")["status"].split()[0],"403")
+  self.assertEqual(self.call("/api/admin/shops",headers={"HTTP_AUTHORIZATION":"Bearer secret"})["status"].split()[0],"200")
+  del os.environ["TALLY_ADMIN_TOKEN"]
+if __name__=="__main__":unittest.main()

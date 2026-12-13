@@ -1,51 +1,37 @@
-# Tallymint cloud pilot (not yet production-ready)
+# Tallymint Cloud — one shop account, one shared dataset
 
-This branch adds an initial single-server API and HTTPS deployment scaffold. It is deliberately separate from the local-first v0.9 client.
+## Architecture
+The hosted web app is the canonical client for Windows, macOS, iOS and Android. Each merchant signs into one shop account. The server stores one encrypted shop document and revision per shop. Clients submit compare-and-swap writes; the client can rebase one operation on the newest document. Conflicting edits are saved as an encrypted local draft rather than silently overwriting another device.
 
-## Important status
+Product photos are uploaded separately to private S3-compatible object storage or, for a single-node pilot, the persistent server volume. Image URLs are shop-scoped and require an authenticated session. Browser/PWA caching is enabled for 24 hours.
 
-The existing browser client still uses its local IndexedDB vault. It does **not** yet call this API for registration, login, or synchronisation. Deploying this scaffold alone will not make existing desktop/mobile clients share data. The API is a foundation for the next integration step, not a finished SaaS release.
+## Deployment
+1. Obtain a domain and a Linux VPS with Docker Compose.
+2. Copy .env.example to .env. Set TALLY_DOMAIN and generate a long random TALLY_ADMIN_TOKEN.
+3. Configure Stripe recurring HKD prices and webhook endpoint /api/webhooks/stripe. Add the matching Price IDs and webhook secret.
+4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
+5. Run docker compose up -d --build.
+6. Open /admin and create a trial invite.
+7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test Stripe checkout/webhooks and restore a backup.
 
-## Architecture target
+## API and admin
+- POST /api/register and /api/login: shop-level authentication.
+- GET /api/shop and PUT /api/shop: canonical encrypted document and revisioned updates.
+- POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
+- POST /api/billing/checkout and /api/billing/portal: Stripe subscription flow.
+- POST /api/webhooks/stripe: signed Stripe event processing.
+- /admin: admin-token-protected shop list and invite creation.
+- CLI: python server/app.py invite --days 14 --valid 7.
 
-- One shop identity and one canonical encrypted shop document on the server.
-- All authorised devices for that shop use the same server account and dataset.
-- Password authentication is server-side; the encrypted document remains encrypted with the shop's client-side key.
-- Product photos are cached locally by the browser/PWA and uploaded as part of the encrypted shop document in this first pilot. A later release should move image blobs to object storage with content hashes and per-shop access control.
-- Optimistic concurrency uses the current document IV as a version token. If another device has saved first, the server rejects the stale write with HTTP 409 instead of silently overwriting data.
+## Important production limits
+- The server stores the encrypted shop document and a scrypt password verifier. It cannot decrypt merchant data.
+- SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures.
+- S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
+- Stripe checkout is implemented but requires a real Stripe account, recurring HKD price IDs and verified webhook configuration. Display prices in the client are sample copy until configured.
+- No email verification, password reset, MFA, employee seats, complete admin audit log or automated retention/deletion workflow is included yet.
+- The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
+- Because the shop document is end-to-end encrypted, the server cannot inspect order/product counts. Plan limits are not yet server-enforced.
+- Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.
 
-## API scaffold
-
-- POST /api/register — invite-only account creation
-- POST /api/login — login
-- POST /api/logout — revoke current session
-- GET /api/shop — fetch the canonical encrypted shop document
-- PUT /api/shop — compare-and-swap encrypted document update
-- GET /api/health — health check
-
-The server stores only the encrypted document and a password verifier. It does not need the shop decryption password.
-
-## Run locally
-
-Requires Python 3.12 and Docker Compose.
-
-1. Set TALLY_DOMAIN to a domain pointed at the server.
-2. Set TALLY_ORIGIN to the exact HTTPS origin.
-3. Run docker compose up --build -d.
-4. Generate an invitation on the server: python server/app.py invite --days 90 --valid 7.
-5. Configure monitoring, backups and restore testing before any real customer data is used.
-
-The server uses SQLite for a single-node pilot, not a horizontally scaled production deployment. Keep the volume persistent and encrypted at rest. Use off-site encrypted backups. Never expose the SQLite file or invite token.
-
-## Required before commercial launch
-
-- Integrate the browser client with these endpoints; remove local IndexedDB as the authoritative shop database.
-- Add conflict-resolution UI and retry queue; never silently discard unsaved changes.
-- Move photos to private object storage with signed upload/download URLs and image thumbnails.
-- Add account recovery, email verification, MFA option, audit logs, subscription billing, cancellation and licence enforcement.
-- Add migrations, automated API/browser tests, rate limiting at proxy, monitoring, alerting and restore drills.
-- Obtain privacy/legal review for Hong Kong Personal Data (Privacy) Ordinance compliance, retention, deletion and cross-border hosting.
-- Replace SQLite with managed PostgreSQL before multi-instance scaling.
-- Configure a real domain, server, backups, billing and support contact.
-
-Do not advertise this branch as a finished paid SaaS.
+## Tests
+Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and python build.py. CI performs build, syntax checks, client tests, API tests and dependency audit.
