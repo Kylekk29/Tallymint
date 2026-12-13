@@ -1,0 +1,13 @@
+owner/
+*signing-key*
+*.pem
+*.key
+*.exe
+License-Desk.html
+Issuer.html
+*.zip
+*.bundle
+TM-*.json
+*.csv
+.env*
+__pycache__/

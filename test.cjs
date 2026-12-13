@@ -1,0 +1,58 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
+let script=fs.readFileSync('Tallymint.html','utf8').split('<script>')[1].split('</script>')[0]
+let nodes={},events={}
+function el(){return {value:'',disabled:false,innerHTML:'',open:false,textContent:'',querySelector:s=>nodes[s]??=el(),showModal(){this.open=true},close(){this.open=false},focus(){},select(){}}}
+const document={...el(),querySelectorAll:()=>[],addEventListener(k,f){events[k]=f}}
+let context={scrollY:0,crypto,console,TextEncoder,TextDecoder,structuredClone,Uint8Array,btoa,atob,document,location:{protocol:'file:'},window:{scrollTo(){}},scrollTo(){},navigator:{},setInterval(){},setTimeout(){},clearTimeout(){},assert}
+vm.createContext(context)
+vm.runInContext(script,context)
+let checks=0
+async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
+;(async()=>{
+await test('sample, catalogue and variant illustrations',async()=>{
+assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
+assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))
+assert.equal(free(d,d.items[0]),10)
+for(let x=0;x<5;x++){await dispatch('tab:'+x);assert.ok($('main').innerHTML.length>100)}
+await dispatch('tab:0')
+await dispatch('plus:'+d.items[1].id);assert.equal(cartTotal(),16800);await dispatch('minus:'+d.items[1].id);assert.equal(cartTotal(),0)})
+await test('products, settings, reports and modal rendering',async()=>{
+for(let a of ['new','login','register','restore','scan','manual','prelist','import','basket','activate','rename','method','edit:'+d.items[0].id,'variant:'+d.items[1].id,'detail:'+d.items[3].id,'order:'+d.orders[0].id,'dm:'+d.orders[0].id,'pay:'+d.orders[0].id,'refund:'+d.orders[0].id,'send:'+d.orders[0].id]){await dispatch(a)}
+assert.ok($('dialog').innerHTML.length>0);closeBox()})
+await test('hold, shortage, charge once, history, shipment, restock',()=>{
+let s=blank('A'),x={id:'b',name:'Mug',sku:'m-1',color:'red',size:'M',stock:2,cost:100,price:1550,low:3}
+upsert(s,x);let f={customer:'@cat',hours:24,ship:'自取',method:'銀行轉帳',fee:'0.50'}
+let o=place(s,{b:2},f);assert.equal(free(s,x),0);assert.equal(o.address,null);assert.equal(o.total,3150)
+assert.throws(()=>place(s,{b:1},f));assert.throws(()=>upsert(s,{...x,stock:1}))
+transition(s,o.id,'pay','FPS');assert.equal(s.money.length,1);assert.throws(()=>transition(s,o.id,'pay','FPS'));upsert(s,{...x,price:1700});assert.equal(o.lines[0].price,1550)
+transition(s,o.id,'send');assert.equal(x.stock,0);assert.equal(free(s,x),0)
+transition(s,o.id,'refund','yes');assert.equal(x.stock,2);assert.equal(sum(s.money,x=>x.amount),0);assert.throws(()=>transition(s,o.id,'refund','yes'))
+transition(s,o.id,'erase');assert.equal(o.customer,'已刪除')})
+await test('shipping address, tracking, cancellation and timeout',()=>{
+let s=demoShop(),i=s.items[0];let f={customer:'demo',hours:1,ship:'順豐送貨',method:'其他'}
+assert.throws(()=>place(s,{[i.id]:1},f));f.receiver='sample';f.tel='00000000';f.where='demo pickup location';let a=place(s,{[i.id]:1},f);assert.equal(a.address.where,f.where)
+transition(s,a.id,'pay','其他');assert.throws(()=>transition(s,a.id,'send',''));transition(s,a.id,'send','tracking');assert.equal(a.tracking,'tracking')
+let b=place(s,{[i.id]:1},f);transition(s,b.id,'cancel');assert.equal(b.state,'cancelled')
+let c=place(s,{[i.id]:1},f);expire(s,c.until+1);assert.equal(c.state,'expired');assert.throws(()=>transition(s,c.id,'pay','其他'))})
+await test('CSV quotes, duplicates, formula escape and caps',()=>{
+let s=blank('X');let r=csv([header,['a','=SUM(1,2)','藍"色','M',12.25,7,1,0]])
+assert.ok(r.includes("'=SUM"));loadCSV(s,r);assert.equal(s.items[0].name,'=SUM(1,2)');assert.equal(s.items[0].price,1225);assert.equal(s.items[0].color,'藍"色')
+assert.throws(()=>loadCSV(s,r+'\n'+r.split('\n')[1]));assert.throws(()=>cents('0.001'))
+for(let j=1;j<30;j++)upsert(s,{...s.items[0],id:uid(),sku:'sku'+j,name:'sku'+j})
+assert.throws(()=>upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'}));s.serial=30;assert.throws(()=>place(s,{[s.items[0].id]:1},{customer:'x',ship:'自取',hours:1}))
+upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'},true);assert.equal(s.items.length,31)})
+await test('batch waitlist allocation',()=>{
+let s=demoShop();s.pre=[{id:'1',item:s.items[0].id,qty:4,customer:'@abc'}];let o=allocate(s,'1');assert.equal(free(s,s.items[0]),6);assert.throws(()=>allocate(s,'1'));assert.equal(o.state,'hold')})
+await test('encrypted backup, bad password and tampering',async()=>{
+let s=demoShop();s.items[0].img='data:image/jpeg;base64,AABB';s.methods=[{ref:'DEMO999'}];s.orders[0].address={where:'sample street'}
+let salt=b64(random(16)),password='TEST ONLY - 1234',key=await keyFor(password,salt),file=await seal(s,key,salt,'test')
+assert.ok(!JSON.stringify(file).includes('DEMO999'));let r=await decrypt(file,password);assert.equal(JSON.stringify(r.data),JSON.stringify(s))
+await assert.rejects(decrypt(file,password+'!'));await assert.rejects(decrypt({...file,user:'other'},password))
+await assert.rejects(decrypt({...file,blob:file.blob.slice(1)},password))})
+let pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+context.testJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);context.testSign=pair.privateKey
+await test('license validation and expiry',async()=>{
+Object.assign(publicJwk,testJwk);let sign=async until=>{let p=btoa(JSON.stringify({id:'aaa',until}));let sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},testSign,enc.encode(p));return 'TM1.'+p+'.'+b64(sig)}
+let good=await sign(Date.now()+86400000);assert.ok(await license(good,'aaa'));assert.equal(await license(good,'bbb'),null);assert.equal(await license(good+'x','aaa'),null);assert.equal(await license(await sign(Date.now()-1),'aaa'),null)})
+console.log(checks+' test groups passed')
+})().catch(e=>{console.error(e);process.exitCode=1})

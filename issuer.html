@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-HK"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><title>Tallymint · 授權管理</title><style>body{max-width:560px;margin:5vh auto;padding:18px;background:#f0eef8;font:16px/1.6 system-ui;color:#242138}form{background:white;padding:22px;border-radius:18px;display:grid;gap:14px}label{display:block;font-weight:600}input,button,textarea{display:block;box-sizing:border-box;font:inherit;border:1px solid #dad6ec;border-radius:10px;padding:10px;width:100%;margin-top:5px}button{background:#5140bd;color:white;cursor:pointer}small{color:#614cae}#err{color:#a34a34}</style><form><small>僅供發行者使用 · 請離線保存私鑰</small><b>Tallymint　簽發 Pro 授權</b><label>簽署私鑰（signing-key.json）<input type="file" name="key" accept=".json" required></label><label>店舖編號（16 位）<input name="shop" pattern="[0-9a-fA-F]{16}" required></label><label>有效日數（由簽發時計算）<input name="days" type="number" min="1" max="3660" value="30" required></label><button>產生授權碼</button><div id="err"></div><div id="status"></div><textarea readonly rows="7" placeholder="請只將此授權碼交給指定店主。"></textarea><button type="button" id="copy">複製授權碼</button></form><script>
+const pub=__PUBLIC__,out=document.querySelector('textarea'),msg=document.querySelector('#status')
+const b64=x=>btoa(String.fromCharCode(...new Uint8Array(x)))
+document.querySelector('form').onsubmit=async e=>{e.preventDefault();out.value='';msg.textContent='';document.querySelector('#err').textContent='';try{
+let f=new FormData(e.target),j=JSON.parse(await f.get('key').text())
+if(j.x!==pub.x||j.y!==pub.y)throw Error()
+let key=await crypto.subtle.importKey('jwk',j,{name:'ECDSA',namedCurve:'P-256'},false,['sign'])
+let id=f.get('shop').toUpperCase(),until=Date.now()+Number(f.get('days'))*86400000,p=btoa(JSON.stringify({id,until,serial:crypto.randomUUID()}))
+let sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(p))
+out.value='TM1.'+p+'.'+b64(sig);msg.textContent=id+' · 到期 '+new Date(until).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong'})+' 香港時間';out.select()
+}catch{document.querySelector('#err').textContent='請檢查私鑰及瀏覽器。'}}
+document.querySelector('#copy').onclick=async()=>{out.select();if(!out.value)return;try{await navigator.clipboard.writeText(out.value);msg.textContent+=' · 已複製'}catch{msg.textContent+=' · 請手動複製'}}
+</script></html>
