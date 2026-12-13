@@ -156,7 +156,7 @@ check(!Object.keys(cart).length,'請先處理本張訂單');modal('確認匯入'
 function csvOut(k){let r
 if(k==='template'||k==='stockcsv')r=[header,...(k==='template'?[['TS-01','棉質上衣','白','M',168,67,10,2]]:d.items.map(i=>[i.sku,i.name,i.color,i.size,i.price/100,i.cost/100,i.stock,i.low]))]
 if(k==='ordercsv')r=[['訂單','建立 HKT','狀態','SKU','款式','數量','原單價','原成本','行小計','運費（首行）','交收'],...d.orders.flatMap(o=>o.lines.map((i,j)=>[orderNo(o),dt(o.at),states[o.state],i.sku,i.name+' '+i.color+' '+i.size,i.qty,i.price/100,i.cost/100,i.price*i.qty/100,j?0:o.fee/100,o.ship]))]
-if(k==='allcsv'||k==='cashcsv')r=[['日期','訂單','金額 HKD','用途','方式','流水號'],...(k==='cashcsv'?monthFlows():d.money).map(m=>[m.date,m.order||'',m.amount/100,m.note,m.method,m.id])]
+if(k==='allcsv'||k==='cashcsv')r=[['日期','訂單','金額 HKD','用途','方式','流水號'],...(k==='cashcsv'?monthFlows():d.money).map(m=>[m.date,m.order?(d.orders.find(o=>o.id===m.order)?orderNo(d.orders.find(o=>o.id===m.order)):m.order):'',m.amount/100,m.note,m.method,m.id])]
 if(k==='movecsv')r=[['日期 HKT','SKU','增減','結餘','原因'],...d.moves.map(m=>[dt(m.at),m.sku,m.delta,m.after,m.reason])]
 download(k+'-'+day()+'.csv',csv(r),'text/csv')}
 async function signout(){if(busy){timer=setTimeout(signout,5000);return}let user=session?.user;try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();auth()}

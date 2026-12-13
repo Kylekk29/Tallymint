@@ -29,6 +29,7 @@ await test('three-way multi-device merge and conflict preservation',()=>{
 
 await test('simultaneous order creation keeps unique serials',()=>{
  const base={serial:0,orders:[]};
+ const shop=demoShop(),item=shop.items[0],f={ship:'自取',customer:'demo',hours:24,method:'現金'};const first=place(shop,{[item.id]:1},f,true),second=place(shop,{[item.id]:1},f,true);assert.notEqual(first.id,second.id);assert.notEqual(first.number,second.number);
  const local={serial:1,orders:[{id:'local-order',number:'TM-00001',total:100}]};
  const remote={serial:1,orders:[{id:'remote-order',number:'TM-00001',total:200}]};
  const merged=merge3(base,local,remote);

@@ -99,13 +99,13 @@ d.orders.unshift(o);return o}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
-if(action==='pay'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款')}
+if(action==='pay'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
 else if(action==='cancel'){check(o.state==='hold');o.state='cancelled'}
 else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)
 for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty,'庫存不足');i.stock-=l.qty;movement(d,i,-l.qty,'交付 '+orderNo(o))}
 o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes'){for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);check(i&&i.stock+l.qty<=999999,'退貨後庫存超出上限')}
-for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款')}
+for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking=''}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^[\s\uFEFF]*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
