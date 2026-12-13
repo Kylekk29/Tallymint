@@ -1,9 +1,10 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,urllib.parse,urllib.request,urllib.error
+import os,json,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
-USER=re.compile(r"^[a-z0-9_.-]{3,40}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
+USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def now():return int(time.time())
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
@@ -25,9 +26,10 @@ def init():
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);""")
+  CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);""")
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
-  for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''")):
+  for name,decl in (("revision","INTEGER NOT NULL DEFAULT 1"),("email","TEXT NOT NULL DEFAULT ''"),("plan","TEXT NOT NULL DEFAULT 'trial'"),("status","TEXT NOT NULL DEFAULT 'active'"),("stripe_customer","TEXT NOT NULL DEFAULT ''"),("stripe_subscription","TEXT NOT NULL DEFAULT ''"),("email_verified","INTEGER NOT NULL DEFAULT 1")):
    if name not in cols:c.execute(f"ALTER TABLE shops ADD COLUMN {name} {decl}")
 def invite(days=90,valid=7):
  if not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -56,7 +58,19 @@ def entitlement(r):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
  limits={"items":30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"email_verified":bool(r["email_verified"])}
+def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
+def send_email(to,subject,body):
+ host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
+ if not host or not sender:raise RuntimeError("電郵服務尚未設定")
+ port=int(os.environ.get("TALLY_SMTP_PORT","587"));msg=EmailMessage();msg["From"]=sender;msg["To"]=to;msg["Subject"]=subject;msg.set_content(body)
+ cls=smtplib.SMTP_SSL if port==465 else smtplib.SMTP
+ with cls(host,port,timeout=20) as smtp:
+  if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")=="1":smtp.starttls()
+  user=os.environ.get("TALLY_SMTP_USER","")
+  if user:smtp.login(user,os.environ.get("TALLY_SMTP_PASSWORD",""))
+  smtp.send_message(msg)
+def verify_url(token):return ORIGIN+"/?"+urllib.parse.urlencode({"verify":token})
 def audit(c,action,target,detail=""):
  c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
  c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
@@ -182,19 +196,35 @@ def application(e,start):
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:
+   if path=="/api/auth/verify/confirm" and method=="POST":
+    token=p.get("token")
+    if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='verify' AND expires>?",(digest(token),now())).fetchone()
+    if not row:c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE hash=?",(digest(token),));audit(c,"email.verified",row["user"],"email address verified");c.commit()
+    return send("200 OK",{"ok":True})
    if path in ("/api/register","/api/login") and method=="POST":
     u,pw=p.get("user"),p.get("password")
     if not isinstance(u,str) or not USER.fullmatch(u) or not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
     if not rate(c,"user:"+u) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
-     if not valid_file(f,u) or not isinstance(email,str) or len(email)>254:return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
+     if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
      if (not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=inv["until"] if inv else now()+14*86400
-     c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,plan,status) VALUES(?,?,?,?,?,?,1,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],until,email))
+     verified=0 if require_verify else 1
+     c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),f["iv"],until,email,verified))
+     verify_token=""
+     if require_verify:
+      verify_token=secrets.token_urlsafe(32);c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),u,"verify",now()+86400))
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+     if require_verify:
+      try:send_email(email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
+      except Exception:return send("503 Service Unavailable",{"error":"帳戶已建立，但驗證郵件未能寄出；請登入後重新發送驗證郵件"},[h])
      return send("201 Created",{"file":f,"revision":1,"entitlement":entitlement(r)},[h])
     r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone();candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
     if not r or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
@@ -207,7 +237,7 @@ def application(e,start):
     if not admin_ok(e):return send("403 Forbidden",{"error":"管理員驗證失敗"})
     if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/shops" and method=="GET":
-     rows=c.execute("SELECT user,email,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
+     rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision,stripe_customer,stripe_subscription FROM shops ORDER BY user LIMIT 1000").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows]})
     if path=="/api/admin/audit" and method=="GET":
      rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
@@ -235,6 +265,17 @@ def application(e,start):
     return send_file(start,"200 OK",b,m,[("Cache-Control","private, no-store"),("ETag",'"'+parts[4]+'"')])
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
+   require_verify=os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
+   allowed_unverified={"/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change"}
+   if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/auth/verify/request" and method=="POST":
+    if r["email_verified"]:return send("200 OK",{"ok":True,"verified":True})
+    if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
+    if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
+    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(r["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),r["user"],"verify",now()+86400))
+    try:send_email(r["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
+    except Exception:return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
+    return send("200 OK",{"ok":True})
    if path=="/api/auth/password/change" and method=="POST":
     old,new=p.get("current_password"),p.get("new_password");f,rev=p.get("file"),p.get("revision")
     if not isinstance(old,str) or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or not isinstance(rev,int):return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})
@@ -258,7 +299,7 @@ def application(e,start):
     except Exception:return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
     c.execute("BEGIN IMMEDIATE")
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
-    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
+    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"]})
    if path=="/api/shop" and method=="PUT":
