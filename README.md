@@ -21,3 +21,6 @@ Operation receipts bind the exact request to its committed revision. Replays nev
 
 ## Device management
 In 店舖設定 → 登入裝置管理, merchants can view active sessions, revoke another session or revoke all other sessions. Session IDs are separate from bearer-cookie hashes; existing sessions are migrated in place. Device names are approximate browser labels, not verified hardware identities. Revocation blocks subsequent authenticated requests, not already-downloaded files.
+
+## Recovery safety
+Stop both the app and scheduled backup writer before restoring. New archives omit active sessions and pending verification tokens; restore also strips them from older archives and checks SQLite integrity. All devices must sign in again. Reconcile billing, redeemed codes, deletions and image objects against the recovery point before reopening access.

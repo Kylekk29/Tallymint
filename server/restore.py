@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Restore a Tallymint encrypted backup. Stop the app container before running."""
-import os,sys,tarfile,tempfile,base64,shutil
+import os,sys,tarfile,tempfile,base64,shutil,sqlite3
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
@@ -21,7 +21,14 @@ def main():
    t.extractall(out,filter="data")
   restored=out/"tallymint.sqlite3"
   if not restored.is_file():raise SystemExit("Database missing in backup")
-  db.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(restored,db)
+  # Validate and sanitize the extracted database before changing live data.
+  with sqlite3.connect(restored) as check:
+   if check.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise SystemExit("Backup database failed integrity check")
+   tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+   if "sessions" in tables:check.execute("DELETE FROM sessions")
+   if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
+  remote=out/"s3-images"
+  if remote.is_dir() and not os.environ.get("TALLY_S3_BUCKET",""):raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")
   images=out/"images"
   if images.is_dir():
    target=data/"images"
@@ -38,5 +45,11 @@ def main():
     raw=file.read_bytes();mime="image/jpeg" if raw.startswith(b"\xff\xd8\xff") else "image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "image/webp" if raw.startswith(b"RIFF") and raw[8:12]==b"WEBP" else None
     if not mime:raise SystemExit("Unsupported image in S3 backup: "+file.name)
     client.put_object(Bucket=bucket,Key=file.relative_to(remote).as_posix(),Body=raw,ContentType=mime,CacheControl="private, max-age=86400, immutable")
- print("Restore completed. Restart the Tallymint app and verify the shop.")
+  # Use SQLite's backup API instead of replacing a file underneath stale WAL sidecars.
+  # App and backup writer must remain stopped throughout recovery.
+  db.parent.mkdir(parents=True,exist_ok=True)
+  source=sqlite3.connect(restored);target=sqlite3.connect(db,timeout=20)
+  try:source.backup(target)
+  finally:target.close();source.close()
+ print("Restore completed. All sessions and verification links were invalidated. Restart the Tallymint app and verify the shop.")
 if __name__=="__main__":main()

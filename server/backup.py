@@ -19,7 +19,13 @@ def main():
  with tempfile.TemporaryDirectory() as tmp:
   tmp=Path(tmp);snapshot=tmp/"tallymint.sqlite3";archive_path=tmp/"archive.tar.gz"
   src=sqlite3.connect(DB);dst=sqlite3.connect(snapshot)
-  try:src.backup(dst)
+  try:
+   src.backup(dst)
+   # Authentication sessions and pending verification links are not business data.
+   tables={r[0] for r in dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+   if "sessions" in tables:dst.execute("DELETE FROM sessions")
+   if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
+   dst.commit()
   finally:dst.close();src.close()
   s3_images=None;image_bucket=os.environ.get("TALLY_S3_BUCKET","")
   if image_bucket:

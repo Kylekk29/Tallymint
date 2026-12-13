@@ -21,6 +21,35 @@ class BackupTests(unittest.TestCase):
     with tarfile.open(p,"r:gz") as t:
      self.assertIn("tallymint.sqlite3",t.getnames());self.assertIn("images/shop/sample.jpg",t.getnames())
 
+ def test_backup_and_restore_do_not_resurrect_authentication_tokens(self):
+  import io
+  import backup,restore
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);db=root/"db.sqlite3";key=b"k"*32
+   os.environ.update({"TALLY_DB":str(db),"TALLY_DATA":str(root),"TALLY_BACKUP_KEY":base64.b64encode(key).decode()})
+   with sqlite3.connect(db) as c:
+    c.executescript("CREATE TABLE sample(v TEXT); INSERT INTO sample VALUES('business'); CREATE TABLE sessions(hash TEXT); INSERT INTO sessions VALUES('old-session'); CREATE TABLE email_tokens(hash TEXT); INSERT INTO email_tokens VALUES('old-link');")
+   with patch.object(backup,"DB",db),patch.object(backup,"DATA",root):backup.main()
+   archive=next((root/"backups").glob("*.enc")).read_bytes()
+   with tarfile.open(fileobj=io.BytesIO(AESGCM(key).decrypt(archive[8:20],archive[20:],b"TallymintBackupV1")),mode="r:gz") as t:
+    snap=root/"snapshot.sqlite3";snap.write_bytes(t.extractfile("tallymint.sqlite3").read())
+   with sqlite3.connect(snap) as c:
+    self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT v FROM sample").fetchone()[0],"business")
+   # Emulate an older authenticated archive containing live credentials.
+   legacy=root/"legacy.tar.gz"
+   with tarfile.open(legacy,"w:gz") as t:t.add(db,arcname="tallymint.sqlite3")
+   nonce=b"n"*12;enc=root/"legacy.enc";enc.write_bytes(b"TALLYBK1"+nonce+AESGCM(key).encrypt(nonce,legacy.read_bytes(),b"TallymintBackupV1"))
+   with sqlite3.connect(db) as c:
+    self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],1)
+    c.execute("UPDATE sample SET v='after-backup'")
+   with patch("sys.argv",["restore.py",str(enc)]):restore.main()
+   with sqlite3.connect(db) as c:
+    self.assertEqual(c.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT count(*) FROM email_tokens").fetchone()[0],0)
+    self.assertEqual(c.execute("SELECT v FROM sample").fetchone()[0],"business")
+
  def test_backup_includes_private_s3_images(self):
   import sys,types
   with tempfile.TemporaryDirectory() as tmp:
