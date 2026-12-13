@@ -23,6 +23,7 @@ await test('three-way multi-device merge and conflict preservation',()=>{
  const deletion=structuredClone(base);deletion.items=deletion.items.filter(x=>x.id!=='p1');
  const edited=structuredClone(base);edited.items[0].price=111;
  assert.throws(()=>merge3(base,deletion,edited),/同一資料/);
+ assert.throws(()=>merge3({address:null},{address:{where:'A'}},{address:{where:'B'}}),/同一欄位/);
 });
 
 await test('sample, catalogue and variant illustrations',async()=>{
