@@ -92,3 +92,8 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) FROM tallymint_runtime.sessions").fetchone(), (1,))
             self.assertEqual(c.execute("""INSERT INTO admin_audit(created,action,target,detail)
                 VALUES (2,'a','b','c') RETURNING id""").fetchone(), (43,))
+        with psycopg.connect(dsn) as c:
+            c.execute("ALTER TABLE tallymint_runtime.shops ADD COLUMN future_data TEXT")
+        with self.assertRaisesRegex(ValueError, "Schema drift"):
+            pg.backup(self.root)
+        self.assertEqual(list(self.root.iterdir()), [archive])

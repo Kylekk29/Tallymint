@@ -74,7 +74,12 @@ def rows(conn, schema, table, columns, keys):
 def validate_schema(conn, schema):
     actual = {}
     for table, col in conn.execute("""
-        SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=%s
+        SELECT c.relname, a.attname
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+        WHERE n.nspname=%s AND c.relkind IN ('r','p','f','m','v')
+          AND a.attnum>0 AND NOT a.attisdropped
     """, (schema,)):
         actual.setdefault(table, set()).add(col)
     if set(actual) != set(EPHEMERAL).union(t for t, _, _ in TABLES) or any(
@@ -89,6 +94,8 @@ def snapshot(stream):
     with psycopg.connect(dsn, connect_timeout=10) as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         conn.execute("SET LOCAL lock_timeout = '15s'")
+        # Abort if the backup role would silently receive a filtered view.
+        conn.execute("SET LOCAL row_security = off")
         validate_schema(conn, schema)
         for table, columns, keys in TABLES:
             frames.write(table.encode())
@@ -148,10 +155,10 @@ def restore(path):
 def backup(folder):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"pg-{time.time_ns()}-{secrets.token_hex(8)}.enc"
-    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:
-        tmp = Path(stream.name)
+    stream = tempfile.NamedTemporaryFile(dir=folder, delete=False)
+    tmp = Path(stream.name)
     try:
-        with tmp.open("wb") as stream:
+        with stream:
             counts = snapshot(stream)
             stream.flush()
             os.fsync(stream.fileno())
@@ -164,7 +171,7 @@ def backup(folder):
         if sse := os.environ.get("TALLY_BACKUP_SSE"):
             extra["ServerSideEncryption"] = sse
         image_s3_client().upload_file(str(target), bucket, "postgres/v1/" + target.name, ExtraArgs=extra)
-    cutoff = time.time() - 14 * 86400
+    cutoff = time.time() - 13 * 86400
     for old in folder.iterdir():
         if (old != target and re.fullmatch(r"pg-\d{19}-[0-9a-f]{16}\.enc", old.name)
                 and not old.is_symlink() and old.is_file() and old.stat().st_mtime < cutoff):
