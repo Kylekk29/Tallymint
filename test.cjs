@@ -26,6 +26,16 @@ await test('three-way multi-device merge and conflict preservation',()=>{
  assert.throws(()=>merge3({address:null},{address:{where:'A'}},{address:{where:'B'}}),/同一欄位/);
 });
 
+
+await test('simultaneous order creation keeps unique serials',()=>{
+ const base={serial:0,orders:[]};
+ const local={serial:1,orders:[{id:'local-order',number:'TM-00001',total:100}]};
+ const remote={serial:1,orders:[{id:'remote-order',number:'TM-00001',total:200}]};
+ const merged=merge3(base,local,remote);
+ assert.equal(merged.orders.length,2);
+ assert.equal(new Set(merged.orders.map(orderNo)).size,2);
+ assert.equal(merged.serial,2);
+});
 await test('sample, catalogue and variant illustrations',async()=>{
 assert.equal(d.items.length,19);assert.equal(d.orders.length,2);assert.equal($('#tiles').innerHTML.match(/<article/g).length,6)
 assert.ok($('#tiles').innerHTML.includes('落肩棉質短袖'))
