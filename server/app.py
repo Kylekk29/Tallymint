@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
@@ -51,6 +51,7 @@ validate_production_config()
 def now():return int(time.time())
 def custom_order_messages_enabled():return os.environ.get("TALLY_CUSTOM_ORDER_MESSAGES")=="1"
 def sales_channels_enabled():return os.environ.get("TALLY_SALES_CHANNELS")=="1"
+def order_pricing_preview_enabled():return os.environ.get("TALLY_ORDER_PRICING_PREVIEW")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
  try:return str(ipaddress.ip_address(raw))
@@ -814,6 +815,20 @@ def application(e,start):
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
    allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/shop/order-quote":
+    # Preview only: never changes shop documents, stock, orders or cash.
+    if not order_pricing_preview_enabled():return send("404 Not Found",{"error":"not found"})
+    if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
+    if e.get("tally.role","owner") not in ("owner","editor"):return send("403 Forbidden",{"error":"此帳戶沒有開單權限"})
+    document=json.loads(r["document"])
+    if not managed(document):return send("409 Conflict",{"error":"此店舖資料格式未支援折扣預覽"})
+    if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
+    if not rate(c,"order-quote:"+r["user"],60):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if type(p.get("revision")) is not int or p["revision"]<1:return send("400 Bad Request",{"error":"資料版本不正確"})
+    if p["revision"]!=r["revision"]:return send("409 Conflict",{"error":"貨品資料已更新，請重新載入核對"})
+    try:result=order_pricing.quote_cart(document["data"],{k:v for k,v in p.items() if k!="revision"})
+    except ValueError:return send("400 Bad Request",{"error":"請核對貨品、數量及折扣金額"})
+    return send("200 OK",{"revision":r["revision"],"quote":result})
    if path=="/api/email/preferences":
     if postgres_runtime.configured() or not managed(json.loads(r["document"])):return send("409 Conflict",{"error":"此帳戶模式暫不支援選收電郵"})
     if e.get("tally.role")!="owner":return send("403 Forbidden",{"error":"只有店主可管理電郵偏好"})

@@ -85,3 +85,28 @@ def returned_value(net, qty, already_returned, additional):
     already_returned = _amount(already_returned, 0, qty)
     additional = _amount(additional, 1, qty - already_returned)
     return net * (already_returned + additional) // qty - net * already_returned // qty
+
+
+def quote_cart(data, request):
+    """Price a bounded cart from the authenticated shop's catalogue, not client prices.
+
+    This is a preview, not a stock reservation or permission to commit an order.
+    The caller must separately check revision, authorization and stock on write.
+    """
+    if not isinstance(request, dict) or set(request) != {"lines", "fee", "mode", "value", "overrides"}:
+        raise ValueError("invalid quote request")
+    cart = request["lines"]
+    if not isinstance(cart, list) or not 1 <= len(cart) <= 500:
+        raise ValueError("invalid cart size")
+    if not isinstance(request["overrides"], dict):
+        raise ValueError("invalid overrides")
+    catalogue = {item["id"]: item for item in data["items"]}
+    lines = []
+    for row in cart:
+        if not isinstance(row, dict) or set(row) != {"id", "qty"}:
+            raise ValueError("invalid cart line")
+        key = row["id"]
+        if not isinstance(key, str) or not LINE_ID.fullmatch(key) or key not in catalogue:
+            raise ValueError("invalid cart item")
+        lines.append(dict(id=key, qty=row["qty"], price=catalogue[key]["price"]))
+    return quote(lines, request["fee"], request["mode"], request["value"], request["overrides"])

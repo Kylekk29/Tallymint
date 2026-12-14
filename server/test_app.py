@@ -20,6 +20,38 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_gated_order_quote_uses_catalogue_without_mutating_shop(self):
+  from unittest.mock import patch
+  import re
+  route="/api/shop/order-quote"
+  data={"v":1,"id":"A"*16,"name":"Quote Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  f={"format":"Tallymint-2","user":"quote-shop","data":data}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"1","TALLY_ORDER_PRICING_PREVIEW":"0"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   signup=self.call("/api/register","POST",dict(user="quote-shop",password="CorrectHorseBattery1!",email="quote@example.test",file=f))
+   self.assertEqual(signup["status"].split()[0],"201")
+   ck=signup["headers"]["Set-Cookie"].split(";",1)[0]
+   request=dict(revision=2,lines=[dict(id="SKU1",qty=2)],fee=50,mode="percent",value=5000,overrides={})
+   with patch.dict(os.environ,{"TALLY_ORDER_PRICING_PREVIEW":"1"}):
+    self.assertEqual(self.call(route,"POST",request)["status"].split()[0],"401")
+    self.assertEqual(self.call(route,"POST",request,ck)["status"].split()[0],"403")
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"].split()[0],"200")
+   data["items"]=[dict(id="SKU1",sku="BAG-1",name="Bag",color="White",size="M",price=101,cost=20,stock=2,low=1,img="")]
+   saved=self.call("/api/shop","PUT",dict(file=f,revision=1,operation_id=str(uuid.uuid4())),ck)
+   self.assertEqual(saved["status"].split()[0],"200")
+   before=self.call("/api/shop",cookie=ck)["json"]
+   self.assertEqual(self.call(route,"POST",request,ck)["status"].split()[0],"404")
+   with patch.dict(os.environ,{"TALLY_ORDER_PRICING_PREVIEW":"1"}):
+    self.assertEqual(self.call(route,"POST",request,ck,headers={"HTTP_ORIGIN":"https://other.example"})["status"].split()[0],"403")
+    self.assertEqual(self.call(route,"POST",dict(request,revision=1),ck)["status"].split()[0],"409")
+    for bad in (dict(request,lines=[dict(id="foreign",qty=1)]),dict(request,total=1),dict(request,lines=[dict(id="SKU1",qty=2,price=1)])):
+     self.assertEqual(self.call(route,"POST",bad,ck)["status"].split()[0],"400")
+    result=self.call(route,"POST",request,ck)
+    self.assertEqual(result["status"].split()[0],"200")
+    self.assertEqual(result["json"]["quote"]["total"],151)
+    self.assertEqual(result["json"]["quote"]["originalSubtotal"],202)
+    self.assertEqual(result["json"]["revision"],2)
+    self.assertEqual(self.call("/api/shop",cookie=ck)["json"],before)
  def test_oversize_login_rejected_before_read(self):
   from unittest.mock import Mock
   stream=Mock()

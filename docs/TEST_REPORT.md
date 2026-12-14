@@ -51,3 +51,7 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## 折扣數學基礎（隔離 Linux Python）
 
 - `python -m unittest -v`，只含新增 `order_pricing.py` 及 `test_order_pricing.py`：8 項通過（0.019 秒）；初次高額 fixture 原價小計超上限，修正 fixture 後全數重跑通過。未執行完整 repo、API、瀏覽器或資料庫遷移。本輪無正式資料或付款。
+
+## P2-02 報價 API 增量
+
+基準 `390268f07eed2efd831e690adf3b0d8a3bd6aec0` 的 [CI 49285884760](https://github.com/Kylekk29/Tallymint/actions/runs/49285884760) 和 [安全 49285884698](https://github.com/Kylekk29/Tallymint/actions/runs/49285884698) 已由 GitHub 確認 PASS。隔離 Linux Python 以提取的 quote 函數及新 quote_cart 執行 `python -m unittest -v`：4 項通過，涵蓋伺服器商品原價、分攤、未知／重複商品、額外欄位及無修改。新增 WSGI API 回歸涵蓋旗標、驗證、來源、版本、拒絕未知商品 ID 和偽造金額、報價及不修改店舖；本地 NOT RUN（無完整工作樹，GitHub DNS 不通），由既有 unittest discover CI 執行，待 exact-commit 核對。未修改前端，毋須重新生成。真機、部署及全 P2 整合 NOT RUN。

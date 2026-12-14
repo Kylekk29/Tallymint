@@ -2,6 +2,8 @@
 
 ## V1.0 商業候選開發
 
+- P2-02 接續（基準 `390268f07eed2efd831e690adf3b0d8a3bd6aec0`）：已核對基準 CI 49285884760、安全 49285884698 均成功。加入預設關閉的 `TALLY_ORDER_PRICING_PREVIEW` 及 `POST /api/shop/order-quote`，從當前登入店舖的商品原價重算，不接受客戶端原價或總額；核對資料版本、已驗證帳戶、角色及有效授權。預覽不寫訂單、庫存或帳簿，不保證庫存。新增 4 個獨立合成 Python 測試，本地以提取的定價函數及新 helper 通過；完整 API/CI 未在本地執行，待 exact-commit Actions 核對。市場研究 06、07、12 已讀取。下一步：鎖內成交快照、原因、JS BigInt 同規則及前端／公開查單／CSV／財務整合；其後部分付款。維持 NO-GO；不啟用新旗標、不改正式定價。
+
 - 先看 [30 項追蹤](docs/V1_RELEASE_TRACKER.md)、[測試證據](docs/TEST_REPORT.md) 及 [放行條件](docs/V1_RELEASE_ACCEPTANCE.md)。本輪從已核對 GitHub `main` 的 `569a959` 開始。固定 60 日試用範本、現行授權、人工續期、Stripe 關閉及 SQLite 架構。
 - 本輪處理正式管理員具名 MFA 閘門、API 錯誤最少披露、受鎖定的全額退款實收核對、退貨入庫證據、隔離備份驗證、Compose 啟動檢查、手機購物籃數量及訊息預覽。歷史單保留，現有文件格式不變。詳見 [遷移](docs/MIGRATION.md) 及 [回退](docs/ROLLBACK.md)。
 - 第二批加入 CSV 庫存覆蓋／加貨、兩店權限回歸、成本未知提示及自訂訂單範本。自訂範本依 `TALLY_CUSTOM_ORDER_MESSAGES` 控制，預設關閉。合成測試可開啟，待營運驗收才可供正式商戶使用。
