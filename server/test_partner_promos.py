@@ -1,5 +1,5 @@
 import sqlite3, unittest
-from server import partner_promos as p
+import partner_promos as p
 
 class PartnerPromosTests(unittest.TestCase):
     def setUp(self):

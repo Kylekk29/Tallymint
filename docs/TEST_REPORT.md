@@ -91,3 +91,5 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - P2-04 第二增量：批次工作台建立、開單（單 SKU）、香港時間截單、部分到貨、分配、延期及完成；現貨只隨實際到貨增減，待分配不可售，未分配齊全不可交付。預訂單沿用折扣、CRM、渠道、訂金及尾數；缺貨可在原單全退／取消，未支援單內減量取消。獨立 JS 合成分配及語法 PASS，新增回歸待 CI。旗標預設關閉；公開查單專項預訂狀態、整合報表、部分取消及備份驗收尚欠。
 
 - P2-07 合作碼 SQLite 單元測試已新增，完整執行待 exact-commit CI。
+
+- 合作碼提交 `207b41e`／`5e90a44` CI 失敗：測試使用不適用 CI unittest discovery 的 `from server import`；日誌確認 ModuleNotFoundError。已改用同目錄 import；修正後 CI 待確認。亦修正訊息類別錯誤加入 STATES 的問題。
