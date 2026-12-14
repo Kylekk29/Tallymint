@@ -73,7 +73,7 @@ function normalizeOrderNumbers(base,local,remote,out){
  for(const o of out.orders){let number=orderNo(o);if(!baseIds.has(o.id)&&used.has(number)){do{o.number='TM-'+String(++serial).padStart(5,'0')}while(used.has(o.number));number=o.number}used.add(number)}
  out.serial=Math.max(out.serial||0,serial)
 }
-function held(d,id){return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
+function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
 function specFields(specs){

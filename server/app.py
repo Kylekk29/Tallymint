@@ -84,6 +84,20 @@ def auth(c,e):
 def staff_info(e,r):
  if not e.get("tally.staff"):return {}
  return {"staff":True,"actor":e["tally.actor"],"role":e["tally.role"],"user":r["user"]}
+def shop_document(r, role="owner"):
+ """Viewer responses are an inventory projection, not an editable snapshot."""
+ f=json.loads(r["document"])
+ if role!="viewer":return f
+ data=f["data"]
+ reserved={}
+ for order in data["orders"]:
+  if order["state"] in ("hold","paid"):
+   for line in order["lines"]:reserved[line["id"]]=reserved.get(line["id"],0)+line["qty"]
+ fields=("id","sku","name","color","size","specs","price","stock","low","img","art")
+ items=[dict({k:item[k] for k in fields if k in item},reserved=reserved.get(item["id"],0)) for item in data["items"]]
+ return {"format":"Tallymint-2","user":r["user"],"data":{"v":1,"name":data["name"],"viewerInventory":True,
+         "items":items,"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"serial":0}}
+
 def revoke_token(c,token):
  if token:
   c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
@@ -599,6 +613,8 @@ def application(e,start):
     if not r and "tally.actor" in e:return send("404 Not Found",{"error":"not found"})
     if not r:return send("401 Unauthorized",{"error":"請先登入"})
     if (managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if e.get("tally.role")=="viewer":
+     if path=="/api/images/usage" or not any(item.get("img")==path for item in shop_document(r,"viewer")["data"]["items"]):return send("404 Not Found",{"error":"not found"})
     if path=="/api/images/usage":
      if not rate(c,"image-usage:"+r["user"],30):return send("429 Too Many Requests",{"error":"請稍後再試"})
      try:used,count,_=image_usage(r["user"])
@@ -716,7 +732,7 @@ def application(e,start):
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
-   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":json.loads(r["document"]),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
     if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})

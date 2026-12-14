@@ -44,11 +44,15 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.member("viewer")["status"],"200 OK")
         doc = read()["json"]["file"]
         self.assertEqual(doc["user"],"studio")
+        self.assertTrue(doc["data"]["viewerInventory"])
+        self.assertEqual(doc["data"]["orders"],[])
         self.assertEqual(self.call("/api/shop",cookie=staff)["json"]["file"]["user"],"worker")
         def write():
             return self.call("/api/shop","PUT",dict(file=doc,revision=1,operation_id=str(uuid.uuid4())),staff,self.scope)
         self.assertNotEqual(write()["status"],"200 OK")
         self.assertEqual(self.member("editor")["status"],"200 OK")
+        doc = read()["json"]["file"]
+        self.assertNotIn("viewerInventory",doc["data"])
         doc["data"]["name"]="replacement"
         self.assertEqual(write()["status"],"403 Forbidden")
         doc["data"]["name"]="studio"

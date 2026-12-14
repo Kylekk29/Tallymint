@@ -3,6 +3,13 @@
 Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
 This P0 update started from main at 48743085930d9437374d9b5f3ac226eb3f170bfe. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
+## P0 viewer privacy increment — 2026-12-14
+
+- PR #8 merged as 464f79f after exact branch commit 2e47688 passed both CI runs. This increment uses that main HEAD.
+- Viewer role now receives only an allowlisted inventory projection from both staff login and shop GET (including cross-workspace viewers), with server-computed reserved counts. No costs, suppliers, contact details, orders, payment instructions or cash movements. Private image GET limited to currently referenced product photos; image usage denied. Owner and editor documents unchanged. Viewer UI starts at inventory, permits stock search and own account settings, blocks reports/exports; role changes replace the document even at unchanged revision and discard in-memory pending data. Previously downloaded data cannot be recalled. Editor remains a trusted broad operational role.
+- Added direct staff and workspace API assertions, UI dispatch guards and mobile Chromium viewer projection checks. New CI pending; no physical device or production verification claimed. Direct orders/reservation conversion, expiry and stock contention remain the next P0; P1 import and workbench follow.
+- No schema migration, production settings, billing, credentials or merchant records changed.
+
 ## P0 verification increment — 2026-12-14 (HKT)
 
 - Baseline inspected: main 48743085930d9437374d9b5f3ac226eb3f170bfe. Actions 49135549289 passed build, API, Chromium and launcher checks; security lint 49135549269 failed B608 in migrate_postgres.py. The flagged table names were fixed constants, not request data.

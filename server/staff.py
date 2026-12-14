@@ -64,7 +64,7 @@ def login(app, c, e, u, pw, send):
     app.audit(c, "staff.login", shop["user"], u)
     c.commit()
     return send("200 OK", {"staff": True, "actor": u, "role": current["role"], "user": shop["user"],
-                           "file": json.loads(shop["document"]), "revision": shop["revision"],
+                           "file": app.shop_document(shop, current["role"]), "revision": shop["revision"],
                            "entitlement": app.entitlement(shop)}, [app.cookie(token, 43200)])
 
 
