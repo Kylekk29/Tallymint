@@ -87,7 +87,7 @@ body{--ink:#103d34;--accent:#08785d;--line:#dce5db;--muted:#526b61;--pale:#ddf4e
 .top .avatar{background:#ffedc2;border-radius:50%;color:#7b4814}
 button.primary,.plus,.primary.mobile{background:var(--ink);border-color:var(--ink)}
 button.primary:hover,.plus:hover{background:var(--accent);border-color:var(--accent)}
-input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e9a432;outline-offset:3px}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #08785d;outline-offset:3px}
 .toast{background:var(--ink)}
 .title{position:relative;display:flex;align-items:center;gap:18px;padding:16px 25px;min-height:108px;background:#e3f5eb;border-radius:22px;isolation:isolate;overflow:hidden;margin:22px 0}
 .title:after{content:"";position:absolute;inset:0 0 0 50%;background:radial-gradient(#145c431f 1px,transparent 1.6px) 0 0/16px 16px;mask-image:linear-gradient(90deg,transparent,#000);z-index:-1}
@@ -130,7 +130,7 @@ dialog .legal-links{padding:2px 0 0}
 .product-details>div{padding-block:10px}
 .photo-input{display:flex;align-items:center;gap:13px;position:relative;color:var(--accent);cursor:pointer}
 .photo-input input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
-.photo-input:focus-within{outline:3px solid #e9a432;outline-offset:4px}
+.photo-input:focus-within{outline:3px solid #08785d;outline-offset:4px}
 .photo-input #preview{display:block;width:76px;height:76px;border-radius:15px;overflow:hidden;border:1px solid var(--line)}
 .photo-input #preview img,.photo-input #preview svg.art{width:100%;height:100%;object-fit:contain}
 @media(min-width:761px){
@@ -246,4 +246,5 @@ form[aria-busy="true"]{cursor:progress}
 }
 @media(max-width:360px){.cash-tile b{font-size:17px}.daily-workbench>.line:first-child{flex-wrap:wrap}.task-value{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media(min-width:761px){aside button:focus-visible,aside a:focus-visible{outline-color:#aff4ce}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>

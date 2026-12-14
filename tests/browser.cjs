@@ -21,6 +21,11 @@ async function auditPages(page,width){
   if(width<=760&&secondary)assert.equal(await page.locator('nav [data-do=more]').getAttribute('aria-current'),'true');
   if(width===390||width===1366)await page.screenshot({path:path.join(artifacts,'audit-'+width+'-tab-'+tab+'.png')});
  }
+ await page.locator('nav [data-do="tab:0"]').click();
+ const focusedNav=page.locator('nav [data-do="tab:0"]');
+ await focusedNav.focus();
+ const focusColor=await focusedNav.evaluate(el=>getComputedStyle(el).outlineColor);
+ assert.equal(focusColor,width>760?'rgb(175, 244, 206)':'rgb(8, 120, 93)');
  await page.locator('nav [data-do="tab:5"]').click();
  assert.ok(await page.locator('.daily-workbench').evaluate(el=>el.getBoundingClientRect().top<document.querySelector('.analytics').getBoundingClientRect().top),'workbench must precede charts');
  console.log('PASS full merchant page navigation and overflow at '+width+'px');
