@@ -21,7 +21,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Keep TALLY_ENABLE_STRIPE=0 (default). Confirm payment outside Tallymint and grant access directly in /admin or issue an account-bound, one-time code. To enable automated billing in future, configure Stripe prices and webhook secret, then explicitly set TALLY_ENABLE_STRIPE=1.
 4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
 5. Run docker compose up -d --build.
-6. Open /admin and create a trial invite.
+6. After verified deployment/restore checks, enable TALLY_ACCOUNT_V2=1 for public managed Trial signup without an invitation. Paid plans require administrator-confirmed manual payment and authorization.
 7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test manual grant and redemption, and restore a backup. Test Stripe in sandbox only if enabling it.
 
 ## API and admin
