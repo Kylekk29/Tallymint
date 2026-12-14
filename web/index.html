@@ -1433,6 +1433,7 @@ async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPe
 async function dispatch(id,b){
 let [a,k]=id.split(':'),i=d.items.find(x=>x.id===k),o=d.orders.find(x=>x.id===k),m=d.methods.find(x=>x.id===k)
 check(allowed(id),'目前權限無法使用此功能')
+if(pendingMarker()&&['plus','minus','clear','checkout','allocate'].includes(a))throw pendingError();
 if(a==='range'&&['7','14','30'].includes(k)){
  chartDays=Number(k);$('.cash-chart').outerHTML=cashChart();$('.ranges .active').focus({preventScroll:true});return
 }
@@ -1530,7 +1531,7 @@ try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0
 $('dialog').onclose=()=>{if(!$('dialog').open)closeBox()};$('dialog').oncancel=e=>{if(busy||submittingForm?.isConnected){e.preventDefault();return}if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){e.preventDefault();location.href='/'}}
 function activity(){clearTimeout(timer);if(session)timer=setTimeout(signout,900000)}
 for(let t of ['keydown','pointerdown','input'])document.addEventListener(t,activity)
-setInterval(async()=>{if(busy||pendingMarker())return;try{if(!session?.managed&&!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
+setInterval(async()=>{if(busy)return;const uncertain=pendingMarker();if(uncertain&&!isStaff())return;try{if(!uncertain&&!session?.managed&&!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
 if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff()||session.managed&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))){
  const current=session
  let latest,ent
@@ -1559,6 +1560,7 @@ if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff()||session.ma
   d=remote;session.role=latest.role;session.revision=latest.revision;session.iv=latest.file.iv
   closeBox();writeIntent=null;cart={};checkoutDraft={};orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
  }
+ if(uncertain)return;
  if($('dialog').open||Object.keys(cart).length){
   // Keep checkout form intact; authoritative server state is rechecked on PUT.
   return

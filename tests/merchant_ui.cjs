@@ -1,6 +1,6 @@
 // Run with node tests/merchant_ui.cjs. Network responses are fixtures, not a live API.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const nodes=new Map(),calls=[],storage=new Map()
+const nodes=new Map(),calls=[],storage=new Map();let poll
 const document={
  querySelector(selector){
   if(!nodes.has(selector))nodes.set(selector,{querySelector:this.querySelector.bind(this),value:'',focus(){},showModal(){this.open=true},close(){this.open=false}})
@@ -10,7 +10,7 @@ const document={
 }
 const context=vm.createContext({
  document,calls,assert,crypto,sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},TextEncoder,TextDecoder,structuredClone,btoa,atob,location:{protocol:'file:'},
- navigator:{},window:{scrollTo(){}},setTimeout(){},clearTimeout(){},setInterval(fn){this.poll=fn},
+ navigator:{},window:{scrollTo(){}},setTimeout(){},clearTimeout(){},setInterval(fn){poll=fn},
  async fetch(path,opts){
   calls.push({path,...opts})
   return {ok:true,json:async()=>context.response}
@@ -107,12 +107,25 @@ async function test(){
   const fn=n=>{fnCalls++;return place(n,{last:1},{mode:'direct',directState:'paid',customer:'Synthetic',ship:'自取',method:'現金'},true)};
   await assert.rejects(createOrder(fn),/上次提交結果未確認/);
   const marker=pendingMarker();assert.equal(marker.op,saved.operation_id);
+  await assert.rejects(dispatch('plus:last'),/上次提交結果未確認/);
   assert.equal(JSON.stringify(marker).includes('Synthetic'),false);
   submittingForm={};await assert.rejects(createOrder(fn),/上次提交結果未確認/);
   submittingForm=form;const order=await createOrder(fn);
   assert.equal(puts,1);assert.equal(fnCalls,1);assert.equal(d.orders.length,1);assert.equal(d.money.length,1);assert.equal(order.id,saved.file.data.orders[0].id);assert.equal(pendingMarker(),null);assert.equal(session.revision,3);assert.equal(d.name,'Updated elsewhere');
   submittingForm=null;
  })()`)
+ await run(`(async()=>{
+  d=demoShop();session={user:'owner',managed:true,role:'editor',staff:true,actor:'worker',revision:1,entitlement:{active:true}};
+  rememberIntent({user:'owner',marker:{op:crypto.randomUUID(),at:Date.now(),order:null}});
+  const remote=blank('Viewer');remote.viewerInventory=true;
+  cloud=async(path)=>path==='/api/entitlement'?{active:true}:{role:'viewer',file:{user:'owner',format:'Tallymint-2',data:remote},revision:2};
+ })()`)
+ await poll();
+ assert.equal(run('session.role'),'viewer');
+ assert.equal(run('writeIntent'),null);
+ assert.equal(run('d.orders.length'),0);
+ assert.equal(run('pendingMarker()'),null);
+ console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
  console.log('PASS lost response checks original receipt without recreating an order')
  console.log('PASS committed order number after concurrent rebase')
  console.log('PASS workspace selection, role controls, MFA settings, missing image filter and fulfilment search')
