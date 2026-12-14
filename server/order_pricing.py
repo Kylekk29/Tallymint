@@ -1,0 +1,87 @@
+"""Pure pricing rules for the upcoming gated merchant discount workflow.
+
+Amounts are integer HKD cents. Percentage discounts use basis points (100 =
+1%). Order discounts apply to merchandise after unit-price overrides, not
+shipping. This module deliberately does not mutate orders or cash records.
+"""
+import re
+
+MAX_MONEY = 99_999_999_999
+LINE_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
+
+
+def _amount(value, minimum=0, maximum=MAX_MONEY):
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError("invalid amount or quantity")
+    return value
+
+
+def quote(lines, fee=0, mode="none", value=0, overrides=None):
+    """Return original/actual prices, allocated discounts and net line totals.
+
+    Each line must contain a unique stable id, catalogue price and quantity.
+    Allocate whole cents by largest remainder; ties use ascending line ID.
+    The returned snapshot is independent of line input order for allocation.
+    No fully zero-value order is allowed by the current order lifecycle.
+    """
+    fee = _amount(fee)
+    if overrides is None:
+        overrides = {}
+    if not isinstance(overrides, dict) or not isinstance(lines, list) or not lines:
+        raise ValueError("invalid lines or overrides")
+    result = []
+    seen = set()
+    for line in lines:
+        if not isinstance(line, dict):
+            raise ValueError("invalid line")
+        key = line.get("id")
+        if not isinstance(key, str) or not LINE_ID.fullmatch(key) or key in seen:
+            raise ValueError("invalid or duplicate line id")
+        seen.add(key)
+        qty = _amount(line.get("qty"), 1, 9999)
+        original = _amount(line.get("price"), 1)
+        unit = _amount(overrides.get(key, original))
+        result.append(dict(id=key, qty=qty, originalPrice=original, unitPrice=unit,
+                           gross=qty * unit, discount=0, net=qty * unit))
+    if not overrides.keys() <= seen:
+        raise ValueError("unknown override line")
+    subtotal = _amount(sum(row["gross"] for row in result))
+    original_subtotal = _amount(sum(row["qty"] * row["originalPrice"] for row in result))
+    if mode == "none":
+        _amount(value, 0, 0)
+        discount = 0
+    elif mode == "fixed":
+        discount = _amount(value, 0, subtotal)
+    elif mode == "percent":
+        _amount(value, 0, 10000)
+        discount = (subtotal * value + 5000) // 10000
+    else:
+        raise ValueError("unknown discount mode")
+    total = _amount(subtotal - discount + fee, 1)
+    if discount:
+        remainders = []
+        for row in result:
+            amount, remainder = divmod(row["gross"] * discount, subtotal)
+            row["discount"] = amount
+            remainders.append((remainder, row))
+        remaining = discount - sum(row["discount"] for row in result)
+        for _, row in sorted(remainders, key=lambda entry: (-entry[0], entry[1]["id"]))[:remaining]:
+            row["discount"] += 1
+        for row in result:
+            row["net"] -= row["discount"]
+    return dict(originalSubtotal=original_subtotal, subtotal=subtotal, fee=fee,
+                mode=mode, value=value, discount=discount, total=total, lines=result)
+
+
+def returned_value(net, qty, already_returned, additional):
+    """Merchandise value for additional returned units, excluding shipping.
+
+    The cumulative floor rule allocates exactly the original net line value
+    over all units without rounding drift. A caller must independently verify
+    actual delivery, refund eligibility, payments and stock history.
+    """
+    net = _amount(net)
+    qty = _amount(qty, 1, 9999)
+    already_returned = _amount(already_returned, 0, qty)
+    additional = _amount(additional, 1, qty - already_returned)
+    return net * (already_returned + additional) // qty - net * already_returned // qty

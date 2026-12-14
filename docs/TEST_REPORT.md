@@ -47,3 +47,7 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## 月報效能
 
 使用 Node VM 載入同一前端入口及固定虛構資料，包含一店 5,000 商品規格、10,000 單及 10,000 筆帳簿記錄，半數在查詢月份。預熱一次後各測七次。中位耗時由 410.72 ms 降至 18.61 ms，兩版本的月報 HTML SHA-256 均為 `44687fc7811b23088c76d4e8182936db27e76ed447ff776b0c0b64679be10b28`。測量涵蓋月報資料篩選及 HTML 組裝，瀏覽器繪製、同步、圖片載入及多店負載仍待量度。
+
+## 折扣數學基礎（隔離 Linux Python）
+
+- `python -m unittest -v`，只含新增 `order_pricing.py` 及 `test_order_pricing.py`：8 項通過（0.019 秒）；初次高額 fixture 原價小計超上限，修正 fixture 後全數重跑通過。未執行完整 repo、API、瀏覽器或資料庫遷移。本輪無正式資料或付款。
