@@ -8,6 +8,8 @@ Git 基準 `569a959d52a712fad380953603f0a381567d44ab`。本機測試涵蓋程式
 | --- | --- | --- |
 | `569a959d52a712fad380953603f0a381567d44ab` | [Tallymint CI](https://github.com/Kylekk29/Tallymint/actions/runs/49266957441) | PASS，基準工作流完成 |
 | `569a959d52a712fad380953603f0a381567d44ab` | [Static Security Checks](https://github.com/Kylekk29/Tallymint/actions/runs/49266957418) | PASS，基準工作流完成 |
+| `15be20d24a45a630df02caf029becc771680f0a6` | [Tallymint CI](https://github.com/Kylekk29/Tallymint/actions/runs/49271527162) | PASS，Python 177 通過、1 跳過，39.926 秒。含新增隔離 Compose 啟動、Gunicorn 讀取 SQLite、worker、備份檔驗證及日誌斷言。Windows 和 Linux launcher、EXE build、Caddy、Docker build、依賴審計及封包亦通過。 |
+| `15be20d24a45a630df02caf029becc771680f0a6` | [Static Security Checks](https://github.com/Kylekk29/Tallymint/actions/runs/49271527247) | PASS |
 
 ## 本輪 Windows 隔離測試
 
@@ -32,6 +34,15 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 | Docker Compose、Caddy、Docker build、隔離容器真實啟動、Windows EXE build、Linux launcher 及封包 | 本機 NOT RUN。Windows 無 Docker，這些工作由 GitHub Actions 執行。 |
 | Firefox、WebKit、macOS 及實體 iPhone／Android | NOT RUN |
 | 正式 SMTP、異地備份、Nginx、告警、RPO／RTO 及真實商戶 | NOT RUN，由獨立環境及負責人驗收。 |
+
+## 第二批商戶及隔離驗證
+
+程式提交 `e07e5296fab1836a115085ccc5e57d23e45b2c43`。
+
+- `node test.cjs` PASS 25 組，`node tests/merchant_ui.cjs` PASS 6 組，另有規格 CSV 往返測試 PASS。包含加貨預覽、保留欄位映射、拒絕舊預覽、未知成本及模板純文字檢查。
+- 完整 Python `python -m unittest discover -s server -p 'test_*.py'` PASS，180 項中 123 通過、57 跳過、0 失敗，184.612 秒。新版程式亦通過 Python compileall、JavaScript 語法及本機 Bandit。
+- Chromium 真實服務流程補驗增加現貨、範本持久化及庫存／帳簿重新核對。Browser fixture 才開啟 `TALLY_CUSTOM_ORDER_MESSAGES`。正式範本維持關閉。
+- 權限子套件 14 項通過，兩個合成店舖透過正常 API 驗證不同角色、私人圖片、同一登入降級、會話撤銷及備份存取邊界。
 
 ## 月報效能
 
