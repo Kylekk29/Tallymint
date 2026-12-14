@@ -148,7 +148,7 @@ def shop_document(r, role="owner"):
   batches=managed_validation.preorder_batches.records(data,{i["id"]:i for i in data["items"]})
   quantities=managed_validation.preorder_batches.quantities(data,batches)
   for item,qty in quantities[2].items():reserved[item]=reserved.get(item,0)+qty
- fields=("id","sku","name","color","size","specs","price","stock","low","img","art")
+ fields=("id","sku","name","color","size","specs","price","stock","low","img","art","archived")
  items=[dict({k:item[k] for k in fields if k in item},reserved=reserved.get(item["id"],0)) for item in data["items"]]
  return {"format":"Tallymint-2","user":r["user"],"data":{"v":1,"name":data["name"],"viewerInventory":True,
          "items":items,"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"serial":0}}

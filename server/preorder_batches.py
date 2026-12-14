@@ -76,7 +76,7 @@ def valid_change(previous, data, now_ms, enabled):
     for key, row in current.items():
         prior = old.get(key)
         if prior is None:
-            if row["itemId"] not in old_items or row["received"] or row["completed"] or row["closesAt"] <= now_ms:
+            if row["itemId"] not in old_items or items[row["itemId"]].get("archived", False) or row["received"] or row["completed"] or row["closesAt"] <= now_ms:
                 return False
         elif row != prior:
             if prior["completed"] or any(row[k] != prior[k] for k in ("itemId", "opensAt", "closesAt", "capacity")) or row["received"] < prior["received"]:

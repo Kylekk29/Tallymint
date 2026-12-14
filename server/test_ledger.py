@@ -156,6 +156,23 @@ class LedgerTests(unittest.TestCase):
         refund=deepcopy(shop("refunded"));refund["orders"][0].update(kind="direct",until=0)
         self.check(sent,refund,True)
 
+    def test_delisted_stock_blocks_new_orders_but_preserves_existing(self):
+        old = shop("hold")
+        archived = deepcopy(old)
+        archived["items"][0]["archived"] = True
+        self.check(old, archived, True)
+        paid = deepcopy(archived)
+        paid["orders"][0]["state"] = "paid"
+        paid["money"] = shop("paid")["money"]
+        self.check(archived, paid, True)
+        empty = deepcopy(archived)
+        empty["orders"] = []
+        empty["serial"] = 0
+        self.check(empty, archived)
+        malformed = deepcopy(archived)
+        malformed["items"][0]["archived"] = "yes"
+        self.assertFalse(ledger.validate(malformed, "test-shop"))
+
     def test_stock_balances_and_optional_return(self):
         paid,sent,refund=map(shop,("paid","sent","refunded"))
         self.check(paid,sent,True)

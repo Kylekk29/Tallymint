@@ -9,13 +9,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const heading=(p,s)=>p.getByRole('heading',{name:s,exact:true}).waitFor();
 const fill=(p,name,value)=>p.locator('dialog [name="'+name+'"]').fill(value);
 async function auditPages(page,width){
- const pages=[[5,'營運總覽'],[0,'庫存管理'],[1,'訂單管理'],[4,'店舖設定'],[6,'客戶管理'],[7,'寄件及交收'],[2,'收支帳簿'],[3,'營運報表']];
+ const pages=[[5,'營運總覽'],[0,'快速開單'],[8,'庫存管理'],[1,'訂單管理'],[4,'店舖設定'],[6,'客戶管理'],[7,'寄件及交收'],[2,'收支帳簿'],[3,'營運報表']];
  await page.setViewportSize({width,height:width<=760?844:900});
  for(const [tab,title] of pages){
   const secondary=[6,7,2,3].includes(tab),nav=page.locator('nav [data-do="tab:'+tab+'"]');
   if(width<=760&&secondary){await page.locator('nav [data-do=more]').click();await page.locator('dialog [data-do="tab:'+tab+'"]').click()}
   else await nav.click();
   await heading(page,title);
+  if(tab===8){assert.equal(await page.locator('.basket [data-do="checkout:direct"]').count(),0);assert.equal(await page.locator('#tiles [data-do^="plus:"]').count(),0)}
+  if(tab===0)assert.equal(await page.locator('#tiles [data-do^="edit:"]').count(),0);
   assert.equal(await nav.getAttribute('aria-current'),'page');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),width+'px '+title+' horizontal overflow');
   if(width<=760&&secondary)assert.equal(await page.locator('nav [data-do=more]').getAttribute('aria-current'),'true');
@@ -74,7 +76,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('.probes button').last().focus();
  await p.locator('.probes button span').last().waitFor();
  await p.locator('[data-do="range:7"]').click();
- await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'返回本張訂單'}).click();await p.locator('dialog').getByRole('button',{name:'建立留貨單'}).click();assert.equal(await p.locator('dialog [name=customer]').inputValue(),'@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
+ await p.getByRole('button',{name:'查看出貨備貨清單'}).click();await p.getByRole('dialog',{name:'出貨備貨清單'}).waitFor();await p.getByRole('button',{name:'下載備貨清單 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'返回本張訂單'}).click();await p.locator('dialog').getByRole('button',{name:'建立留貨單'}).click();assert.equal(await p.locator('dialog [name=customer]').inputValue(),'@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
  await p.getByRole('button',{name:'預覽給客人的訊息'}).click();
  const message=p.getByRole('textbox',{name:'待複製訊息'});
  assert.match(await message.inputValue(),/已為你留貨至/);
@@ -91,7 +93,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'清除搜尋及篩選'}).click();
  assert.equal(await p.locator('#orderFind').inputValue(),'');
  console.log('PASS checkout back preserves customer and order filtering retains query');
- await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'Browser Shop',contact:'public@example.com',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
+ await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'Browser Shop',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
  const promo=p.locator('dialog [name=marketing_email]'),updates=p.locator('dialog [name=update_email]')
  assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),false)
  await updates.check()
@@ -129,7 +131,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'新增貨品',exact:true}).click();
  await p.locator('#addSpec').click();await p.locator('.spec-label').fill('物料');await p.locator('.spec-value').fill('帆布');
  await p.locator('.product-details summary').click();
- for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
+ for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:8"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:8"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
  await p.getByRole('button',{name:'查看 測試帆布袋',exact:true}).click();
  await p.getByRole('button',{name:'新增同款規格'}).click();
  assert.equal(await p.locator('.spec-label').inputValue(),'物料');

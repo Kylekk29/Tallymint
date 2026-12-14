@@ -119,6 +119,7 @@ def validate(d,user):
     for i in d["items"]:
         key=i.get("id");sku=i.get("sku")
         if not ident(key) or key in items or not text(sku,40) or sku in skus:return False
+        if "archived" in i and type(i["archived"]) is not bool:return False
         variant=variant_key(i)
         if variant is None or variant in variants:return False
         if not integer(i.get("price"),1,MAX_MONEY) or not integer(i.get("cost"),0,MAX_MONEY):return False
@@ -243,7 +244,7 @@ def _order_change(old, order, items, active_channels, now_ms):
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
         return (allowed and not order["tracking"]
-                and all(line["id"] in items and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
+                and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))
     before=old["state"]
     if state!=before and state not in NEXT_STATES.get(before,()):return False

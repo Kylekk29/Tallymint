@@ -97,7 +97,7 @@ function batchAvailable(shop,batch){return batch.received-batchCounts(shop,batch
 function batchOpen(batch,now=Date.now()){return !batch.completed&&batch.opensAt<=now&&now<batch.closesAt}
 function readyToDispatch(o){return o.state==='paid'&&(o.kind!=='preorder'||o.preorderAllocated===o.lines[0].qty)}
 function addPreorderBatch(shop,f){
- const item=shop.items.find(i=>i.id===f.itemId);check(item,'找不到貨品');
+ const item=shop.items.find(i=>i.id===f.itemId);check(item&&!item.archived,'找不到可上架貨品');
  const row={id:uid(),name:clean(f.name),itemId:item.id,opensAt:f.opensAt,closesAt:f.closesAt,expectedAt:f.expectedAt,capacity:integer(f.capacity,1,999999),received:0,completed:false};
  check([row.opensAt,row.closesAt,row.expectedAt].every(Number.isSafeInteger)&&row.opensAt<row.closesAt&&row.closesAt<=row.expectedAt&&row.closesAt>Date.now(),'請核對開始、截單及到貨日期');
  shop.preorderBatches??=[];check(shop.preorderBatches.length<5000,'批次數量已達上限');shop.preorderBatches.push(row);return row;
@@ -145,6 +145,7 @@ function validateVariant(i){
 function sameVariant(a,b){return ['sku','name','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
 function upsert(d,i,pro){
 let old=d.items.find(v=>v.id===i.id)
+check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
 i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60)
 if(Object.hasOwn(i,'specs'))Object.assign(i,specFields(i.specs))
 else{i.color=clean(i.color,40);i.size=clean(i.size,30)}
@@ -296,7 +297,7 @@ const batch=f.preorderBatchId?(d.preorderBatches||[]).find(b=>b.id===f.preorderB
 check(!f.preorderBatchId||batch&&batchOpen(batch)&&Object.keys(cart).length===1&&Object.hasOwn(cart,batch.itemId)&&f.mode==='direct'&&f.directState==='unpaid','預訂已截單或資料有誤');
 if(batch)check(integer(cart[batch.itemId],1,9999)+batchCounts(d,batch).booked<=batch.capacity,'預訂數量超出批次上限');
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
-let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&(batch||free(d,i)>=qty),'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
+let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&!i.archived,'貨品已下架，請重新選擇');check(batch||free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
 check(lines.length>0,'請先選擇貨品')
 let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
