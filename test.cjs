@@ -47,6 +47,14 @@ await test('custom dates, bulk price changes and customer profile cleanup',()=>{
  assert.throws(()=>setProductPrices(shop,{A:'20',missing:'15'}));assert.equal(shop.items[0].price,1000);setProductPrices(shop,{A:'20'});assert.equal(shop.items[0].price,2000);assert.equal(o.lines[0].price,1000);
  assert.throws(()=>clearCustomerProfile(shop,c.id),/未完成/);transition(shop,o.id,'cancel');const cleared=clearCustomerProfile(shop,c.id);assert.equal(cleared.id,c.id);assert.equal(cleared.phone,'');assert.equal(cleared.shippingAddress,'');assert.equal(cleared.archived,true);assert.equal(o.customer,'Guest');assert.equal(o.customerId,c.id);
 });
+await test('unpaid order amendments preserve prices, reserve stock and reject paid changes',()=>{
+ const shop=blank('Fixture');for(const id of ['A','B'])upsert(shop,{id,sku:id,name:'Bag '+id,specs:[],price:1000,cost:200,stock:3,low:1,img:''},true);
+ const o=place(shop,{A:2},{customer:'Guest',ship:'自取',mode:'direct',directState:'unpaid',method:'現金'},true);shop.items[0].price=2000;
+ const before=JSON.stringify([shop.items,shop.moves,shop.money]);amendOrder(shop,o.id,{A:1,B:2},'5','客人要求更改');
+ assert.equal(o.total,3500);assert.equal(o.lines[0].price,1000);assert.equal(o.itemChanges[0].lines[0].qty,2);assert.equal(free(shop,shop.items[0]),2);assert.equal(free(shop,shop.items[1]),1);assert.equal(JSON.stringify([shop.items,shop.moves,shop.money]),before);
+ assert.throws(()=>amendOrder(shop,o.id,{A:4},'0','客人要求更改'),/可售/);assert.throws(()=>amendOrder(shop,o.id,{A:0,B:0},'0','客人要求更改'),/至少/);
+ transition(shop,o.id,'pay','現金');assert.throws(()=>amendOrder(shop,o.id,{A:1},'0','客人要求更改'),/未收款/);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);

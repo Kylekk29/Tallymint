@@ -433,6 +433,33 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed}];
  return o;
 }
+const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨'];
+function canAmendOrder(shop,o,now=Date.now()){
+ return !!(o&&['hold','unpaid'].includes(o.state)&&o.customer!=='已刪除'&&(o.state!=='hold'||o.until>now)&&o.kind!=='preorder'&&!o.pricing&&!Object.hasOwn(o,'paymentVersion')&&paymentCashClear(shop,o)&&o.lines.length<=100&&(o.itemChanges||[]).length<50);
+}
+function orderLineSnapshot(line){
+ const {id,qty,sku,name,color,size,price,cost}=line;
+ return {id,qty,sku,name,color,size,price,cost,...(Object.hasOwn(line,'specs')?{specs:structuredClone(line.specs)}:{})};
+}
+function amendOrder(shop,id,quantities,feeValue,reason,now=Date.now()){
+ const o=shop.orders.find(x=>x.id===id);check(canAmendOrder(shop,o,now),'只可修改未收款、未逾期且沒有折扣或預訂的訂單');
+ check(quantities&&typeof quantities==='object'&&!Array.isArray(quantities)&&amendmentReasons.includes(reason),'請核對貨品及修改原因');
+ const old=new Map(o.lines.map(l=>[l.id,l])),lines=[];
+ for(const [itemId,value] of Object.entries(quantities)){
+  const qty=integer(value,0,9999);if(!qty)continue;
+  const item=shop.items.find(i=>i.id===itemId),prior=old.get(itemId);check(item,'找不到貨品');
+  check(!item.archived||prior&&qty<=prior.qty,'已下架貨品只可減少原有數量');
+  check(qty<=free(shop,item)+(prior?.qty||0),'貨品「'+item.name+'」可售數量不足');
+  lines.push(prior?{...structuredClone(prior),qty}:orderLineSnapshot({...item,qty}));
+ }
+ check(lines.length>0&&lines.length<=100,'至少保留一款貨品（最多100款）；如不再購買請取消訂單');
+ const fee=cents(feeValue||'0',true),total=lines.reduce((n,l)=>n+l.qty*l.price,fee);
+ check(Number.isSafeInteger(total)&&total>0&&total<=99999999999,'請核對訂單金額');
+ check(fee!==o.fee||!mergeEqual(lines,o.lines),'訂單沒有變更');
+ const history=o.itemChanges||[];
+ o.itemChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason,lines:o.lines.map(orderLineSnapshot),fee:o.fee,total:o.total}];
+ o.lines=lines;o.fee=fee;o.total=total;return o;
+}
 function setProductListing(shop,ids,archived){
  check(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&typeof archived==='boolean','請選擇貨品及上架狀態');
  const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分商品已變更，請重新選擇');
