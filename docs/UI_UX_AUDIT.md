@@ -22,7 +22,7 @@ Baseline main c5bc4d8 (P1 merge); exact head c8dfc73, CI 49195243211 and static 
 
 ## Verification and contrast follow-up
 - First audit commit c24308b: full CI 49197984029 and static security 49197984013 passed, including Chromium checks across eight views at four widths (32 page/viewport combinations). Reviewed eight updated 390px screenshots from artifact 16710908588. These are synthetic screenshots, not physical-device testing.
-- Measured outline contrast against white: merchant gold #e9a432 approximately 2.14:1; replace with #08785d approximately 5.45:1, and use #aff4ce on dark desktop sidebar. Admin and landing use the same dark green focus outline. Add computed outline-colour regression at four widths. This is a targeted contrast fix, not full accessibility certification. Follow-up commit CI pending.
+- Measured outline contrast against white: merchant gold #e9a432 approximately 2.14:1; replace with #08785d approximately 5.45:1, and use #aff4ce on dark desktop sidebar. Admin and landing use the same dark green focus outline. Add computed outline-colour regression at four widths. This is a targeted contrast fix, not full accessibility certification. Initial follow-up CI 49198499841 exposed a test setup issue: pointer-mode programmatic focus did not activate :focus-visible. Updated regression to enter keyboard modality and assert :focus-visible, solid 3px outline and correct colour. Corrected follow-up CI pending.
 
 ## Constraints and further work
 - Incremental audit, not WCAG 2.2 AA certification. Need screen-reader testing, zoom/reflow, high contrast, focus/target-size and colour contrast verification, Safari/WebKit and real devices. Focus restoration is best effort if a render replaces the opener.

@@ -23,9 +23,14 @@ async function auditPages(page,width){
  }
  await page.locator('nav [data-do="tab:0"]').click();
  const focusedNav=page.locator('nav [data-do="tab:0"]');
+ // Use actual keyboard navigation to establish :focus-visible modality.
+ await page.keyboard.press('Tab');
  await focusedNav.focus();
- const focusColor=await focusedNav.evaluate(el=>getComputedStyle(el).outlineColor);
- assert.equal(focusColor,width>760?'rgb(175, 244, 206)':'rgb(8, 120, 93)');
+ const focus=await focusedNav.evaluate(el=>{const c=getComputedStyle(el);return {visible:el.matches(':focus-visible'),color:c.outlineColor,style:c.outlineStyle,width:c.outlineWidth}});
+ assert.equal(focus.visible,true);
+ assert.equal(focus.color,width>760?'rgb(175, 244, 206)':'rgb(8, 120, 93)');
+ assert.equal(focus.style,'solid');
+ assert.equal(focus.width,'3px');
  await page.locator('nav [data-do="tab:5"]').click();
  assert.ok(await page.locator('.daily-workbench').evaluate(el=>el.getBoundingClientRect().top<document.querySelector('.analytics').getBoundingClientRect().top),'workbench must precede charts');
  console.log('PASS full merchant page navigation and overflow at '+width+'px');
