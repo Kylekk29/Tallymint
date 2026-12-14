@@ -185,6 +185,59 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(stale["status"].split()[0],"409")
   latest=self.call("/api/shop",cookie=self.cookie)["json"]
   self.assertEqual(latest["revision"],3);self.assertEqual(latest["file"],second)
+ def test_managed_simultaneous_direct_paid_and_hold_last_unit(self):
+  from concurrent.futures import ThreadPoolExecutor
+  from threading import Barrier
+  from unittest.mock import patch
+  from copy import deepcopy
+  import re
+  user="race-shop";pw="CorrectHorseBattery1!"
+  data=dict(v=1,id="A"*16,name="Race",serial=0,items=[],orders=[],money=[],methods=[],pre=[],moves=[])
+  doc=dict(format="Tallymint-2",user=user,data=data)
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   reg=self.call("/api/register","POST",dict(user=user,password=pw,email="race@example.com",file=doc))
+   self.assertEqual(reg["status"].split()[0],"201")
+   cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
+   self.call("/api/auth/verify/confirm","POST",dict(token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)))
+   second=self.call("/api/login","POST",dict(user=user,password=pw))["headers"]["Set-Cookie"].split(";",1)[0]
+   item=dict(id="A",sku="A-1",name="Bag",color="Black",size="M",price=100,cost=0)
+   data["items"]=[dict(item,stock=1,low=0)]
+   self.assertEqual(self.call("/api/shop","PUT",dict(file=doc,revision=1,operation_id=str(uuid.uuid4())),cookie)["json"]["revision"],2)
+   t=app.now()*1000
+   def body(direct):
+    d=deepcopy(data);d["serial"]=1
+    d["orders"]=[dict(id="DIRECT" if direct else "HOLD",number="TM-00001",kind="direct" if direct else "reservation",state="paid" if direct else "hold",at=t,until=0 if direct else t+3600000,customer="synthetic",ship="自取",address=None,fee=0,total=100,tracking="",method="現金",lines=[dict(item,qty=1)])]
+    if direct:d["money"]=[dict(id="M",order="DIRECT",amount=100,note="訂單收款 TM-00001",method="現金",date="2026-12-14")]
+    return dict(file=dict(doc,data=d),revision=2,operation_id=str(uuid.uuid4()))
+   bodies=[body(True),body(False)];barrier=Barrier(2)
+   def submit(i):
+    barrier.wait(timeout=10)
+    return self.call("/api/shop","PUT",bodies[i],[cookie,second][i])
+   with ThreadPoolExecutor(max_workers=2) as executor:results=list(executor.map(submit,range(2)))
+   self.assertEqual(sorted(x["status"].split()[0] for x in results),["200","409"])
+   winner=next(i for i,x in enumerate(results) if x["status"].startswith("200"))
+   committed=self.call("/api/shop",cookie=cookie)["json"]
+   self.assertEqual(committed["revision"],3)
+   self.assertEqual(len(committed["file"]["data"]["orders"]),1)
+   self.assertEqual(len(committed["file"]["data"]["money"]),int(winner==0))
+   self.assertTrue(self.call("/api/shop","PUT",bodies[winner],cookie)["json"]["duplicate"])
+   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"],committed)
+
+ def test_reconcile_receipt_and_abandon_fences_delayed_write(self):
+  self.register()
+  first={"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())}
+  def reconcile(op,abandon=False):
+   return self.call("/api/shop/reconcile","POST",{"operation_id":op,"abandon":abandon},self.cookie)
+  self.assertEqual(reconcile(first["operation_id"])["json"]["state"],"unknown")
+  self.assertEqual(self.call("/api/shop","PUT",first,self.cookie)["json"]["revision"],2)
+  self.assertEqual(reconcile(first["operation_id"],True)["json"],{"state":"committed","revision":2})
+  delayed=dict(first,revision=2,operation_id=str(uuid.uuid4()))
+  self.assertEqual(reconcile(delayed["operation_id"],True)["json"]["state"],"abandoned")
+  self.assertEqual(self.call("/api/shop","PUT",delayed,self.cookie)["status"].split()[0],"409")
+  self.assertEqual(reconcile(delayed["operation_id"])["json"]["state"],"abandoned")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],2)
+  self.assertEqual(self.call("/api/shop/reconcile","POST",{"operation_id":first["operation_id"],"abandon":False})["status"].split()[0],"401")
+
  def test_legacy_operation_migration_fails_closed(self):
   self.register();op=str(uuid.uuid4())
   with app.db() as c:

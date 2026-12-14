@@ -733,6 +733,23 @@ def application(e,start):
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
    if path=="/api/shop" and method=="GET":return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+   if path=="/api/shop/reconcile" and method=="POST":
+    op=p.get("operation_id");abandon=p.get("abandon")
+    if set(p)!={"operation_id","abandon"} or type(abandon) is not bool or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"操作識別碼不正確"})
+    if not rate(c,"reconcile:"+r["user"],120):return send("429 Too Many Requests",{"error":"核對太頻繁，請稍後再試"})
+    c.execute("BEGIN IMMEDIATE")
+    current,_=auth(c,e)
+    if not current or current["user"]!=r["user"] or e.get("tally.role")=="viewer":c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
+    if receipt:
+     state="committed" if receipt["committed_revision"] is not None else "abandoned" if receipt["request_hash"]=="abandoned" else "unverifiable"
+     c.commit();return send("200 OK",{"state":state,"revision":receipt["committed_revision"]})
+    if abandon:
+     # A tombstone takes the same writer lock as PUT. A delayed PUT with
+     # this operation ID cannot commit after abandonment.
+     c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),None,"abandoned"))
+    c.commit();return send("200 OK",{"state":"abandoned" if abandon else "unknown","revision":None})
    if path=="/api/shop" and method=="PUT":
     f,rev,op=p.get("file"),p.get("revision"),p.get("operation_id")
     if not rate(c,"write:"+r["user"],120):return send("429 Too Many Requests",{"error":"同步操作太頻繁，請稍後再試"})

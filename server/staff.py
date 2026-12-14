@@ -86,7 +86,7 @@ def select(app, c, e, token):
         path in ("/api/shop", "/api/auth/session", "/api/entitlement", "/api/images/usage")
         or path.startswith("/api/images/" + shop + "/"))
     write = account["role"] == "editor" and (method, path) in (
-        ("PUT", "/api/shop"), ("POST", "/api/images"))
+        ("PUT", "/api/shop"), ("POST", "/api/shop/reconcile"), ("POST", "/api/images"))
     if not (read or write or (method, path) == ("POST", "/api/staff/password")):
         return None
     row = c.execute("SELECT * FROM shops WHERE user=?", (shop,)).fetchone()

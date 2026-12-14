@@ -161,6 +161,40 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  saved=await snapshot(p);const completed=saved.orders.find(o=>o.customer==='@desktop-last');assert.equal(completed.state,'sent');assert.equal(saved.items.find(i=>i.id===one.id).stock,0);assert.equal(saved.money.filter(m=>m.order===completed.id).length,1);
  await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
  console.log('PASS workbench payment, pickup, inventory and report');
+ // Actual network response loss: forward the PUT to the HTTPS API, wait
+ // for its successful commit, then abort the response to the browser.
+ await p.locator('nav [data-do="tab:5"]').click();await p.getByRole('button',{name:'新增貨品',exact:true}).click();
+ await fill(p,'name','斷線測試商品');await fill(p,'price','1');await fill(p,'stock','3');
+ await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ await prepareHold(p,'斷線測試商品','@response-lost',false,true);await p.locator('dialog [name=payment]').selectOption('已付款');
+ const beforeLost=await snapshot(p);let lostOp,putCount=0;
+ const loseResponse=async route=>{
+  if(route.request().method()!=='PUT')return route.continue();
+  putCount++;lostOp=route.request().postDataJSON().operation_id;
+  const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+ };
+ await p.route('**/api/shop',loseResponse);await p.getByRole('button',{name:'確認開單'}).click();
+ await p.locator('#error').filter({hasText:'上次提交結果未確認'}).waitFor();
+ assert.ok(lostOp);let afterLost=await snapshot(p);assert.equal(afterLost.orders.length,beforeLost.orders.length+1);
+ assert.equal(afterLost.money.length,beforeLost.money.length+1);assert.equal(afterLost.money.find(m=>m.order===afterLost.orders.find(o=>o.customer==='@response-lost').id).amount,100);
+ await p.unroute('**/api/shop',loseResponse);
+ const countRetry=async route=>{if(route.request().method()==='PUT')putCount++;await route.continue()};
+ await p.route('**/api/shop',countRetry);
+ await p.getByRole('button',{name:'確認開單'}).click();await p.getByRole('heading',{name:/TM-00004/}).waitFor();
+ assert.equal(putCount,1);assert.deepEqual(await snapshot(p),afterLost);await p.unroute('**/api/shop',countRetry);
+ await p.locator('dialog [data-do=close]').click();
+ console.log('PASS committed HK$1 sale with lost response: retry checks receipt, one order and one income');
+ // Repeat with response loss followed by reload. Only the opaque marker survives.
+ await prepareHold(p,'斷線測試商品','@reload-lost',false,true);await p.locator('dialog [name=payment]').selectOption('已付款');
+ await p.route('**/api/shop',loseResponse);await p.getByRole('button',{name:'確認開單'}).click();
+ await p.locator('#error').filter({hasText:'上次提交結果未確認'}).waitFor();await p.unroute('**/api/shop',loseResponse);
+ afterLost=await snapshot(p);
+ await p.reload();await heading(p,'營運總覽');await p.getByRole('button',{name:'核對原結果（未儲存則取消）'}).click();
+ await p.getByRole('heading',{name:/TM-00005/}).waitFor();assert.deepEqual(await snapshot(p),afterLost);
+ assert.equal(afterLost.orders.filter(o=>o.customer==='@reload-lost').length,1);
+ assert.equal(afterLost.money.filter(m=>m.order===afterLost.orders.find(o=>o.customer==='@reload-lost').id).length,1);
+ await p.locator('dialog [data-do=close]').click();
+ console.log('PASS reload reconciles committed order without retaining customer payload');
  await p.locator('nav [data-do="tab:5"]').click();
  await p.locator('[data-do="cashToday:in"]').click();await heading(p,'今日入帳');await p.locator('dialog [data-do=close]').click();
  await p.locator('[data-do=todayOrders]').click();await heading(p,'今日新單');await p.locator('dialog [data-do=close]').click();

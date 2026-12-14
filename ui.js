@@ -47,7 +47,7 @@ async function clearImageCache(user){let prefix=user+'|';let db=await vault();aw
 async function deleteLocalAccount(user){let prefix=user+'|',db=await vault();await new Promise((ok,no)=>{let tx=db.transaction(['shops','pending','images'],'readwrite');tx.objectStore('shops').delete(user);tx.objectStore('pending').delete(user);let store=tx.objectStore('images'),r=store.getAllKeys();r.onsuccess=()=>r.result.filter(k=>String(k).startsWith(prefix)).forEach(k=>store.delete(k));r.onerror=()=>no(r.error);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error)});db.close();for(let [k,url] of imageObjectUrls)if(k.startsWith(prefix)){URL.revokeObjectURL(url);imageObjectUrls.delete(k)}}
 
 function toast(s){clearTimeout(toastTimer);$('.toast').textContent=s;toastTimer=setTimeout(()=>$('.toast').textContent='',3500)}
-function fail(e){let el=$('#error');let m=e.name==='QuotaExceededError'?'裝置空間不足。請先備份，再縮減圖片。':e.message||String(e);if(el&&$('dialog').open){el.textContent=m;el.focus?.({preventScroll:true});el.scrollIntoView?.({block:'nearest'});}else toast(m)}
+function fail(e){let el=$('#error');let m=e.name==='QuotaExceededError'?'裝置空間不足。請先備份，再縮減圖片。':e.message||String(e);if(el&&$('dialog').open){el.textContent=m;if(pendingMarker())el.insertAdjacentHTML?.('beforeend',pendingControls());el.focus?.({preventScroll:true});el.scrollIntoView?.({block:'nearest'});}else{if(pendingMarker())render();toast(m)}}
 function modal(title,html,fn){
  const box=$('dialog'),isAuth=location.protocol==='https:'&&!session&&location.pathname!=='/demo';
  if(!box.open)modalOpener=document.activeElement;
@@ -73,7 +73,7 @@ function download(name,s,mime='text/plain'){let a=document.createElement('a');a.
 async function copy(s){try{await navigator.clipboard.writeText(s);if($('dialog').open)closeBox();toast('已複製')}catch{modal('請手動複製','<textarea rows="8" readonly>'+esc(s)+'</textarea>');$('textarea').select()}}
 async function vault(){return new Promise((ok,no)=>{let r=indexedDB.open('TallymintShop1',3);r.onupgradeneeded=()=>{let db=r.result;if(!db.objectStoreNames.contains('shops'))db.createObjectStore('shops');if(!db.objectStoreNames.contains('pending'))db.createObjectStore('pending');if(!db.objectStoreNames.contains('images'))db.createObjectStore('images')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function readUser(user){let db=await vault();return new Promise((ok,no)=>{let r=db.transaction('shops').objectStore('shops').get(user);r.onsuccess=()=>{let x=r.result;ok(x?.file?x:{file:x||null,revision:0})};r.onerror=()=>no(r.error);db.close()})}
-const memoryPending=new Map();let signupOptions={managed_accounts:false,open_signup:false,pilot_days:14};
+const memoryPending=new Map();let writeIntent=null;let signupOptions={managed_accounts:false,open_signup:false,pilot_days:14};
 const isManaged=file=>file?.format==='Tallymint-2';
 const pack=state=>session.managed?Promise.resolve({format:'Tallymint-2',user:session.user,data:state}):seal(state,session.key,session.salt,session.user);
 async function openDocument(file){check(isManaged(file)===session.managed,'資料格式已更新，請重新登入');return isManaged(file)?structuredClone(file.data):openSealed(file,session.key)}
@@ -83,32 +83,123 @@ async function readPending(user){if(session?.managed)return memoryPending.get(us
 async function clearPending(user){memoryPending.delete(user);let db=await vault();return new Promise((ok,no)=>{let tx=db.transaction('pending','readwrite');tx.objectStore('pending').delete(user);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error);db.close()})}
 async function cloud(path,method='GET',body=null,workspace=session?.managed?session.user:null){
 let headers=body?{'Content-Type':'application/json'}:{}
-if(workspace&&['/api/staff','/api/staff/password','/api/shop','/api/entitlement','/api/auth/session','/api/images','/api/images/usage'].includes(path))headers['X-Tally-Workspace']=workspace
+if(workspace&&['/api/staff','/api/staff/password','/api/shop','/api/shop/reconcile','/api/entitlement','/api/auth/session','/api/images','/api/images/usage'].includes(path))headers['X-Tally-Workspace']=workspace
 let r=await fetch(path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});let data={};try{data=await r.json()}catch{}if(!r.ok){let e=Error(data.error||'雲端服務暫時不可用');e.status=r.status;e.data=data;throw e}return data}
 async function uploadImages(n){let cache=new Map();for(let i of n.items||[])if(typeof i.img==='string'&&i.img.startsWith('data:image/')){if(!cache.has(i.img)){let x=await cloud('/api/images','POST',{data:i.img});cache.set(i.img,x.url)}i.img=cache.get(i.img)}}
-async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
-check(session?.role!=='viewer','唯讀權限不能修改店舖資料');check(!busy,'處理中，請稍候');if(!session&&location.pathname==='/demo'){let n=structuredClone(d);expire(n);let result=fn(n);validateMergedShop(n);d=n;if(dismiss)closeBox();render();if(msg)toast(msg+' · 示範資料');return result}check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
-try{
-let base=structuredClone(d),n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null
-let result=fn(n);validateMergedShop(n);await uploadImages(n)
-let sealed=await pack(n),op=crypto.randomUUID(),saved
-try{saved=await cloud('/api/shop','PUT',{file:sealed,revision:session.revision,operation_id:op,public_orders:publicOrders(n)})}
-catch(err){
- if(err.status!==409||!err.data?.file)throw err
- if(!allowRebase)throw Error('店舖資料已在其他裝置更新，匯入未有套用。請重新載入後再預覽。')
- try{
-  let remote=await openDocument(err.data.file),rebased=merge3(base,n,remote);validateMergedShop(rebased)
-  await uploadImages(rebased);sealed=await pack(rebased)
-  saved=await cloud('/api/shop','PUT',{file:sealed,revision:err.data.revision,operation_id:op,public_orders:publicOrders(rebased)})
-  n=rebased
- }catch(rebaseError){
-  try{await savePending(session.user,sealed)}catch{}
-  throw Error('另一部裝置同時修改相同資料，雲端版本未被覆蓋。請在關閉頁面前下載未同步的草稿，核對後再修改。 '+(rebaseError.message||'資料衝突'))
- }
+// Only an opaque operation marker survives reload. Never persist managed customer
+// data or the request body in browser storage. One unresolved write per tab/shop.
+function intentKey(){return 'tallymint:write:'+session.user}
+function pendingMarker(){
+ if(!session||session.role==='viewer')return null;
+ if(writeIntent?.user===session.user)return writeIntent.marker;
+ try{return JSON.parse(sessionStorage.getItem(intentKey())||'null')}catch{return null}
 }
-session.revision=saved.revision;session.iv=sealed.iv;await cacheUser(sealed,session.revision);d=n
-if(dismiss)closeBox();render();if(msg)toast(msg+' · 已同步');return result
-}finally{busy=false}}
+function rememberIntent(intent){
+ try{sessionStorage.setItem(intentKey(),JSON.stringify(intent.marker))}
+ catch{throw Error('無法安全保留提交識別碼，未有送出資料。請允許本分頁的工作階段儲存空間。')}
+ writeIntent=intent
+}
+function forgetIntent(){
+ sessionStorage.removeItem(intentKey());writeIntent=null
+}
+function pendingError(){return Error('上次提交結果未確認。重試只會使用原資料及識別碼（修改表格不會套用），請先核對，避免重複開單或入帳。')}
+function pendingControls(){
+ return sub('上次提交可能已儲存。先核對原結果，請勿重新開單。')+(writeIntent?btn('recoverWrite','核對及重試原提交','primary wide'):'')+btn('abandonWrite','核對原結果（未儲存則取消）','wide');
+}
+async function receipt(marker,abandon=false){
+ const x=await cloud('/api/shop/reconcile','POST',{operation_id:marker.op,abandon});
+ check(['committed','unknown','abandoned','unverifiable'].includes(x.state),'未能核對提交結果，請稍後再試');
+ return x
+}
+async function finishIntent(intent,revision,recovered=false){
+ const owner=session;
+ if(recovered){
+  const latest=await cloud('/api/shop');
+  check(session===owner&&latest.file?.user===owner.user&&latest.revision>=revision&&latest.role!=='viewer','未能安全載入已提交資料，請重新登入核對');
+  d=await openDocument(latest.file);session.revision=latest.revision;session.iv=latest.file.iv;
+  await cacheUser(latest.file,latest.revision)
+ }else{
+  session.revision=revision;session.iv=intent.body.file.iv;await cacheUser(intent.body.file,revision);d=intent.data
+ }
+ forgetIntent();
+ if(intent.dismiss)closeBox();render();if(intent.msg)toast(intent.msg+' · 已同步');
+ return intent.result
+}
+async function sendIntent(intent){
+ const saved=await cloud('/api/shop','PUT',intent.body);
+ intent.acknowledged=true;
+ check(saved.ok===true&&Number.isSafeInteger(saved.revision)&&saved.revision===intent.body.revision+1,'未能確認雲端提交結果');
+ return finishIntent(intent,saved.revision,saved.duplicate===true)
+}
+async function resumeIntent(intent){
+ check(Date.now()-intent.marker.at>=0&&Date.now()-intent.marker.at<86400000,'提交已超過安全自動核對時限，請聯絡支援');
+ // The receipt check also works when the first request committed but its
+ // response never arrived. A retry must use the exact frozen payload.
+ const found=await receipt(intent.marker);
+ if(found.state==='committed'){intent.acknowledged=true;return finishIntent(intent,found.revision,true)}
+ if(found.state!=='unknown')throw pendingError();
+ return sendIntent(intent)
+}
+async function recoverIntent(abandon=false){
+ const marker=pendingMarker();check(marker,'沒有待核對的提交');
+ check(!busy,'處理中，請稍候');
+ check(Number.isFinite(marker.at)&&Date.now()-marker.at>=0&&Date.now()-marker.at<86400000,'提交已超過安全自動核對時限。請保留識別碼，聯絡店主或支援核對歷史訂單及收支。');
+ busy=true;
+ try{
+  const intent=writeIntent?.user===session.user?writeIntent:null;
+  if(!abandon&&intent){
+   await resumeIntent(intent)
+  }else{
+   // Reload has only the marker, not the request. Atomically fence an
+   // uncommitted operation rather than invent a replacement submission.
+   const found=await receipt(marker,true);
+   check(found.state==='committed'||found.state==='abandoned','未能確認舊提交，請聯絡支援');
+   await finishIntent({dismiss:true,msg:'',result:null},found.revision||0,true);
+   if(found.state==='abandoned'){toast('上次提交未儲存，已取消原操作。請重新核對再開單。');return}
+  }
+  if(marker.order){const order=d.orders.find(o=>o.id===marker.order);check(order,'已儲存，請在訂單及收支紀錄核對');cart={};checkoutDraft={};orderQuery='';stage='all';tab=1;render();orderView(order)}
+  toast('已確認上次提交成功，沒有新增重複紀錄')
+ }finally{busy=false}
+}
+async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
+ check(session?.role!=='viewer','唯讀權限不能修改店舖資料');check(!busy,'處理中，請稍候');
+ if(!session&&location.pathname==='/demo'){let n=structuredClone(d);expire(n);let result=fn(n);validateMergedShop(n);d=n;if(dismiss)closeBox();render();if(msg)toast(msg+' · 示範資料');return result}
+ check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');
+ const prior=pendingMarker();
+ if(prior){
+  // Only the very same form may resume its own original submission.
+  // Other mutations must explicitly recover; their callbacks never run.
+  if(!writeIntent||!submittingForm||writeIntent.form!==submittingForm)throw pendingError();
+  busy=true;try{return await resumeIntent(writeIntent)}catch{throw pendingError()}finally{busy=false}
+ }
+ check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
+ try{
+  const base=structuredClone(d);let n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null;
+  const result=fn(n);validateMergedShop(n);await uploadImages(n);
+  const op=crypto.randomUUID(),marker={op,at:Date.now(),order:n.orders.find(o=>!base.orders.some(old=>old.id===o.id))?.id||null};
+  const intent={user:session.user,marker,form:submittingForm,data:n,result,msg,dismiss,body:{file:await pack(n),revision:session.revision,operation_id:op,public_orders:publicOrders(n)}};
+  rememberIntent(intent);
+  try{return await sendIntent(intent)}
+  catch(err){
+   if(!intent.acknowledged&&err.status===409&&err.data?.file){
+    if(!allowRebase){forgetIntent();throw Error('店舖資料已在其他裝置更新，匯入未有套用。請重新載入後再預覽。')}
+    try{
+     const remote=await openDocument(err.data.file),rebased=merge3(base,n,remote);validateMergedShop(rebased);
+     await uploadImages(rebased);intent.data=rebased;intent.body={file:await pack(rebased),revision:err.data.revision,operation_id:op,public_orders:publicOrders(rebased)}
+    }catch(rebaseError){
+     forgetIntent();try{await savePending(session.user,intent.body.file)}catch{}
+     throw Error('另一部裝置同時修改相同資料，雲端版本未被覆蓋。請在關閉頁面前下載未同步的草稿，核對後再修改。 '+(rebaseError.message||'資料衝突'))
+    }
+    try{return await sendIntent(intent)}catch(e){
+     if(!intent.acknowledged&&[400,401,402,403,413].includes(e.status)&&e.data?.error){forgetIntent();throw e}
+     throw pendingError()
+    }
+   }
+   if(!intent.acknowledged&&[400,401,402,403,413].includes(err.status)&&err.data?.error){forgetIntent();throw err}
+   throw pendingError()
+  }
+ }finally{busy=false}
+}
 // Order numbers can change during a successful three-way merge. Always open
 // the committed record by stable ID, not the pre-merge object from the draft.
 async function createOrder(fn,msg){
@@ -118,8 +209,8 @@ async function createOrder(fn,msg){
  return order;
 }
 function applyEntitlement(ent){if(!session)return;session.entitlement=ent;pro=ent.active&&(ent.plan!=='trial'||session.managed)?{until:ent.until,plan:ent.plan,limits:ent.limits}:null}
-async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)modal('請先驗證店舖電郵',sub(signupOptions.preview_mail?'本機試用不會寄電郵。請從啟動服務的視窗或輸出紀錄開啟驗證連結。':'請到收件箱開啟驗證連結。未收到可以再寄一次。')+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide'));if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
-function reset(){orderQuery=customerQuery='';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);render();window.scrollTo(0,0)}
+async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)modal('請先驗證店舖電郵',sub(signupOptions.preview_mail?'本機試用不會寄電郵。請從啟動服務的視窗或輸出紀錄開啟驗證連結。':'請到收件箱開啟驗證連結。未收到可以再寄一次。')+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide'));if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
+function reset(){writeIntent=null;orderQuery=customerQuery='';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);render();window.scrollTo(0,0)}
 function auth(mode='login'){
 if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
 let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&location.protocol==='https:')return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。商品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
@@ -215,7 +306,7 @@ if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
 if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
 $('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+(j===4&&session?.role==='viewer'?'我的帳號':labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':'示範內容不會保存')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
 $('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.actor||session.user)+' · 雲端同步':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
-$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping][tab]()+(tab===4?legalLinks:'')
+$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping][tab]()+(tab===4?legalLinks:'')
 if(tab===0){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()}}
 if(tab===1){$('#orderFind').oninput=e=>showOrders(orderQuery=e.target.value);showOrders(orderQuery)}
 if(tab===6){$('#customerFind').oninput=e=>showCustomers(customerQuery=e.target.value);showCustomers(customerQuery)}
@@ -562,6 +653,7 @@ function teamMember(user){
  })
 }
 async function switchShop(user){
+ check(!pendingMarker(),'請先核對上次提交');
  check(!Object.keys(cart).length,'請先完成或清空本張訂單')
  check(!busy,'處理中，請稍候')
  busy=true
@@ -705,7 +797,8 @@ if(a==='backup'&&session){
  return save()
 }
 if(a==='pending'&&session){let file=await readPending(session.user);check(file,'沒有待處理的草稿');return download('TM-'+d.id+'-conflict-'+day()+'.json',JSON.stringify(file),'application/json')}
-if(a==='refresh'&&session){let latest=await cloud('/api/shop'),data=await openDocument(latest.file);d=data;session.iv=latest.file.iv;session.revision=latest.revision;await cacheUser(latest.file,latest.revision);await clearPending(session.user);closeBox();render();return toast('已載入最新雲端資料')}
+if(a==='recoverWrite'||a==='abandonWrite')return recoverIntent(a==='abandonWrite')
+if(a==='refresh'&&session){check(!pendingMarker(),'請先核對上次提交');let latest=await cloud('/api/shop'),data=await openDocument(latest.file);d=data;session.iv=latest.file.iv;session.revision=latest.revision;await cacheUser(latest.file,latest.revision);await clearPending(session.user);closeBox();render();return toast('已載入最新雲端資料')}
 if(a==='imageUsage'&&session){let owner=session;let x=await cloud('/api/images/usage');if(session!==owner)return;let mib=n=>(n/1048576).toFixed(2);let pct=Math.min(100,Math.round(100*x.used_bytes/x.limit_bytes));return modal('雲端圖片用量','<p>已使用 <b>'+mib(x.used_bytes)+' / '+mib(x.limit_bytes)+' MiB</b>（'+pct+'%）</p><progress aria-label="圖片容量使用比例" value="'+pct+'" max="100" style="width:100%"></progress>'+sub('圖片數量 '+x.objects+' / '+x.limit_objects)+sub('相同圖片只計一次。已儲存的圖片即使超出新方案額度仍可查閱；新增圖片需有足夠容量。圖片用量獨立於店舖資料容量。')+btn('billing','查看授權及續期','wide ghost'))}
 if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('開通／續期店舖授權','<p class="info">請與 Tallymint 管理員聯絡並確認付款。管理員可直接開通此店舖，或提供一次性授權碼。不需要在此輸入銀行或信用卡資料。</p>'+sub('店舖帳號：'+esc(session.user)+' · '+(ent.active?'有效至 '+dt(ent.until)+' HKT':'目前未有有效授權'))+btn('copyAccount','複製店舖帳號','wide')+btn('activate','輸入授權碼','primary wide')+btn('reloadLicense','重新檢查授權','wide')+(ent.stripe_enabled?['starter','pro','business'].map(p=>btn('buy:'+p,p.toUpperCase()+' 自動付款','wide')).join('')+btn('portal','管理 Stripe 訂閱','ghost small'):''))}
 if(a==='copyAccount'&&session)return copy(session.user)
@@ -751,11 +844,11 @@ if(a==='order')return orderView(o)
 if(a==='dm')return dm(o)
 if(['convert','pay','cancel','refund','send','erase'].includes(a))return action(o,a)}
 document.addEventListener('click',async e=>{let b=e.target.closest('[data-do]');if(!b||b.disabled||busy||submittingForm?.isConnected)return
-try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0])&&session?.role!=='viewer'&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false);await dispatch(b.dataset.do,b)}catch(err){fail(err)}})
+try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0])&& !pendingMarker()&&session?.role!=='viewer'&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false);await dispatch(b.dataset.do,b)}catch(err){fail(err)}})
 $('dialog').onclose=()=>{if(!$('dialog').open)closeBox()};$('dialog').oncancel=e=>{if(busy||submittingForm?.isConnected){e.preventDefault();return}if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){e.preventDefault();location.href='/'}}
 function activity(){clearTimeout(timer);if(session)timer=setTimeout(signout,900000)}
 for(let t of ['keydown','pointerdown','input'])document.addEventListener(t,activity)
-setInterval(async()=>{if(busy)return;try{if(!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
+setInterval(async()=>{if(busy||pendingMarker())return;try{if(!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
 if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff())){
  const current=session
  let latest,ent
@@ -782,7 +875,7 @@ if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff())){
   if(current!==session||busy)return
   memoryPending.delete(session.user)
   d=remote;session.role=latest.role;session.revision=latest.revision;session.iv=latest.file.iv
-  closeBox();cart={};checkoutDraft={};orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
+  closeBox();writeIntent=null;cart={};checkoutDraft={};orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
  }
  if($('dialog').open||Object.keys(cart).length)return
  const changed=!mergeEqual(ent,session.entitlement)
