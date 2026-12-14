@@ -35,3 +35,6 @@
 
 
 CRM：可選 `customers` 及訂單 `customerId`；未確認身份的舊單不新增欄位、不按姓名或電話合併。保留 ID、封存而非刪除；不改歷史收件資料。TALLY_CUSTOMERS 預設關閉，獨立還原待驗。
+
+
+預訂批次：可選 preorderBatches、預訂單 kind=preorder、preorderBatchId、preorderAllocated。舊候補不自動變成正式預訂單，保留現有資料。禁止舊版寫入新版批次；旗標預設關閉。

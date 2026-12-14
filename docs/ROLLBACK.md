@@ -38,3 +38,6 @@ docker compose run --rm --no-deps -v "$PWD/recovery:/recovery:ro" backup \
 
 
 CRM 旗標關閉不刪資料；舊程式必須驗證可保留 customers 和 customerId 才可回退。
+
+
+預訂批次資料影響現貨保留計算，不能直接回退舊版；先保留批次、到貨、付款及分配的完整資料並驗證復原。

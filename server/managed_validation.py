@@ -7,11 +7,12 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timezone
 try:
-    from . import order_pricing, payment_ledger, customer_records
+    from . import order_pricing, payment_ledger, customer_records, preorder_batches
 except ImportError:
     import order_pricing
     import payment_ledger
     import customer_records
+    import preorder_batches
 
 STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -128,6 +129,8 @@ def validate(d,user):
         if image and not (re.fullmatch(r"/api/images/"+re.escape(user)+r"/[a-f0-9]{64}",image) or (len(image)<=17_000_000 and re.fullmatch(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+",image))):return False
         if "art" in i and (not isinstance(i["art"],list) or len(i["art"])!=3 or i["art"][0] not in ("tee","bag","cap","mug","pack","scarf") or not all(isinstance(c,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",c) for c in i["art"][1:])):return False
         items[key]=i;skus.add(sku);variants.add(variant)
+    batches=preorder_batches.records(d,items)
+    if batches is None:return False
     orders={};numbers=set();held={}
     if d["serial"]<len(d["orders"]):return False
     for o in d["orders"]:
@@ -143,8 +146,8 @@ def validate(d,user):
         if not all(text(o.get(k),n,k=="tracking") for k,n in (("customer",80),("ship",80),("method",120),("tracking",80))):return False
         if not integer(o.get("at"),0,MAX_TIMESTAMP) or not integer(o.get("until"),0,MAX_TIMESTAMP) or not integer(o.get("fee"),0,MAX_MONEY) or not integer(o.get("total"),1,MAX_MONEY):return False
         kind=o.get("kind")
-        if "kind" in o and kind not in ("direct","reservation"):return False
-        if kind=="direct" and (o["until"]!=0 or state in ("hold","expired")):return False
+        if "kind" in o and kind not in ("direct","reservation","preorder"):return False
+        if kind in ("direct","preorder") and (o["until"]!=0 or state in ("hold","expired")):return False
         if kind=="reservation" and o["until"]<=o["at"]:return False
         lines=o.get("lines")
         if not isinstance(lines,list) or not lines:return False
@@ -158,7 +161,8 @@ def validate(d,user):
             total+=l["qty"]*l["price"];seen.add(item)
             if state in ("hold","unpaid","paid"):
                 if item not in items:return False
-                held[item]=held.get(item,0)+l["qty"]
+                if kind=="preorder" and not integer(o.get("preorderAllocated"),0,l["qty"]):return False
+                held[item]=held.get(item,0)+(o["preorderAllocated"] if kind=="preorder" else l["qty"])
         if "pricing" in o:
             if not order_pricing.valid_pricing_snapshot(o):return False
         elif total!=o["total"]:return False
@@ -168,6 +172,9 @@ def validate(d,user):
             p=o["portal"]
             if not isinstance(p,dict) or not isinstance(p.get("token"),str) or not re.fullmatch(r"[a-f0-9]{64}",p["token"]) or not integer(p.get("expires"),0,MAX_TIMESTAMP):return False
         orders[key]=o;numbers.add(number)
+    quantities=preorder_batches.quantities(d,batches)
+    if quantities is None:return False
+    for item,qty in quantities[2].items():held[item]=held.get(item,0)+qty
     if any(q>items[key]["stock"] for key,q in held.items()):return False
     method_ids=set()
     for m in d["methods"]:
@@ -228,7 +235,7 @@ def _order_change(old, order, items, active_channels, now_ms):
     if old is None:
         channel=order.get("salesChannel")
         if channel and active_channels.get(channel["id"])!=channel["name"]:return False
-        direct=order.get("kind")=="direct"
+        direct=order.get("kind") in ("direct","preorder")
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
         return (allowed and not order["tracking"]
@@ -238,7 +245,7 @@ def _order_change(old, order, items, active_channels, now_ms):
     if state!=before and state not in NEXT_STATES.get(before,()):return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
-    for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel","pricing"):
+    for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel","pricing","preorderBatchId"):
         if old.get(key)!=order.get(key):return False
     if before not in ("hold","unpaid") and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
     if order["customer"]=="已刪除" and state not in ("hold","unpaid","paid"):
@@ -333,7 +340,8 @@ def _stock_changes(previous, data, old_orders, orders, items):
         events[key]=(move["delta"],move["reason"])
         if move["after"]!=items[key]["stock"]:return False
 
-    required={}
+    required=preorder_batches.arrivals(previous,data)
+    if required is None:return False
     for key,old in old_orders.items():
         state=orders[key]["state"]
         dispatch=old["state"]=="paid" and state=="sent"
@@ -385,13 +393,14 @@ def _stock_changes(previous, data, old_orders, orders, items):
     return True
 
 
-def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
     if not customer_records.valid_change(previous,data,now_ms,customers_enabled):return False
+    if not preorder_batches.valid_change(previous,data,now_ms,preorders_enabled):return False
     if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False
     # Priced orders must use the locked prior catalogue, not a simultaneous
     # catalogue edit submitted by the client. Existing snapshots are immutable.

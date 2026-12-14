@@ -55,6 +55,7 @@ def order_pricing_preview_enabled():return os.environ.get("TALLY_ORDER_PRICING_P
 def order_discounts_enabled():return os.environ.get("TALLY_ORDER_DISCOUNTS")=="1"
 def order_payments_enabled():return os.environ.get("TALLY_ORDER_PAYMENTS")=="1"
 def customers_enabled():return os.environ.get("TALLY_CUSTOMERS")=="1"
+def preorders_enabled():return os.environ.get("TALLY_PREORDERS")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
  try:return str(ipaddress.ip_address(raw))
@@ -140,7 +141,11 @@ def shop_document(r, role="owner"):
  reserved={}
  for order in data["orders"]:
   if order["state"] in ("hold","unpaid","paid"):
-   for line in order["lines"]:reserved[line["id"]]=reserved.get(line["id"],0)+line["qty"]
+   for line in order["lines"]:reserved[line["id"]]=reserved.get(line["id"],0)+(order["preorderAllocated"] if order.get("kind")=="preorder" else line["qty"])
+ if data.get("preorderBatches"):
+  batches=managed_validation.preorder_batches.records(data,{i["id"]:i for i in data["items"]})
+  quantities=managed_validation.preorder_batches.quantities(data,batches)
+  for item,qty in quantities[2].items():reserved[item]=reserved.get(item,0)+qty
  fields=("id","sku","name","color","size","specs","price","stock","low","img","art")
  items=[dict({k:item[k] for k in fields if k in item},reserved=reserved.get(item["id"],0)) for item in data["items"]]
  return {"format":"Tallymint-2","user":r["user"],"data":{"v":1,"name":data["name"],"viewerInventory":True,
@@ -604,7 +609,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled()})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled()})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -707,7 +712,7 @@ def application(e,start):
      if auto_slug and not rate(c,"signup-email:"+digest(email.lower())):return send("429 Too Many Requests",{"error":"請稍後再試"})
      if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
-     if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"] or f["data"].get("salesChannels") or f["data"].get("customers")):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品或設定銷售渠道"})
+     if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"] or f["data"].get("salesChannels") or f["data"].get("customers") or f["data"].get("preorderBatches")):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品或設定銷售渠道"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
@@ -913,7 +918,7 @@ def application(e,start):
     if managed(old):c.rollback();return send("409 Conflict",{"error":"店舖已升級"})
     try:f=legacy_to_managed(old,pw,r["user"])
     except (InvalidTag,ValueError,TypeError,KeyError):c.rollback();return send("409 Conflict",{"error":"舊版資料未能解密，原有資料未有改動"})
-    if f["data"].get("customers") or any("pricing" in order or "paymentVersion" in order or "customerId" in order for order in f["data"]["orders"]):
+    if f["data"].get("preorderBatches") or f["data"].get("customers") or any("pricing" in order or "paymentVersion" in order or "customerId" in order for order in f["data"]["orders"]):
      c.rollback();return send("409 Conflict",{"error":"舊版資料含未驗證新版交易或客戶資料，原有資料未有改動"})
     if not sales_channels_enabled() and (f["data"].get("salesChannels") or any("salesChannel" in order for order in f["data"]["orders"])):
      c.rollback();return send("409 Conflict",{"error":"銷售渠道尚未開放，原有資料未有改動"})
@@ -1031,13 +1036,14 @@ def application(e,start):
        if not raw or hashlib.sha256(raw).hexdigest()!=h:
         c.rollback();return send("400 Bad Request",{"error":"商品圖片缺失或損壞，請重新上載"})
      if e.get("tally.role")=="editor":
-      editable={"items","orders","money","pre","moves","serial","customers"}
+      editable={"items","orders","money","pre","moves","serial","customers","preorderBatches"}
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
-     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled(),customers_enabled=customers_enabled()):
+     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled(),customers_enabled=customers_enabled(),preorders_enabled=preorders_enabled()):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
      if data.get("customers",[])!=previous.get("customers",[]):audit(c,"customers.update",r["user"])
+     if data.get("preorderBatches",[])!=previous.get("preorderBatches",[]):audit(c,"preorder_batches.update",r["user"])
      if templates_changed:audit(c,"order_templates.update",r["user"])
      if data.get("salesChannels",[])!=previous.get("salesChannels",[]):audit(c,"sales_channels.update",r["user"])
      p["public_orders"]=managed_validation.public_orders(data,now()*1000)
