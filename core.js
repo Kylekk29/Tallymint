@@ -184,6 +184,40 @@ function channelAmount(cents){
  const amount=cents<0n?-cents:cents;
  return (cents<0n?'-':'')+(amount/100n).toString()+'.'+String(amount%100n).padStart(2,'0');
 }
+// Mirror server/order_pricing.py with integer arithmetic, including tie order.
+function quoteOrderPricing(lines,fee=0,mode='none',value=0,overrides={}){
+ const limit=99999999999,amount=(x,min=0,max=limit)=>{check(Number.isSafeInteger(x)&&x>=min&&x<=max,'請核對成交金額或折扣');return x};
+ amount(fee);check(Array.isArray(lines)&&lines.length&&overrides&&typeof overrides==='object'&&!Array.isArray(overrides),'折扣資料不符');
+ const seen=new Set();let subtotal=0n,originalSubtotal=0n;
+ const rows=lines.map(l=>{
+  check(l&&typeof l.id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(l.id)&&!seen.has(l.id),'貨品識別碼不符');seen.add(l.id);
+  const qty=amount(l.qty,1,9999),originalPrice=amount(l.price,1),unitPrice=amount(Object.hasOwn(overrides,l.id)?overrides[l.id]:originalPrice);
+  const gross=BigInt(qty)*BigInt(unitPrice);subtotal+=gross;originalSubtotal+=BigInt(qty)*BigInt(originalPrice);
+  return {id:l.id,qty,originalPrice,unitPrice,gross,discount:0n,net:gross};
+ });
+ check(Object.keys(overrides).every(id=>seen.has(id)),'找不到指定成交價貨品');
+ amount(Number(subtotal));amount(Number(originalSubtotal));
+ let discount=0n;
+ if(mode==='none')amount(value,0,0);
+ else if(mode==='fixed')discount=BigInt(amount(value,0,Number(subtotal)));
+ else if(mode==='percent')discount=(subtotal*BigInt(amount(value,0,10000))+5000n)/10000n;
+ else throw Error('折扣方式不符');
+ const total=amount(Number(subtotal-discount+BigInt(fee)),1);
+ if(discount){
+  const remainders=rows.map(row=>{let product=row.gross*discount;row.discount=product/subtotal;return {row,rem:product%subtotal}});
+  let remaining=Number(discount-rows.reduce((n,row)=>n+row.discount,0n));
+  remainders.sort((a,b)=>a.rem>b.rem?-1:a.rem<b.rem?1:a.row.id<b.row.id?-1:a.row.id>b.row.id?1:0);
+  for(let j=0;j<remaining;j++)remainders[j].row.discount++;
+  for(const row of rows)row.net-=row.discount;
+ }
+ return {originalSubtotal:Number(originalSubtotal),subtotal:Number(subtotal),fee,mode,value,discount:Number(discount),total,lines:rows.map(row=>({...row,gross:Number(row.gross),discount:Number(row.discount),net:Number(row.net)}))};
+}
+function pricingSnapshot(lines,fee,{mode,value,overrides,reason}){
+ check(typeof reason==='string'&&reason===reason.trim()&&[...reason].length>=1&&[...reason].length<=160&&!/[\x00-\x1f\x7f-\x9f]/.test(reason),'請填寫折扣或指定成交價原因（最多160字）');
+ const q=quoteOrderPricing(lines,fee,mode,value,overrides);
+ check(q.discount||q.lines.some(l=>l.originalPrice!==l.unitPrice),'未有價格調整');
+ return {...q,version:1,reason,overrides:{...overrides}};
+}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
 let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
@@ -191,7 +225,7 @@ check(lines.length>0,'請先選擇貨品')
 let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
 check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼')}
-let fee=cents(f.fee||'0',true),total=lines.reduce((a,l)=>a+l.qty*l.price,fee);check(Number.isSafeInteger(total)&&total<=99999999999,'請拆分為較小訂單')
+let fee=cents(f.fee||'0',true),pricing=f.pricing?pricingSnapshot(lines,fee,f.pricing):null,total=pricing?pricing.total:lines.reduce((a,l)=>a+l.qty*l.price,fee);check(Number.isSafeInteger(total)&&total<=99999999999,'請拆分為較小訂單')
 const direct=f.mode==='direct',desired=direct?f.directState:'hold';
 check(!direct||['unpaid','paid','sent'].includes(desired),'請選擇付款及交付狀態');
 check(desired!=='sent'||f.ship==='自取','只限即場自取可同時確認交付');
@@ -200,6 +234,7 @@ const channel=f.salesChannel&&salesChannels(d).find(entry=>entry.id===f.salesCha
 check(!f.salesChannel||channel,'銷售渠道已更改，請重新選擇');
 let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,customer,ship:f.ship,address,fee,total,until,kind:direct?'direct':'reservation',state:direct?'unpaid':'hold',lines,method,methodId:methodId(d,method),tracking:''}
 if(channel)o.salesChannel={id:channel.id,name:channel.name}
+if(pricing)o.pricing=pricing;
 d.orders.unshift(o);
 if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
 return o}

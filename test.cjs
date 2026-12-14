@@ -9,6 +9,21 @@ vm.runInContext(script,context)
 let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
+await test('discount integer quote parity and immutable checkout cash',()=>{
+ const lines=[{id:'b',qty:1,price:240},{id:'a',qty:1,price:760}];
+ const q=quoteOrderPricing(lines,50,'fixed',101,{});
+ assert.equal(q.total,949);assert.equal(q.lines[0].discount,24);assert.equal(q.lines[1].discount,77);
+ assert.equal(quoteOrderPricing([{id:'z',qty:1,price:1},{id:'a',qty:1,price:1}],1,'fixed',1).lines[1].discount,1);
+ assert.equal(quoteOrderPricing([{id:'x',qty:1,price:99999999899}],0,'percent',3333).discount,33329999966);
+ assert.throws(()=>quoteOrderPricing(lines,0,'percent',10001),/核對/);
+ assert.throws(()=>quoteOrderPricing(lines,0,'fixed',1001),/核對/);
+ assert.throws(()=>quoteOrderPricing(lines,0,'none',0,{bad:1}),/找不到/);
+ const shop=blank('Discounts');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:760,cost:200,stock:5,low:1,img:''},true);
+ const o=place(shop,{a:1},{ship:'自取',customer:'Guest',mode:'direct',directState:'paid',method:'現金',fee:'0.5',pricing:{mode:'fixed',value:101,overrides:{a:600},reason:'熟客'}},true);
+ assert.equal(o.total,549);assert.equal(o.lines[0].price,760);assert.equal(o.pricing.lines[0].net,499);
+ assert.equal(shop.money[0].amount,549);shop.items[0].price=999;assert.equal(o.pricing.originalSubtotal,760);
+ transition(shop,o.id,'refund');assert.equal(shop.money[0].amount,-549);assert.equal(shop.items[0].stock,5);
+});
 
 await test('daily desk uses HKT, excludes expired holds, separates cash and checks ledger',()=>{
  let now=Date.UTC(2026,11,13,16,30),s=blank('Test');
