@@ -107,7 +107,7 @@ class StaffTests(unittest.TestCase):
         other = self.register("other")
         self.success(self.create())
         staff = self.employee()
-        doc = self.success(self.call("/api/shop", cookie=staff))["file"]
+        doc = self.success(self.call("/api/shop", cookie=self.owner))["file"]
         doc["data"]["items"].append(dict(id="sku", sku="A", name="Bag", size="M",
                                          color="Black", cost=10, price=20, stock=1, low=0))
 
@@ -135,6 +135,39 @@ class StaffTests(unittest.TestCase):
             file=doc, revision=2, operation_id=str(uuid.uuid4())), staff))
         self.assertEqual(self.success(self.call("/api/shop", cookie=self.owner))["revision"], 2)
         self.assertEqual(self.success(self.call("/api/shop", cookie=other))["revision"], 1)
+
+    def test_viewer_inventory_projection_never_discloses_private_data(self):
+        doc = self.success(self.call("/api/shop", cookie=self.owner))["file"]
+        data = doc["data"]
+        data["items"].append(dict(id="sku", sku="A", name="Bag", size="M", color="Black",
+                                  cost=100, price=500, stock=3, low=0, supplier="PRIVATE_SUPPLIER"))
+        data["methods"].append(dict(id="fps", label="Bank", type="FPS", holder="PRIVATE_HOLDER", ref="PRIVATE_REFERENCE"))
+        data["ownerName"]="PRIVATE_OWNER"
+        self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=1,
+                          operation_id=str(uuid.uuid4())), self.owner))
+        data["orders"].append(dict(id="order", number="TM-00001", state="hold", customer="PRIVATE_CUSTOMER",
+                                   ship="自取", method="FPS · Bank", tracking="", at=app.now()*1000,
+                                   until=app.now()*1000+3600000, fee=0, total=500,
+                                   lines=[dict(id="sku", sku="A", name="Bag", color="Black", size="M", qty=1, price=500, cost=100)]))
+        data["serial"]=1
+        self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=2,
+                          operation_id=str(uuid.uuid4())), self.owner))
+        self.success(self.create())
+        logged=self.login()
+        cookie=logged["headers"]["Set-Cookie"].split(";")[0]
+        for result in (logged,self.call("/api/shop", cookie=cookie)):
+            projection=self.success(result)["file"]["data"]
+            self.assertTrue(projection["viewerInventory"])
+            self.assertEqual(projection["items"][0]["stock"],3)
+            self.assertEqual(projection["items"][0]["reserved"],1)
+            self.assertNotIn("cost",projection["items"][0])
+            self.assertNotIn("supplier",projection["items"][0])
+            self.assertNotIn("ownerName",projection)
+            for key in ("orders","money","methods","pre","moves"):
+                self.assertEqual(projection[key],[])
+            self.assertNotIn("PRIVATE_",str(projection))
+        self.denied(self.call("/api/images/usage", cookie=cookie))
+        self.assertEqual(self.success(self.call("/api/shop", cookie=self.owner))["file"]["data"],data)
 
     def test_pause_resume_reset_and_removal_never_restore_old_sessions(self):
         self.success(self.create())
