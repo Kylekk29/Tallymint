@@ -34,7 +34,7 @@
 | P2-02 折扣 | In development | 基準保存歷史成交單價及成本；新增純整數 `server/order_pricing.py`，支援固定／百分比折扣、自訂單價、運費分開、穩定分攤及逐件退款金額；獨立 Python 8 項測試通過。 | 已接入預設關閉的唯讀報價 API，伺服器從店舖商品價重算並核對版本；4 項獨立 helper 測試通過。加入鎖內版本化成交快照、原因、不可改歷史及公開查單分攤。新單依 `TALLY_ORDER_DISCOUNTS` 預設關閉。已加入 gated 商戶前端、CSV、月報減免及 JS 同規則；折扣專項 Chromium 及 exact-commit `b95cce4` CI、安全檢查 PASS；尚欠完整備份／回退與真機驗收。 |
 | P2-03 訂金尾數 | Needs improvement | 新增 gated paymentVersion、不可改金流事件及鎖內限額驗證，沿用 Revision/operation ID。 | 已加入 gated 收款／退款 UI、尾數、查單及報表／訊息整合；尚欠沖銷更正、部分退貨、完整 API／瀏覽器及備份驗收。 |
 | P2-04 預訂採購 | In development | 單 SKU 批次工作台、預訂單、伺服器截單、部分到貨、分配、延期、完成及交付閘門；接入既有付款、CRM、折扣及渠道。 | 缺貨單內減量取消、公開查單、報表及專項 API／瀏覽器／還原驗收。 |
-| P2-07 合作碼 | Needs improvement | 邀請和續期授權碼各自已有。 | 合作來源配額、有效期、人工轉化；與授權分離。 |
+| P2-07 合作碼 | In development | 獨立合作碼、期限、名額、驗證及人工付費轉化 API；不改價格或授權。 | 管理及註冊 UI、整合驗收。 |
 | P2-08 進階分析 | Needs improvement | 基準有補貨趨勢及月報，本輪改善現有月報運算規模。 | 依可靠客戶、渠道、折扣、退款與預訂的指標及匯出。 |
 | P2-09 渠道 | Requires owner acceptance | `TALLY_SALES_CHANNELS` 預設關閉。啟用後可管理自訂渠道，開單選擇渠道，搜尋當時及現時名稱，並匯出月報。舊單列未指定，渠道名稱快照與付款方式分開。JS、SQLite API 及 Chromium 核對。 | 實際各渠道店務驗收，以及將來部分付款、退款及折扣推出時重新對帳。 |
 | P2-10 訊息 | Needs improvement | `ui.js` 可選現有狀態的範本及預覽，含取消、退款、寄件及運單。旗標關閉時保留預設模板，開啟後具權限店主可保存自訂純文字及容許的變數。`server/test_order_templates.py` 驗證權限、限額、原操作重試及修訂。 | 訂金、尾數、到貨及明確面交流程所需的資料及範本。功能旗標須經驗收才可啟用。 |

@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
@@ -55,6 +55,7 @@ def order_pricing_preview_enabled():return os.environ.get("TALLY_ORDER_PRICING_P
 def order_discounts_enabled():return os.environ.get("TALLY_ORDER_DISCOUNTS")=="1"
 def order_payments_enabled():return os.environ.get("TALLY_ORDER_PAYMENTS")=="1"
 def customers_enabled():return os.environ.get("TALLY_CUSTOMERS")=="1"
+def partner_promos_enabled():return os.environ.get("TALLY_PARTNER_PROMOS")=="1" and not postgres_runtime.configured()
 def preorders_enabled():return os.environ.get("TALLY_PREORDERS")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
@@ -110,6 +111,7 @@ def init():
   workspaces.migrate(c)
   staff.migrate(c)
   trials.migrate(c)
+  partner_promos.migrate(c)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -609,7 +611,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled()})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled()})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -651,6 +653,8 @@ def application(e,start):
     repeated=False
     if not postgres_runtime.configured():
      repeated=trials.confirm(c,row["user"],now(),os.environ.get("TALLY_MFA_KEY","").encode())
+     trial=c.execute("SELECT 1 FROM shops WHERE user=? AND plan='trial' AND status='trialing' AND until>?",(row["user"],now())).fetchone()
+     partner_promos.verify(c,row["user"],now(),not repeated and bool(trial))
     c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(row["user"],));audit(c,"email.verified",row["user"],"email address verified");c.commit()
     return send("200 OK",{"ok":True,"trial_used":repeated})
    if path=="/api/auth/password/reset/request" and method=="POST":
@@ -716,6 +720,9 @@ def application(e,start):
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     promo=p.get("partner_code","")
+     if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
+      c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})
      if auto_slug:
       u=available_shop_slug(c,u);f["user"]=u
       if file_size(f)>DOCUMENT_LIMITS["trial"]:c.rollback();return send("413 Content Too Large",{"error":"試用店舖資料容量超出上限"})
@@ -723,6 +730,9 @@ def application(e,start):
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
      if not postgres_runtime.configured():
+      if promo.strip():
+       try:partner_promos.claim(c,u,promo,now())
+       except ValueError:c.rollback();return send("400 Bad Request",{"error":"合作碼無效、已過期或名額已滿"})
       workspaces.provision(c,u)
       if modern:save_email_preferences(c,u,choices)
       if modern and open_signup:c.execute("INSERT INTO pending_trials VALUES(?)",(u,))
@@ -784,6 +794,25 @@ def application(e,start):
      if not admin_password_ok(c,old):c.rollback();return send("400 Bad Request",{"error":"目前密碼不正確"})
      write_admin_password(c,new);c.commit()
      return send("200 OK",{"ok":True},[admin_cookie()])
+    if path in ("/api/admin/partners","/api/admin/partners/status","/api/admin/partners/paid"):
+     if not partner_promos_enabled():return send("404 Not Found",{"error":"not found"})
+     if path=="/api/admin/partners" and method=="GET":
+      rows=c.execute("SELECT * FROM partner_campaigns ORDER BY starts DESC,code LIMIT 501").fetchall()
+      uses=c.execute("SELECT user,code,created,verified,trial,paid FROM partner_attribution ORDER BY created DESC,user LIMIT 501").fetchall()
+      return send("200 OK",{"campaigns":[dict(x) for x in rows[:500]],"uses":[dict(x) for x in uses[:500]],"truncated":len(rows)>500 or len(uses)>500})
+     if method=="POST":
+      c.execute("BEGIN IMMEDIATE")
+      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+      try:
+       if path=="/api/admin/partners":target=partner_promos.create(c,p);action="partner.create"
+       elif path.endswith("/status"):target=partner_promos.set_enabled(c,p.get("code"),p.get("enabled"));action="partner.status"
+       else:
+        target=p.get("user")
+        if not isinstance(target,str) or not USER.fullmatch(target):raise ValueError("invalid user")
+        partner_promos.confirm_paid(c,target,now());action="partner.paid"
+      except ValueError:c.rollback();return send("400 Bad Request",{"error":"合作碼設定無效、已存在或轉化不符合條件"})
+      audit(c,action,target,"by "+e.get("tally.admin","admin"));c.commit()
+      return send("200 OK",{"ok":True})
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000})
