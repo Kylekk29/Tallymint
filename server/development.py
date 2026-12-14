@@ -110,17 +110,70 @@ def local_tls(folder, lan_ip=None):
     context.load_cert_chain(cert_file, key_file)
     return context
 
+DEV_KEYS = ("TALLY_DEV_HOST", "TALLY_DEV_PORT", "TALLY_DEV_HTTP", "TALLY_DEV_ORIGIN")
+
+
+def development_settings(path, env):
+    """Read only literal launcher settings; never import production secrets."""
+    settings = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            key, sep, value = line.strip().partition("=")
+            key = key.strip()
+            if not sep or key not in DEV_KEYS:
+                continue
+            value = value.strip()
+            if value.startswith(("'", '"')):
+                quote = value[0]
+                end = value.find(quote, 1)
+                if end < 0 or (value[end+1:].strip() and not value[end+1:].strip().startswith("#")):
+                    raise ValueError(f"Invalid {key} in .env")
+                value = value[1:end]
+            else:
+                value = value.split("#", 1)[0].strip()
+            settings[key] = value
+    settings.update({key: env[key] for key in DEV_KEYS if key in env})
+    return settings
+
+
+def apply_development_settings(args, settings):
+    if args.port is None:
+        args.port = int(settings.get("TALLY_DEV_PORT", "8000"))
+    if args.host is None:
+        args.host = settings.get("TALLY_DEV_HOST", "127.0.0.1")
+    if args.host not in ("127.0.0.1", "0.0.0.0"):  # nosec B104 — validated explicit opt-in
+        raise ValueError("TALLY_DEV_HOST must be 127.0.0.1 or 0.0.0.0")
+    if args.http is None:
+        flag = settings.get("TALLY_DEV_HTTP", "0")
+        if flag not in ("0", "1"):
+            raise ValueError("TALLY_DEV_HTTP must be 0 or 1")
+        args.http = flag == "1"
+    if args.origin is None and args.http:
+        args.origin = settings.get("TALLY_DEV_ORIGIN")
+    return args
+
+
 def run_development_server(argv=None, *, build_assets=None):
     parser = argparse.ArgumentParser(description="Start Tallymint locally or in a private Codespace")
-    parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1",  # nosec B104 — explicit development-only opt-in
+    parser.add_argument("--port", type=int, help="Override TALLY_DEV_PORT (default 8000)")
+    parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"),  # nosec B104 — explicit development-only opt-in
                         help="Listen on all IPv4 interfaces only when explicitly requested")
-    parser.add_argument("--http", action="store_true", help="Use plain HTTP upstream behind a trusted HTTPS reverse proxy")
+    transport = parser.add_mutually_exclusive_group()
+    transport.add_argument("--http", dest="http", action="store_true", default=None, help="Override TALLY_DEV_HTTP with HTTP upstream")
+    transport.add_argument("--https", dest="http", action="store_false", default=None, help="Override TALLY_DEV_HTTP with local HTTPS")
     parser.add_argument("--origin", help="Exact external HTTPS origin (required with --http)")
     parser.add_argument("--lan-ip", help="Private IPv4 address used by the phone/browser for HTTPS and exact Origin checks")
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
+    try:
+        # Offline password recovery and explicit LAN TLS must not inherit proxy mode.
+        settings = {} if args.reset_admin_password else development_settings(ROOT/".env", os.environ)
+        if args.lan_ip and args.http is None:
+            args.http = False
+        apply_development_settings(args, settings)
+    except (OSError, UnicodeError, ValueError) as exc:
+        parser.error(str(exc))
     if not 1024 <= args.port <= 65535:
         parser.error("port must be between 1024 and 65535")
     try:

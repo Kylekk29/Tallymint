@@ -18,6 +18,9 @@ async function verify(browser,width){
    assert.ok(overflow<=0,`${width}px ${state} overflows by ${overflow}px`)
   }
   await checkWidth('homepage')
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
+  assert.equal(await page.locator('#features button').first().evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
+  assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\D|$)/i);
   for(const href of ['/demo','/app#register','/app#login']){
    const link=page.locator(`a[href="${href}"]:visible`).first()
    await link.click({trial:true})

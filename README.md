@@ -35,6 +35,17 @@ To test on another device on a trusted private network, run `python main.py --ho
 
 For an Nginx-terminated HTTPS development/staging preview, use `python main.py --http --origin https://test.example.com --port 8000` (replace the example with the exact browser HTTPS origin). Point Nginx at `http://127.0.0.1:8000`. If the proxy is on a separate trusted private network, explicitly add `--host 0.0.0.0` and firewall the upstream to that proxy only. This mode does not generate a TLS certificate. Secure cookies, external HTTPS links and exact Origin/CSRF checks remain enabled. Direct HTTP browser login is not supported; simulated email and development credentials remain unchanged. For production use the existing Compose/Gunicorn HTTP upstream on 127.0.0.1:5555.
 
+To avoid repeating flags, add these settings to the Git-ignored project-root `.env` (not a new file if one already exists):
+
+```dotenv
+TALLY_DEV_HOST=0.0.0.0
+TALLY_DEV_PORT=8000
+TALLY_DEV_HTTP=1
+TALLY_DEV_ORIGIN=https://tallymint.shop
+```
+
+Then run `python main.py`. Change the origin to your actual HTTPS test domain. Explicit command-line options override process environment, which overrides the file. Use `--https --host 127.0.0.1` for a local TLS override. These four launcher settings do not import production credentials or alter Compose. Keep the upstream port restricted to Nginx.
+
 This development launcher defaults to loopback, clears inherited production settings, disables Stripe, and uses local SQLite and simulated mail. It is not a public deployment method. Use synthetic records only. For a real deployment, use the documented Docker Compose and HTTPS configuration with actual SMTP and backups. `main.py` calls `build_frontend.build_frontend()` and `server.development.run_development_server()` directly. Frontend assets are regenerated on normal development startup, not when requesting help or resetting the admin password. The old `python server/preview.py` remains a compatibility entry point (without auto-build). Production runs the WSGI API under Gunicorn in Docker, behind host Nginx HTTPS; neither FastAPI nor Flask is currently used.
 
 ## Build and verify

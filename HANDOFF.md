@@ -2,6 +2,10 @@
 
 ## V1.0 商業候選開發
 
+- 手機操作：商戶工作台、首頁、管理後台及公開查單頁使用 CSS touch-action: manipulation，避免快速雙擊放大，保留雙指縮放及正常滑動。已更新生成 HTML 及 PWA 快取版本，JS 語法通過，新增 Chromium CSS 回歸；未做實體 iPhone／Android 驗收。
+
+- 開發入口四個參數可由專案根目錄 `.env` 設定（TALLY_DEV_HOST/PORT/HTTP/ORIGIN）；命令列 > process env > .env，只讀白名單、不引入正式憑證或改動 Compose。保留預設 loopback HTTPS、獨立資料及驗證機制。新增設定及雙平台 HTTP launcher 回歸，CI 待確認。
+
 - Nginx TLS termination：開發入口新增 `--http --origin https://...`，HTTP upstream 不生成憑證；預設 localhost HTTPS 不變。對外 origin 明確驗證，保留 Secure cookies、CSRF、模擬郵件及本機資料；正式 Compose/Gunicorn 原本已採 HTTP 127.0.0.1:5555，不改其部署。新增雙平台 HTTP upstream smoke（安全 cookie、跨來源拒絕）及參數回歸，完整 CI 待確認。未部署。
 
 - 修正店舖名稱政策：原先允許同名、只保證網址唯一；新 managed 註冊及改名現於資料庫 writer lock 內核對名稱（NFKC、casefold、空白正規化），不同名稱的網址碰撞仍可分配後綴。現有同名店舖保留原資料與網址，不自動合併或改名，舊加密資料遷移保留相容。新增 SQLite／PostgreSQL 同名競爭、改名及既有同名回歸；試用電郵規則不變。上輪 LAN 靜態安全掃描因兩個無 socket bind 的測試常數 B104 失敗，已針對測試加原因標註；本輪 CI 待確認。

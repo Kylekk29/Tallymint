@@ -25,7 +25,13 @@ def main(host="127.0.0.1", proxy=False):
     launch_dir=tempfile.TemporaryDirectory(prefix="tallymint-launch-cwd-")
     external="https://test.example.com"
     args=[sys.executable,str(ROOT/"main.py"),"--temporary","--port",str(port),"--host",host]
-    if proxy:args.extend(["--http","--origin",external])
+    for key in ("TALLY_DEV_HOST","TALLY_DEV_PORT","TALLY_DEV_HTTP","TALLY_DEV_ORIGIN"):
+        env.pop(key,None)
+    if proxy:
+        env.update(TALLY_DEV_HOST=host,TALLY_DEV_PORT=str(port),TALLY_DEV_HTTP="1",TALLY_DEV_ORIGIN=external)
+        args=[sys.executable,str(ROOT/"main.py"),"--temporary"]
+    else:
+        args.append("--https")
     proc=subprocess.Popen(args,
         cwd=launch_dir.name,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     lines=queue.Queue()

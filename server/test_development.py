@@ -1,7 +1,9 @@
 import unittest
 import tempfile
 import ssl
-from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, run_development_server
+from pathlib import Path
+from argparse import Namespace
+from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, apply_development_settings, run_development_server
 from unittest.mock import Mock
 from contextlib import redirect_stdout
 from io import StringIO
@@ -50,6 +52,20 @@ class DevelopmentTests(unittest.TestCase):
             cert = x509.load_pem_x509_certificate((Path(tmp)/"localhost.pem").read_bytes())
             names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
             self.assertIn(ipaddress.ip_address("192.168.1.20"), names.get_values_for_type(x509.IPAddress))
+
+    def test_dotenv_launcher_settings_and_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/".env"
+            path.write_text('TALLY_DEV_HOST=0.0.0.0\nTALLY_DEV_PORT=8000 # test\nTALLY_DEV_HTTP=1\nTALLY_DEV_ORIGIN="https://test.example.com"\nTALLY_ADMIN_TOKEN=ignored\n', encoding="utf-8")  # nosec B104 — fixture only
+            config = development_settings(path, {"TALLY_DEV_PORT": "8443"})
+            self.assertNotIn("TALLY_ADMIN_TOKEN", config)
+            args = apply_development_settings(Namespace(host=None,port=None,http=None,origin=None), config)
+            self.assertEqual((args.host,args.port,args.http,args.origin),("0.0.0.0",8443,True,"https://test.example.com"))  # nosec B104 — assertion only
+            args = apply_development_settings(Namespace(host="127.0.0.1",port=9000,http=False,origin=None), config)
+            self.assertEqual((args.host,args.port,args.http,args.origin),("127.0.0.1",9000,False,None))
+            self.assertEqual(development_settings(Path(tmp)/"missing", {}), {})
+            with self.assertRaises(ValueError):
+                apply_development_settings(Namespace(host=None,port=None,http=None,origin=None), {"TALLY_DEV_HTTP":"yes"})
 
     def test_proxy_origin_validation(self):
         self.assertEqual(proxy_origin("https://test.example.com"), "https://test.example.com")
