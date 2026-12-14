@@ -35,3 +35,6 @@ docker compose run --rm --no-deps -v "$PWD/recovery:/recovery:ro" backup \
 
 
 付款事件旗標關閉阻止新加入；已加入者需維持新版交易驗證。不得直接回退至單次全額付款版，需保存和對帳所有新事件。
+
+
+CRM 旗標關閉不刪資料；舊程式必須驗證可保留 customers 和 customerId 才可回退。

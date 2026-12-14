@@ -7,10 +7,11 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timezone
 try:
-    from . import order_pricing, payment_ledger
+    from . import order_pricing, payment_ledger, customer_records
 except ImportError:
     import order_pricing
     import payment_ledger
+    import customer_records
 
 STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -102,6 +103,8 @@ def validate(d,user):
     if not text(d.get("name"),80):return False
     if "ownerName" in d and not text(d["ownerName"],80,True):return False
     if "contactEmail" in d and not text(d["contactEmail"],254,True):return False
+    customers=customer_records.records(d)
+    if customers is None:return False
     custom_channel_ids=_custom_channel_ids(d.get("salesChannels",[]))
     if custom_channel_ids is None:return False
     if "orderMessageTemplates" in d:
@@ -130,6 +133,7 @@ def validate(d,user):
     for o in d["orders"]:
         key=o.get("id");number=o.get("number",key);state=o.get("state")
         if not ident(key) or key in orders or not text(number,80) or number in numbers or not isinstance(state,str) or state not in STATES:return False
+        if "customerId" in o and (not ident(o["customerId"]) or o["customerId"] not in customers or o["customer"]=="已刪除"):return False
         if "salesChannel" in o:
             channel=o["salesChannel"]
             if not isinstance(channel,dict) or set(channel)!={"id","name"}:return False
@@ -381,12 +385,13 @@ def _stock_changes(previous, data, old_orders, orders, items):
     return True
 
 
-def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
+    if not customer_records.valid_change(previous,data,now_ms,customers_enabled):return False
     if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False
     # Priced orders must use the locked prior catalogue, not a simultaneous
     # catalogue edit submitted by the client. Existing snapshots are immutable.

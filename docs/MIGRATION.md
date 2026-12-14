@@ -32,3 +32,6 @@
 
 
 付款事件：可選 `paymentVersion=1` 及 cashbook `paymentEvent`、`reference`。只准無關聯金流的待付款舊單首次加入，不自動升級其他訂單。新版資料不可假定舊版可讀寫；無批量遷移。旗標 `TALLY_ORDER_PAYMENTS=0`；獨立還原待驗。
+
+
+CRM：可選 `customers` 及訂單 `customerId`；未確認身份的舊單不新增欄位、不按姓名或電話合併。保留 ID、封存而非刪除；不改歷史收件資料。TALLY_CUSTOMERS 預設關閉，獨立還原待驗。
