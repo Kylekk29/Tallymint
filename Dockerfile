@@ -11,4 +11,4 @@ USER tally
 ENV TALLY_DB=/data/tallymint.sqlite3 TALLY_DATA=/data
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"
-CMD ["sh","-c","python server/app.py init && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 120 server.app:application"]
+CMD ["sh","-c","python server/app.py init && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 120 --access-logfile - --access-logformat 'status=%(s)s duration_us=%(D)s' server.app:application"]

@@ -9,7 +9,10 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from cryptography.exceptions import InvalidTag
+
 import backup
+import restore
 
 
 class BackupSecurityTests(unittest.TestCase):
@@ -72,3 +75,45 @@ class BackupSecurityTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "schema"):
             backup.main()
         self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_verify_and_restore_to_an_independent_target(self):
+        with closing(sqlite3.connect(self.db)) as connection, connection:
+            connection.execute("INSERT INTO sample VALUES ('backup record')")
+        backup.main()
+        archive = next(self.folder.glob("*.enc"))
+        dest = self.folder.parent / "isolated-target"
+        db = dest / "target.sqlite3"
+        stale_image = dest / "images" / "demo" / "later.jpg"
+        stale_image.parent.mkdir(parents=True)
+        stale_image.write_bytes(b"post-snapshot image")
+        with closing(sqlite3.connect(db)) as connection, connection:
+            connection.execute("CREATE TABLE sample(v TEXT)")
+            connection.execute("INSERT INTO sample VALUES ('target record')")
+
+        with patch.dict(os.environ, {"TALLY_DB": str(db), "TALLY_DATA": str(dest)}):
+            verify_args = ["restore.py", "--verify-only", str(archive)]
+            with patch.object(sys, "argv", verify_args):
+                restore.main()
+                wrong_key = base64.b64encode(os.urandom(32)).decode()
+                with patch.dict(os.environ, {"TALLY_BACKUP_KEY": wrong_key}), self.assertRaises(InvalidTag):
+                    restore.main()
+            self.assertEqual(stale_image.read_bytes(), b"post-snapshot image")
+            with closing(sqlite3.connect(db)) as connection:
+                self.assertEqual(connection.execute("SELECT v FROM sample").fetchone(), ("target record",))
+
+            connect = sqlite3.connect
+
+            def fail_target_open(path, *args, **kwargs):
+                if path == db:
+                    raise sqlite3.OperationalError("target offline")
+                return connect(path, *args, **kwargs)
+
+            with patch.object(sys, "argv", ["restore.py", str(archive)]):
+                with patch.object(sqlite3, "connect", side_effect=fail_target_open), self.assertRaisesRegex(sqlite3.OperationalError, "target offline"):
+                    restore.main()
+                self.assertEqual(stale_image.read_bytes(), b"post-snapshot image")
+                restore.main()
+        self.assertFalse(stale_image.exists())
+        with closing(sqlite3.connect(db)) as connection:
+            self.assertEqual(connection.execute("SELECT v FROM sample").fetchone(), ("backup record",))
+            self.assertEqual(connection.execute("PRAGMA integrity_check").fetchone(), ("ok",))

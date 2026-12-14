@@ -93,6 +93,36 @@ jobs:
           docker run --rm -e TALLY_DOMAIN=app.example.com --mount "type=bind,source=$GITHUB_WORKSPACE/Caddyfile,target=/etc/caddy/Caddyfile,readonly" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build Docker image
         run: docker build -t tallymint:ci .
+      - name: Start isolated Compose stack and verify backup
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          export TALLY_DOMAIN=app.example.com
+          export TALLY_ADMIN_TOKEN="$(openssl rand -hex 32)"
+          export TALLY_MFA_KEY="$(openssl rand -base64 32)"
+          export TALLY_BACKUP_KEY="$(openssl rand -base64 32)"
+          export TALLY_ACCOUNT_V2=0 TALLY_OPEN_SIGNUP=0 TALLY_ENABLE_STRIPE=0
+          export TALLY_SMTP_HOST=mail.example.test TALLY_SMTP_FROM=ci@example.test TALLY_REQUIRE_EMAIL_VERIFICATION=1
+          export TALLY_S3_BUCKET= TALLY_BACKUP_S3_BUCKET=
+          compose=(docker compose --env-file /dev/null --project-name "tallymint-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
+          cleanup() {
+            if (( $1 != 0 )); then
+              "${compose[@]}" logs --tail 40 app backup expiry || true
+            fi
+            "${compose[@]}" down --volumes || true
+          }
+          trap 'cleanup $?' EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 120 app
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:5555/api/health | python -c 'import json,sys; data=json.load(sys.stdin); assert data["status"] == "ok" and data["database"] == "sqlite"'
+          "${compose[@]}" up -d backup expiry
+          for attempt in {1..20}; do
+            if "${compose[@]}" exec -T backup python server/backup.py --check >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          "${compose[@]}" exec -T backup python server/backup.py --check
+          "${compose[@]}" exec -T backup sh -ec 'set -- /data/backups/tallymint-*.tar.gz.enc; [ "$#" -eq 1 ]; python server/restore.py --verify-only "$1"'
+          "${compose[@]}" exec -T expiry test -r /data/tallymint.sqlite3
+          "${compose[@]}" logs --no-color --no-log-prefix app | grep -Ex 'status=200 duration_us=[0-9]+'
       - name: Upload Windows launcher artifact
         uses: actions/upload-artifact@v4
         with:

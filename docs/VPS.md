@@ -2,6 +2,8 @@
 
 適用於單台 Linux VPS、Docker Compose v2、同一主機上的 Nginx 及 SQLite。請先用測試網域及虛構資料驗收。容器內 Gunicorn 聽 8000，主機只發布 `127.0.0.1:5555`，外部顧客用 HTTPS 443。無須在防火牆開放 5555。若 Nginx 本身在另一個容器，該容器的 localhost 不會指向主機，需另用受限的共享網絡及 app:8000。
 
+用[部署驗收清單](DEPLOYMENT_CHECKLIST.md)記錄各環境的實測結果。故障處理、加密檔唯讀驗證及復原點對帳見[回退與還原手冊](ROLLBACK.md)。
+
 預設只使用主機 Nginx。保留 `compose.caddy.yaml` 和 `Caddyfile` 是供其他獨立部署環境選用的舊有替代代理，CI 仍會驗證。這台已有 Nginx 的 VPS 不應加上 Caddy overlay，避免同時搶佔 80/443。Caddy 配置通過不代表主機 Nginx 或正式 HTTPS 已通過驗收。
 
 ## 上線次序
@@ -62,7 +64,14 @@ curl -fsS http://127.0.0.1:5555/api/health
 
 將以下設定合併至已有有效憑證的 Nginx HTTPS server。HTTP 應轉往 HTTPS。確保覆寫客戶端提供的 X-Real-IP，因登入限流依賴此值。若前方有 CDN，先只信任指定代理來源並還原真實用戶 IP。避免在日誌保存網址參數。管理介面及 /api/admin/ 建議另限 VPN 或管理 IP。
 
+在 Nginx `http` 設定加入下列格式。這個格式只記錄時間、狀態及處理時間，可計算包括反向代理在內的錯誤率。保護 Nginx 錯誤日誌的讀取權限，因為它可能包含完整請求資訊。
+
 ```nginx
+log_format tallymint '$time_iso8601 status=$status duration=$request_time';
+```
+
+```nginx
+access_log /var/log/nginx/tallymint-access.log tallymint;
 client_max_body_size 100m;
 add_header Strict-Transport-Security "max-age=31536000" always;
 location / {
@@ -81,7 +90,7 @@ location / {
 ## 3. 開放前驗收
 
 - 從外部測試 HTTPS 的 /api/health 回傳 status ok，/api/signup/options 回傳 managed_accounts、open_signup、email_ready 均為 true，preview_mail 為 false。確認公網無法直接連入 5555。健康檢查不會實寄電郵。
-- 在 /admin 用初始密鑰登入，設定新密碼，重新登入並在安全設定建立具名管理員及 MFA。驗證原密鑰無法再登入。商戶也應保存一次性復原碼。
+- 首次從受限網絡開啟 `/admin`，以 `TALLY_ADMIN_TOKEN` 進入設定模式。模式內只可設定管理員，不可操作商戶授權。於「安全設定」設定自訂共用密碼，重新登入後選「啟用個人管理員及雙重驗證」。以獨立個人密碼和驗證器完成註冊後，再以個人帳號、密碼及新驗證碼登入。確認初始密鑰及舊共用密碼均已失效，再測試營運功能。商戶也應保存各自的一次性復原碼。
 - 用兩個測試店舖和真實可收信地址，確認註冊毋須邀請或手填網址、同名店舖獲得不同網址、收到驗證信、60 日試用期、忘記密碼、兩店資料隔離、員工權限及撤銷。檢查手機和桌面。
 - 用虛構商品測試圖片、開單、收款、扣庫、退款、分次退貨、匯出、斷線重試、授權及到期。核對庫存及現金各只變動一次。
 - 現有 /terms 和 /privacy 仍為試營運及虛構資料版本。收取真實商戶資料或費用前，確認實際營運者、對外聯絡方式、資料用途及保存、價格、續費、取消及退款安排與對外文件一致。
@@ -92,9 +101,15 @@ location / {
 ```sh
 docker compose ps
 docker compose exec -T backup python server/backup.py --check
+docker compose exec -T backup df -P /data /tmp
+docker stats --no-stream $(docker compose ps -q)
+docker compose logs --since 15m --no-log-prefix app \
+  | awk '/^status=[0-9][0-9][0-9] duration_us=[0-9]+$/ {total++; if ($0 ~ /^status=5/) errors++} END {print "requests=" total+0, "5xx=" errors+0}'
 curl -fsS http://127.0.0.1:5555/api/health
 curl -fsS https://tallymint.shop/api/health
 ```
+
+Gunicorn 的請求記錄只有 HTTP 狀態及耗時，容器日誌由 Compose 為每個服務輪替。主機的 Nginx 日誌也要加入現有的 logrotate 設定。健康檢查請求包含在 Gunicorn 計數內。對外錯誤率用 Nginx 狀態計數。透過 `docker compose logs --since 15m app | grep -E 'sqlite_busy|sqlite_locked'` 核對 API 的 SQLite 忙碌及鎖衝突。持續出現這些事件、503、留貨 worker 錯誤或備份不健康時，應由主機巡檢通知值班人員。設定後在隔離環境實測一次通知送達。
 
 | 異常 | 排查方式 |
 | --- | --- |
@@ -112,6 +127,7 @@ curl -fsS https://tallymint.shop/api/health
 使用隔離主機、獨立空白資料卷及測試儲存桶，禁止演練指向正式圖片桶。從異地下載加密檔至 ./recovery/，確保容器 UID 10001 可讀取。使用原備份和 MFA 金鑰，換新管理員密鑰。把下列 ARCHIVE 換成實際檔名。
 
 ```sh
+docker compose run --rm --no-deps -v "$PWD/recovery:/recovery:ro" backup python server/restore.py --verify-only /recovery/ARCHIVE
 docker compose stop app expiry backup
 docker compose run --rm --no-deps -v "$PWD/recovery:/recovery:ro" backup python server/restore.py /recovery/ARCHIVE
 docker compose up -d

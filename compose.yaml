@@ -1,7 +1,14 @@
+x-logging: &bounded-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *bounded-logging
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
     environment:
@@ -39,6 +46,7 @@ services:
   expiry:
     build: .
     restart: unless-stopped
+    logging: *bounded-logging
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
     healthcheck:
@@ -54,6 +62,7 @@ services:
     command: ["python", "server/expiry.py"]
   backup:
     build: .
+    logging: *bounded-logging
     healthcheck:
       test: ["CMD", "python", "server/backup.py", "--check"]
       interval: 5m
