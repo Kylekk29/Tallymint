@@ -176,6 +176,14 @@ function archiveSalesChannel(data,id){
  check(channel&&!channel.archived,'渠道已封存或不存在');
  channel.archived=true;
 }
+function reportDateRange(from,to){
+ const valid=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+ check(valid(from)&&valid(to)&&from<=to,'請選擇有效日期，開始日期不可遲於結束日期');
+ return {from,to};
+}
+function dateInPeriod(date,period){
+ return typeof date==='string'&&(typeof period==='string'?date.startsWith(period):date>=period.from&&date<=period.to);
+}
 function salesChannelStats(data,month){
  const names=new Map(salesChannels(data).map(channel=>[channel.id,channel.name]));
  const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
@@ -186,14 +194,14 @@ function salesChannelStats(data,month){
  };
  for(const entry of data.money){
   const order=orders.get(entry.order);
-  if(!order||!entry.date.startsWith(month)||!entry.amount)continue;
+  if(!order||!dateInPeriod(entry.date,month)||!entry.amount)continue;
   const row=group(order);
   if(entry.amount>0){row.received+=BigInt(entry.amount)}
   else row.refunds-=BigInt(entry.amount);
  }
  for(const order of data.orders){
   if(['hold','expired','cancelled'].includes(order.state))continue;
-  if(day(order.at).startsWith(month)){group(order).orders++;if(order.kind==='preorder')group(order).preorders++;}
+  if(dateInPeriod(day(order.at),month)){group(order).orders++;if(order.kind==='preorder')group(order).preorders++;}
   if(!paidOrders.has(order.id)||!['paid','sent'].includes(order.state))continue;
   const row=group(order),revenue=BigInt(order.total)-BigInt(order.fee);
   row.revenue+=revenue;
@@ -205,7 +213,7 @@ function salesChannelStats(data,month){
    else row.unknownCostUnits+=line.qty;
   }
  }
- const paid=new Map();for(const m of data.money)if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&day(o.at).startsWith(month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
+ const paid=new Map();for(const m of data.money)if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&dateInPeriod(day(o.at),month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
 }
 function advancedStats(shop,month){
@@ -213,7 +221,7 @@ function advancedStats(shop,month){
  let received=0n,refunds=0n,manualIn=0n,manualOut=0n,discount=0n,revenue=0n,knownCost=0n,unknownCostUnits=0,unallocatedRefund=false,unknownCustomerOrders=0,recognized=0,due=0n;
  for(const m of shop.money){
   if(m.order&&orders.has(m.order)){let p=payments.get(m.order)||{in:0n,out:0n};if(m.amount>0)p.in+=BigInt(m.amount);else p.out-=BigInt(m.amount);payments.set(m.order,p);}
-  if(!m.date.startsWith(month))continue;
+  if(!dateInPeriod(m.date,month))continue;
   const amount=BigInt(m.amount);
   if(m.order&&orders.has(m.order)){if(amount>0n)received+=amount;else refunds-=amount}
   else if(!m.order){if(amount>0n)manualIn+=amount;else manualOut-=amount}
@@ -379,8 +387,8 @@ function recognitionDates(shop){
  return dates;
 }
 function reportableOrders(shop,month){
- const dates=recognitionDates(shop),received=new Set(shop.money.filter(row=>row.amount>0&&row.date.startsWith(month)).map(row=>row.order));
- return shop.orders.filter(o=>['paid','sent'].includes(o.state)&&(o.paymentVersion===1?dates.get(o.id)?.startsWith(month):received.has(o.id)));
+ const dates=recognitionDates(shop),received=new Set(shop.money.filter(row=>row.amount>0&&dateInPeriod(row.date,month)).map(row=>row.order));
+ return shop.orders.filter(o=>['paid','sent'].includes(o.state)&&(o.paymentVersion===1?dateInPeriod(dates.get(o.id),month):received.has(o.id)));
 }
 function paymentCashClear(d,o){
  return !d.money.some(row=>row.order===o.id);
@@ -430,6 +438,17 @@ function setProductListing(shop,ids,archived){
  const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分商品已變更，請重新選擇');
  for(const item of rows)item.archived=archived;
  return rows.length;
+}
+function clearCustomerProfile(shop,id){
+ const customer=(shop.customers||[]).find(c=>c.id===id);check(customer,'找不到客戶');
+ check(!shop.orders.some(o=>o.customerId===id&&pending(o)),'此客戶仍有未完成訂單，請先處理');
+ return saveCustomer(shop,id,{name:'已清除客戶',instagram:'',phone:'',email:'',note:'',shippingName:'',shippingAddress:'',archived:true});
+}
+function setProductPrices(shop,prices){
+ const rows=Object.entries(prices);check(rows.length,'請輸入至少一款貨品的售價');
+ const items=rows.map(([id,value])=>({item:shop.items.find(i=>i.id===id),price:cents(value)}));check(items.every(x=>x.item),'部分貨品已變更，請重新選擇');
+ for(const x of items)x.item.price=x.price;
+ return items.length;
 }
 function customerCSV(shop){
  return [['客戶編號','名稱','Instagram','電話','電郵','常用收件人','常用寄件地址','備註','狀態'],...(shop.customers||[]).map(x=>[x.id,x.name,x.instagram,x.phone,x.email,x.shippingName||'',x.shippingAddress||'',x.note,x.archived?'已封存':'使用中'])];

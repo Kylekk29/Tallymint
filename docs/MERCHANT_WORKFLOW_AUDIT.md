@@ -37,3 +37,6 @@
 
 ## Merchant Experience Refinement 第一批
 P0：待交付訂單寄件資料修正（單獨修訂、鎖內驗證及非私隱修改紀錄）、缺貨／下架購物籃阻止提交、衝突不覆寫。P1：批量上下架、店主客戶 CSV（未加密警告）。新增 JS、Python 及 Chromium 回歸。尚欠數量／規格改單、批量寄件、任意日期報表、CRM 資料清除、設定重整、Passkey、真機及正式驗收。仍為 NO-GO。
+
+## Merchant Experience Refinement 第二批
+P1：自訂日期及 CSV 同範圍、批量改價保留歷史快照、明確客戶檔案清理及封存、帳戶安全與訂閱用量分開、寄件時展示收件資料。保留舊資料格式和未完成訂單閘門；新增 JS 與 Chromium 回歸。尚欠 P0 商品／數量／運費改單及完整錯誤／手機驗收、P1 批量交付、P2 Passkey。正式環境仍 NO-GO。

@@ -39,6 +39,14 @@ await test('pending shipment correction, bulk listing and customer CSV preserve 
  transition(shop,o.id,'cancel');assert.throws(()=>correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'Other',reason:'客人要求更改'}));
  saveCustomer(shop,null,{name:'=formula',shippingAddress:'Locker'});assert.match(csv(customerCSV(shop)),/'=formula/);
 });
+await test('custom dates, bulk price changes and customer profile cleanup',()=>{
+ const range=reportDateRange('2026-11-30','2026-12-01');assert.ok(dateInPeriod('2026-11-30',range)&&dateInPeriod('2026-12-01',range));assert.equal(dateInPeriod('2026-12-02',range),false);assert.throws(()=>reportDateRange('2026-02-30','2026-03-01'));assert.throws(()=>reportDateRange('2026-12-02','2026-12-01'));
+ const stats=blank('Stats');stats.orders=[{id:'a',at:Date.UTC(2026,10,30),state:'paid',paymentVersion:1,total:1000,fee:0,customerId:'x',lines:[{sku:'S',name:'A',qty:1,cost:100}]}];stats.money=[{order:'a',date:'2026-11-30',amount:300},{order:'a',date:'2026-12-01',amount:700},{date:'2026-12-02',amount:900}];assert.equal(advancedStats(stats,range).received,1000n);assert.equal(advancedStats(stats,range).revenue,1000n);assert.equal(advancedStats(stats,range).manualIn,0n);assert.equal(salesChannelStats(stats,range)[0].received,1000n);
+ const shop=blank('Fixture');upsert(shop,{id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:3,low:1,img:''},true);const c=saveCustomer(shop,null,{name:'Guest',phone:'91234567',shippingAddress:'Private'});
+ const o=place(shop,{A:1},{customer:c.name,customerId:c.id,ship:'自取',mode:'direct',directState:'unpaid',method:'現金'},true);
+ assert.throws(()=>setProductPrices(shop,{A:'20',missing:'15'}));assert.equal(shop.items[0].price,1000);setProductPrices(shop,{A:'20'});assert.equal(shop.items[0].price,2000);assert.equal(o.lines[0].price,1000);
+ assert.throws(()=>clearCustomerProfile(shop,c.id),/未完成/);transition(shop,o.id,'cancel');const cleared=clearCustomerProfile(shop,c.id);assert.equal(cleared.id,c.id);assert.equal(cleared.phone,'');assert.equal(cleared.shippingAddress,'');assert.equal(cleared.archived,true);assert.equal(o.customer,'Guest');assert.equal(o.customerId,c.id);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);
