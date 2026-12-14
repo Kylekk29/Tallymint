@@ -2,6 +2,8 @@
 
 適用於單台 Linux VPS、Docker Compose v2、同一主機上的 Nginx 及 SQLite。請先用測試網域及虛構資料驗收。容器內 Gunicorn 聽 8000，主機只發布 `127.0.0.1:5555`，外部顧客用 HTTPS 443。無須在防火牆開放 5555。若 Nginx 本身在另一個容器，該容器的 localhost 不會指向主機，需另用受限的共享網絡及 app:8000。
 
+預設只使用主機 Nginx。保留 `compose.caddy.yaml` 和 `Caddyfile` 是供其他獨立部署環境選用的舊有替代代理，CI 仍會驗證。這台已有 Nginx 的 VPS 不應加上 Caddy overlay，避免同時搶佔 80/443。Caddy 配置通過不代表主機 Nginx 或正式 HTTPS 已通過驗收。
+
 ## 上線次序
 
 1. 在本機用[店主手冊](MERCHANT-GUIDE.md)完成註冊、首單、匯出及續期演練。
