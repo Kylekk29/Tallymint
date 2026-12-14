@@ -82,6 +82,15 @@ transition(s,o.id,'pay','FPS');assert.equal(s.money.length,1);assert.throws(()=>
 transition(s,o.id,'send');assert.equal(x.stock,0);assert.equal(free(s,x),0)
 transition(s,o.id,'refund','yes');assert.equal(x.stock,2);assert.equal(sum(s.money,x=>x.amount),0);assert.throws(()=>transition(s,o.id,'refund','yes'))
 transition(s,o.id,'erase');assert.equal(o.customer,'已刪除')})
+await test('direct orders, converted reservations and atomic pickup',()=>{
+ const s=blank('Direct'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:3,cost:100,price:500,low:0};upsert(s,i,true);
+ const f={mode:'direct',directState:'unpaid',ship:'自取',customer:'@sale',method:'現金'};
+ let order=place(s,{x:1},f,true);assert.equal(order.state,'unpaid');assert.equal(order.until,0);assert.equal(i.stock,3);assert.equal(free(s,i),2);assert.equal(s.money.length,0);expire(s,Date.now()+999999999);assert.equal(order.state,'unpaid');
+ transition(s,order.id,'pay','現金');assert.equal(s.money.length,1);assert.equal(free(s,i),2);transition(s,order.id,'send');assert.equal(i.stock,2);assert.equal(free(s,i),2);
+ const hold=place(s,{x:1},{...f,mode:'hold',hours:24},true);const number=hold.number;transition(s,hold.id,'convert');assert.equal(hold.number,number);assert.equal(hold.state,'unpaid');assert.equal(free(s,i),1);transition(s,hold.id,'cancel');assert.equal(free(s,i),2);
+ const pickup=place(s,{x:2},{...f,directState:'sent'},true);assert.equal(pickup.state,'sent');assert.equal(i.stock,0);assert.equal(s.money.length,2);assert.throws(()=>place(s,{x:1},f,true),/庫存不足/);
+ transition(s,pickup.id,'refund');assert.equal(i.stock,0);assert.equal(s.money.length,3);assert.throws(()=>transition(s,pickup.id,'refund','yes'));
+});
 await test('shipping address, tracking, cancellation and timeout',()=>{
 let s=demoShop(),i=s.items[0];let f={customer:'demo',hours:1,ship:'順豐送貨',method:'其他'}
 assert.throws(()=>place(s,{[i.id]:1},f));f.receiver='sample';f.tel='00000000';f.where='demo pickup location';let a=place(s,{[i.id]:1},f);assert.equal(a.address.where,f.where)

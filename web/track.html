@@ -130,6 +130,7 @@ const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('zh-HK',{style:'currency',currency:'HKD',currencyDisplay:'code'})
 const money=n=>currency.format(n/100)
 const states={
+ unpaid:['等待付款','請按商戶指示付款。此正式訂單沒有留貨到期時間。'],
  hold:['等待付款','請按商戶指示付款。已付款請等候商戶確認，毋須再次付款。'],
  paid:['商戶已確認收款','貨品待交付，請留意商戶的寄件或交收安排。'],
  sent:['商戶已登記交付／寄件','如對交收安排有疑問，請直接聯絡商戶。'],

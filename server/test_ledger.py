@@ -63,6 +63,29 @@ class LedgerTests(unittest.TestCase):
         refund["money"][0]["amount"]=-100
         self.check(sent,refund)
 
+    def test_direct_sale_and_reservation_conversion(self):
+        hold=shop()
+        base=deepcopy(hold);base["orders"]=[];base["serial"]=0
+        unpaid=deepcopy(hold)
+        unpaid["orders"][0].update(kind="direct",state="unpaid",until=0)
+        self.check(base,unpaid,True)
+        paid=deepcopy(shop("paid"));paid["orders"][0].update(kind="direct",until=0)
+        self.check(base,paid,True);self.check(unpaid,paid,True)
+        self.check(base,dict(paid,money=[]))
+        sent=deepcopy(shop("sent"));sent["orders"][0].update(kind="direct",until=0)
+        self.check(base,sent,True);self.check(base,dict(sent,moves=[]))
+        self.check(base,dict(sent,money=[]))
+        self.check(base,dict(sent,items=base["items"]))
+        self.check(paid,sent,True)
+        converted=deepcopy(hold);converted["orders"][0]["state"]="unpaid"
+        self.check(hold,converted,True)
+        self.check(hold,converted,now=2100000000000)
+        cancelled=deepcopy(unpaid);cancelled["orders"][0]["state"]="cancelled"
+        self.check(unpaid,cancelled,True);self.check(cancelled,unpaid)
+        self.check(base,converted)
+        refund=deepcopy(shop("refunded"));refund["orders"][0].update(kind="direct",until=0)
+        self.check(sent,refund,True)
+
     def test_stock_balances_and_optional_return(self):
         paid,sent,refund=map(shop,("paid","sent","refunded"))
         self.check(paid,sent,True)

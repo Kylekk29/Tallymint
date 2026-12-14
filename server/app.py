@@ -91,7 +91,7 @@ def shop_document(r, role="owner"):
  data=f["data"]
  reserved={}
  for order in data["orders"]:
-  if order["state"] in ("hold","paid"):
+  if order["state"] in ("hold","unpaid","paid"):
    for line in order["lines"]:reserved[line["id"]]=reserved.get(line["id"],0)+line["qty"]
  fields=("id","sku","name","color","size","specs","price","stock","low","img","art")
  items=[dict({k:item[k] for k in fields if k in item},reserved=reserved.get(item["id"],0)) for item in data["items"]]
@@ -399,7 +399,7 @@ def public_projection(rows):
   if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
   expiry=number(row["expires"],now()+31*86400)
   if expiry<=now():continue
-  if row["state"] not in ("hold","paid","sent","expired","cancelled","refunded"):raise ValueError("invalid shared state")
+  if row["state"] not in ("hold","unpaid","paid","sent","expired","cancelled","refunded"):raise ValueError("invalid shared state")
   lines=row["lines"]
   if not isinstance(lines,list) or not 1<=len(lines)<=500:raise ValueError("invalid shared lines")
   safe=[]

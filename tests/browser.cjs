@@ -93,11 +93,11 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  const otherPage=await otherDevice.newPage();otherPage.on('pageerror',e=>errors.push(e.message));
  await otherPage.goto(base+'/app#login');await heading(otherPage,'登入 Tallymint');
  await fill(otherPage,'user','browser@example.com');await fill(otherPage,'pw','BrowserTestPass123!');await otherPage.locator('dialog button[type=submit]').click();await otherPage.locator('dialog').waitFor({state:'hidden'});await heading(otherPage,'營運總覽');
- async function prepareHold(page,name,customer,mobile){
+ async function prepareHold(page,name,customer,mobile,direct=false){
   await page.locator('nav [data-do="tab:0"]').click();await page.locator('#find').fill(name);
   await page.locator('#tiles').getByRole('button',{name:'加入訂單'}).first().click();
   if(mobile)await page.locator('button.mobile[data-do="basket"]').click();
-  await page.getByRole('button',{name:'建立留貨單',exact:true}).filter({visible:true}).click();await fill(page,'customer',customer);
+  await page.getByRole('button',{name:direct?'直接開單':'建立留貨單',exact:true}).filter({visible:true}).click();await fill(page,'customer',customer);
  }
  await prepareHold(p,'測試帆布袋','@desktop-concurrent',false);
  await prepareHold(otherPage,'測試帆布袋','@mobile-concurrent',true);
@@ -106,12 +106,21 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  const snapshot=async page=>(await (await page.request.get(base+'/api/shop')).json()).file.data;
  let saved=await snapshot(otherPage);assert.equal(saved.orders.find(o=>o.customer==='@mobile-concurrent').number,'TM-00002');
  await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
- await prepareHold(p,'試用單品','@desktop-last',false);await prepareHold(otherPage,'試用單品','@mobile-last',true);
- await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
+ await prepareHold(p,'試用單品','@desktop-last',false,true);await prepareHold(otherPage,'試用單品','@mobile-last',true);
+ await p.getByRole('button',{name:'確認開單'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.locator('#error').filter({hasText:/庫存不足/}).waitFor();
- saved=await snapshot(p);const one=saved.items.find(i=>i.name==='試用單品');assert.equal(one.stock,1);assert.equal(saved.orders.filter(o=>o.lines.some(l=>l.id===one.id)).length,1);
+ saved=await snapshot(p);const one=saved.items.find(i=>i.name==='試用單品');assert.equal(one.stock,1);assert.equal(saved.orders.filter(o=>o.lines.some(l=>l.id===one.id)).length,1);assert.equal(saved.orders.find(o=>o.customer==='@desktop-last').state,'unpaid');
  await otherDevice.close();await p.locator('dialog [data-do=close]').click();
- console.log('PASS concurrent desktop/mobile holds: committed serial and last-unit conflict');
+ console.log('PASS concurrent serial and direct order vs hold for final unit');
+ // Workbench -> payment -> pickup -> stock and report, all in the existing shop.
+ await p.locator('nav [data-do="tab:5"]').click();await p.locator('[data-do=dueDesk]').click();
+ const last=p.locator('dialog .line').filter({hasText:'@desktop-last'});
+ await last.getByRole('button',{name:'確認付款'}).click();await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});
+ await p.locator('[data-do="shipfilter:pickup"]').first().click();
+ const row=p.locator('#shippingRows .line').filter({hasText:'@desktop-last'});await row.getByRole('button',{name:'確認交收'}).click();await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});
+ saved=await snapshot(p);const completed=saved.orders.find(o=>o.customer==='@desktop-last');assert.equal(completed.state,'sent');assert.equal(saved.items.find(i=>i.id===one.id).stock,0);assert.equal(saved.money.filter(m=>m.order===completed.id).length,1);
+ await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
+ console.log('PASS workbench payment, pickup, inventory and report');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
  await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');await p.goto(await mailLink('reset'));await heading(p,'設定新密碼');await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
  // Use an independent account and browser session for delegated workspace access.
