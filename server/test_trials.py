@@ -28,7 +28,7 @@ class PublicTrialTests(unittest.TestCase):
 
     def signup(self, user, email, **choices):
         doc = {"format": "Tallymint-2", "user": user, "data": {
-            "v": 1, "id": secrets.token_hex(8).upper(), "name": "Test Shop", "serial": 0,
+            "v": 1, "id": secrets.token_hex(8).upper(), "name": "Test Shop "+user, "serial": 0,
             "items": [], "orders": [], "money": [], "methods": [], "pre": [], "moves": [],
         }}
         with patch.object(app, "mail_ready", return_value=True), patch.object(app, "send_email") as mail:

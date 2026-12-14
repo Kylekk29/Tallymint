@@ -220,6 +220,22 @@ def shop_slug_base(name):
  if len(base)<3 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
  return base
 
+def shop_name_key(name):
+ # Normalize case, full-width characters, combining forms and whitespace.
+ return " ".join(unicodedata.normalize("NFKC",name).casefold().split())
+
+
+def shop_name_taken(c,name,exclude_user=""):
+ # Called only under the registration/PUT writer lock. Legacy encrypted
+ # documents have no visible name. Project only the name, not merchant data.
+ key=shop_name_key(name)
+ if postgres_runtime.configured():
+  rows=c.execute("SELECT document::jsonb->'data'->>'name' AS name FROM shops WHERE user<>? AND document::jsonb->>'format'='Tallymint-2'",(exclude_user,))
+ else:
+  rows=c.execute("SELECT json_extract(document,'$.data.name') AS name FROM shops WHERE user<>? AND json_extract(document,'$.format')='Tallymint-2'",(exclude_user,))
+ return any(isinstance(row["name"],str) and shop_name_key(row["name"])==key for row in rows)
+
+
 def shop_user_taken(c,user):
  if c.execute("SELECT 1 FROM shops WHERE user=?",(user,)).fetchone():return True
  return not postgres_runtime.configured() and bool(c.execute("SELECT 1 FROM staff_accounts WHERE login=?",(user,)).fetchone())
@@ -724,6 +740,8 @@ def application(e,start):
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if modern and shop_name_taken(c,f["data"]["name"]):
+      c.rollback();return send("409 Conflict",{"error":"此店舖名稱已被使用，請選擇其他名稱"})
      promo=p.get("partner_code","")
      if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
       c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})
@@ -1053,6 +1071,10 @@ def application(e,start):
     if managed(f):
      previous=json.loads(current["document"])["data"]
      data=f["data"]
+     # Existing duplicate names remain readable and writable; only a new name
+     # claim is checked. Never rename or merge historical shops automatically.
+     if shop_name_key(data["name"])!=shop_name_key(previous["name"]) and shop_name_taken(c,data["name"],r["user"]):
+      c.rollback();return send("400 Bad Request",{"error":"此店舖名稱已被使用，請選擇其他名稱"})
      templates_changed=data.get("orderMessageTemplates",{})!=previous.get("orderMessageTemplates",{})
      if templates_changed and not custom_order_messages_enabled():
       c.rollback();return send("403 Forbidden",{"error":"目前未開放自訂訂單訊息範本"})

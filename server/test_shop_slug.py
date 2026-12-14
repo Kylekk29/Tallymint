@@ -4,6 +4,8 @@ import os
 import secrets
 import threading
 import unittest
+import re
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
@@ -39,21 +41,47 @@ class SlugFixture:
         self.assertEqual(result["status"], "201 Created")
         return result["json"]["file"]["user"]
 
-    def test_concurrent_same_name_persists_canonical_users(self):
+    def test_concurrent_same_name_only_one_succeeds(self):
         barrier = threading.Barrier(3, timeout=10)
 
         def register(name):
             body = self.payload(name)
             barrier.wait()
-            return self.create(body)
+            return self.call("/api/register","POST",body)
 
         with ThreadPoolExecutor(max_workers=3) as pool:
-            users = list(pool.map(register, ("CAFÉ & Co", "cafe--co", "Cafe\u0301 Co")))
-        self.assertCountEqual(users, ["cafe-co", "cafe-co-2", "cafe-co-3"])
+            results = list(pool.map(register, ("KyleStore", "  kylestore  ", "ＫＹＬＥＳＴＯＲＥ")))
+        self.assertCountEqual([r["status"] for r in results],["201 Created","409 Conflict","409 Conflict"])
         with app.db() as c:
-            for user in users:
-                row = c.execute("SELECT document FROM shops WHERE user=?", (user,)).fetchone()
-                self.assertEqual(json.loads(row["document"])["user"], user)
+            self.assertEqual(c.execute("SELECT count(*) FROM shops").fetchone()[0],1)
+
+    def test_rename_conflict_and_existing_duplicate_compatibility(self):
+        def verified(name):
+            with patch.object(app,"send_email") as mail:
+                result=self.call("/api/register","POST",self.payload(name))
+            self.assertEqual(result["status"],"201 Created")
+            token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+            self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"],"200 OK")
+            return result["json"]["file"],result["headers"]["Set-Cookie"].split(";",1)[0]
+        first,_=verified("KyleStore")
+        other,cookie=verified("Other Store")
+        read=self.call("/api/shop",cookie=cookie)["json"]
+        doc=read["file"]
+        doc["data"]["name"]="ＫｙｌｅＳｔｏｒｅ"
+        result=self.call("/api/shop","PUT",dict(file=doc,revision=read["revision"],operation_id=str(uuid.uuid4())),cookie)
+        self.assertEqual(result["status"],"400 Bad Request")
+        self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["file"]["data"]["name"],"Other Store")
+        # Simulate a historical duplicate created before uniqueness was enforced.
+        with app.db() as c:
+            c.execute("UPDATE shops SET document=? WHERE user=?",(json.dumps(doc),other["user"]))
+        read=self.call("/api/shop",cookie=cookie)["json"]
+        doc=read["file"]
+        doc["data"]["ownerName"]="Updated owner"
+        self.assertEqual(self.call("/api/shop","PUT",dict(file=doc,revision=read["revision"],operation_id=str(uuid.uuid4())),cookie)["status"],"200 OK")
+        doc["data"]["name"]="New unique name"
+        self.assertEqual(self.call("/api/shop","PUT",dict(file=doc,revision=read["revision"]+1,operation_id=str(uuid.uuid4())),cookie)["status"],"200 OK")
+        self.assertEqual(doc["user"],other["user"])
+        self.assertNotEqual(first["user"],other["user"])
 
 
 class ShopSlugTests(SlugFixture, unittest.TestCase):
@@ -61,7 +89,15 @@ class ShopSlugTests(SlugFixture, unittest.TestCase):
         for name in ("香港小店", "CON", "lPt1", "Admin", "A"):
             self.assertRegex(self.create(self.payload(name)), r"^shop-[0-9a-f]{12}$")
         self.assertEqual(self.create(self.payload("Z"*80)), "z"*40)
-        self.assertEqual(self.create(self.payload("z"*80)), "z"*38+"-2")
+        self.assertEqual(self.call("/api/register","POST",self.payload("z"*80))["status"],"409 Conflict")
+        self.assertEqual(self.create(self.payload("Z"*79+"X")), "z"*38+"-2")
+
+    def test_distinct_names_may_have_same_slug_base(self):
+        self.assertEqual(self.create(self.payload("Café Co")), "cafe-co")
+        self.assertEqual(self.create(self.payload("cafe--co")), "cafe-co-2")
+        self.assertEqual(self.call("/api/register","POST",self.payload("Cafe\u0301  Co"))["status"],"409 Conflict")
+        self.assertRegex(self.create(self.payload("香港小店")), r"^shop-[0-9a-f]{12}$")
+        self.assertEqual(self.call("/api/register","POST",self.payload("香港小店"))["status"],"409 Conflict")
 
     def test_bounded_number_search_uses_random_fallback(self):
         with app.db() as c:
