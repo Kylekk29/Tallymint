@@ -226,9 +226,14 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
     # Merging on two devices can reorder rows. IDs and their contents are immutable.
     existing={m["id"]:m for m in previous["money"]}
     balance=defaultdict(int)
+    linked_history=set()
+    prior_refunds=set()
     for row in previous["money"]:
         if row.get("order") is not None:
-            balance[row["order"]]+=row["amount"]
+            key=row["order"]
+            balance[key]+=row["amount"]
+            linked_history.add(key)
+            if row["amount"]<0:prior_refunds.add(key)
     added=defaultdict(list)
     today=datetime.fromtimestamp(now_ms//1000+8*3600,timezone.utc).date().isoformat()
     for row in data["money"]:
@@ -250,9 +255,16 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
         before=old_orders.get(key,{}).get("state")
         expected=[]
         if before!=order["state"]:
-            if order["state"]=="paid" or (before is None and order["state"]=="sent"):expected=[order["total"]]
+            if order["state"]=="paid" or (before is None and order["state"]=="sent"):
+                # The current lifecycle supports a single full payment only.
+                # Do not add a second receipt to ambiguous legacy cash history,
+                # even if earlier receipts and refunds happen to net to zero.
+                if key in linked_history:return False
+                expected=[order["total"]]
             if order["state"]=="refunded":
-                if balance[key]!=order["total"]:return False
+                # Until partial refunds are implemented, a prior linked debit
+                # makes a new full refund ambiguous even at the expected net.
+                if balance[key]!=order["total"] or key in prior_refunds:return False
                 expected=[-order["total"]]
         if added.get(key,[])!=expected:return False
     return True

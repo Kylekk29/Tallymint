@@ -85,6 +85,43 @@ class LedgerTests(unittest.TestCase):
         refund["money"].insert(0,dict(income,id="refund",amount=-24200))
         self.check(paid,refund)
 
+    def test_full_payment_rejects_ambiguous_legacy_cash_history(self):
+        for state in ("hold","unpaid"):
+            for amounts in ((100,), (24200,), (100,-100)):
+                with self.subTest(state=state,amounts=amounts):
+                    old=shop(state)
+                    receipt=shop("paid")["money"][0]
+                    old["money"]=[dict(receipt,id="old-"+str(i),amount=amount)
+                                  for i,amount in enumerate(amounts)]
+                    # Existing discrepancies must not block unrelated edits.
+                    self.check(old,old,True)
+                    unrelated=deepcopy(old)
+                    unrelated["name"]="Renamed Studio"
+                    self.check(old,unrelated,True)
+                    paid=deepcopy(old)
+                    paid["orders"][0]["state"]="paid"
+                    paid["money"].append(receipt)
+                    self.check(old,paid)
+        # An independent cashbook entry must not prevent normal payment.
+        old=shop("unpaid")
+        receipt=shop("paid")["money"][0]
+        old["money"]=[dict(receipt,id="manual",order=None,amount=100)]
+        paid=deepcopy(old)
+        paid["orders"][0]["state"]="paid"
+        paid["money"].append(receipt)
+        self.check(old,paid,True)
+
+    def test_full_refund_rejects_prior_refund_even_when_net_matches(self):
+        old=shop("paid")
+        receipt=old["money"][0]
+        receipt["amount"]=24400
+        old["money"].append(dict(receipt,id="earlier-refund",amount=-200))
+        self.check(old,old,True)
+        refund=deepcopy(old)
+        refund["orders"][0]["state"]="refunded"
+        refund["money"].append(dict(receipt,id="new-refund",amount=-24200))
+        self.check(old,refund)
+
     def test_legacy_refund_can_record_cash_without_unverified_restock(self):
         sent=shop("sent")
         sent["moves"]=[]
