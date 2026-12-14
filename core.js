@@ -153,17 +153,17 @@ function archiveSalesChannel(data,id){
 }
 function salesChannelStats(data,month){
  const names=new Map(salesChannels(data).map(channel=>[channel.id,channel.name]));
- const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set();
+ const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
-  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0});
+  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false});
   return groups.get(id);
  };
  for(const entry of data.money){
   const order=orders.get(entry.order);
   if(!order||!entry.date.startsWith(month)||!entry.amount)continue;
   const row=group(order);
-  if(entry.amount>0){row.received+=BigInt(entry.amount);paidOrders.add(order.id)}
+  if(entry.amount>0){row.received+=BigInt(entry.amount)}
   else row.refunds-=BigInt(entry.amount);
  }
  for(const order of data.orders){
@@ -173,6 +173,7 @@ function salesChannelStats(data,month){
   const row=group(order),revenue=BigInt(order.total)-BigInt(order.fee);
   row.revenue+=revenue;
   row.margin+=revenue;
+  if(order.paymentVersion===1&&partiallyRefunded.has(order.id))row.unallocatedRefund=true;
   for(const line of order.lines){
    if(Number.isSafeInteger(line.cost)&&line.cost>0)row.margin-=BigInt(line.cost)*BigInt(line.qty);
    else row.unknownCostUnits+=line.qty;
@@ -256,6 +257,43 @@ function deliveryReturnSummary(d,o){
 function returnSummary(d,o){
  return o.state==='refunded'?deliveryReturnSummary(d,o):null;
 }
+// Actual money is recorded once in the existing cashbook.
+function paymentSummary(shop,o){
+ const rows=shop.money.filter(row=>row.order===o.id);
+ let received=0,refunded=0;
+ for(const row of rows){if(row.amount>0)received+=row.amount;else refunded-=row.amount}
+ return {rows,received,refunded,net:received-refunded,due:o.state==='unpaid'?Math.max(0,o.total-received):0};
+}
+function recordOrderPayment(shop,id,kind,amount,method,date,reference=''){
+ const o=shop.orders.find(row=>row.id===id);check(o,'找不到訂單');
+ const s=paymentSummary(shop,o),version=o.paymentVersion===1;
+ check(Number.isSafeInteger(amount)&&amount>0&&amount<=99999999999,'請核對金額');
+ method=clean(method,120);reference=reference.trim();
+ check(reference.length<=120&&!/[\x00-\x1f\x7f-\x9f]/.test(reference),'付款參考編號不符');
+ check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=day(),'請核對付款日期');
+ check(!reference||!s.rows.some(row=>row.paymentEvent===kind&&row.method===method&&row.reference===reference),'此付款參考編號已有紀錄');
+ let state=o.state;
+ if(kind==='payment'){
+  check(state==='unpaid'&&(version||!s.rows.length)&&!s.refunded&&amount<=s.due,'請核對尚欠金額及歷史收款');
+  if(amount===s.due)state='paid';
+ }else{
+  check(kind==='refund'&&version&&['unpaid','paid','sent'].includes(state)&&amount<=s.net,'退款超出實收或訂單狀態不符');
+  check(state==='sent'||amount===s.net,'交付前只可退回全部已收款並取消訂單');
+  if(amount===s.net)state=state==='unpaid'?'cancelled':'refunded';
+ }
+ const event={id:uid(),order:id,amount:kind==='payment'?amount:-amount,date,at:Date.now(),method,methodId:methodId(shop,method),paymentEvent:kind,reference,note:(kind==='payment'?'訂單收款 ':'訂單退款 ')+orderNo(o)};
+ o.paymentVersion=1;o.state=state;shop.money.unshift(event);
+ return event;
+}
+function recognitionDates(shop){
+ const dates=new Map();
+ for(const row of shop.money)if(row.order&&row.amount>0&&(!dates.has(row.order)||row.date>dates.get(row.order)))dates.set(row.order,row.date);
+ return dates;
+}
+function reportableOrders(shop,month){
+ const dates=recognitionDates(shop),received=new Set(shop.money.filter(row=>row.amount>0&&row.date.startsWith(month)).map(row=>row.order));
+ return shop.orders.filter(o=>['paid','sent'].includes(o.state)&&(o.paymentVersion===1?dates.get(o.id)?.startsWith(month):received.has(o.id)));
+}
 function paymentCashClear(d,o){
  return !d.money.some(row=>row.order===o.id);
 }
@@ -286,6 +324,7 @@ function restockReturn(d,o,quantities){
 }
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
+check(o.paymentVersion!==1||!['pay','refund','cancel'].includes(action),'此訂單須透過付款事件處理');
 let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
 if(action==='pay'){check(o.state==='unpaid'||o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');check(paymentCashClear(d,o),'此訂單已有關聯收支，請先核對帳簿，切勿重複收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
 else if(action==='convert'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效');o.state='unpaid'}
@@ -437,8 +476,8 @@ function dailyWork(shop,now=Date.now()){
  const received=total(cash,m=>Math.max(0,m.amount)),spent=total(cash,m=>Math.max(0,-m.amount));
  const ledger=new Map(),known=new Set(shop.orders.map(o=>o.id)),orphan=[];
  for(const m of shop.money)if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
- const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0},expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
- return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
+ const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=x.in>0&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
+ return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
  const rows=new Map(),orders=shop.orders.filter(o=>o.state==='paid'&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));

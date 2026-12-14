@@ -120,6 +120,7 @@ footer{padding:20px 0 32px}
 <ul id="lines" aria-label="訂購貨品"></ul>
 <div class="row" id="feeRow" hidden>運費 <span id="feeAmount" class="money"></span></div>
 <div class="row total">訂單總額 <span id="total" class="money"></span></div>
+<div id="paymentSummary" class="delivery" hidden></div>
 <div class="delivery">
 <div class="row">交收方式 <strong id="delivery"></strong></div>
 <div class="row" id="waybill" hidden>運單號碼 <strong id="tracking"></strong></div>
@@ -180,6 +181,8 @@ function render(order){
   $('expiry').hidden=false
  }
  message(...states[order.state])
+ const box=$('paymentSummary');box.hidden=!order.payment;box.replaceChildren();
+ if(order.payment){const p=order.payment;for(const [label,n] of [['累計實收',p.received],['累計退款',p.refunded],['淨實收',p.net],['尚欠尾數',p.due]]){const row=document.createElement('div');row.className='row';row.textContent=label+' '+money(n);box.append(row)}if(order.state==='unpaid')message('已收部分款項','尚欠尾數 '+money(p.due)+'。如已付款，請先向商戶核對。');}
  $('detail').hidden=false
 }
 let request
@@ -187,7 +190,7 @@ async function load(){
  const token=location.hash.slice(1)
  request?.abort()
  const current=request=new AbortController()
- $('detail').hidden=$('expiry').hidden=$('waybill').hidden=$('feeRow').hidden=true
+ $('detail').hidden=$('expiry').hidden=$('waybill').hidden=$('feeRow').hidden=$('paymentSummary').hidden=true
  for(const id of ['shop','number','total','lines','delivery','tracking','expiry','feeAmount'])$(id).replaceChildren()
  message('正在查詢訂單…')
  $('refresh').disabled=true

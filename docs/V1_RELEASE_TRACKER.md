@@ -32,7 +32,7 @@
 | P1-14 文件及錯誤 | In development | 更新交接、追蹤、部署、回退及測試證據；API 回應移除內部錯誤詳細資料。 | 完成剩餘功能後補商戶操作及對帳文件。 |
 | P2-01 CRM | Needs improvement | 基準以訂單稱呼分組及搜尋，沒有獨立客戶識別。 | ID、資料權限、封存、明確關聯及報表。 |
 | P2-02 折扣 | In development | 基準保存歷史成交單價及成本；新增純整數 `server/order_pricing.py`，支援固定／百分比折扣、自訂單價、運費分開、穩定分攤及逐件退款金額；獨立 Python 8 項測試通過。 | 已接入預設關閉的唯讀報價 API，伺服器從店舖商品價重算並核對版本；4 項獨立 helper 測試通過。加入鎖內版本化成交快照、原因、不可改歷史及公開查單分攤。新單依 `TALLY_ORDER_DISCOUNTS` 預設關閉。已加入 gated 商戶前端、CSV、月報減免及 JS 同規則；折扣專項 Chromium 及 exact-commit `b95cce4` CI、安全檢查 PASS；尚欠完整備份／回退與真機驗收。 |
-| P2-03 訂金尾數 | Needs improvement | 新增 gated paymentVersion、不可改金流事件及鎖內限額驗證，沿用 Revision/operation ID。 | UI、沖銷更正、部分退貨、完整 API／瀏覽器及備份驗收。 |
+| P2-03 訂金尾數 | Needs improvement | 新增 gated paymentVersion、不可改金流事件及鎖內限額驗證，沿用 Revision/operation ID。 | 已加入 gated 收款／退款 UI、尾數、查單及報表／訊息整合；尚欠沖銷更正、部分退貨、完整 API／瀏覽器及備份驗收。 |
 | P2-04 預訂採購 | Needs improvement | 基準有到貨候補及手填在途。 | 真正批次、截單、局部到貨、分配及補退款整合。 |
 | P2-07 合作碼 | Needs improvement | 邀請和續期授權碼各自已有。 | 合作來源配額、有效期、人工轉化；與授權分離。 |
 | P2-08 進階分析 | Needs improvement | 基準有補貨趨勢及月報，本輪改善現有月報運算規模。 | 依可靠客戶、渠道、折扣、退款與預訂的指標及匯出。 |

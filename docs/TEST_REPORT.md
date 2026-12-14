@@ -74,3 +74,6 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## 付款事件增量
 
 基準 `b95cce4be33e8e8eb79e2dfce259b71caeb91659` [CI](https://github.com/Kylekk29/Tallymint/actions/runs/49293294374) 及 [安全](https://github.com/Kylekk29/Tallymint/actions/runs/49293294391) PASS。新增 payment_ledger 單元測試本地 NOT RUN；完整新提交待 CI。
+
+
+- P2-03 第二增量：待付款單可登記訂金／尾數、交付後部分退款及全退，交付前只可全退；付款事件不自動入庫。新增付款歷史、參考編號、交易日期、工作台尾數、公開查單、現金 CSV、尾數提醒及跨月渠道／營運報表。未分攤部分退款的毛利標示未知；現金跟隨各事件日期，商品收入暫按最後收款日期。新訊息暫用系統範本。保留現有全額付款路線；首次事件只能無關聯款項待付款單。獨立 JS 合成流程及語法 PASS，完整 CI、付款更正、部分退貨及遷移／還原驗收尚欠。旗標預設關閉。

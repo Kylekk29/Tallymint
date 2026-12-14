@@ -9,6 +9,19 @@ vm.runInContext(script,context)
 let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
+await test('event-based deposits, balance, refunds and monthly recognition',()=>{
+ const shop=blank('Payments');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
+ const o=place(shop,{a:1},{ship:'自取',customer:'Guest',mode:'direct',directState:'unpaid',method:'現金'},true);
+ recordOrderPayment(shop,o.id,'payment',400,'FPS','2026-10-01','A');
+ assert.equal(o.state,'unpaid');assert.equal(paymentSummary(shop,o).due,600);assert.equal(dailyWork(shop).awaiting,600);
+ assert.throws(()=>recordOrderPayment(shop,o.id,'payment',600,'FPS','2026-10-01','A'),/已有紀錄/);
+ assert.throws(()=>recordOrderPayment(shop,o.id,'payment',601,'FPS','2026-11-01','B'),/尚欠/);
+ recordOrderPayment(shop,o.id,'payment',600,'現金','2026-11-01','B');
+ assert.equal(o.state,'paid');assert.equal(reportableOrders(shop,'2026-10').length,0);assert.equal(reportableOrders(shop,'2026-11').length,1);
+ transition(shop,o.id,'send');assert.equal(shop.items[0].stock,4);
+ recordOrderPayment(shop,o.id,'refund',100,'FPS','2026-11-02','C');assert.equal(o.state,'sent');assert.equal(paymentSummary(shop,o).net,900);
+ recordOrderPayment(shop,o.id,'refund',900,'FPS','2026-11-03','D');assert.equal(o.state,'refunded');assert.equal(shop.items[0].stock,4);
+});
 await test('discount integer quote parity and immutable checkout cash',()=>{
  const lines=[{id:'b',qty:1,price:240},{id:'a',qty:1,price:760}];
  const q=quoteOrderPricing(lines,50,'fixed',101,{});
