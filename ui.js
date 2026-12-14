@@ -343,7 +343,7 @@ function crmEnabled(){return !!(session?.managed&&signupOptions.customers)}
 function crmVisible(){return !!(session?.managed&&(signupOptions.customers||d.customers?.length))}
 function customerMatches(c,query){
  const hay=[c.name,c.instagram,c.phone,c.email,c.id].join(' ').toLowerCase(),digits=String(c.phone||'').replace(/\D/g,'');
- return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)||(w.length>1&&w.startsWith('@')&&hay.includes(w.slice(1)))||(/^\+?[\d()-]+$/.test(w)&&digits.includes(w.replace(/\D/g,''))));
+ return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)||(w.length>1&&w.startsWith('@')&&hay.includes(w.slice(1)))||(/^\+?[\d()-]+$/.test(w)&&/\d/.test(w)&&digits.includes(w.replace(/\D/g,''))));
 }
 function customerOptions(query='',selected=''){
  const rows=(d.customers||[]).filter(c=>!c.archived&&(c.id===selected||customerMatches(c,query))).sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
@@ -372,18 +372,27 @@ function bindCustomerPicker(form){
  const search=form.querySelector('[name=customerSearch]'),newFields=form.querySelector('#newCustomerFields'),name=form.querySelector('[name=customer]');
  const field=n=>form.querySelector('[name='+n+']');
  const profile=()=> (d.customers||[]).find(c=>!c.archived&&c.id===picker.value);
+ const automatic={};
+ function clearShipping(){for(const k of ['receiver','tel','where']){const el=field(k);if(el)el.value='';delete automatic[k]}}
  function shipping(overwrite=false){
   if(field('ship').value==='自取')return;
   const c=profile(),isNew=picker.value==='__new__';if(!c&&!isNew)return;
   const values=c?{receiver:c.shippingName||c.name,tel:c.phone,where:c.shippingAddress}:{receiver:field('newShippingName').value||name.value,tel:field('newPhone').value,where:field('newShippingAddress').value};
-  for(const [k,v] of Object.entries(values)){const el=field(k);if(el&&!el.disabled&&(overwrite||!el.value))el.value=v||''}
+  for(const [k,v] of Object.entries(values)){const el=field(k);if(el&&!el.disabled&&(overwrite||!el.value||el.value===automatic[k])){el.value=v||'';automatic[k]=el.value}}
  }
  function refresh(){const chosen=picker.value;picker.innerHTML=customerOptions(search.value,chosen);picker.value=chosen}
  function mode(){const isNew=picker.value==='__new__',c=profile();newFields.hidden=!isNew;newFields.querySelectorAll('input').forEach(x=>x.disabled=!isNew);name.readOnly=!!c}
  search.addEventListener('input',refresh);
  let previous=picker.value;
- picker.addEventListener('change',()=>{const c=profile();if(c){name.value=c.name;shipping(true)}else if(previous&&previous!=='__new__'){name.value='';for(const k of ['receiver','tel','where']){const el=field(k);if(el)el.value=''}}previous=picker.value;mode()});
- newFields.addEventListener('change',()=>shipping(false));name.addEventListener('change',()=>shipping(false));refresh();mode();return shipping;
+ picker.addEventListener('change',()=>{
+  if(previous!==picker.value){
+   if(previous){name.value='';clearShipping()}
+   if(previous==='__new__')newFields.querySelectorAll('input').forEach(x=>x.value='');
+   const c=profile();if(c){name.value=c.name;shipping(true)}
+  }
+  previous=picker.value;mode();
+ });
+ newFields.addEventListener('input',()=>shipping(false));name.addEventListener('input',()=>shipping(false));refresh();mode();return shipping;
 }
 function crmDialog(id){
  check(crmEnabled(),'目前未開放客戶修改');
@@ -1182,8 +1191,8 @@ function importMapping(source,mapping,stockMode='replace'){
  const field=(label,i)=>'<label>'+esc(label)+(importRequired.includes(i)?'（必填）':'（選填）')+'<select name="column'+i+'" '+(importRequired.includes(i)?'required':'')+'><option value="">不匯入此欄</option>'+source.columns.map((c,j)=>'<option value="'+j+'" '+(mapping[i]===j?'selected':'')+'>'+esc((j+1)+'. '+(c||'未命名欄位'))+'</option>').join('')+'</select></label>';
  const stockOptions='<label>現有貨號的庫存更新方式<select name="stockMode"><option value="replace" '+(stockMode==='replace'?'selected':'')+'>覆蓋現貨至 CSV 數量</option><option value="add" '+(stockMode==='add'?'selected':'')+'>在現有庫存加上 CSV 數量</option></select></label>';
  modal('對應 CSV 欄位',sub('找到 '+source.rows.length+' 筆資料。未對應的成本及低庫存線會保留現有資料（新貨品預設 0）。如對應規格欄，將以 CSV 全組規格取代原有規格，請核對預覽；不對應任何規格欄則保留原有規格。')+
- [0,1,4,6].map(i=>field(i===6?'庫存數量':specHeader[i],i)).join('')+stockOptions+sub('新貨品一律以 CSV 數量作為起始現貨。')+[5,7].map(i=>field(specHeader[i],i)).join('')+'<details class="shop-details"><summary>顏色、尺碼及其他規格</summary>'+[2,3,...Array.from({length:specHeader.length-8},(_,i)=>i+8)].map(i=>field(specHeader[i],i)).join('')+'</details>'+submit('預覽匯入'),form=>{
-  const chosen=specHeader.map((_,i)=>form['column'+i]===''||form['column'+i]===undefined?-1:Number(form['column'+i]));
+ [0,1,4,6].map(i=>field(i===6?'庫存數量':specHeader[i],i)).join('')+stockOptions+sub('新貨品一律以 CSV 數量作為起始現貨。')+[5,7].map(i=>field(specHeader[i],i)).join('')+field(listingHeader,specHeader.length)+sub('上架狀態可填「上架中」或「已下架」；空白或不匯入會保留原有狀態，新貨品預設上架。')+'<details class="shop-details"><summary>顏色、尺碼及其他規格</summary>'+[2,3,...Array.from({length:specHeader.length-8},(_,i)=>i+8)].map(i=>field(specHeader[i],i)).join('')+'</details>'+submit('預覽匯入'),form=>{
+  const chosen=importHeader.map((_,i)=>form['column'+i]===''||form['column'+i]===undefined?-1:Number(form['column'+i]));
   importPreview(source,chosen,form.stockMode);
  });
 }
@@ -1191,7 +1200,7 @@ function importPreview(source,mapping,stockMode='replace'){
  const result=previewImport(d,source,mapping,pro,stockMode),t=result.totals,valid=!!result.data;
  const diff=(label,from,to,fmt=String)=>esc(label)+' '+(from===null?'新增':esc(fmt(from)))+' → '+esc(fmt(to));
  const stockLabel=x=>x.status==='new'?'起始現貨':stockMode==='add'?'現貨（增加 '+x.inputStock+' 件）':'現貨（覆蓋）';
- const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆 · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff(stockLabel(x),x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec)].join('<br>'))),'stack')).join('');
+ const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆 · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff(stockLabel(x),x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec),diff('上架狀態',x.beforeArchived,x.afterArchived,listingValue)].join('<br>'))),'stack')).join('');
  modal('預覽匯入',line(grow('<b>新增 '+t.new+' · 更新 '+t.update+' · 重複 '+t.duplicate+' · 錯誤 '+t.error+'</b>'))+
  (stockMode==='add'?sub('現有貨號會增加 CSV 數量。每次確認都會再增加庫存，請先核對這批貨是否已入庫。'):sub('現有貨號的現貨會覆蓋為 CSV 數量。'))+
  sub(valid?'確認後才會更新現貨及商品資料。原有相片保留。':'請更正重複貨號或錯誤資料，再預覽；不會套用任何一筆。')+

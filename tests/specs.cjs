@@ -72,4 +72,15 @@ bad[2][2]='紅'
 assert.throws(()=>loadCSV(blank('Test'),csv(bad)),/同時填寫/)
 bad[2][2]=bad[2][9]=''
 assert.throws(()=>loadCSV(blank('Test'),csv(bad)))
+const listings=blank('Listings');
+const archived={...legacy,archived:true},active={...named,archived:false};
+const listingRows=productCSV([archived,active]);
+assert.equal(listingRows[0].at(-1),'上架狀態');
+loadCSV(listings,csv(listingRows));
+assert.equal(listings.items[0].archived,true);assert.equal(listings.items[1].archived,false);
+assert.deepEqual(json(productCSV(listings.items)),json(listingRows));
+const onlyLegacy=blank('Legacy listings');loadCSV(onlyLegacy,csv(productCSV([archived])));
+assert.equal(onlyLegacy.items[0].archived,true);assert.equal(Object.hasOwn(onlyLegacy.items[0],'specs'),false);
+loadCSV(onlyLegacy,csv(productCSV([legacy])));assert.equal(onlyLegacy.items[0].archived,true);
+console.log('PASS archived status CSV round trips and legacy compatibility');
 console.log('PASS custom specs, duplicate identities, history locks, merged snapshots and mixed CSV round trips')

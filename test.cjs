@@ -19,6 +19,13 @@ await test('preorder arrivals reserve physical stock and require allocation befo
  recordOrderPayment(shop,o.id,'payment',1000,'現金',day(),'B');assert.equal(readyToDispatch(o),false);assert.throws(()=>transition(shop,o.id,'send'));
  receivePreorder(shop,b.id,1);allocatePreorder(shop,o.id,1);assert.equal(readyToDispatch(o),true);transition(shop,o.id,'send');assert.equal(shop.items[0].stock,0);assert.equal(free(shop,shop.items[0]),0);
 });
+await test('CSV listing status survives imports without changing physical stock or specs',()=>{
+ const shop=blank('Listings');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[{label:'Size',value:'M'}],price:1000,cost:200,stock:5,low:1,img:'',archived:true},true);
+ const source=parseImportCSV('SKU,Product,Price,Stock,上架狀態\nA,Bag,10,5,上架中\nB,New,20,4,已下架'),mapping=guessImportMapping(source.columns);
+ const result=previewImport(shop,source,mapping,true);assert.ok(result.data);assert.equal(shop.items[0].archived,true);assert.equal(result.data.items[0].archived,false);assert.equal(result.data.items[1].archived,true);assert.equal(result.data.items[0].stock,5);assert.equal(result.data.items[0].specs[0].value,'M');assert.equal(result.rows[0].beforeArchived,true);assert.equal(result.rows[0].afterArchived,false);
+ const blankStatus=parseImportCSV('SKU,Product,Price,Stock,上架狀態\nA,Bag,10,5,');assert.equal(previewImport(shop,blankStatus,guessImportMapping(blankStatus.columns),true).data.items[0].archived,true);
+ const invalid=parseImportCSV('SKU,Product,Price,Stock,上架狀態\nA,Bag,10,5,unknown');assert.equal(previewImport(shop,invalid,guessImportMapping(invalid.columns),true).data,null);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);

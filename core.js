@@ -431,37 +431,46 @@ check(mode!=='closed','CSV 引號後有不正確字元');mode='plain';v+=ch}
 check(mode!=='quoted','CSV 引號不完整');if(r.length||v||mode!=='start')row();return rows}
 const header=['SKU','名稱','顏色','尺碼','售價','成本','現貨','低庫存線']
 const specHeader=[...header,...Array.from({length:6},(_,n)=>['規格'+(n+1)+'名稱','規格'+(n+1)+'內容']).flat()]
+const listingHeader='上架狀態';
+const importHeader=[...specHeader,listingHeader];
+const listingValue=archived=>archived?'已下架':'上架中';
+function parseListing(value){check(value==='上架中'||value==='已下架','上架狀態只可填「上架中」或「已下架」');return value==='已下架'}
 function productCSV(items){
- const columns=items.some(i=>Object.hasOwn(i,'specs'))?specHeader:header
+ const base=items.some(i=>Object.hasOwn(i,'specs'))?specHeader:header;
+ const hasListing=items.some(i=>Object.hasOwn(i,'archived'));
+ const columns=hasListing?[...base,listingHeader]:base
  return [columns,...items.map(i=>{
   const named=Object.hasOwn(i,'specs')
   const row=[i.sku,i.name,named?'':i.color,named?'':i.size,i.price/100,i.cost/100,i.stock,i.low]
   if(named)for(const pair of i.specs)row.push(pair.label,pair.value)
-  while(row.length<columns.length)row.push('')
+  while(row.length<base.length)row.push('')
+  if(hasListing)row.push(listingValue(i.archived));
   return row
  })]
 }
 function loadCSV(d,text,pro){
 let rows=readCSV(text),columns=rows.shift()
-check((mergeEqual(columns,header)||mergeEqual(columns,specHeader))&&rows.length,'請使用下載的商品 CSV 格式')
+const hasListing=columns?.at(-1)===listingHeader,base=hasListing?columns.slice(0,-1):columns;
+check((mergeEqual(base,header)||mergeEqual(base,specHeader))&&rows.length,'請使用下載的商品 CSV 格式')
 let used=new Set()
 for(let r of rows){
  check(r.length===columns.length,'每行欄數須與標題相同')
  const cells=r.map(v=>v.replace(/^'(?='*\s*[=+@-])/,''))
  let [sku,name,color,size,price,cost,stock,low]=cells.slice(0,8).map(v=>v.trim())
  const variant={color,size}
- if(columns.length>8){
-  if(color||size)check(cells.slice(8).every(v=>!v.trim()),'顏色及尺碼欄不可與自訂規格同時填寫')
+ if(base.length>8){
+  if(color||size)check(cells.slice(8,base.length).every(v=>!v.trim()),'顏色及尺碼欄不可與自訂規格同時填寫')
   else{
    variant.specs=[]
-   for(let j=8;j<cells.length;j+=2){
+   for(let j=8;j<base.length;j+=2){
     const label=cells[j],value=cells[j+1]
     if(label||value)variant.specs.push({label,value})
    }
   }
  }
 sku=sku.toUpperCase();check(!used.has(sku),'匯入檔案有重複貨號');used.add(sku)
-let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,...variant,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
+let old=d.items.find(i=>i.sku===sku);const listing=hasListing?cells.at(-1).trim():'';
+upsert(d,{id:old?.id||uid(),sku,name,...variant,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||'',...(listing?{archived:parseListing(listing)}:{})},pro)}return rows.length}
 
 
 // Map merchant CSV headers without mutating the shop until confirmation.
@@ -482,7 +491,7 @@ function parseImportCSV(text){
 function guessImportMapping(columns){
  const norm=s=>s.normalize('NFKC').trim().toLowerCase();
  const used=new Set();
- return specHeader.map((label,i)=>{
+ return importHeader.map((label,i)=>{
   const options=[label,...(importAliases[i]||[])].map(norm);
   const found=columns.findIndex((c,j)=>!used.has(j)&&options.includes(norm(c)));
   if(found>=0)used.add(found);return found;
@@ -490,7 +499,8 @@ function guessImportMapping(columns){
 }
 function previewImport(d,source,mapping,pro,stockMode='replace'){
  check(stockMode==='replace'||stockMode==='add','請選擇現有貨號的庫存更新方式');
- check(Array.isArray(mapping)&&mapping.length===specHeader.length&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
+ check(Array.isArray(mapping)&&[specHeader.length,importHeader.length].includes(mapping.length)&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
+ if(mapping.length===specHeader.length)mapping=[...mapping,-1];
  check(importRequired.every(i=>mapping[i]>=0),'貨號、名稱、售價及現貨必須對應欄位');
  const selected=mapping.filter(i=>i>=0);check(new Set(selected).size===selected.length,'同一 CSV 欄不可對應兩個欄位');
  check((mapping[2]>=0)===(mapping[3]>=0),'顏色與尺碼須一起對應');
@@ -510,7 +520,9 @@ function previewImport(d,source,mapping,pro,stockMode='replace'){
    check(stock<=999999,'匯入後的現貨不可超過 999,999 件');
    const item={...(before||{}),id:before?.id||uid(),sku,name,price:cents(value(row,4)),stock,
     cost:cents(value(row,5)??String((before?.cost||0)/100),true),low:integer(value(row,7)??String(before?.low||0)),img:before?.img||''};
-   const variantMapped=mapping[2]>=0||mapping[3]>=0||mapping.slice(8).some(i=>i>=0);
+   const listing=value(row,specHeader.length);
+   if(listing)item.archived=parseListing(listing);
+   const variantMapped=mapping[2]>=0||mapping[3]>=0||mapping.slice(8,specHeader.length).some(i=>i>=0);
    if(variantMapped||!before){
     const color=value(row,2)||'',size=value(row,3)||'',specs=[];
     for(let i=8;i<specHeader.length;i+=2){const label=value(row,i)||'',v=value(row,i+1)||'';if(label||v)specs.push({label,value:v})}
@@ -523,6 +535,7 @@ function previewImport(d,source,mapping,pro,stockMode='replace'){
    result.beforeCost=before?.cost??null;result.afterCost=item.cost;
    result.beforeLow=before?.low??null;result.afterLow=item.low;
    result.beforeName=before?.name??null;result.afterName=item.name;
+   result.beforeArchived=before?!!before.archived:null;result.afterArchived=!!item.archived;
    result.beforeSpec=before?[before.color,before.size].filter(Boolean).join(' · '):null;
    result.afterSpec=[item.color,item.size].filter(Boolean).join(' · ');
   }catch(e){result.error=e.message||'資料格式有誤'}
