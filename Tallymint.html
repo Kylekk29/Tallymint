@@ -684,7 +684,7 @@ async function clearImageCache(user){let prefix=user+'|';let db=await vault();aw
 async function deleteLocalAccount(user){let prefix=user+'|',db=await vault();await new Promise((ok,no)=>{let tx=db.transaction(['shops','pending','images'],'readwrite');tx.objectStore('shops').delete(user);tx.objectStore('pending').delete(user);let store=tx.objectStore('images'),r=store.getAllKeys();r.onsuccess=()=>r.result.filter(k=>String(k).startsWith(prefix)).forEach(k=>store.delete(k));r.onerror=()=>no(r.error);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error)});db.close();for(let [k,url] of imageObjectUrls)if(k.startsWith(prefix)){URL.revokeObjectURL(url);imageObjectUrls.delete(k)}}
 
 function toast(s){clearTimeout(toastTimer);$('.toast').textContent=s;toastTimer=setTimeout(()=>$('.toast').textContent='',3500)}
-function fail(e){let el=$('#error');let m=e.name==='QuotaExceededError'?'裝置空間不足。請先備份，再縮減圖片。':e.message||String(e);if(el&&$('dialog').open){el.textContent=m;if(pendingMarker())el.insertAdjacentHTML?.('beforeend',pendingControls());el.focus?.({preventScroll:true});el.scrollIntoView?.({block:'nearest'});}else toast(m)}
+function fail(e){let el=$('#error');let m=e.name==='QuotaExceededError'?'裝置空間不足。請先備份，再縮減圖片。':e.message||String(e);if(el&&$('dialog').open){el.textContent=m;if(pendingMarker())el.insertAdjacentHTML?.('beforeend',pendingControls());el.focus?.({preventScroll:true});el.scrollIntoView?.({block:'nearest'});}else{if(pendingMarker())render();toast(m)}}
 function modal(title,html,fn){
  const box=$('dialog'),isAuth=location.protocol==='https:'&&!session&&location.pathname!=='/demo';
  if(!box.open)modalOpener=document.activeElement;
@@ -739,9 +739,9 @@ function rememberIntent(intent){
 function forgetIntent(){
  sessionStorage.removeItem(intentKey());writeIntent=null
 }
-function pendingError(){return Error('上次提交結果未確認。請核對或重試原提交，避免重複開單或入帳。')}
+function pendingError(){return Error('上次提交結果未確認。重試只會使用原資料及識別碼（修改表格不會套用），請先核對，避免重複開單或入帳。')}
 function pendingControls(){
- return sub('上次提交可能已儲存。先核對原結果，請勿重新開單。')+btn('recoverWrite','核對及重試原提交','primary wide')+btn('abandonWrite','核對原結果（未儲存則取消）','wide');
+ return sub('上次提交可能已儲存。先核對原結果，請勿重新開單。')+(writeIntent?btn('recoverWrite','核對及重試原提交','primary wide'):'')+btn('abandonWrite','核對原結果（未儲存則取消）','wide');
 }
 async function receipt(marker,abandon=false){
  const x=await cloud('/api/shop/reconcile','POST',{operation_id:marker.op,abandon});
@@ -764,14 +764,16 @@ async function finishIntent(intent,revision,recovered=false){
 }
 async function sendIntent(intent){
  const saved=await cloud('/api/shop','PUT',intent.body);
+ intent.acknowledged=true;
  check(saved.ok===true&&Number.isSafeInteger(saved.revision)&&saved.revision===intent.body.revision+1,'未能確認雲端提交結果');
  return finishIntent(intent,saved.revision,saved.duplicate===true)
 }
 async function resumeIntent(intent){
+ check(Date.now()-intent.marker.at>=0&&Date.now()-intent.marker.at<86400000,'提交已超過安全自動核對時限，請聯絡支援');
  // The receipt check also works when the first request committed but its
  // response never arrived. A retry must use the exact frozen payload.
  const found=await receipt(intent.marker);
- if(found.state==='committed')return finishIntent(intent,found.revision,true);
+ if(found.state==='committed'){intent.acknowledged=true;return finishIntent(intent,found.revision,true)}
  if(found.state!=='unknown')throw pendingError();
  return sendIntent(intent)
 }
@@ -816,7 +818,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
   rememberIntent(intent);
   try{return await sendIntent(intent)}
   catch(err){
-   if(err.status===409&&err.data?.file){
+   if(!intent.acknowledged&&err.status===409&&err.data?.file){
     if(!allowRebase){forgetIntent();throw Error('店舖資料已在其他裝置更新，匯入未有套用。請重新載入後再預覽。')}
     try{
      const remote=await openDocument(err.data.file),rebased=merge3(base,n,remote);validateMergedShop(rebased);
@@ -826,11 +828,11 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
      throw Error('另一部裝置同時修改相同資料，雲端版本未被覆蓋。請在關閉頁面前下載未同步的草稿，核對後再修改。 '+(rebaseError.message||'資料衝突'))
     }
     try{return await sendIntent(intent)}catch(e){
-     if([400,401,402,403,413].includes(e.status)&&e.data?.error){forgetIntent();throw e}
+     if(!intent.acknowledged&&[400,401,402,403,413].includes(e.status)&&e.data?.error){forgetIntent();throw e}
      throw pendingError()
     }
    }
-   if([400,401,402,403,413].includes(err.status)&&err.data?.error){forgetIntent();throw err}
+   if(!intent.acknowledged&&[400,401,402,403,413].includes(err.status)&&err.data?.error){forgetIntent();throw err}
    throw pendingError()
   }
  }finally{busy=false}

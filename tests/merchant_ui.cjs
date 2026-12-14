@@ -99,9 +99,9 @@ async function test(){
   d=blank('Retry');upsert(d,{id:'last',sku:'LAST',name:'Bag',color:'Black',size:'M',stock:3,cost:0,price:100,low:0},true);
   session={user:'owner',managed:true,role:'owner',revision:1,entitlement:{active:true}};pro=true;
   const form={};submittingForm=form;let saved,puts=0,fnCalls=0;
-  cloud=async(path,method,p)=>{
+  cloud=async(path,method='GET',p)=>{
    if(path==='/api/shop/reconcile'){assert.equal(p.operation_id,saved.operation_id);return {state:'committed',revision:2}}
-   if(method==='GET')return {file:saved.file,revision:2,role:'owner'};
+   if(method==='GET'){const latest=structuredClone(saved.file);latest.data.name='Updated elsewhere';return {file:latest,revision:3,role:'owner'}};
    puts++;saved=structuredClone(p);throw Error('response lost after commit')
   };
   const fn=n=>{fnCalls++;return place(n,{last:1},{mode:'direct',directState:'paid',customer:'Synthetic',ship:'自取',method:'現金'},true)};
@@ -110,7 +110,7 @@ async function test(){
   assert.equal(JSON.stringify(marker).includes('Synthetic'),false);
   submittingForm={};await assert.rejects(createOrder(fn),/上次提交結果未確認/);
   submittingForm=form;const order=await createOrder(fn);
-  assert.equal(puts,1);assert.equal(fnCalls,1);assert.equal(d.orders.length,1);assert.equal(d.money.length,1);assert.equal(order.id,saved.file.data.orders[0].id);assert.equal(pendingMarker(),null);
+  assert.equal(puts,1);assert.equal(fnCalls,1);assert.equal(d.orders.length,1);assert.equal(d.money.length,1);assert.equal(order.id,saved.file.data.orders[0].id);assert.equal(pendingMarker(),null);assert.equal(session.revision,3);assert.equal(d.name,'Updated elsewhere');
   submittingForm=null;
  })()`)
  console.log('PASS lost response checks original receipt without recreating an order')
