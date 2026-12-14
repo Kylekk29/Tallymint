@@ -66,7 +66,7 @@ let headers=body?{'Content-Type':'application/json'}:{}
 if(workspace&&['/api/staff','/api/staff/password','/api/shop','/api/entitlement','/api/auth/session','/api/images','/api/images/usage'].includes(path))headers['X-Tally-Workspace']=workspace
 let r=await fetch(path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});let data={};try{data=await r.json()}catch{}if(!r.ok){let e=Error(data.error||'雲端服務暫時不可用');e.status=r.status;e.data=data;throw e}return data}
 async function uploadImages(n){let cache=new Map();for(let i of n.items||[])if(typeof i.img==='string'&&i.img.startsWith('data:image/')){if(!cache.has(i.img)){let x=await cloud('/api/images','POST',{data:i.img});cache.set(i.img,x.url)}i.img=cache.get(i.img)}}
-async function update(fn,msg='已儲存',dismiss=true){
+async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
 check(session?.role!=='viewer','唯讀權限不能修改店舖資料');check(!busy,'處理中，請稍候');if(!session&&location.pathname==='/demo'){let n=structuredClone(d);expire(n);let result=fn(n);validateMergedShop(n);d=n;if(dismiss)closeBox();render();if(msg)toast(msg+' · 示範資料');return result}check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
 try{
 let base=structuredClone(d),n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null
@@ -75,6 +75,7 @@ let sealed=await pack(n),op=crypto.randomUUID(),saved
 try{saved=await cloud('/api/shop','PUT',{file:sealed,revision:session.revision,operation_id:op,public_orders:publicOrders(n)})}
 catch(err){
  if(err.status!==409||!err.data?.file)throw err
+ if(!allowRebase)throw Error('店舖資料已在其他裝置更新，匯入未有套用。請重新載入後再預覽。')
  try{
   let remote=await openDocument(err.data.file),rebased=merge3(base,n,remote);validateMergedShop(rebased)
   await uploadImages(rebased);sealed=await pack(rebased)
@@ -570,8 +571,39 @@ async function camera(){let el=$('video'),detector=new BarcodeDetector();stopSca
 if(!$('dialog').open||!el.isConnected){stream.getTracks().forEach(t=>t.stop());return}
 videoStream=stream;el.srcObject=stream;await el.play()
 while(stream===videoStream){let a=await detector.detect(el);if(a.length&&videoStream===stream){$('[name=sku]').value=a[0].rawValue;stopScan();break}await new Promise(r=>setTimeout(r,220))}}
-function importItems(){modal('匯入商品 CSV','<p>相同貨號的資料及現貨總數會更新，原相片保留。請先下載備份。</p><label>UTF-8 CSV<input type="file" name="file" required accept=".csv"></label>'+submit('檢查檔案'),async f=>{check(f.file.size<2e6,'檔案過大');let text=await f.file.text(),temp=structuredClone(d),count=loadCSV(temp,text,pro)
-check(!Object.keys(cart).length,'請先處理本張訂單');modal('確認匯入','<p>共 '+count+' 款。新增 '+(temp.items.length-d.items.length)+' 款，更新 '+(count-temp.items.length+d.items.length)+' 款。匯入後共有 '+temp.items.length+' 款。</p>'+submit('確認套用'),()=>update(n=>loadCSV(n,text,pro)))})}
+function importItems(){
+ modal('匯入商品 CSV',sub('使用自己的試算表或商品範本。先對應欄位，再逐行檢查新增及更新。確認前不會改動庫存。')+'<label>UTF-8 CSV（最多 1,000 筆）<input type="file" name="file" required accept=".csv,text/csv"></label>'+submit('下一步：對應欄位'),async f=>{
+  check(f.file.size<2e6,'檔案過大');check(!Object.keys(cart).length,'請先處理本張訂單');
+  const source=parseImportCSV(await f.file.text());importMapping(source,guessImportMapping(source.columns));
+ });
+}
+function importMapping(source,mapping){
+ const field=(label,i)=>'<label>'+esc(label)+(importRequired.includes(i)?'（必填）':'（選填）')+'<select name="column'+i+'" '+(importRequired.includes(i)?'required':'')+'><option value="">不匯入此欄</option>'+source.columns.map((c,j)=>'<option value="'+j+'" '+(mapping[i]===j?'selected':'')+'>'+esc((j+1)+'. '+(c||'未命名欄位'))+'</option>').join('')+'</select></label>';
+ modal('對應 CSV 欄位',sub('找到 '+source.rows.length+' 筆資料。未對應的成本、低庫存線及規格會保留現有資料（新貨品預設 0 或無規格）。')+
+ [0,1,4,6,5,7].map(i=>field(specHeader[i],i)).join('')+'<details class="shop-details"><summary>顏色、尺碼及其他規格</summary>'+[2,3,...Array.from({length:specHeader.length-8},(_,i)=>i+8)].map(i=>field(specHeader[i],i)).join('')+'</details>'+submit('預覽匯入'),form=>{
+  const chosen=specHeader.map((_,i)=>form['column'+i]===''||form['column'+i]===undefined?-1:Number(form['column'+i]));
+  importPreview(source,chosen);
+ });
+}
+function importPreview(source,mapping){
+ const result=previewImport(d,source,mapping,pro),t=result.totals,valid=!t.duplicate&&!t.error;
+ const diff=(label,from,to,fmt=String)=>esc(label)+' '+(from===null?'新增':esc(fmt(from)))+' → '+esc(fmt(to));
+ const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆 · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff('現貨',x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec)].join('<br>'))),'stack')).join('');
+ modal('預覽匯入',line(grow('<b>新增 '+t.new+' · 更新 '+t.update+' · 重複 '+t.duplicate+' · 錯誤 '+t.error+'</b>'))+
+ sub(valid?'確認後才會更新現貨及商品資料。原有相片保留。':'請更正重複貨號或錯誤資料，再預覽；不會套用任何一筆。')+
+ '<div class="stack" style="max-height:45vh;overflow:auto">'+rows+'</div>'+
+ '<button type="button" id="changeImportMapping">返回欄位對應</button><button type="button" id="changeImportFile">重新選擇 CSV</button>'+
+ '<button class="primary wide" type="submit" '+(valid?'':'disabled')+'>確認套用</button>',async()=>{
+  check(valid,'請先修正所有錯誤');check(!Object.keys(cart).length,'請先處理本張訂單');
+  await update(n=>{
+   const fresh=previewImport(n,source,mapping,pro);
+   check(!fresh.totals.error&&!fresh.totals.duplicate&&mergeEqual(fresh.rows,result.rows),'資料已變更，請重新預覽');
+   n.items=fresh.data.items;n.moves=fresh.data.moves;
+  },'已匯入 '+(t.new+t.update)+' 款',true,false);
+ });
+ $('#changeImportMapping').onclick=()=>importMapping(source,mapping);
+ $('#changeImportFile').onclick=importItems;
+}
 function csvOut(k){let r
 if(k==='template')r=productCSV([{sku:'A-01',name:'手挽袋',specs:[{label:'物料',value:'帆布'}],price:16800,cost:6700,stock:10,low:2}])
 if(k==='stockcsv')r=productCSV(d.items)
