@@ -110,7 +110,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <div class="copy">
 <div class="badge">專為香港 IG 小店而設</div>
 <h1>你專心接單，<br>店務交畀 <em>Tallymint<svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></em></h1>
-<p>邊張單未收錢？仲有幾多件可以賣？<br>由留貨到寄件，打開手機就睇到。</p>
+<p>邊張單未收錢？仲有幾多件可以賣？<br>直接開單、限時留貨、收款同寄件，打開手機就睇到。</p>
 <div class="actions"><a class="button" href="/demo">免登入試玩 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a class="button light signup" href="/app#register">建立店舖</a></div>
 <small id="signup-note">示範店使用虛構資料，毋須連接 IG</small>
 </div>
@@ -175,9 +175,9 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3V21H22 M9 17V12 M14 17V6 M19 17V10"/></svg>收支報表</span>
 </div></div>
 <section class="wrap workflow" id="features">
-<div><div class="eyebrow">試做一張訂單</div><h2>由留貨到寄出，只需三步。</h2>
+<div><div class="eyebrow">試做一張訂單</div><h2>由開單到寄出，三個主要步驟。</h2>
 <div class="steps" role="group" aria-label="示範訂單進度">
-<button data-step="0" aria-pressed="true"><i>1</i><span><b>留貨</b><span>確認留貨後，可售數量會自動扣減。</span></span></button>
+<button data-step="0" aria-pressed="true"><i>1</i><span><b>開單</b><span>直接開單或選擇限時留貨，可售數量會預留。</span></span></button>
 <button data-step="1" aria-pressed="false"><i>2</i><span><b>記錄收款</b><span>先核對銀行入帳，再喺訂單記低。</span></span></button>
 <button data-step="2" aria-pressed="false"><i>3</i><span><b>記錄寄件</b><span>寄出包裹後，填上運單號碼畀客人查單。</span></span></button>
 </div></div>
@@ -188,12 +188,12 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" fill="#fff2db"/><g stroke="#653e2f" stroke-width="2.5" stroke-linejoin="round" fill="none"><path d="M29 34V24a11 11 0 0 1 22 0v10"/><path d="M21 30h38l6 35H15Z" fill="#ff9369"/><path d="M32 44q8 10 16 0"/></g></svg>
 <div><b>日系手挽袋</b><small>珊瑚橙　× 1</small></div></div>
 <div aria-live="polite" aria-atomic="true"><div class="row"><strong>HK$268</strong><span class="tag" id="state">待收款</span></div>
-<p id="message">已留起 1 個，仲有 4 個可以賣。</p></div>
+<p id="message">已預留 1 件，仲有 4 件可以賣；交付時先扣現貨。</p></div>
 </div></div>
 </section>
 <div id="pricing"><section class="wrap price">
 <div><div class="eyebrow">試用與收費</div><h2>先試用，再揀方案。</h2><p id="pilot-copy">用示範店試開單，毋須填寫個人資料。</p><a class="button" href="/demo">打開示範店 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
-<div><div class="plans"><div class="row"><b>早期試用</b><strong>免費</strong></div><div class="row"><b>Starter</b><strong>HK$39 <small>／月</small></strong></div><div class="row"><b>Pro</b><strong>HK$79 <small>／月</small></strong></div></div><p><small>以上為建議月費，尚未生效。正式收費前會另行確認。</small></p></div>
+<div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong>以申請頁為準</strong></div><div class="row"><b>正式訂閱</b><strong>尚未推出</strong></div></div><p><small>現階段沒有生效的公開收費方案。正式收費前會確認價錢、授權期及續期安排。</small></p></div>
 </section></div>
 <section class="wrap faq" id="faq">
 <h2>常見問題</h2>
@@ -207,7 +207,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <script>
 const steps=[...document.querySelectorAll('[data-step]')]
 const states=['待收款','待寄件','已寄出']
-const messages=['已留起 1 個，仲有 4 個可以賣。','你已確認收款，帳簿記低咗 HK$268。','包裹已寄出，可以分享查單連結。']
+const messages=['已預留 1 件，仲有 4 件可以賣；交付時先扣現貨。','你已確認收款，帳簿記低咗 HK$268。','包裹已寄出，可以分享查單連結。']
 steps.forEach((step,index)=>step.onclick=()=>{
  steps.forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)))
  document.querySelectorAll('.track i').forEach((el,i)=>el.classList.toggle('on',i<=index))

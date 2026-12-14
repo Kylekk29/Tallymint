@@ -215,4 +215,35 @@ dialog.auth-screen input{border-radius:11px;min-height:46px}
 .auth-only aside,.auth-only .body{display:none}
 @media(max-width:760px){aside nav{margin:0}nav .nav-more{display:grid;justify-items:center;gap:4px}}
 .first-product{display:grid;place-items:center;text-align:center;gap:12px;padding:clamp(30px,8vw,90px) 14px}.first-product>.ic{width:64px;height:64px;background:var(--pale);color:var(--accent);border-radius:19px;padding:15px}.first-product p{color:var(--muted)}.first-product .primary{margin-top:8px;min-width:200px}
+
+/* UX audit: task-first hierarchy and semantic navigation */
+.daily-workbench{margin:0}
+.desk-cash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cash-tile{display:grid;text-align:left;justify-content:stretch;justify-items:start;align-content:center;gap:4px;min-width:0;padding:11px}
+.cash-tile small{line-height:1.35}.cash-tile b{font-size:clamp(14px,1.35vw,20px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;letter-spacing:-.035em}
+.task-row{width:100%;display:flex;justify-content:space-between;text-align:left;gap:10px;min-height:52px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.task-row small{font-weight:400;line-height:1.5}.task-value{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.recent-order{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px}
+.recent-order>b,.order-row>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.quiet{background:#f0f2ef;color:#50665d}
+.catalogue-viewer{grid-template-columns:minmax(0,1fr)}.catalogue-viewer .basket,.catalogue-viewer .stock-actions:empty{display:none}
+.draft-panel{margin-bottom:12px;background:#fff8e8}.draft-banner{flex-wrap:wrap}
+#orderCount,#customerCount{display:block;min-height:1.4em}
+form[aria-busy="true"]{cursor:progress}
+#error:not(:empty){padding:10px 12px;background:#fff1ec;border:1px solid #e1b5a5;border-radius:10px}
+#error:focus{outline:2px solid #98533d;outline-offset:2px}
+@media(max-width:1080px){.operations{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ .desk-cash{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .desk-cash .cash-tile:last-child{grid-column:1/-1}
+ .cash-tile{min-height:64px}.cash-tile b{font-size:19px}
+ .recent-order{grid-template-columns:minmax(0,1fr) auto}.recent-order>.pill{justify-self:end}
+ .recent-order>button{justify-self:end}.recent-order>.grow{min-width:0}
+ .order-row{flex-wrap:wrap}.order-row>.grow{flex-basis:100%}
+ .task-row{min-height:56px}.task-row small{font-size:13px}
+ nav button{min-height:48px}
+ .toast{max-width:calc(100vw - 24px);overflow-wrap:anywhere}
+}
+@media(max-width:360px){.cash-tile b{font-size:17px}.daily-workbench>.line:first-child{flex-wrap:wrap}.task-value{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>

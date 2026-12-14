@@ -118,6 +118,12 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
  #shops button{min-height:40px}
 }
 @media(max-width:365px){.top{align-items:center;flex-direction:row;flex-wrap:wrap}.chapter{width:54px}.top .actions{width:100%;justify-content:start}.allocation{gap:6%}#ring b{font-size:20px}.metric .ico{display:none}}
+
+.skip-admin{position:fixed;left:12px;top:-100px;z-index:20;background:white;color:var(--ink);padding:12px;border:2px solid var(--accent);border-radius:8px}
+.skip-admin:focus{top:12px}
+#view-title:focus,#admin-main:focus{outline:none}
+.status.bad:focus,#identity-error:focus{outline:2px solid var(--warn);outline-offset:3px}
+@media(max-width:700px){nav button{min-height:44px}.toolbar>*{min-width:0}.main .row{flex-wrap:wrap}}
 </style><script defer src="/qrcode.js"></script><script defer src="/totp.js"></script></head><body>
 <section id="login-panel" hidden><div class="welcome"><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><div class="headline"><div class="eyebrow">Tallymint Admin</div><h1>平台<em>管理中心<svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></em></h1><p>掌握商戶授權與試用進度，管理平台存取權限。</p></div>
 <svg class="scene" viewBox="0 0 620 520" aria-hidden="true">
@@ -170,8 +176,8 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 <g fill="#ffce65" stroke-width="2"><use href="#star" x="61" y="198"/><use href="#star" x="541" y="274"/><use href="#star" x="359" y="50"/></g>
 <path d="M549 168l15-14m-10 28 23-3m-41-25 4-16" fill="none" stroke-width="5"/>
 </g></svg></div><div class="loginarea"><form class="loginbox stack" id="login-form"><div class="eyebrow muted">管理員專用</div><h2>管理員登入</h2><label hidden>管理員帳號<input id="admin-name" maxlength="40" autocomplete="username" autocapitalize="none"></label><label>管理員密碼<input id="token" type="password" autocomplete="current-password" required maxlength="1024"></label><label hidden>六位數驗證碼<input id="admin-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"></label><button type="submit" id="load">登入管理後台</button><button type="button" class="secondary" id="join-admin">接受管理員邀請</button><p id="login-error" role="status" class="status bad"></p></form></div></section>
-<div id="workspace" class="shell" hidden><aside><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><small class="eyebrow">平台管理 · ADMIN</small><nav aria-label="管理後台導覽"><button data-view="overview" aria-current="page"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>營運總覽</button><button data-view="billing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>訂閱及授權</button><button data-view="invite"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M19 7v7M15.5 10.5h7"/></svg>試用邀請</button><button data-view="audit"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h6M12 7v5l4 2"/></svg>操作紀錄</button><button data-view="security"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 6v5c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V6zM8.5 12l2.5 2.5 5-5"/></svg>安全設定</button></nav><div class="navfoot"><small><span id="operator">平台管理員</span></small><a href="/" target="_blank" rel="noopener noreferrer">開啟商戶網站 ↗</a></div></aside>
-<main class="main"><header class="top"><div><div class="eyebrow muted">平台管理中心</div><div class="title-wrap"><h1 id="view-title">營運總覽</h1><svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></div></div>
+<div id="workspace" class="shell" hidden><a class="skip-admin" href="#admin-main">跳至主要內容</a><aside><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><small class="eyebrow">平台管理 · ADMIN</small><nav aria-label="管理後台導覽"><button data-view="overview" aria-current="page"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>營運總覽</button><button data-view="billing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>訂閱及授權</button><button data-view="invite"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M19 7v7M15.5 10.5h7"/></svg>試用邀請</button><button data-view="audit"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h6M12 7v5l4 2"/></svg>操作紀錄</button><button data-view="security"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 6v5c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V6zM8.5 12l2.5 2.5 5-5"/></svg>安全設定</button></nav><div class="navfoot"><small><span id="operator">平台管理員</span></small><a href="/" target="_blank" rel="noopener noreferrer">開啟商戶網站 ↗</a></div></aside>
+<main class="main" id="admin-main" tabindex="-1"><header class="top"><div><div class="eyebrow muted">平台管理中心</div><div class="title-wrap"><h1 id="view-title" tabindex="-1">營運總覽</h1><svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></div></div>
 <svg class="chapter" viewBox="0 0 172 104" aria-hidden="true">
  <ellipse cx="85" cy="94" rx="67" ry="5" fill="#143e30" opacity=".1"/>
  <ellipse cx="86" cy="50" rx="63" ry="44" fill="#cdf2df"/>
@@ -257,7 +263,7 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let shops=[],truncated=false,view='overview',generation=0,busy=false,grantDraft=null;
 const labels={overview:'營運總覽',billing:'訂閱及授權',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Starter',pro:'Pro',business:'Business'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
-function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.textContent=msg;el.classList.toggle('bad',bad)}
+function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.setAttribute('role',bad?'alert':'status');el.textContent=msg;el.classList.toggle('bad',bad);if(bad&&msg){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}}
 function namedLogin(enabled){
  for(const id of ['admin-name','admin-code']){
   const field=$('#'+id)
@@ -317,7 +323,7 @@ async function loadSecurity(){let x=await api('/api/admin/security');
  if(x.name){$('#setup-notice').hidden=true;$('#security-state').textContent=x.name+' · 已啟用雙重驗證 · 上次更改密碼 '+fmt(x.changed);return}
  $('#setup-notice').hidden=x.password_configured;$('#security-state').textContent=x.password_configured?'已設定自訂密碼 · 上次更改 '+fmt(x.changed):'目前使用初始密碼，建議立即更改。'}
 async function loadAudit(){let x=await api('/api/admin/audit');$('#auditRows').innerHTML=x.events.map(a=>'<tr><td>'+esc(fmt(a.created))+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">未有操作紀錄</td></tr>';}
-function selectView(k){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$('#chapter-art').setAttribute('href','#chapter-'+k);$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});}
+function selectView(k,focus=false){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$('#chapter-art').setAttribute('href','#chapter-'+k);$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});if(focus){window.scrollTo(0,0);$('#view-title').focus({preventScroll:true})}}
 async function run(fn){
  if(busy)return
  busy=true
@@ -331,7 +337,7 @@ async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
 function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{3,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
 $('#search').oninput=renderShops;$('#shopFilter').onchange=renderShops;
-document.addEventListener('click',e=>{let b=e.target.closest('[data-view],[data-merchant]');if(!b||busy||$('#workspace').hidden)return;if(b.dataset.merchant){$('#grantUser').value=b.dataset.merchant;selectView('billing');return}selectView(b.dataset.view);if(view==='audit')run(loadAudit);if(view==='security')run(loadSecurity)});
+document.addEventListener('click',e=>{let b=e.target.closest('[data-view],[data-merchant]');if(!b||busy||$('#workspace').hidden)return;if(b.dataset.merchant){$('#grantUser').value=b.dataset.merchant;selectView('billing',true);return}selectView(b.dataset.view,true);if(view==='audit')run(loadAudit);if(view==='security')run(loadSecurity)});
 $('#login-form').onsubmit=e=>{e.preventDefault();run(async()=>{try{await api('/api/admin/login','POST',{name:$('#admin-name').value.trim(),code:$('#admin-code').value,password:$('#token').value});await enter()}finally{$('#admin-code').value=$('#token').value=''}})};
 function openIdentity(mode){
  const join=mode==='join',d=$('#identity-dialog');
@@ -357,7 +363,7 @@ $('#identity-form').onsubmit=e=>{e.preventDefault();run(async()=>{
  try{
   await api('/api/admin/'+mode,'POST',{name,password:$('#identity-password').value,code:$('#identity-code').value,seed:$('#identity-seed').textContent,[mode==='join'?'invite':'current_password']:$('#identity-proof').value});
   locked();namedLogin(true);$('#admin-name').value=name;say('已啟用。請等候驗證器顯示下一組驗證碼再登入。')
- }catch(err){if($('#identity-dialog').open)$('#identity-error').textContent=err.message;else say(err.message,true)}
+ }catch(err){if($('#identity-dialog').open){const error=$('#identity-error');error.textContent=err.message;error.tabIndex=-1;error.focus({preventScroll:true});error.scrollIntoView({block:'nearest'})}else say(err.message,true)}
 })};
 function teamAction(action,name){run(async()=>{
  let field=$('#team-password');

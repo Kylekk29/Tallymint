@@ -8,6 +8,23 @@ let browser,api;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const heading=(p,s)=>p.getByRole('heading',{name:s,exact:true}).waitFor();
 const fill=(p,name,value)=>p.locator('dialog [name="'+name+'"]').fill(value);
+async function auditPages(page,width){
+ const pages=[[5,'營運總覽'],[0,'庫存管理'],[1,'訂單管理'],[4,'店舖設定'],[6,'客戶管理'],[7,'寄件及交收'],[2,'收支帳簿'],[3,'營運報表']];
+ await page.setViewportSize({width,height:width<=760?844:900});
+ for(const [tab,title] of pages){
+  const secondary=[6,7,2,3].includes(tab),nav=page.locator('nav [data-do="tab:'+tab+'"]');
+  if(width<=760&&secondary){await page.locator('nav [data-do=more]').click();await page.locator('dialog [data-do="tab:'+tab+'"]').click()}
+  else await nav.click();
+  await heading(page,title);
+  assert.equal(await nav.getAttribute('aria-current'),'page');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),width+'px '+title+' horizontal overflow');
+  if(width<=760&&secondary)assert.equal(await page.locator('nav [data-do=more]').getAttribute('aria-current'),'true');
+  if(width===390||width===1366)await page.screenshot({path:path.join(artifacts,'audit-'+width+'-tab-'+tab+'.png')});
+ }
+ await page.locator('nav [data-do="tab:5"]').click();
+ assert.ok(await page.locator('.daily-workbench').evaluate(el=>el.getBoundingClientRect().top<document.querySelector('.analytics').getBoundingClientRect().top),'workbench must precede charts');
+ console.log('PASS full merchant page navigation and overflow at '+width+'px');
+}
 async function checkQr(page,selector,secret,issuer,user){
  const canvas=page.locator(selector+' canvas')
  await canvas.waitFor({state:'visible'})
@@ -37,12 +54,25 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.goto(base);await p.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();await p.screenshot({path:path.join(artifacts,'landing-desktop.png'),fullPage:true});
  await p.goto(base+'/demo');await heading(p,'營運總覽');await heading(p,'今日工作台');
  await p.screenshot({path:path.join(artifacts,'overview.png')});
+ await auditPages(p,1366);
+ await auditPages(p,820);
+ await p.setViewportSize({width:1366,height:900});
  await p.locator('[data-do="range:30"]').click();
  assert.equal(await p.locator('.probes button').count(),30);
  await p.locator('.probes button').last().focus();
  await p.locator('.probes button span').last().waitFor();
  await p.locator('[data-do="range:7"]').click();
- await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
+ await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'返回本張訂單'}).click();await p.locator('dialog').getByRole('button',{name:'建立留貨單'}).click();assert.equal(await p.locator('dialog [name=customer]').inputValue(),'@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
+ await p.locator('dialog [data-do=close]').click();
+ await p.locator('#orderFind').fill('@browser.demo');
+ assert.match(await p.locator('#orderCount').innerText(),/^1 張/);
+ await p.locator('[data-do="stage:hold"]').click();
+ assert.equal(await p.locator('#orderFind').inputValue(),'@browser.demo');
+ assert.match(await p.locator('#orderCount').innerText(),/^1 張/);
+ await p.locator('#orderFind').fill('no-such-order');
+ await p.getByRole('button',{name:'清除搜尋及篩選'}).click();
+ assert.equal(await p.locator('#orderFind').inputValue(),'');
+ console.log('PASS checkout back preserves customer and order filtering retains query');
  await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'瀏覽器測試店',user:'browser-shop',contact:'public@example.com',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
  assert.match(await p.locator('.agreement').innerText(),/read and agree/);
  for(const route of ['/terms','/privacy']){
@@ -243,10 +273,11 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await m.locator('.toast').waitFor({state:'hidden'})
  await m.screenshot({path:path.join(artifacts,'login-mobile.png')});
  assert.ok(await m.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile login overflows');
- await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
+ await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await auditPages(m,390);await auditPages(m,320);await m.setViewportSize({width:390,height:844});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
  await m.locator('#token').fill('BrowserAdminNewPass123!');
  await m.locator('#load').click();
  await m.locator('nav [data-view="security"]').click();
+ assert.equal(await m.locator('nav [data-view="security"]').getAttribute('aria-current'),'page');
  await m.locator('#enrol-admin').click();
  await m.locator('#identity-name').fill('platform-owner');
  await m.locator('#identity-proof').fill('BrowserAdminNewPass123!');
