@@ -103,6 +103,30 @@ class LedgerTests(unittest.TestCase):
         refund["moves"][0]["itemId"]=[]
         self.check(sent,refund)
 
+    def test_independent_partial_return_and_history_cap(self):
+        refunded=shop("refunded")
+        one=deepcopy(refunded)
+        one["items"][0]["stock"]=2
+        one["moves"].insert(0,dict(itemId="A",at=1800,sku="A-1",delta=1,after=2,reason="退貨 O"))
+        self.check(refunded,one,True)
+        two=deepcopy(one)
+        two["items"][0]["stock"]=3
+        two["moves"].insert(0,dict(itemId="A",at=1900,sku="A-1",delta=1,after=3,reason="退貨 O"))
+        self.check(one,two,True)
+        duplicate=deepcopy(two)
+        duplicate["items"][0]["stock"]=4
+        duplicate["moves"].insert(0,dict(itemId="A",at=2000,sku="A-1",delta=1,after=4,reason="退貨 O"))
+        self.check(two,duplicate)
+        self.check(refunded,dict(one,money=[dict(one["money"][0],id="duplicate"),*one["money"]]))
+        wrong=deepcopy(one);wrong["moves"][0]["reason"]="退貨 OTHER"
+        self.check(refunded,wrong)
+        unshipped=deepcopy(refunded);unshipped["moves"]=[];unshipped["items"][0]["stock"]=3
+        bad=deepcopy(unshipped);bad["items"][0]["stock"]=4
+        bad["moves"].insert(0,dict(itemId="A",at=1800,sku="A-1",delta=1,after=4,reason="退貨 O"))
+        self.check(unshipped,bad)
+        # Existing full refund-and-return history cannot be restocked again.
+        self.check(two,duplicate)
+
     def test_privacy_erasure_and_revocation(self):
         sent=shop("sent")
         sent["orders"][0]["portal"]=dict(token="a"*64,expires=1800000001000)

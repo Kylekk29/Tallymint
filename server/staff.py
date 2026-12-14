@@ -61,6 +61,7 @@ def login(app, c, e, u, pw, send):
     c.execute("DELETE FROM staff_sessions WHERE expires<=?", (now,))
     c.execute("INSERT INTO staff_sessions VALUES(?,?,?)", (app.digest(token), u, now + 43200))
     c.execute("UPDATE staff_accounts SET last_login=? WHERE login=?", (now, u))
+    shop,_=app.expire_locked(c,shop,app.now()*1000)
     app.audit(c, "staff.login", shop["user"], u)
     c.commit()
     return send("200 OK", {"staff": True, "actor": u, "role": current["role"], "user": shop["user"],

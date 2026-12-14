@@ -148,6 +148,31 @@ let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,custom
 d.orders.unshift(o);
 if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
 return o}
+// Historical, linked stock moves are the source of truth. Refunded but
+// unshipped orders never qualify; unverifiable legacy history fails closed.
+function returnSummary(d,o){
+ if(o.state!=='refunded')return null;
+ const rows=[];
+ for(const l of o.lines){
+  const deliveries=d.moves.filter(m=>m.itemId===l.id&&m.reason==='交付 '+orderNo(o));
+  if(deliveries.length!==1||deliveries[0].sku!==l.sku||deliveries[0].delta!==-l.qty)return null;
+  const returns=d.moves.filter(m=>m.itemId===l.id&&m.reason==='退貨 '+o.id);
+  if(returns.some(m=>m.sku!==l.sku||!Number.isSafeInteger(m.delta)||m.delta<=0))return null;
+  const returned=returns.reduce((n,m)=>n+m.delta,0);
+  if(returned>l.qty)return null;
+  rows.push({id:l.id,sku:l.sku,name:itemText(l),qty:l.qty,returned,remaining:l.qty-returned});
+ }
+ return rows;
+}
+function restockReturn(d,o,quantities){
+ const rows=returnSummary(d,o);check(rows,'未能核對原訂單交付紀錄，不能自動退貨入庫');
+ check(quantities&&typeof quantities==='object'&&!Array.isArray(quantities),'請填寫退貨數量');
+ check(Object.keys(quantities).every(k=>rows.some(l=>l.id===k)),'退貨貨品不屬於原訂單');
+ const selected=rows.map(l=>({l,qty:integer(quantities[l.id]??0,0,l.remaining),item:d.items.find(i=>i.id===l.id&&i.sku===l.sku)})).filter(x=>x.qty>0);
+ check(selected.length,'請填寫至少一件退貨');
+ for(const x of selected)check(x.item&&x.item.stock+x.qty<=999999,'貨品不存在或退貨後庫存超出上限');
+ for(const x of selected){x.item.stock+=x.qty;movement(d,x.item,x.qty,'退貨 '+o.id)}
+}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
@@ -159,6 +184,7 @@ for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty
 o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes'){for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);check(i&&i.stock+l.qty<=999999,'退貨後庫存超出上限')}
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
+else if(action==='return')restockReturn(d,o,value)
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
@@ -289,7 +315,7 @@ function inventoryInsights(d,now=Date.now()){
 function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until);
- const due=holds.filter(o=>o.until>now),expired=holds.filter(o=>o.until<=now),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
+ const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>b.until-a.until),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
  const paid=shop.orders.filter(o=>o.state==='paid').sort((a,b)=>a.at-b.at);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
  const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);

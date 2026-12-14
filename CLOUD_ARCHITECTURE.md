@@ -1,6 +1,10 @@
 # Tallymint Cloud — shop workspaces and revisioned documents
 
 ## Architecture
+Independent received returns reuse immutable stock movement history. Under the revision lock, a refunded order must have exactly one matching original delivery per line; positive linked return movements cumulatively cannot exceed original quantity, and no cash delta is accepted. No schema change or legacy history rewrite. Unverifiable old orders fail closed. Concurrent returns are serialized by revision CAS; an uncertain response uses the existing operation-receipt recovery.
+
+Managed reservation expiry is enforced by the server at login/read/write and public tracking, using the existing transaction and revision counter. The Compose expiry worker scans shop slugs in batches, rechecks due documents under the shared writer lock, and repeats after 30 seconds. This is correctness-first and requires load testing for large catalogs/tenant counts; no new expiry index or schema migration. Client clocks do not authorize expired managed orders; legacy encrypted records remain opaque. Public token revocation is preserved.
+
 New managed orders support an explicit direct origin with an unpaid confirmed-order state and no expiry; a hold can convert to unpaid or paid without a new ID. The locked snapshot transition validator checks cash and stock deltas, including atomic paid-and-collected pickup. No existing document migration is required. Expiry still depends on a client sync, with a server deadline check that prevents payment or conversion after expiry.
 
 Viewer access is a server-side allowlisted inventory projection rather than a full revisioned document. Both shop-scoped staff login and workspace GET use this projection. Product image reads are limited to currently referenced images. Editors continue using the full operational document; do not treat this role as least-privilege access.

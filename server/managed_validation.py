@@ -139,7 +139,7 @@ def public_orders(data, now_ms):
     return [
         dict(token=o["portal"]["token"], expires=o["portal"]["expires"]//1000,
              order=o.get("number", o["id"]), shop=data["name"], state=o["state"],
-             until=o["until"]//1000, ship=o["ship"], total=o["total"],
+             until=(o["until"]+999)//1000, ship=o["ship"], total=o["total"],
              tracking=o["tracking"] if o["state"]=="sent" else "",
              lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]])
         for o in data["orders"]
@@ -156,7 +156,7 @@ def _order_change(old, order, items, now_ms):
     if old is None:
         direct=order.get("kind")=="direct"
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
-            state=="hold" and order["until"]>order["at"] and (order.get("kind")!="reservation" or order["until"]>now_ms))
+            state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
         return (allowed and not order["tracking"]
                 and all(line["id"] in items and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))
@@ -205,6 +205,18 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
     return True
 
 
+def _return_remaining(previous, order, item):
+    """Fail closed when older data does not prove exactly one delivery."""
+    line=next((line for line in order["lines"] if line["id"]==item),None)
+    if not line:return None
+    deliveries=[m for m in previous["moves"] if m.get("itemId")==item and m["reason"]=="交付 "+(order.get("number") or order["id"])]
+    if len(deliveries)!=1 or deliveries[0]["sku"]!=line["sku"] or deliveries[0]["delta"]!=-line["qty"]:return None
+    returned=[m for m in previous["moves"] if m.get("itemId")==item and m["reason"]=="退貨 "+order["id"]]
+    if any(m["sku"]!=line["sku"] or m["delta"]<=0 for m in returned):return None
+    remaining=line["qty"]-sum(m["delta"] for m in returned)
+    return remaining if remaining>=0 else None
+
+
 def _stock_changes(previous, data, old_orders, orders, items):
     old_items={i["id"]:i for i in previous["items"]}
     if not old_items.keys()<=items.keys():return False
@@ -241,6 +253,19 @@ def _stock_changes(previous, data, old_orders, orders, items):
             item=line["id"]
             if item in required or item not in old_items:return False
             required[item]=(-line["qty"],"交付 "+order.get("number",key))
+
+    # Refund is a financial event; later receipt of sellable goods is a
+    # separate, order-linked stock event. Cap cumulative returns under the
+    # same locked previous revision. Unshipped or unverifiable orders fail.
+    for item,(delta,reason) in events.items():
+        if item in required or not reason.startswith("退貨 "):continue
+        order=old_orders.get(reason[3:])
+        if not order or order["state"]!="refunded" or orders[order["id"]]["state"]!="refunded" or item not in old_items:return False
+        # Match the client policy: all lines need a proven delivery history.
+        if any(_return_remaining(previous,order,line["id"]) is None for line in order["lines"]):return False
+        remaining=_return_remaining(previous,order,item)
+        if remaining is None or not 1<=delta<=remaining:return False
+        required[item]=(delta,reason)
 
     for key,item in items.items():
         prior=old_items.get(key)

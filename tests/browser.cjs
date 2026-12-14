@@ -195,6 +195,22 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(afterLost.money.filter(m=>m.order===afterLost.orders.find(o=>o.customer==='@reload-lost').id).length,1);
  await p.locator('dialog [data-do=close]').click();
  console.log('PASS reload reconciles committed order without retaining customer payload');
+ // Refund the delivered last unit without restock. Later, receive it separately.
+ await p.locator('#orderFind').fill('@desktop-last');await p.getByRole('button',{name:'查看訂單'}).click();
+ await p.getByRole('button',{name:'記錄全額退款'}).click();await p.locator('dialog [name=value]').selectOption('不回補');
+ await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});
+ let refunded=await snapshot(p);assert.equal(refunded.items.find(i=>i.id===one.id).stock,0);
+ assert.equal(refunded.orders.find(o=>o.id===completed.id).state,'refunded');
+ await p.locator('#orderFind').fill('@desktop-last');await p.getByRole('button',{name:'查看訂單'}).click();
+ await p.getByRole('button',{name:'確認收到退貨'}).click();
+ await p.locator('dialog input[name^="return_"]').fill('1');await p.getByRole('button',{name:'確認退貨入庫'}).click();
+ await p.getByText('已全數回補',{exact:true}).waitFor();
+ const returned=await snapshot(p);assert.equal(returned.items.find(i=>i.id===one.id).stock,1);
+ assert.deepEqual(returned.money,refunded.money);
+ assert.equal(returned.moves[0].reason,'退貨 '+completed.id);
+ assert.equal(await p.getByRole('button',{name:'確認收到退貨'}).count(),0);
+ await p.locator('dialog [data-do=close]').click();
+ console.log('PASS refund and independent received-return: stock restored once and cash unchanged');
  await p.locator('nav [data-do="tab:5"]').click();
  await p.locator('[data-do="cashToday:in"]').click();await heading(p,'今日入帳');await p.locator('dialog [data-do=close]').click();
  await p.locator('[data-do=todayOrders]').click();await heading(p,'今日新單');await p.locator('dialog [data-do=close]').click();

@@ -91,6 +91,18 @@ await test('direct orders, converted reservations and atomic pickup',()=>{
  const pickup=place(s,{x:2},{...f,directState:'sent'},true);assert.equal(pickup.state,'sent');assert.equal(i.stock,0);assert.equal(s.money.length,2);assert.throws(()=>place(s,{x:1},f,true),/庫存不足/);
  transition(s,pickup.id,'refund');assert.equal(i.stock,0);assert.equal(s.money.length,3);assert.throws(()=>transition(s,pickup.id,'refund','yes'));
 });
+await test('separate linked returns after refund, partial quantities and no extra cash',()=>{
+ const s=blank('Returns'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:3,cost:40,price:100,low:0};upsert(s,i,true);
+ const f={mode:'direct',directState:'sent',ship:'自取',customer:'@return',method:'現金'};
+ const o=place(s,{x:3},f,true);assert.equal(i.stock,0);transition(s,o.id,'refund');assert.equal(i.stock,0);
+ const cash=structuredClone(s.money);assert.equal(returnSummary(s,o)[0].remaining,3);
+ transition(s,o.id,'return',{x:1});assert.equal(i.stock,1);assert.equal(returnSummary(s,o)[0].remaining,2);
+ assert.throws(()=>transition(s,o.id,'return',{x:3}));assert.equal(i.stock,1);
+ transition(s,o.id,'return',{x:2});assert.equal(i.stock,3);assert.equal(returnSummary(s,o)[0].remaining,0);assert.ok(mergeEqual(s.money,cash),'Return must preserve every cashbook field');
+ assert.throws(()=>transition(s,o.id,'return',{x:1}));assert.equal(i.stock,3);
+ const unshipped=place(s,{x:1},{...f,directState:'paid'},true);transition(s,unshipped.id,'refund');assert.equal(returnSummary(s,unshipped),null);assert.throws(()=>transition(s,unshipped.id,'return',{x:1}));assert.equal(i.stock,3);
+ const immediate=place(s,{x:1},f,true);transition(s,immediate.id,'refund','yes');assert.equal(returnSummary(s,immediate)[0].remaining,0);
+});
 await test('shipping address, tracking, cancellation and timeout',()=>{
 let s=demoShop(),i=s.items[0];let f={customer:'demo',hours:1,ship:'順豐送貨',method:'其他'}
 assert.throws(()=>place(s,{[i.id]:1},f));f.receiver='sample';f.tel='00000000';f.where='demo pickup location';let a=place(s,{[i.id]:1},f);assert.equal(a.address.where,f.where)

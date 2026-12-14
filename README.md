@@ -35,8 +35,14 @@ The legacy License-Desk and keys.py are retained for old offline builds; cloud c
 ## Uncertain sync recovery
 If a save loses its response, do not create a replacement order. Use the original confirmation or 核對及重試原提交: the client freezes the exact request and operation ID and checks the server receipt first. Reload retains only an opaque operation marker in this tab; the explicit recovery action checks the receipt and fences an uncommitted operation. No managed customer data is persisted for recovery. If the tab's storage is cleared or the merchant uses another device, inspect order/cashbook records manually before recreating an order. Automatic recovery is limited to 24 hours.
 
+## Reservation expiry
+Managed holds expire by server time. The authenticated shop API and public tracking materialize due holds under the writer transaction; stale writes receive the latest revision. Docker Compose runs a separate 30-second expiry worker so holds are also released without visitors. Physical stock and money are unchanged. An offline browser may display stale quantities until it reconnects. Local preview enforces the deadline on API access. Legacy encrypted documents remain client-expired only.
+
 ## Direct sales and reservations
 Create a direct order as unpaid or already paid; for immediate pickup, record actual receipt and handoff in one confirmation. Reservations are optional and have an expiry; convert an existing reservation to a formal order without re-entering lines or changing its ID. Both allocate available stock, but only handoff deducts physical stock. Refunds record money; restocking requires confirmation of returned sellable goods. All payments are merchant-reported.
+
+## Received returns
+After refunding an already delivered order, open it and use 確認收到退貨. Enter only sellable quantities actually received this time. A linked stock movement records each SKU and quantity; the server caps cumulative returns by proven delivered quantities and rejects over-return. Cashbook is unchanged. Existing simultaneous full refund/restock stays supported. Old orders without reliable delivery evidence require manual review; do not infer or invent return history.
 
 ## CSV import preview
 Map merchant CSV headings to SKU, name, selling price, physical stock and optional fields. Review each row and before/after values. Duplicate SKUs and errors block the entire import. Existing photos and unmapped optional fields are retained. Revision conflicts reject rather than automatically rebase. Limits: 1,000 data rows, 100 columns, 2 MB.
