@@ -410,6 +410,30 @@ function restockReturn(d,o,quantities){
  for(const x of selected)check(x.item&&x.item.stock+x.qty<=999999,'貨品不存在或退貨後庫存超出上限');
  for(const x of selected){x.item.stock+=x.qty;movement(d,x.item,x.qty,'退貨 '+o.id)}
 }
+const addressReasons=['客人要求更改','修正輸入錯誤'];
+function canCorrectAddress(o,now=Date.now()){
+ return !!(o&&pending(o)&&o.customer!=='已刪除'&&o.ship!=='自取'&&(o.state!=='hold'||o.until>now));
+}
+function correctOrderAddress(shop,id,fields,now=Date.now()){
+ const o=shop.orders.find(x=>x.id===id);check(canCorrectAddress(o,now),'訂單已交付、取消或逾期，不能修改寄件資料');
+ const address={name:clean(fields.receiver,80),tel:clean(fields.tel,24),where:clean(fields.where,240)};
+ check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼');
+ check(addressReasons.includes(fields.reason),'請選擇修改原因');
+ const changed=Object.keys(address).filter(k=>address[k]!==o.address?.[k]);
+ check(changed.length,'寄件資料沒有變更');
+ const history=o.addressChanges||[];check(history.length<100,'修改紀錄已達上限，請聯絡支援');
+ o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed}];
+ return o;
+}
+function setProductListing(shop,ids,archived){
+ check(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&typeof archived==='boolean','請選擇貨品及上架狀態');
+ const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分商品已變更，請重新選擇');
+ for(const item of rows)item.archived=archived;
+ return rows.length;
+}
+function customerCSV(shop){
+ return [['客戶編號','名稱','Instagram','電話','電郵','常用收件人','常用寄件地址','備註','狀態'],...(shop.customers||[]).map(x=>[x.id,x.name,x.instagram,x.phone,x.email,x.shippingName||'',x.shippingAddress||'',x.note,x.archived?'已封存':'使用中'])];
+}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 check(o.paymentVersion!==1||!['pay','refund','cancel'].includes(action),'此訂單須透過付款事件處理');

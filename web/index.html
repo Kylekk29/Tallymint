@@ -734,6 +734,30 @@ function restockReturn(d,o,quantities){
  for(const x of selected)check(x.item&&x.item.stock+x.qty<=999999,'貨品不存在或退貨後庫存超出上限');
  for(const x of selected){x.item.stock+=x.qty;movement(d,x.item,x.qty,'退貨 '+o.id)}
 }
+const addressReasons=['客人要求更改','修正輸入錯誤'];
+function canCorrectAddress(o,now=Date.now()){
+ return !!(o&&pending(o)&&o.customer!=='已刪除'&&o.ship!=='自取'&&(o.state!=='hold'||o.until>now));
+}
+function correctOrderAddress(shop,id,fields,now=Date.now()){
+ const o=shop.orders.find(x=>x.id===id);check(canCorrectAddress(o,now),'訂單已交付、取消或逾期，不能修改寄件資料');
+ const address={name:clean(fields.receiver,80),tel:clean(fields.tel,24),where:clean(fields.where,240)};
+ check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼');
+ check(addressReasons.includes(fields.reason),'請選擇修改原因');
+ const changed=Object.keys(address).filter(k=>address[k]!==o.address?.[k]);
+ check(changed.length,'寄件資料沒有變更');
+ const history=o.addressChanges||[];check(history.length<100,'修改紀錄已達上限，請聯絡支援');
+ o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed}];
+ return o;
+}
+function setProductListing(shop,ids,archived){
+ check(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&typeof archived==='boolean','請選擇貨品及上架狀態');
+ const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分商品已變更，請重新選擇');
+ for(const item of rows)item.archived=archived;
+ return rows.length;
+}
+function customerCSV(shop){
+ return [['客戶編號','名稱','Instagram','電話','電郵','常用收件人','常用寄件地址','備註','狀態'],...(shop.customers||[]).map(x=>[x.id,x.name,x.instagram,x.phone,x.email,x.shippingName||'',x.shippingAddress||'',x.note,x.archived?'已封存':'使用中'])];
+}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 check(o.paymentVersion!==1||!['pay','refund','cancel'].includes(action),'此訂單須透過付款事件處理');
@@ -966,8 +990,8 @@ const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAF
 if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
 const isStaff=()=>session?.role==='viewer'||session?.role==='editor'
-const ownerOnly=new Set(['emailPreferences','billing','password','backup','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','teamMember','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
-const writes=new Set(['batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmFromOrder','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
+const ownerOnly=new Set(['emailPreferences','billing','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','teamMember','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
+const writes=new Set(['batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmFromOrder','correctAddress','bulkListing','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
  if(session?.staff&&['workspaces','switch'].includes(key))return false
@@ -1126,7 +1150,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
   try{return await sendIntent(intent)}
   catch(err){
    if(!intent.acknowledged&&err.status===409&&err.data?.file){
-    if(!allowRebase){forgetIntent();throw Error('店舖資料已在其他裝置更新，匯入未有套用。請重新載入後再預覽。')}
+    if(!allowRebase){forgetIntent();throw Error('店舖資料已在其他裝置更新，本次修改未儲存。請關閉視窗、重新載入並核對後再試。')}
     try{
      const remote=await openDocument(err.data.file),rebased=merge3(base,n,remote);validateMergedShop(rebased);
      await uploadImages(rebased);intent.data=rebased;intent.body={file:await pack(rebased),revision:err.data.revision,operation_id:op,public_orders:publicOrders(rebased)}
@@ -1364,7 +1388,7 @@ function crmDetail(key){
  modal(g.name,body);
 }
 function crmPage(){
- return title('客戶管理','',crmEnabled()?btn('crmEdit','新增客戶','primary small'):'')+panel(sub(crmEnabled()?'可直接修改客戶資料；未連結的舊訂單可建立客戶檔案，不會自動合併同名客人。':'目前只可查看客戶資料。完整 CRM 尚未啟用。')+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋名稱、IG、電話或客戶 ID"><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack');
+ return title('客戶管理','',(crmEnabled()?btn('crmEdit','新增客戶','primary small'):'')+(session?.role==='owner'&&d.customers?.length?btn('customerExport','匯出客戶 CSV','small'):''))+panel(sub(crmEnabled()?'可直接修改客戶資料；未連結的舊訂單可建立客戶檔案，不會自動合併同名客人。':'目前只可查看客戶資料。完整 CRM 尚未啟用。')+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋名稱、IG、電話或客戶 ID"><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack');
 }
 function showCrm(q){
  const needle=q.trim().toLowerCase(),groups=crmGroups(d).filter(g=>g.profile?customerMatches(g.profile,needle):[g.key,g.name].join(' ').toLowerCase().includes(needle));
@@ -1393,7 +1417,7 @@ function todayOrders(){
  return modal('今日新單',sub(day()+' · 香港時間')+(rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(orderStatus(o)))+btn('order:'+o.id,'查看訂單','small'),'pad')).join('')||empty('今日沒有新單。')));
 }
 function reconcileDesk(){
- const w=dailyWork(d);return modal('訂單收支核對',sub('只比較訂單和帳簿內的全額收款及退款紀錄。請自行核對銀行入帳，系統不會連接銀行或更改帳簿。')+(w.discrepancies.length?w.discrepancies.map(x=>panel(grow('<b>'+esc(x.number)+'</b><br>'+sub('收款：'+dollars(x.received)+' / 應有 '+dollars(x.expectIn))+'<br>'+sub('退款：'+dollars(x.refunded)+' / 應有 '+dollars(x.expectOut)))+btn('order:'+x.id,'查看訂單','small'),'stack')).join(''):'<p class="info">訂單與帳簿的紀錄相符。</p>')+(w.orphan.length?'<p class="error">另有 '+w.orphan.length+' 筆收支找不到對應訂單，請匯出帳簿核對。</p>':'')+btn('tab:2','查看收支帳簿','wide')+btn('allcsv','匯出全部收支 CSV','wide ghost'));
+ const w=dailyWork(d);return modal('訂單收支核對',sub('比較訂單和帳簿內的收款及退款紀錄。請自行核對銀行入帳，系統不會連接銀行或更改帳簿。')+(w.discrepancies.length?w.discrepancies.map(x=>panel(grow('<b>'+esc(x.number)+'</b><br>'+sub('收款：'+dollars(x.received)+' / 應有 '+dollars(x.expectIn))+'<br>'+sub('退款：'+dollars(x.refunded)+' / 應有 '+dollars(x.expectOut)))+btn('order:'+x.id,'查看訂單','small'),'stack')).join(''):'<p class="info">訂單與帳簿的紀錄相符。</p>')+(w.orphan.length?'<p class="error">另有 '+w.orphan.length+' 筆收支找不到對應訂單，請匯出帳簿核對。</p>':'')+btn('tab:2','查看收支帳簿','wide')+btn('allcsv','匯出全部收支 CSV','wide ghost'));
 }
 function pickDesk(mode){
  const x=pickingList(d,mode);return modal('備貨清單',sub('只包含已收款、未交付的訂單。共 '+x.orderCount+' 張訂單 · '+x.units+' 件貨品。按落單時的貨號及規格合併。')+'<div class="filters">'+[['all','全部'],['shipping','寄件'],['pickup','自取']].map(([k,l])=>btn('pickList:'+k,l,'small '+(mode===k?'active':''),'aria-pressed="'+(mode===k)+'"')).join('')+'</div>'+(x.rows.length?x.rows.map(r=>line(grow('<b>'+esc([r.name,visibleCode(r)].filter(Boolean).join(' · '))+'</b><br>'+sub(esc(specText(r)))+'<br>'+sub('訂單 '+esc(r.orders.join('、'))))+'<b>'+r.qty+' 件</b>','pad')).join('')+btn('pickCsv:'+mode,'下載備貨清單 CSV','primary wide'):empty('沒有需要準備貨品的訂單。'))+sub('清單不包含客人姓名、地址、電話、收款帳戶或成本。下載後如有新訂單，請重新生成。'));
@@ -1456,8 +1480,21 @@ function overview(){
  (latest.map(o=>line(grow('<b>'+esc(orderNo(o))+'</b><br>'+sub(esc(o.customer)))+pill(esc(orderStatus(o)),orderTone(o))+'<b>'+dollars(o.total)+'</b>'+btn('order:'+o.id,'詳情','small'),'pad recent-order')).join('')||empty('未有訂單，開第一張單啦。')),'stack')+'</div>'+'<div class="analytics">'+cashChart()+stockChart(low,sold)+'</div>'
 }
 function inventoryMode(){return tab===8||session?.role==='viewer'}
-function catalog(){const stock=inventoryMode();return title(stock?'庫存管理':'快速開單',session?.role==='viewer'?'唯讀 · 只可查貨':stock?'商品、補貨及庫存調整':'揀選商品、建立正式訂單或留貨',stock?row(btn('new',icon('plus')+'新增貨品','primary small')+btn('import','匯入 CSV','small')):'')+stats([['box','可售件數',sum(d.items.filter(i=>!i.archived),x=>free(d,x)),'filter:all'],...(session?.role==='viewer'?[]:[['clock','待付款',d.orders.filter(x=>x.state==='unpaid').length,'stage:unpaid'],['van','待寄件／自取',d.orders.filter(x=>x.state==='paid').length,'stage:paid']]),['warn','低庫存款式',d.items.filter(i=>!i.archived&&free(d,i)<=i.low).length,'filter:low']])+
+function catalog(){const stock=inventoryMode();return title(stock?'庫存管理':'快速開單',session?.role==='viewer'?'唯讀 · 只可查貨':stock?'商品、補貨及庫存調整':'揀選商品、建立正式訂單或留貨',stock?row(btn('new',icon('plus')+'新增貨品','primary small')+btn('import','匯入 CSV','small')+btn('bulkListing','批量上下架','small')):'')+stats([['box','可售件數',sum(d.items.filter(i=>!i.archived),x=>free(d,x)),'filter:all'],...(session?.role==='viewer'?[]:[['clock','待付款',d.orders.filter(x=>x.state==='unpaid').length,'stage:unpaid'],['van','待寄件／自取',d.orders.filter(x=>x.state==='paid').length,'stage:paid']]),['warn','低庫存款式',d.items.filter(i=>!i.archived&&free(d,i)<=i.low).length,'filter:low']])+
 '<div class="catalogue '+(stock?'catalogue-viewer':'')+'"><div class="stack"><div class="search">'+icon('search')+'<input id="find" type="search" aria-label="搜尋庫存" placeholder="搜尋商品、規格、貨號或條碼" value="'+esc(q)+'"></div><div class="filters">'+[['all',stock?'全部款式':'全部上架款式'],...(stock?[['active','上架中']]:[]),['low','低庫存'],['sold','已售罄'],['held','已預留'],['noImage','未有相片'],...(stock?[['archived','已下架']]:[])].map(([k,l])=>btn('filter:'+k,l,'small '+(filter===k?'active':''),'aria-pressed="'+(filter===k)+'"')).join('')+'</div><div class="filters" role="group" aria-label="庫存顯示方式">'+[['list','清單'],['grid','相片']].map(([k,l])=>btn('stockView:'+k,l,'small '+(stockView===k?'active':''),'aria-pressed="'+(stockView===k)+'"')).join('')+'</div><div class="line stock-summary"><small id="stockCount" role="status"></small>'+btn('stockReset','清除搜尋及篩選','ghost small')+'</div><div id="tiles" class="'+(stockView==='list'?'stock-list':'tiles')+'"></div></div><div class="basket">'+(stock?'':panel(basket(),'stack'))+'</div></div>'+(stock?'':btn('basket',icon('logo')+'本張訂單 · '+sum(cartList(),x=>x.qty)+' 件　'+dollars(cartTotal()),'mobile primary'))}
+function bulkListing(){
+ const rows=stockRows();check(rows.length,'沒有符合條件的貨品，請先搜尋或清除篩選');
+ modal('批量上下架',sub('只列出目前搜尋及篩選結果。下架不會刪除庫存或舊訂單。')+
+ '<label><input type="checkbox" id="listingAll"> 選擇全部 '+rows.length+' 款</label>'+
+ '<div class="stack" style="max-height:45vh;overflow:auto">'+rows.map(({i})=>'<label class="line pad"><input type="checkbox" name="listing_'+esc(i.id)+'" value="yes">'+grow(esc(itemText(i))+'<br>'+sub(esc(i.sku)+' · '+(i.archived?'已下架':'上架中')) )+'</label>').join('')+'</div>'+
+ select('listingStatus','新狀態',['已下架','上架中'],'已下架')+submit('確認更新'),async f=>{
+  const ids=rows.filter(({i})=>f['listing_'+i.id]==='yes').map(({i})=>i.id),archived=f.listingStatus==='已下架';
+  check(ids.length,'請選擇至少一款貨品');check(!archived||ids.every(id=>!cart[id]),'請先從本張訂單移除要下架的貨品');
+  await update(n=>setProductListing(n,ids,archived),'已更新 '+ids.length+' 款貨品',true,false);
+  filter='all';render();
+ });
+ $('#listingAll').onchange=e=>$$('dialog input[name^=listing_]').forEach(x=>x.checked=e.target.checked);
+}
 function stockRows(){const reserved=new Map();for(const o of d.orders){if(!pending(o))continue;for(const l of o.lines)reserved.set(l.id,(reserved.get(l.id)||0)+(o.kind==='preorder'?o.preorderAllocated:l.qty))}
 for(const b of d.preorderBatches||[])if(!b.completed)reserved.set(b.itemId,(reserved.get(b.itemId)||0)+batchAvailable(d,b));
 const words=q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1484,9 +1521,9 @@ $('#tiles').innerHTML=[...groups].map(([name,arr])=>{let {i,available:n}=arr.fin
 return '<article class="tile">'+btn('detail:'+i.id,img(i)+pill(i.archived?'已下架':n?'可售 '+n:'已售罄',i.archived||n<=i.low?'amber':''),'photo','aria-label="查看 '+esc(name)+'"')+'<div class="tilebody">'+line('<h3 class="grow" title="'+esc(name)+'">'+esc(name)+'</h3>'+(inventoryMode()?btn('edit:'+i.id,icon('edit'),'ghost qty','aria-label="修改款式"'):''))+sub(esc([specText(i),visibleCode(i)].filter(Boolean).join(' · ')))+'<div class="choices">'+visibleVariants(arr,i).map(({i:x})=>variantChoice(x,i,arr)).join('')+(arr.length>4?btn('detail:'+i.id,'全部 '+arr.length+' 款','small','aria-label="查看 '+esc(name)+' 全部 '+arr.length+' 款"'):'')+'</div>'+line('<b class="amount">'+dollars(i.price)+'</b>'+(inventoryMode()?'':btn('plus:'+i.id,icon('plus'),'plus',(n<=(cart[i.id]||0)?'disabled ':'')+'aria-label="加入訂單"')))+'</div></article>'}).join('')||'<div style="grid-column:1/-1">'+panel(empty(d.items.length?'找不到符合條件的貨品。':'新增一件貨品，或到「店舖」匯入 CSV。')+(inventoryMode()?btn('new','新增貨品','wide primary'):btn('tab:8','前往庫存管理','wide primary')))+'</div>';void hydrateImages($('#tiles'))}
 function detail(i){let a=d.items.filter(x=>x.name===i.name&&(inventoryMode()||!x.archived))
 modal(session?.role==='viewer'?'商品資料':'選擇款式','<div class="hero">'+img(i)+'</div>'+line('<h2 class="wrap">'+esc(i.name)+'</h2><b class="amount">'+dollars(i.price)+'</b>')+sub(esc([visibleCode(i),i.supplier].filter(Boolean).join(' · ')))+'<div class="stack">'+a.map(x=>btn('detail:'+x.id,thumb(x)+grow(esc(specText(x)||visibleCode(x)||'標準款'))+(x.archived?'已下架':'可售 '+free(d,x)),'wide '+(x===i?'active':''))).join('')+'</div>'+line('現貨 '+i.stock+'　已預留 '+held(d,i.id)+'　可售 '+(i.archived?0:free(d,i)))+(session?.role==='viewer'?sub('只可查閱商品及庫存，不能修改或開單。'):inventoryMode()?pair(btn('edit:'+i.id,'修改／補貨')+btn('variant:'+i.id,'新增同款規格')):btn('plus:'+i.id,'加入訂單','primary',i.archived||free(d,i)<=(cart[i.id]||0)?'disabled':'')+btn('pre:'+i.id,'登記到貨候補')))}
-function basket(){let ls=cartList();return line('<h3>本張訂單</h3>'+pill(sum(ls,l=>l.qty)+' 件'))+(ls.length?ls.map(i=>row(thumb(i)+grow('<b>'+esc(i.name)+'</b><br>'+sub(esc([specText(i),dollars(i.price)].filter(Boolean).join(' · '))))+line(btn('minus:'+i.id,'−','qty','aria-label="減少 '+esc(itemText(i))+' 數量"')+btn('cartQty:'+i.id,i.qty,'qty cart-qty','aria-label="輸入 '+esc(itemText(i))+' 數量，目前 '+i.qty+' 件"')+btn('plus:'+i.id,'+','qty',(i.qty>=Math.min(free(d,i),9999)?'disabled ':'')+'aria-label="增加 '+esc(itemText(i))+' 數量"')),'pad')).join(''):empty('點選貨品相片揀款，<br>按 ＋ 加入訂單。'))+line('貨品小計<b class="amount">'+dollars(cartTotal())+'</b>')+btn('checkout:direct','直接開單','primary wide',ls.length?'':'disabled')+btn('checkout','建立留貨單','wide',ls.length?'':'disabled')+sub('正式訂單及留貨各自分配庫存；交付時才扣現貨。')+(ls.length?btn('clear','清空本單','ghost small'):'')}
+function basket(){let ls=cartList(),blocked=ls.some(i=>i.archived||!i.id||i.qty>free(d,i));return line('<h3>本張訂單</h3>'+pill(sum(ls,l=>l.qty)+' 件'))+(ls.length?ls.map(i=>row(thumb(i)+grow('<b>'+esc(i.name)+'</b><br>'+sub(esc([specText(i),dollars(i.price),i.archived?'已下架':i.qty>free(d,i)?'可售數量不足':''].filter(Boolean).join(' · '))))+line(btn('minus:'+i.id,'−','qty','aria-label="減少 '+esc(itemText(i))+' 數量"')+btn('cartQty:'+i.id,i.qty,'qty cart-qty','aria-label="輸入 '+esc(itemText(i))+' 數量，目前 '+i.qty+' 件"')+btn('plus:'+i.id,'+','qty',(i.archived||i.qty>=Math.min(free(d,i),9999)?'disabled ':'')+'aria-label="增加 '+esc(itemText(i))+' 數量"')),'pad')).join(''):empty('點選貨品相片揀款，<br>按 ＋ 加入訂單。'))+line('貨品小計<b class="amount">'+dollars(cartTotal())+'</b>')+(blocked?sub('有貨品已下架或庫存不足，請先調整本單數量。'):'')+btn('checkout:direct','直接開單','primary wide',ls.length&&!blocked?'':'disabled')+btn('checkout','建立留貨單','wide',ls.length&&!blocked?'':'disabled')+sub('正式訂單及留貨各自分配庫存；交付時才扣現貨。')+(ls.length?btn('clear','清空本單','ghost small'):'')}
 function editCartQuantity(item){
- const available=Math.min(free(d,item),9999)
+ const available=item.archived?0:Math.min(free(d,item),9999)
  modal('更改訂單數量',row(thumb(item)+grow(esc(itemText(item))))+
   sub('目前可售 '+available+' 件。輸入 0 可從本單移除。')+
   input('qty','數量',cart[item.id],'number','required min="0" max="'+available+'" step="1" inputmode="numeric"')+
@@ -1495,7 +1532,7 @@ function editCartQuantity(item){
    const current=d.items.find(i=>i.id===item.id)
    check(current&&cart[item.id],'本單商品已改變，請返回訂單重新選擇')
    const qty=integer(form.qty,0,9999)
-   check(qty===0||qty<=free(d,current),'可售庫存不足，請減少數量')
+   check(qty===0||!current.archived&&qty<=free(d,current),'貨品已下架或可售庫存不足，請減少數量')
    if(qty)cart[item.id]=qty
    else delete cart[item.id]
    if(!Object.keys(cart).length)checkoutDraft={}
@@ -1649,6 +1686,7 @@ function orderPricingDetails(o){
 }
 function checkout(mode='hold'){
 const direct=mode==='direct';
+check(cartList().length&&cartList().every(i=>i.id&&!i.archived&&i.qty<=free(d,i)),'請先調整已下架或庫存不足的貨品');
 modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+customerPicker()+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+pair(select('method','客人付款方式',methodList())+price('fee','向客人收取運費',0))+(orderDiscountsEnabled()?checkoutPricingFields():'')+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{const pricing=orderDiscountsEnabled()?checkoutPricing(f,cartList(),cents(f.fee||'0',true),true).pricing:null;let o=await createOrder(n=>place(n,cart,{...f,customerId:checkoutCustomer(n,f),pricing,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};orderQuery='';stage='all';tab=1;render();orderView(o)})
 // Restore this cart's non-payment details only; always reconfirm payment.
 for(const field of $$('dialog input[name],dialog select[name]'))if(field.name!=='payment'&&Object.hasOwn(checkoutDraft,field.name))field.value=checkoutDraft[field.name];
@@ -1768,8 +1806,19 @@ function showOrders(s){
  $('#orders').innerHTML=rows.map(o=>panel(line(grow('<b>'+esc(o.customer)+'</b>　'+sub(orderNo(o)+' · '+day(o.at)))+pill(orderStatus(o),orderTone(o)))+line(grow(orderLines(o)+'<br>'+sub(esc(o.ship)+(o.state==='hold'?' · '+dt(o.until)+' 前付款':'')))+'<b>'+dollars(o.total)+'</b>'+btn('order:'+o.id,'查看訂單','small'),'pad order-row'))).join('')||panel(empty(d.orders.length?'未有符合條件的訂單':'未有訂單，先選擇商品開單。')+(d.orders.length?btn('orderReset','清除搜尋及篩選','wide'):btn('tab:0','選擇商品','primary wide')));
 }
 const dt=t=>new Date(t+28800000).toISOString().slice(0,16).replace('T',' ')
+function correctAddressDialog(o){
+ check((session?.managed||!session&&location.pathname==='/demo')&&canCorrectAddress(o),'此訂單不能修改寄件資料');
+ const a=o.address||{};
+ modal('修改寄件資料',sub('訂單 '+esc(orderNo(o))+' · 只修改本單收件資料，不改客戶檔案、金額或庫存。已交付的訂單不可修改。')+
+ input('receiver','收件人',a.name||'')+input('tel','聯絡電話',a.tel||'','tel','required maxlength="24"')+
+ input('where','地址／取件點編號',a.where||'','text','required maxlength="240"')+
+ select('reason','修改原因',addressReasons,addressReasons[0])+submit('儲存寄件資料'),async f=>{
+  await update(n=>correctOrderAddress(n,o.id,f),'已更新寄件資料',true,false);
+  orderView(d.orders.find(x=>x.id===o.id));
+ });
+}
 function orderView(o){let a=o.address
-modal(orderNo(o)+' · '+orderStatus(o),'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+(salesChannelsEnabled()?sub('銷售渠道 · '+esc(o.salesChannel?.name||'未指定')):'')+'<div>'+orderLines(o)+'</div>'+orderPricingDetails(o)+paymentPanel(o)+preorderOrderDetails(o)+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(o.paymentVersion===1?(o.state==='unpaid'?'部分付款':paymentSummary(d,o).refunded?(paymentSummary(d,o).net?'部分退款':'已退款'):'已付款'):['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,eventPaymentEnabled(o)?'登記收款':'確認付款','primary')+btn('cancel:'+o.id,o.paymentVersion===1?'退款並取消訂單':'取消訂單','warn'):'')+(readyToDispatch(o)?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):'')+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,o.paymentVersion===1?'登記退款':'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
+modal(orderNo(o)+' · '+orderStatus(o),'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+(salesChannelsEnabled()?sub('銷售渠道 · '+esc(o.salesChannel?.name||'未指定')):'')+'<div>'+orderLines(o)+'</div>'+orderPricingDetails(o)+paymentPanel(o)+preorderOrderDetails(o)+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+((session?.managed||!session&&location.pathname==='/demo')&&canCorrectAddress(o)?btn('correctAddress:'+o.id,'修改寄件資料','small'):'')+(o.addressChanges?.length?'<details class="shop-details"><summary>寄件資料修改紀錄（'+o.addressChanges.length+'）</summary>'+o.addressChanges.map(x=>sub(esc(dt(x.at)+' · '+x.reason+' · '+x.fields.map(k=>({name:'收件人',tel:'電話',where:'地址'})[k]).join('、')))).join('<br>')+'</details>':'')+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(o.paymentVersion===1?(o.state==='unpaid'?(paymentSummary(d,o).net?'部分付款':'未收款'):paymentSummary(d,o).refunded?(paymentSummary(d,o).net?'部分退款':'已退款'):'已付款'):['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,eventPaymentEnabled(o)?'登記收款':'確認付款','primary')+btn('cancel:'+o.id,o.paymentVersion===1?'退款並取消訂單':'取消訂單','warn'):'')+(readyToDispatch(o)?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):'')+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,o.paymentVersion===1?'登記退款':'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
 }
 function returnPanel(o){
  const rows=returnSummary(d,o);
@@ -2263,6 +2312,8 @@ if(a==='reset'&&!session){d=demoShop();return reset()}
 if(a==='rename')return modal('店舖名稱',input('name','店名',d.name)+submit('儲存'),f=>update(n=>{n.name=clean(f.name)}))
 if(a==='activate'&&session)return modal('兌換店舖授權碼',input('token','管理員提供的授權碼','','text','required maxlength="100" autocomplete="off"')+sub('授權碼只能使用一次，並限於指定店舖。成功後所有裝置會共用新的授權。')+submit('確認開通'),async f=>{let r=await cloud('/api/licenses/redeem','POST',{code:f.token.trim()});applyEntitlement(r.entitlement);closeBox();render();toast('店舖授權已開通')})
 if(a==='copyid')return copy(d.id)
+if(a==='bulkListing')return bulkListing()
+if(a==='customerExport'){check(session?.role==='owner'&&session.managed,'只有店主可匯出客戶資料');return modal('匯出客戶資料',sub('檔案包括姓名、電話、地址等個人資料，未加密。請妥善保存及限制分享。')+submit('確認下載'),()=>{download('customers-'+day()+'.csv',csv(customerCSV(d)),'text/csv');closeBox()})}
 if(a==='import')return importItems()
 if(a.endsWith('csv')||a==='template')return csvOut(a)
 if(a==='method'){if(!session)return modal('示範收款方式','為保護私隱，示範區不接受真實收款資料。'+btn('register','建立店舖','primary')+btn('login','登入'));return method(m)}
@@ -2302,6 +2353,7 @@ if(box)modal('本張訂單',basket());else closeBox();render();scrollTo(0,sy);if
 if(a==='cartQty'&&i&&cart[k])return editCartQuantity(i)
 if(a==='basket')return modal('本張訂單',basket())
 if(a==='checkout')return checkout(k==='direct'?'direct':'hold')
+if(a==='correctAddress')return correctAddressDialog(o)
 if(a==='order')return orderView(o)
 if(a==='dm')return dm(o)
 if(a==='editOrderTemplate')return editOrderTemplate(o)

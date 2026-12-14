@@ -26,6 +26,19 @@ await test('CSV listing status survives imports without changing physical stock 
  const blankStatus=parseImportCSV('SKU,Product,Price,Stock,上架狀態\nA,Bag,10,5,');assert.equal(previewImport(shop,blankStatus,guessImportMapping(blankStatus.columns),true).data.items[0].archived,true);
  const invalid=parseImportCSV('SKU,Product,Price,Stock,上架狀態\nA,Bag,10,5,unknown');assert.equal(previewImport(shop,invalid,guessImportMapping(invalid.columns),true).data,null);
 });
+await test('pending shipment correction, bulk listing and customer CSV preserve business data',()=>{
+ const shop=blank('Fixture'),item={id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:3,low:1,img:''};upsert(shop,item,true);
+ const o=place(shop,{A:1},{ship:'順豐送貨',customer:'Old',receiver:'Name',tel:'91234567',where:'Old address',mode:'direct',directState:'unpaid',method:'現金'},true);
+ const before=JSON.stringify([o.lines,o.total,shop.money,shop.moves,shop.items]);
+ correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'New address',reason:'客人要求更改'});
+ assert.equal(o.address.where,'New address');assert.deepEqual(o.addressChanges[0].fields,['where']);assert.equal(JSON.stringify([o.lines,o.total,shop.money,shop.moves,shop.items]),before);
+ assert.throws(()=>correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'New address',reason:'客人要求更改'}),/沒有變更/);
+ assert.throws(()=>setProductListing(shop,['A','missing'],true));assert.equal(shop.items[0].archived,undefined);
+ setProductListing(shop,['A'],true);assert.equal(shop.items[0].archived,true);assert.equal(shop.items[0].stock,3);assert.equal(o.state,'unpaid');
+ setProductListing(shop,['A'],false);assert.equal(shop.items[0].archived,false);
+ transition(shop,o.id,'cancel');assert.throws(()=>correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'Other',reason:'客人要求更改'}));
+ saveCustomer(shop,null,{name:'=formula',shippingAddress:'Locker'});assert.match(csv(customerCSV(shop)),/'=formula/);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);

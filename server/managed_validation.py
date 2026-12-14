@@ -36,6 +36,22 @@ def integer(v,lo,hi):
 def ident(v):
     return isinstance(v,str) and bool(IDENT.fullmatch(v))
 
+ADDRESS_FIELDS=("name","tel","where")
+ADDRESS_REASONS=("客人要求更改","修正輸入錯誤")
+
+
+def valid_address_changes(rows):
+    if not isinstance(rows,list) or len(rows)>100:return False
+    previous=0
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={"at","reason","fields"}:return False
+        if not integer(row["at"],previous,MAX_TIMESTAMP) or row["reason"] not in ADDRESS_REASONS:return False
+        fields=row["fields"]
+        if not isinstance(fields,list) or not fields or fields!=[k for k in ADDRESS_FIELDS if k in fields]:return False
+        previous=row["at"]
+    return True
+
+
 def _channel_name(name):
     return text(name,40) and name==name.strip() and not re.search(r"[\x7f-\x9f]",name)
 
@@ -169,6 +185,7 @@ def validate(d,user):
         elif total!=o["total"]:return False
         address=o.get("address")
         if address is not None and (not isinstance(address,dict) or not all(text(address.get(k),n) for k,n in (("name",80),("tel",24),("where",240)))):return False
+        if "addressChanges" in o and not valid_address_changes(o["addressChanges"]):return False
         if "portal" in o:
             p=o["portal"]
             if not isinstance(p,dict) or not isinstance(p.get("token"),str) or not re.fullmatch(r"[a-f0-9]{64}",p["token"]) or not integer(p.get("expires"),0,MAX_TIMESTAMP):return False
@@ -243,7 +260,7 @@ def _order_change(old, order, items, active_channels, now_ms):
         direct=order.get("kind") in ("direct","preorder")
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
-        return (allowed and not order["tracking"]
+        return (allowed and not order["tracking"] and not order.get("addressChanges")
                 and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))
     before=old["state"]
@@ -253,6 +270,28 @@ def _order_change(old, order, items, active_channels, now_ms):
     for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel","pricing","preorderBatchId"):
         if old.get(key)!=order.get(key):return False
     if before not in ("hold","unpaid") and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
+    old_changes=old.get("addressChanges",[])
+    changes=order.get("addressChanges",[])
+    if not valid_address_changes(changes):return False
+    if changes!=old_changes:
+        # A correction is its own revision. Preserve all commercial fields and
+        # do not retain obsolete personal data inside the audit trail.
+        if (before not in ("hold","unpaid","paid") or state!=before
+                or old["ship"]=="自取" or old["customer"]=="已刪除"
+                or (before=="hold" and old["until"]<=now_ms)
+                or len(changes)!=len(old_changes)+1 or changes[:-1]!=old_changes):
+            return False
+        if {k:v for k,v in old.items() if k not in ("address","addressChanges")}!={k:v for k,v in order.items() if k not in ("address","addressChanges")}:return False
+        address=order.get("address")
+        prior=old.get("address") or {}
+        if (not isinstance(address,dict) or set(address)!=set(ADDRESS_FIELDS)
+                or not all(text(address[k],n) and address[k]==address[k].strip() for k,n in (("name",80),("tel",24),("where",240)))
+                or not re.fullmatch(r"\+?[0-9() -]{8,24}",address["tel"])
+                or len(re.sub(r"[^0-9]","",address["tel"]))<8):
+            return False
+        entry=changes[-1]
+        return (abs(entry["at"]-now_ms)<=300000
+                and entry["fields"]==[k for k in ADDRESS_FIELDS if address[k]!=prior.get(k)])
     if order["customer"]=="已刪除" and state not in ("hold","unpaid","paid"):
         return not order.get("address") and not order["tracking"] and not order.get("portal")
     if old["customer"]!=order["customer"] or old.get("address")!=order.get("address"):return False
