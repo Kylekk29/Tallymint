@@ -219,6 +219,28 @@ function pricingSnapshot(lines,fee,{mode,value,overrides,reason}){
  check(q.discount||q.lines.some(l=>l.originalPrice!==l.unitPrice),'未有價格調整');
  return {...q,version:1,reason,overrides:{...overrides}};
 }
+function saveCustomer(shop,id,fields){
+ const prior=id?(shop.customers||[]).find(c=>c.id===id):null;check(!id||prior,'找不到客戶');
+ const str=(k,max,required=false)=>{const value=String(fields[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
+ const name=str('name',80,true),instagram=str('instagram',80),phone=str('phone',24),email=str('email',254),note=str('note',500);
+ check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'請核對電郵');
+ check(!phone||/^\+?[\d() -]{8,24}$/.test(phone),'請核對電話');
+ const now=Date.now(),row={id:prior?.id||uid(),shopId:shop.id,name,instagram,phone,email,note,createdAt:prior?.createdAt??now,updatedAt:Math.max(now,prior?.updatedAt??0),archived:fields.archived===true};
+ shop.customers??=[];if(prior)shop.customers[shop.customers.indexOf(prior)]=row;else{check(shop.customers.length<10000,'客戶數量已達上限');shop.customers.push(row)}return row;
+}
+function crmGroups(shop){
+ const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0}]));
+ const money=new Map();for(const m of shop.money){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
+ for(const o of shop.orders){
+  if(o.customer==='已刪除')continue;
+  const key=o.customerId||'unknown-'+o.id;let g=groups.get(key);
+  if(!g){g={key,name:o.customer,profile:null,orders:[],latest:0,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0};groups.set(key,g)}
+  const cash=money.get(o.id)||{received:0,net:0};
+  g.orders.push(o);g.latest=Math.max(g.latest,o.at);g.received+=cash.received;g.net+=cash.net;
+  if(o.state==='sent'&&cash.net>0){g.spent+=cash.net;g.paidCount++}if(['hold','unpaid'].includes(o.state))g.waiting++;if(o.state==='paid')g.delivery++;
+ }
+ return [...groups.values()].sort((a,b)=>b.latest-a.latest);
+}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
 let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
@@ -230,12 +252,15 @@ let fee=cents(f.fee||'0',true),pricing=f.pricing?pricingSnapshot(lines,fee,f.pri
 const direct=f.mode==='direct',desired=direct?f.directState:'hold';
 check(!direct||['unpaid','paid','sent'].includes(desired),'請選擇付款及交付狀態');
 check(desired!=='sent'||f.ship==='自取','只限即場自取可同時確認交付');
-const customer=clean(f.customer),method=clean(f.method,120),at=Date.now(),until=direct?0:at+integer(f.hours,1,720)*3600000;
+const profile=f.customerId?(d.customers||[]).find(c=>c.id===f.customerId&&!c.archived):null;
+check(!f.customerId||profile,'客戶已更改或封存，請重新選擇');
+const customer=clean(profile?profile.name:f.customer),method=clean(f.method,120),at=Date.now(),until=direct?0:at+integer(f.hours,1,720)*3600000;
 const channel=f.salesChannel&&salesChannels(d).find(entry=>entry.id===f.salesChannel&&!entry.archived);
 check(!f.salesChannel||channel,'銷售渠道已更改，請重新選擇');
 let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,customer,ship:f.ship,address,fee,total,until,kind:direct?'direct':'reservation',state:direct?'unpaid':'hold',lines,method,methodId:methodId(d,method),tracking:''}
 if(channel)o.salesChannel={id:channel.id,name:channel.name}
 if(pricing)o.pricing=pricing;
+if(profile)o.customerId=profile.id;
 d.orders.unshift(o);
 if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
 return o}
@@ -335,7 +360,7 @@ o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));check(refundCashMatches(d,o),'此訂單的帳簿實收餘額與訂單金額不符，請先核對入帳及退款紀錄');if(o.state==='sent'&&value==='yes'){check(immediateRefundRestock(d,o),'未能核對交付及可回補數量，請選擇只記錄退款')
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
 else if(action==='return')restockReturn(d,o,value)
-else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.portal}
+else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.customerId;delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
 function readCSV(s){

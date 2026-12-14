@@ -30,7 +30,7 @@
 | P1-12 Demo | Needs improvement | `ui.js` 的本地虛構店已有最後一件貨、待出貨、多規格及 60 秒 [示範腳本](../PILOT.md)。 | 訂金、尾數和預訂功能開發後補合成場景。 |
 | P1-13 效能 | Tested | `ui.js` 按月建立收款訂單索引，避免逐單掃描全帳簿。10,000 單、5,000 規格基準中位 410.72 ms，更新 18.61 ms，HTML 雜湊相同。 | 端到端載入／鎖競爭及圖片快取容量驗收。 |
 | P1-14 文件及錯誤 | In development | 更新交接、追蹤、部署、回退及測試證據；API 回應移除內部錯誤詳細資料。 | 完成剩餘功能後補商戶操作及對帳文件。 |
-| P2-01 CRM | In development | 新增 gated 店舖客戶模型、獨立 ID、歷史關聯及封存驗證。 | 商戶 UI、私隱處理、CSV、回購分析及 API／瀏覽器驗收。 |
+| P2-01 CRM | In development | 獨立店舖客戶 ID、選客／建立、搜尋、封存、歷史訂單及實收統計；舊單身份未確認。 | 客戶私隱清理、專項 CSV、回購分析及 API／瀏覽器驗收。 |
 | P2-02 折扣 | In development | 基準保存歷史成交單價及成本；新增純整數 `server/order_pricing.py`，支援固定／百分比折扣、自訂單價、運費分開、穩定分攤及逐件退款金額；獨立 Python 8 項測試通過。 | 已接入預設關閉的唯讀報價 API，伺服器從店舖商品價重算並核對版本；4 項獨立 helper 測試通過。加入鎖內版本化成交快照、原因、不可改歷史及公開查單分攤。新單依 `TALLY_ORDER_DISCOUNTS` 預設關閉。已加入 gated 商戶前端、CSV、月報減免及 JS 同規則；折扣專項 Chromium 及 exact-commit `b95cce4` CI、安全檢查 PASS；尚欠完整備份／回退與真機驗收。 |
 | P2-03 訂金尾數 | Needs improvement | 新增 gated paymentVersion、不可改金流事件及鎖內限額驗證，沿用 Revision/operation ID。 | 已加入 gated 收款／退款 UI、尾數、查單及報表／訊息整合；尚欠沖銷更正、部分退貨、完整 API／瀏覽器及備份驗收。 |
 | P2-04 預訂採購 | Needs improvement | 基準有到貨候補及手填在途。 | 真正批次、截單、局部到貨、分配及補退款整合。 |
