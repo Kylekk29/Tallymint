@@ -1171,13 +1171,13 @@ function modernAuth(mode='login'){
  '<div class="login-factor" hidden>'+input('code','認證碼或一次性復原碼','','text','maxlength="80" autocomplete="one-time-code" autocapitalize="none"')+'</div>'
  modal(reg?'建立免費帳戶':'登入 Tallymint',
  (reg?sub(signupOptions.open_signup?'免費試用 60 日，毋須信用卡。每個信箱每 365 日可試用一次。':'請輸入管理員提供的邀請碼，試用期限以邀請為準。')+invite+
-  '<div class="registration-fields">'+account+password+security+'</div>'+sub('店舖網址會自動建立，之後用登入電郵登入。'):account+password+security)+
+  '<div class="registration-fields">'+account+password+security+'</div>'+(signupOptions.open_signup&&signupOptions.partner_promos?input('partner_code','合作推廣碼（選填）','','text','maxlength="40" autocomplete="off"')+sub('僅記錄推廣來源，不影響試用或價格。'):'')+sub('店舖網址會自動建立，之後用登入電郵登入。'):account+password+security)+
  (reg?emailChoices()+registrationNotice:'')+submit(reg?'建立免費帳戶':'登入')+line(btn(reg?'login':'register',reg?'返回登入':'免費註冊','ghost small')+(!reg?btn('forgot','忘記密碼？','ghost small'):''),'login-links')+(!reg?legalLinks:''),async f=>{
   let r
   if(reg){
    check(f.pw===f.again&&f.pw.length>=10,'兩次密碼必須一致，最少 10 個字元')
    let data=blank(clean(f.name));data.ownerName=clean(f.owner);data.contactEmail=f.contact.trim()
-   r=await cloud('/api/register','POST',{password:f.pw,email:f.email.trim(),invite:(f.invite||'').trim(),...selectedEmails(f),file:{format:'Tallymint-2',data}})
+   r=await cloud('/api/register','POST',{password:f.pw,email:f.email.trim(),invite:(f.invite||'').trim(),partner_code:(f.partner_code||'').trim(),...selectedEmails(f),file:{format:'Tallymint-2',data}})
   }else{
    try{r=await cloud('/api/login','POST',{user:f.user.trim().toLowerCase(),password:f.pw,code:(f.code||'').trim()})}
    catch(err){
