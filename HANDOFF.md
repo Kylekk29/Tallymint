@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## V1.0 商業候選開發
+
+- 先看 [30 項追蹤](docs/V1_RELEASE_TRACKER.md)、[測試證據](docs/TEST_REPORT.md) 及 [放行條件](docs/V1_RELEASE_ACCEPTANCE.md)。本輪從已核對 GitHub `main` 的 `569a959` 開始。固定 60 日試用範本、現行授權、人工續期、Stripe 關閉及 SQLite 架構。
+- 本輪處理正式管理員具名 MFA 閘門、API 錯誤最少披露、受鎖定的全額退款實收核對、退貨入庫證據、隔離備份驗證、Compose 啟動檢查、手機購物籃數量及訊息預覽。歷史單保留，現有文件格式不變。詳見 [遷移](docs/MIGRATION.md) 及 [回退](docs/ROLLBACK.md)。
+- **NO-GO。** 新 CRM、歷史折扣分攤、部分付款事件、預訂批次、來源及渠道等仍待完整實作。下一輪先收束兩店權限與歷史帳簿測試，以舊版合成 SQLite 建立相容付款事件及折扣快照驗收，再串連預訂和報表。正式環境、真機及商戶驗收由 Kyle 核准。
+
 Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
 This launcher naming update started from main at 4081327aa110b86231d655defd818d08a1907cb4. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 

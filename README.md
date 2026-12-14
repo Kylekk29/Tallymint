@@ -11,6 +11,7 @@ Shop inventory, orders, shipping and cashbook web application for independent In
 | VPS operator | [VPS runbook](docs/VPS.md) for setup, launch checks, monitoring, backup and recovery |
 | Developer | [Cloud architecture](CLOUD_ARCHITECTURE.md) for APIs and storage, then [current handoff](HANDOFF.md) for release status |
 | Pilot owner | [Pilot notes](PILOT.md) and [commercial product decisions](docs/COMMERCIAL_PRODUCT.md) |
+| V1 release reviewer | [Release tracker](docs/V1_RELEASE_TRACKER.md), [acceptance gates](docs/V1_RELEASE_ACCEPTANCE.md) and [test evidence](docs/TEST_REPORT.md) |
 
 ## Start
 - Follow the [VPS deployment and release checks](docs/VPS.md). The default Compose stack binds HTTP to 127.0.0.1:5555 for host Nginx. Supply HTTPS, SMTP, independent admin, MFA and backup secrets.

@@ -58,7 +58,7 @@ The Windows EXE is a lightweight launcher for the same hosted HTTPS application 
 
 ## Merchant data and privacy
 
-The encrypted shop document is end-to-end encrypted by the client. The server necessarily retains the shop username, contact email if supplied, subscription identifiers/status, revision metadata and private product images. Product images are served only through authenticated shop-scoped URLs and are cached on the signed-in device. Configure S3 bucket encryption and access logging, define retention/deletion procedures, and obtain a privacy/legal review for Hong Kong PDPO obligations before accepting live merchant/customer data.
+Legacy Tallymint-1 encrypts the shop document in the client using the original data password. Tallymint-2 stores a server-readable document independent of the login password. The service also retains the shop identity, optional contact email, subscription status, revision metadata and private product images. Images use authenticated shop-scoped URLs. Protect the database, object storage and backups, confirm retention and deletion procedures, and complete privacy review before accepting real merchant records. See the [V1 acceptance gates](docs/V1_RELEASE_ACCEPTANCE.md).
 
 
 ## Marketing website
