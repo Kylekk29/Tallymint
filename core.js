@@ -276,7 +276,8 @@ function guessImportMapping(columns){
   if(found>=0)used.add(found);return found;
  });
 }
-function previewImport(d,source,mapping,pro){
+function previewImport(d,source,mapping,pro,stockMode='replace'){
+ check(stockMode==='replace'||stockMode==='add','請選擇現有貨號的庫存更新方式');
  check(Array.isArray(mapping)&&mapping.length===specHeader.length&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
  check(importRequired.every(i=>mapping[i]>=0),'貨號、名稱、售價及現貨必須對應欄位');
  const selected=mapping.filter(i=>i>=0);check(new Set(selected).size===selected.length,'同一 CSV 欄不可對應兩個欄位');
@@ -288,11 +289,14 @@ function previewImport(d,source,mapping,pro){
  for(const row of source.rows){const sku=(value(row,0)||'').toUpperCase();if(sku)counts.set(sku,(counts.get(sku)||0)+1)}
  for(const [index,row] of source.rows.entries()){
   const sku=(value(row,0)||'').toUpperCase(),name=value(row,1)||'',before=d.items.find(i=>i.sku===sku);
-  const result={row:index+1,sku,name,status:'error',error:''};results.push(result);
+  const result={row:index+1,sku,name,beforeId:before?.id??null,status:'error',error:''};results.push(result);
   try{
    check(row.length===source.columns.length,'欄數與標題不同');check(sku,'貨號不可留空');
    if(counts.get(sku)>1){result.status='duplicate';result.error='匯入檔案內重複貨號；請保留一筆';continue}
-   const item={...(before||{}),id:before?.id||uid(),sku,name,price:cents(value(row,4)),stock:integer(value(row,6)),
+   const inputStock=integer(value(row,6));
+   const stock=before&&stockMode==='add'?before.stock+inputStock:inputStock;
+   check(stock<=999999,'匯入後的現貨不可超過 999,999 件');
+   const item={...(before||{}),id:before?.id||uid(),sku,name,price:cents(value(row,4)),stock,
     cost:cents(value(row,5)??String((before?.cost||0)/100),true),low:integer(value(row,7)??String(before?.low||0)),img:before?.img||''};
    const variantMapped=mapping[2]>=0||mapping[3]>=0||mapping.slice(8).some(i=>i>=0);
    if(variantMapped||!before){
@@ -302,7 +306,7 @@ function previewImport(d,source,mapping,pro){
     else Object.assign(item,specFields(specs));
    }
    upsert(stage,item,pro);
-   result.status=before?'update':'new';result.beforeStock=before?.stock??null;result.afterStock=item.stock;
+   result.status=before?'update':'new';result.beforeStock=before?.stock??null;result.inputStock=inputStock;result.afterStock=item.stock;
    result.beforePrice=before?.price??null;result.afterPrice=item.price;
    result.beforeCost=before?.cost??null;result.afterCost=item.cost;
    result.beforeLow=before?.low??null;result.afterLow=item.low;
@@ -312,7 +316,7 @@ function previewImport(d,source,mapping,pro){
   }catch(e){result.error=e.message||'資料格式有誤'}
  }
  const totals={new:0,update:0,duplicate:0,error:0};for(const row of results)totals[row.status]++;
- return {data:stage,rows:results,totals};
+ return {data:totals.duplicate||totals.error?null:stage,rows:results,totals};
 }
 
 function publicOrders(d,now=Date.now()){

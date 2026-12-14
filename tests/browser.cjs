@@ -179,6 +179,8 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  const row=p.locator('#shippingRows .line').filter({hasText:'@desktop-last'});await row.getByRole('button',{name:'確認交收'}).click();await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});
  saved=await snapshot(p);const completed=saved.orders.find(o=>o.customer==='@desktop-last');assert.equal(completed.state,'sent');assert.equal(saved.items.find(i=>i.id===one.id).stock,0);assert.equal(saved.money.filter(m=>m.order===completed.id).length,1);
  await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
+ await p.getByText('未能計算',{exact:true}).waitFor();
+ await p.getByText(/有 1 件已售貨品的成交成本未確認/).waitFor();
  console.log('PASS workbench payment, pickup, inventory and report');
  // Actual network response loss: forward the PUT to the HTTPS API, wait
  // for its successful commit, then abort the response to the browser.
@@ -228,6 +230,14 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.deepEqual(returned.money,refunded.money);
  assert.equal(returned.moves[0].reason,'退貨 '+completed.id);
  assert.equal(await p.getByRole('button',{name:'確認收到退貨'}).count(),0);
+ await p.getByRole('button',{name:'預覽給客人的訊息'}).click();
+ await p.getByRole('button',{name:'自訂店舖範本'}).click();
+ await p.getByLabel('範本內容').fill('退款 {{order}}\n{{items}}');
+ await p.getByRole('button',{name:'儲存店舖範本'}).click();
+ await heading(p,'覆核後複製');
+ assert.match(await p.getByRole('textbox',{name:'待複製訊息'}).inputValue(),/^退款 TM-00003\n試用單品/);
+ assert.equal((await snapshot(p)).orderMessageTemplates.refunded,'退款 {{order}}\n{{items}}');
+ console.log('PASS gated owner template saves plain text and renders supported order variables');
  await p.locator('dialog [data-do=close]').click();
  console.log('PASS refund and independent received-return: stock restored once and cash unchanged');
  await p.locator('nav [data-do="tab:5"]').click();
@@ -241,10 +251,11 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('nav [data-do="tab:4"]').click();
  await p.locator('details.shop-details').filter({hasText:'匯入、匯出及備份'}).locator('summary').click();
  await p.locator('[data-do=import]').click();
- async function uploadImport(rows){
+ async function uploadImport(rows,stockMode='replace'){
   const text=['SKU,Product,Price,Stock',...rows.map(row=>row.join(','))].join('\n');
   await p.locator('dialog input[name=file]').setInputFiles({name:'merchant.csv',mimeType:'text/csv',buffer:Buffer.from(text)});
   await p.getByRole('button',{name:'下一步：對應欄位'}).click();await heading(p,'對應 CSV 欄位');
+  await p.getByLabel('現有貨號的庫存更新方式').selectOption(stockMode);
   await p.getByRole('button',{name:'預覽匯入'}).click();await heading(p,'預覽匯入');
  }
  await uploadImport(importRows);
@@ -254,6 +265,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await uploadImport(importRows);assert.match(await p.locator('dialog').innerText(),/新增 19 · 更新 1 · 重複 0 · 錯誤 0/);
  await p.getByRole('button',{name:'確認套用'}).click();await p.locator('dialog').waitFor({state:'hidden'});
  const afterImport=await snapshot(p);assert.equal(afterImport.items.length,beforeImport.items.length+19);assert.equal(afterImport.items.find(i=>i.sku==='BAG-001').stock,20);assert.equal(afterImport.items.find(i=>i.sku==='BAG-001').cost,beforeImport.items.find(i=>i.sku==='BAG-001').cost);
+ const importSection=p.locator('details.shop-details').filter({hasText:'匯入、匯出及備份'});
+ if(!await importSection.evaluate(el=>el.open))await importSection.locator('summary').click();
+ await p.locator('[data-do=import]').click();
+ await uploadImport([[ 'BAG-001','測試帆布袋','35','2' ]],'add');
+ assert.match(await p.locator('dialog').innerText(),/現貨（增加 2 件）/);
+ assert.deepEqual(await snapshot(p),afterImport);
+ await p.getByRole('button',{name:'確認套用'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ assert.equal((await snapshot(p)).items.find(i=>i.sku==='BAG-001').stock,22);
+ console.log('PASS CSV preview and confirmation can increase existing physical stock');
  await p.locator('nav [data-do="tab:0"]').click();
  console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');

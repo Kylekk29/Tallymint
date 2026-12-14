@@ -148,11 +148,60 @@ await test('CSV mapping previews 20 rows, blocks duplicate and invalid stock, pr
  const original=structuredClone(shop),source=parseImportCSV(csv([['SKU','Product','Price','Stock'],...rows]));
  const mapping=guessImportMapping(source.columns),first=previewImport(shop,source,mapping,true);
  assert.equal(first.totals.update,1);assert.equal(first.totals.duplicate,2);assert.equal(first.totals.error,1);assert.equal(first.totals.new,16);
+ assert.equal(first.data,null);
  assert.ok(mergeEqual(original,shop));assert.equal(first.rows[0].beforeStock,5);assert.equal(first.rows[0].afterStock,10);
  rows[4][3]='10';rows[6][0]='SKU-6';const corrected=previewImport(shop,parseImportCSV(csv([['SKU','Product','Price','Stock'],...rows])),mapping,true);
  assert.equal(corrected.totals.new,19);assert.equal(corrected.totals.update,1);assert.equal(corrected.totals.error,0);
  assert.equal(corrected.data.items[0].cost,400);assert.equal(corrected.data.items[0].low,2);assert.equal(corrected.data.items[0].img,shop.items[0].img);assert.equal(shop.items[0].stock,5);
  assert.throws(()=>previewImport(shop,source,mapping.map((v,i)=>i===4?mapping[0]:v),true),/同一 CSV 欄/);
+});
+await test('CSV stock modes distinguish opening, replacement and additional stock',()=>{
+ const shop=blank('Stock import');
+ const existing={id:'existing',sku:'OLD',name:'Existing',specs:[],price:1000,cost:400,stock:5,low:2};
+ upsert(shop,existing,true);
+ place(shop,{existing:3},{customer:'demo',ship:'自取',hours:24,method:'現金'},true);
+ const source=parseImportCSV('SKU,Product,Price,Stock\nOLD,Existing,10,2\nNEW,New,20,4'),mapping=guessImportMapping(source.columns);
+ const replace=previewImport(shop,source,mapping,true);
+ assert.equal(replace.rows[0].status,'error');
+ assert.match(replace.rows[0].error,/留貨及待出貨/);
+ assert.equal(replace.data,null);assert.equal(shop.items.length,1);assert.equal(existing.stock,5);
+ const add=previewImport(shop,source,mapping,true,'add');
+ assert.equal(add.rows[0].inputStock,2);assert.equal(add.rows[0].afterStock,7);
+ assert.equal(add.rows[1].afterStock,4);assert.equal(add.data.items[0].cost,400);assert.equal(add.data.moves.length,shop.moves.length+2);
+ assert.ok(add.data.moves.some(m=>m.itemId===existing.id&&m.delta===2&&m.after===7&&m.reason==='盤點調整'));
+ assert.throws(()=>previewImport(shop,source,mapping,true,'unknown'),/庫存更新方式/);
+ source.rows[0][3]='999999';
+ const overflow=previewImport(shop,source,mapping,true,'add');
+ assert.match(overflow.rows[0].error,/999,999/);assert.equal(overflow.data,null);
+ source.rows[0][3]='-1';
+ assert.equal(previewImport(shop,source,mapping,true,'add').data,null);
+});
+await test('CSV add preview persists its mode and rejects a stale confirmation',async()=>{
+ const original={d,pro,path:location.pathname,FormData:globalThis.FormData};
+ d=blank('CSV preview');pro=true;location.pathname='/demo';
+ globalThis.FormData=class {constructor(fields){return Object.entries(fields)}};
+ try{
+  upsert(d,{id:'existing',sku:'OLD',name:'Existing',specs:[],price:1000,cost:400,stock:5,low:2},true);
+  const source=parseImportCSV('SKU,Product,Price,Stock\nOLD,Existing,10,2\nNEW,New,20,4'),mapping=guessImportMapping(source.columns);
+  importMapping(source,mapping);
+  assert.match($('dialog').innerHTML,/value="replace" selected/);
+  importPreview(source,mapping);
+  assert.match($('dialog').innerHTML,/現貨（覆蓋） 5 → 2/);
+  importPreview(source,mapping,'add');
+  assert.match($('dialog').innerHTML,/現貨（增加 2 件） 5 → 7/);
+  assert.match($('dialog').innerHTML,/起始現貨 新增 → 4/);
+  $('#changeImportMapping').onclick();
+  assert.match($('dialog').innerHTML,/value="add" selected/);
+  importPreview(source,mapping,'add');
+  upsert(d,{...d.items[0],stock:6},true);
+  const submitPreview=()=> $('dialog').querySelector('form').onsubmit({preventDefault(){},target:{}});
+  await submitPreview();
+  assert.match($('#error').textContent,/資料已變更，請重新預覽/);
+  assert.equal(d.items.length,1);assert.equal(d.items[0].stock,6);
+  importPreview(source,mapping,'add');
+  await submitPreview();
+  assert.equal(d.items.length,2);assert.equal(d.items[0].stock,8);assert.equal(d.items[1].stock,4);
+ }finally{d=original.d;pro=original.pro;location.pathname=original.path;globalThis.FormData=original.FormData;closeBox()}
 });
 await test('batch waitlist allocation',()=>{
 let s=demoShop();s.pre=[{id:'1',item:s.items[0].id,qty:4,customer:'@abc'}];let o=allocate(s,'1');assert.equal(free(s,s.items[0]),6);assert.throws(()=>allocate(s,'1'));assert.equal(o.state,'hold')})

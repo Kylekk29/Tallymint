@@ -12,6 +12,9 @@ IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 BAD_KEYS={"__proto__","constructor","prototype"}
 MAX_MONEY=99_999_999_999
 MAX_TIMESTAMP=253402300799999
+MESSAGE_TYPES={"hold","hold_expiry","hold_released","order","payment","receipt","pickup","collected","dispatch","tracking","cancelled","refunded"}
+MESSAGE_FIELDS={"shop","order","items","customer","total","deadline","payment_method","tracking"}
+MESSAGE_VARIABLE=re.compile(r"\{\{([a-z_]+)\}\}")
 
 def text(v,n,empty=False):
     return isinstance(v,str) and len(v)<=n and (empty or bool(v.strip())) and not any(ord(c)<32 for c in v)
@@ -67,6 +70,13 @@ def validate(d,user):
     if not text(d.get("name"),80):return False
     if "ownerName" in d and not text(d["ownerName"],80,True):return False
     if "contactEmail" in d and not text(d["contactEmail"],254,True):return False
+    if "orderMessageTemplates" in d:
+        templates=d["orderMessageTemplates"]
+        if not isinstance(templates,dict) or not templates.keys()<=MESSAGE_TYPES:return False
+        for template in templates.values():
+            if not isinstance(template,str) or not template.strip() or len(template)>1200 or re.search(r"[\x00-\x09\x0b-\x1f\x7f]",template):return False
+            if any(field not in MESSAGE_FIELDS for field in MESSAGE_VARIABLE.findall(template)):return False
+            if re.search(r"[{}]",MESSAGE_VARIABLE.sub("",template)):return False
     items={};skus=set();variants=set()
     for i in d["items"]:
         key=i.get("id");sku=i.get("sku")
