@@ -399,10 +399,12 @@ def reset_admin_password(password):
 def admin_cookie_ok(e,c):
  token=admin_session_token(e)
  return bool(os.environ.get("TALLY_ADMIN_TOKEN") and 20<=len(token)<=200 and c.execute("SELECT 1 FROM admin_sessions WHERE hash=? AND expires>?",(admin_digest(token),now())).fetchone())
+def admin_mfa_required():return os.environ.get("TALLY_PRODUCTION")=="1"
 def admin_ok(e,c=None):
  secret=os.environ.get("TALLY_ADMIN_TOKEN","")
  if not secret or c is None:return False
  if not postgres_runtime.configured() and admin_identity.enabled(c):return admin_cookie_ok(e,c) and bool(admin_identity.actor(c,admin_digest(admin_session_token(e))))
+ if admin_mfa_required():return False
  # Legacy bearer access is available only before the first password is set.
  if not admin_credential(c) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION","").encode(),("Bearer "+secret).encode()):return True
  return admin_cookie_ok(e,c)
@@ -739,11 +741,12 @@ def application(e,start):
     if token and len(token)<=200:c.execute("DELETE FROM admin_sessions WHERE hash=?",(admin_digest(token),))
     return send("200 OK",{"ok":True},[admin_cookie()])
    if path.startswith("/api/admin/"):
-    if not admin_ok(e,c):return send("403 Forbidden",{"error":"管理員驗證失敗"})
+    setup_access=admin_mfa_required() and (method,path) in (("GET","/api/admin/security"),("POST","/api/admin/password")) and admin_cookie_ok(e,c)
+    if not setup_access and not admin_ok(e,c):return send("403 Forbidden",{"error":"管理員驗證失敗"})
     if not rate(c,"admin:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"管理操作太頻繁，請稍後再試"})
     if path=="/api/admin/security" and method=="GET":
      row=admin_credential(c)
-     return send("200 OK",{"named_supported":not postgres_runtime.configured(),"password_configured":bool(row),"changed":row["changed"] if row else None,"session_minutes":60})
+     return send("200 OK",{"named_supported":not postgres_runtime.configured(),"password_configured":bool(row),"changed":row["changed"] if row else None,"session_minutes":60,"setup_required":admin_mfa_required()})
     if path=="/api/admin/password" and method=="POST":
      if not rate(c,"admin-password:"+client_ip(e),5):return send("429 Too Many Requests",{"error":"更改密碼太頻繁，請稍後再試"})
      old,new=p.get("current_password"),p.get("new_password")
@@ -1059,13 +1062,18 @@ def application(e,start):
     url=stripe_request("billing_portal/sessions",{"customer":r["stripe_customer"],"return_url":ORIGIN+"/"})["url"];return send("200 OK",{"url":url})
    return send("404 Not Found",{"error":"not found"})
  except (ValueError,TypeError,UnicodeError,json.JSONDecodeError):return send("400 Bad Request",{"error":"請求格式不符"})
- except RuntimeError as ex:return send("503 Service Unavailable",{"error":str(ex)})
- except urllib.error.HTTPError as ex:
-  try:msg=json.loads(ex.read()).get("error",{}).get("message","付款服務錯誤")
-  except Exception:msg="付款服務錯誤"
-  return send("502 Bad Gateway",{"error":msg})
+ except RuntimeError:
+  logging.getLogger(__name__).error("Internal API operation unavailable")
+  return send("503 Service Unavailable",{"error":"服務暫時未能處理，請稍後再試"})
+ except urllib.error.HTTPError:
+  logging.getLogger(__name__).warning("Upstream API request failed")
+  return send("502 Bad Gateway",{"error":"外部服務暫時未能處理，請稍後再試"})
  except (urllib.error.URLError,TimeoutError):return send("503 Service Unavailable",{"error":"外部服務暫時不可用"})
- except (sqlite3.Error,psycopg.Error):return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
+ except (sqlite3.Error,psycopg.Error) as ex:
+  code=getattr(ex,"sqlite_errorcode",0)&255
+  event={sqlite3.SQLITE_BUSY:"sqlite_busy",sqlite3.SQLITE_LOCKED:"sqlite_locked"}.get(code,"database_unavailable")
+  logging.getLogger(__name__).warning("%s",event)
+  return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
 if __name__=="__main__":
  import argparse
  p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True);sub.add_parser("init")

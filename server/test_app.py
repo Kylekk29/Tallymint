@@ -26,6 +26,28 @@ class ApiTests(unittest.TestCase):
   result=self.call("/api/login","POST",headers={"CONTENT_LENGTH":"65537","wsgi.input":stream})
   self.assertTrue(result["status"].startswith("400"))
   stream.read.assert_not_called()
+ def test_internal_failures_do_not_expose_exception_details(self):
+  from unittest.mock import patch
+  from urllib.error import HTTPError
+  private="synthetic upstream diagnostic"
+  upstream=HTTPError("https://example.test",502,private,{},io.BytesIO(json.dumps({"error":{"message":private}}).encode()))
+  for error,status in ((RuntimeError(private),"503"),(upstream,"502")):
+   with self.subTest(status=status),patch.object(app,"auth",side_effect=error),self.assertLogs(app.__name__,level="WARNING") as logs:
+    result=self.call("/api/auth/session")
+   self.assertEqual(result["status"].split()[0],status)
+   self.assertNotIn(private,result["json"]["error"])
+   self.assertNotIn(private,str(logs.output))
+ def test_database_failures_log_only_fixed_event_category(self):
+  from unittest.mock import patch
+  import sqlite3
+  for code,event in ((sqlite3.SQLITE_BUSY_RECOVERY,"sqlite_busy"),(sqlite3.SQLITE_LOCKED,"sqlite_locked"),(sqlite3.SQLITE_ERROR,"database_unavailable")):
+   failure=sqlite3.OperationalError("synthetic private diagnostic")
+   failure.sqlite_errorcode=code
+   with self.subTest(event=event),patch.object(app,"auth",side_effect=failure),self.assertLogs(app.__name__,level="WARNING") as logs:
+    result=self.call("/api/auth/session")
+   self.assertEqual(result["status"],"503 Service Unavailable")
+   self.assertNotIn(str(failure),result["json"]["error"])
+   self.assertEqual([record.getMessage() for record in logs.records],[event])
  def test_public_managed_trial_does_not_consume_invites(self):
   from unittest.mock import patch
   with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1"),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email"):

@@ -87,7 +87,7 @@ def route(app, c, e, path, method, p, send):
     def reject(status="403 Forbidden", message="管理員驗證失敗"):
         c.rollback()
         body = {"error":message}
-        if action == "shops" and method == "GET" and active:
+        if action in ("shops", "security") and method == "GET" and active:
             body["named_login"] = True
         return send(status, body)
 

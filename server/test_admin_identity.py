@@ -31,6 +31,46 @@ class NamedAdminTests(unittest.TestCase):
         self.assertIsNone(admin_identity.verify(seed, "287082", 59, 1))
         self.assertIsNone(admin_identity.verify(seed, "２８７０８２", 59))
 
+    @patch.object(app, "now", return_value=1800000000)
+    def test_production_requires_named_mfa_for_merchant_operations(self, clock):
+        bootstrap = secrets.token_urlsafe(32)
+        shared = secrets.token_urlsafe(20)
+        password = secrets.token_urlsafe(20)
+        seed = secrets.token_bytes(20)
+        self.enterContext(patch.dict(os.environ, TALLY_PRODUCTION="1", TALLY_ADMIN_TOKEN=bootstrap))
+        legacy_headers = {"HTTP_AUTHORIZATION": "Bearer " + bootstrap}
+        self.assertEqual(self.call("/api/admin/shops", headers=legacy_headers)["status"], "403 Forbidden")
+        setup = self.login({"password": bootstrap})
+        security = self.call("/api/admin/security", cookie=setup)["json"]
+        self.assertTrue(security["setup_required"])
+        self.assertFalse(security["password_configured"])
+        for path in ("shops", "audit"):
+            self.assertEqual(self.call("/api/admin/" + path, cookie=setup)["status"], "403 Forbidden")
+        self.post("invites", {}, setup, status=403)
+
+        self.post("password", dict(current_password=bootstrap, new_password=shared), setup)
+        self.assertEqual(self.call("/api/admin/security", cookie=setup)["status"], "403 Forbidden")
+        setup = self.login({"password": shared})
+        self.assertTrue(self.call("/api/admin/security", cookie=setup)["json"]["password_configured"])
+        self.post("shops/shop/grant", {"days": 30}, setup, status=403)
+        self.post("enrol", dict(name="director", password=password, seed=base64.b32encode(seed).decode(),
+                               current_password=shared, code=admin_identity.totp(seed, app.now() // 30)), setup)
+        after_enrolment = self.call("/api/admin/security", cookie=setup)
+        self.assertEqual(after_enrolment["status"], "403 Forbidden")
+        self.assertTrue(after_enrolment["json"]["named_login"])
+        self.post("login", {"name": "director", "password": password}, status=403)
+        clock.return_value += 30
+        owner = self.login(dict(name="director", password=password, code=admin_identity.totp(seed, app.now() // 30)))
+        self.assertEqual(self.call("/api/admin/shops", cookie=owner)["status"], "200 OK")
+        self.post("invites", {}, owner, status=201)
+
+        recovered = secrets.token_urlsafe(20)
+        app.reset_admin_password(recovered)
+        self.assertEqual(self.call("/api/admin/shops", cookie=owner)["status"], "403 Forbidden")
+        setup = self.login({"password": recovered})
+        self.assertTrue(self.call("/api/admin/security", cookie=setup)["json"]["setup_required"])
+        self.assertEqual(self.call("/api/admin/shops", cookie=setup)["status"], "403 Forbidden")
+
     @patch.dict(os.environ, {"TALLY_ADMIN_TOKEN": "test-bootstrap"})
     @patch.object(app, "now", return_value=1800000000)
     def test_enrol_invite_replay_role_revocation_and_recovery(self, clock):

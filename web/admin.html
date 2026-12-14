@@ -225,6 +225,7 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
  </g>
 </svg><div class="actions"><button class="secondary" id="refresh"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>重新整理</button><button class="secondary" id="logout"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/></svg>登出</button></div></header><p id="error" class="status" role="status"></p>
 <div id="setup-notice" class="notice" hidden>尚未設定自訂管理員密碼。<button data-view="security" class="secondary">前往安全設定</button></div>
+<p id="mfa-setup-notice" class="notice" hidden></p>
 <section data-page="overview"><div id="summary" class="grid" aria-live="polite"></div>
 <p id="sample-warning" class="notice" hidden>商戶清單超過上限。下方圖表只統計已載入的 1,000 間商戶。</p>
 <div class="split charts">
@@ -273,7 +274,7 @@ function namedLogin(enabled){
  $('#join-admin').hidden=!enabled
 }
 function locked(){$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
-async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/shops'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Error(x.error||r.status)}return x}
+async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/security'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Error(x.error||r.status)}return x}
 const active=(s,t=Date.now()/1000)=>s.until>t&&['active','trialing'].includes(s.status);
 const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='paid'&&active(s,t)&&['starter','pro','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
 function renderShops(){let t=Date.now()/1000,q=$('#search').value.trim().toLowerCase(),k=$('#shopFilter').value,rows=shops.filter(s=>match(s,k,t)&&[s.user,s.email].join(' ').toLowerCase().includes(q));$('#shops').innerHTML=rows.map(s=>'<tr><td><b>'+esc(s.user)+'</b><br><small>'+esc(s.email||'未設定電郵')+'</small></td><td><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td><td>'+esc(plans[s.plan]||s.plan)+'</td><td><span class="pill '+(active(s,t)?'good':'warn')+'">'+(active(s,t)?'有效':'無有效授權')+'</span></td><td>'+esc(fmt(s.until))+'</td><td><button class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">沒有符合條件的商戶</td></tr>';$('#shop-count').textContent='顯示 '+rows.length+' / '+shops.length+' 間已載入店舖'+(truncated?'（最多載入 1,000 間；不是全平台總數）':'');}
@@ -314,14 +315,20 @@ async function loadShops(){let x=await api('/api/admin/shops');shops=x.shops;tru
 async function loadSecurity(){let x=await api('/api/admin/security');
  $('#operator').textContent=x.name||'平台管理員';
  namedLogin(!!x.name);document.body.classList.toggle('auditor',x.role==='auditor');
+ const setup=!!x.setup_required,notice=$('#mfa-setup-notice');
+ notice.hidden=!setup;
+ if(setup)notice.textContent=x.password_configured?'請啟用個人管理員及雙重驗證，完成後重新登入即可管理商戶。':'請先設定自訂密碼，重新登入後再啟用個人管理員及雙重驗證。';
+ for(const button of $$('nav [data-view]'))button.hidden=setup&&button.dataset.view!=='security';
  $('#enrol-admin').hidden=!(x.named_supported&&x.password_configured&&!x.name);
  $('#team-panel').hidden=x.role!=='owner';
  if(x.role==='owner'){
   let team=await api('/api/admin/team');
   $('#team-list').innerHTML=team.admins.map(a=>'<div class="row">'+esc(a.name)+' · '+({owner:'主管',operator:'營運',auditor:'唯讀'})[a.role]+(a.changed?'':a.expires*1000<Date.now()?'（已過期）':'（待接受）')+(a.role==='owner'?'':' <button class="secondary" data-remove="'+esc(a.name)+'">移除</button>')+'</div>').join('');
  }
- if(x.name){$('#setup-notice').hidden=true;$('#security-state').textContent=x.name+' · 已啟用雙重驗證 · 上次更改密碼 '+fmt(x.changed);return}
- $('#setup-notice').hidden=x.password_configured;$('#security-state').textContent=x.password_configured?'已設定自訂密碼 · 上次更改 '+fmt(x.changed):'目前使用初始密碼，建議立即更改。'}
+ if(x.name){$('#setup-notice').hidden=true;$('#security-state').textContent=x.name+' · 已啟用雙重驗證 · 上次更改密碼 '+fmt(x.changed);return x}
+ $('#setup-notice').hidden=setup||x.password_configured;$('#security-state').textContent=x.password_configured?'已設定自訂密碼 · 上次更改 '+fmt(x.changed):'目前使用初始密碼。';
+ return x;
+}
 async function loadAudit(){let x=await api('/api/admin/audit');$('#auditRows').innerHTML=x.events.map(a=>'<tr><td>'+esc(fmt(a.created))+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">未有操作紀錄</td></tr>';}
 function selectView(k,focus=false){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$('#chapter-art').setAttribute('href','#chapter-'+k);$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});if(focus){window.scrollTo(0,0);$('#view-title').focus({preventScroll:true})}}
 async function run(fn){
@@ -332,7 +339,7 @@ async function run(fn){
  try{await fn()}catch(e){say(e.message,true)}
  finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
-async function enter(){await loadShops();await loadSecurity();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView('overview');say('');}
+async function enter(){let x=await loadSecurity();if(!x.setup_required)await loadShops();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
 async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請先產生代碼');await navigator.clipboard.writeText(code);say('已複製，請私下交給指定商戶')}
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
 function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{3,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
@@ -379,7 +386,7 @@ function teamAction(action,name){run(async()=>{
 $('#team-form').onsubmit=e=>{e.preventDefault();teamAction('invite-admin',$('#team-name').value.trim())};
 $('#team-list').onclick=e=>{if(e.target.dataset.remove)teamAction('remove-admin',e.target.dataset.remove)};
 $('#logout').onclick=()=>run(async()=>{await api('/api/admin/logout','POST',{});locked();say('已登出')});
-$('#refresh').onclick=()=>run(async()=>{await loadShops();await loadSecurity();if(view==='audit')await loadAudit();say('已更新資料')});
+$('#refresh').onclick=()=>run(async()=>{let x=await loadSecurity();if(!x.setup_required)await loadShops();if(view==='audit')await loadAudit();say('已更新資料')});
 $('#audit').onclick=()=>run(loadAudit);
 $('#grant').onclick=()=>run(async()=>{grantDraft=draft();$('#grant-detail').textContent=grantDraft.user+' · '+plans[grantDraft.plan]+' · 延長 '+grantDraft.days+' 日';$('#grant-confirm').showModal()});
 $('#cancel-grant').onclick=()=>{$('#grant-confirm').close();grantDraft=null};$('#grant-confirm').oncancel=()=>{grantDraft=null};
