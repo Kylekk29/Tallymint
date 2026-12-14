@@ -1,7 +1,7 @@
 import unittest
 import tempfile
 import ssl
-from development import development_origin, codespaces_application, local_tls, run_development_server
+from development import development_origin, codespaces_application, local_tls, lan_origin, run_development_server
 from unittest.mock import Mock
 from contextlib import redirect_stdout
 from io import StringIO
@@ -37,9 +37,23 @@ class DevelopmentTests(unittest.TestCase):
             context = local_tls(tmp)
             self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
 
+    def test_lan_origin_and_certificate(self):
+        from pathlib import Path
+        from cryptography import x509
+        import ipaddress
+        self.assertEqual(lan_origin("192.168.1.20", 8000), "https://192.168.1.20:8000")
+        for address in ("0.0.0.0", "127.0.0.1", "8.8.8.8", "169.254.1.2", "example.com"):
+            with self.assertRaises(ValueError):
+                lan_origin(address, 8000)
+        with tempfile.TemporaryDirectory() as tmp:
+            local_tls(tmp, "192.168.1.20")
+            cert = x509.load_pem_x509_certificate((Path(tmp)/"localhost.pem").read_bytes())
+            names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            self.assertIn(ipaddress.ip_address("192.168.1.20"), names.get_values_for_type(x509.IPAddress))
+
     def test_help_and_invalid_port_do_not_build(self):
         builder = Mock()
-        for args, code in ((["--help"], 0), (["--port", "1"], 2)):
+        for args, code in ((["--help"], 0), (["--port", "1"], 2), (["--lan-ip", "192.168.1.20"], 2), (["--host", "0.0.0.0", "--lan-ip", "8.8.8.8"], 2)):
             with redirect_stdout(StringIO()), self.assertRaises(SystemExit) as exc:
                 run_development_server(args, build_assets=builder)
             self.assertEqual(exc.exception.code, code)

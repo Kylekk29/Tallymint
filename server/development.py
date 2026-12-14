@@ -65,8 +65,17 @@ def codespaces_application(application, origin, port=8000):
         return application(environ, start_response)
     return wrapped
 
-def local_tls(folder):
-    """Generate a short-lived, self-signed loopback-only TLS certificate."""
+def lan_origin(address, port):
+    """Only explicitly selected RFC1918 IPv4 addresses may be LAN origins."""
+    ip = ipaddress.IPv4Address(address)
+    if not any(ip in ipaddress.IPv4Network(network) for network in
+               ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+        raise ValueError("--lan-ip must be a private LAN IPv4 address")
+    return f"https://{ip}:{port}"
+
+
+def local_tls(folder, lan_ip=None):
+    """Generate a short-lived self-signed certificate for the selected development address."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -74,13 +83,14 @@ def local_tls(folder):
     key = ec.generate_private_key(ec.SECP256R1())
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
     now = datetime.now(timezone.utc)
+    names = [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+    if lan_ip:
+        names.append(x509.IPAddress(ipaddress.IPv4Address(lan_ip)))
     cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
             .public_key(key.public_key()).serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(minutes=5))
             .not_valid_after(now + timedelta(days=2))
-            .add_extension(x509.SubjectAlternativeName([
-                x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))
-            ]), critical=False)
+            .add_extension(x509.SubjectAlternativeName(names), critical=False)
             .sign(key, hashes.SHA256()))
     cert_file, key_file = Path(folder)/"localhost.pem", Path(folder)/"localhost-key.pem"
     cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
@@ -94,6 +104,9 @@ def local_tls(folder):
 def run_development_server(argv=None, *, build_assets=None):
     parser = argparse.ArgumentParser(description="Start Tallymint locally or in a private Codespace")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1",  # nosec B104 — explicit development-only opt-in
+                        help="Listen on all IPv4 interfaces only when explicitly requested")
+    parser.add_argument("--lan-ip", help="Private IPv4 address used by the phone/browser for HTTPS and exact Origin checks")
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
@@ -103,6 +116,14 @@ def run_development_server(argv=None, *, build_assets=None):
         origin = development_origin(os.environ, args.port)
     except ValueError as exc:
         raise SystemExit(str(exc))
+    local = origin.startswith("https://localhost:")
+    if args.lan_ip:
+        if not local or args.host == "127.0.0.1" or args.reset_admin_password:
+            parser.error("--lan-ip requires local --host 0.0.0.0 and normal startup")
+        try:
+            origin = lan_origin(args.lan_ip, args.port)
+        except ValueError as exc:
+            parser.error(str(exc))
     # Parse and validate the command before generating assets. Password recovery
     # does not need the browser bundles, and --help exits in argparse.
     if build_assets is not None and not args.reset_admin_password:
@@ -111,7 +132,6 @@ def run_development_server(argv=None, *, build_assets=None):
     for key in list(os.environ):
         if key.startswith(("TALLY_", "STRIPE_")):
             del os.environ[key]
-    local = origin.startswith("https://localhost:")
     with ExitStack() as stack:
         scratch = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tallymint-dev-")))
         disposable = args.temporary or not local
@@ -155,8 +175,12 @@ def run_development_server(argv=None, *, build_assets=None):
         with app.db() as conn:
             configured = bool(app.admin_credential(conn))
         application = app.application if local else codespaces_application(app.application, origin, args.port)
-        context = local_tls(scratch) if local else None
-        print("\nLocal HTTPS development — use this loopback URL only." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
+        context = local_tls(scratch, args.lan_ip) if local else None
+        print("\nLocal HTTPS development — use the exact URL below." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
+        if args.host != "127.0.0.1":
+            print("WARNING: listening on all IPv4 interfaces. Trusted test network only; never expose to the public Internet.", flush=True)
+            if local and not args.lan_ip:
+                print("For phone access restart with --lan-ip YOUR_PRIVATE_IP; Origin remains localhost until then.", flush=True)
         if local:
             print("TLS certificate:", scratch/"localhost.pem", flush=True)
             print("Your browser may warn about the temporary self-signed certificate.", flush=True)
@@ -170,7 +194,7 @@ def run_development_server(argv=None, *, build_assets=None):
         print("Use fictional data. Test emails appear here.", flush=True)
         print("Database:", data/"tallymint.sqlite3", flush=True)
         print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)
-        with make_server("127.0.0.1", args.port, application, server_class=DevelopmentServer) as server:
+        with make_server(args.host, args.port, application, server_class=DevelopmentServer) as server:
             if context:
                 server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
             print("Tallymint ready.", flush=True)

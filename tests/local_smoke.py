@@ -14,7 +14,7 @@ import urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
 
-def main():
+def main(host="127.0.0.1"):
     with socket.socket() as s:
         s.bind(("127.0.0.1",0))
         port=s.getsockname()[1]
@@ -22,7 +22,7 @@ def main():
     for k in ("CODESPACE_NAME","CODESPACES","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"):
         env.pop(k,None)
     launch_dir=tempfile.TemporaryDirectory(prefix="tallymint-launch-cwd-")
-    proc=subprocess.Popen([sys.executable,str(ROOT/"main.py"),"--temporary","--port",str(port)],
+    proc=subprocess.Popen([sys.executable,str(ROOT/"main.py"),"--temporary","--port",str(port),"--host",host],
         cwd=launch_dir.name,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     lines=queue.Queue()
     def reader():
@@ -65,3 +65,4 @@ def main():
 
 if __name__=="__main__":
     main()
+    main("0.0.0.0")  # nosec B104 — disposable CI launcher on an isolated runner
