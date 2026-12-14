@@ -87,6 +87,14 @@ catch(err){
 session.revision=saved.revision;session.iv=sealed.iv;await cacheUser(sealed,session.revision);d=n
 if(dismiss)closeBox();render();if(msg)toast(msg+' · 已同步');return result
 }finally{busy=false}}
+// Order numbers can change during a successful three-way merge. Always open
+// the committed record by stable ID, not the pre-merge object from the draft.
+async function createOrder(fn,msg){
+ const id=await update(n=>fn(n).id,msg);
+ const order=d.orders.find(o=>o.id===id);
+ check(order,'找不到已儲存的訂單，請重新載入核對');
+ return order;
+}
 function applyEntitlement(ent){if(!session)return;session.entitlement=ent;pro=ent.active&&(ent.plan!=='trial'||session.managed)?{until:ent.until,plan:ent.plan,limits:ent.limits}:null}
 async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)modal('請先驗證店舖電郵',sub(signupOptions.preview_mail?'本機試用不會寄電郵。請從啟動服務的視窗或輸出紀錄開啟驗證連結。':'請到收件箱開啟驗證連結。未收到可以再寄一次。')+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide'));if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
 function reset(){if(!session)pro=demoPlan();closeBox();tab=5;cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);render();window.scrollTo(0,0)}
@@ -379,7 +387,7 @@ function edit(i,variant=false){
 }
 function methodList(){return ['現金',...d.methods.map(m=>m.type+' · '+m.label),'其他']}
 function checkout(){
-modal('建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+input('customer','客人稱呼或帳號')+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+input('hours','留貨時數',24,'number','required min="1" max="720"'))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+pair(select('method','客人付款方式',methodList())+price('fee','向客人收取運費',0))+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub('留貨不會向客人扣款。收到款項後，請在訂單內登記。')+submit('確認留貨'),async f=>{let o=await update(n=>place(n,cart,f,pro),'已建立訂單');cart={};stage='all';tab=1;render();orderView(o)})
+modal('建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+input('customer','客人稱呼或帳號')+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+input('hours','留貨時數',24,'number','required min="1" max="720"'))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+pair(select('method','客人付款方式',methodList())+price('fee','向客人收取運費',0))+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub('留貨不會向客人扣款。收到款項後，請在訂單內登記。')+submit('確認留貨'),async f=>{let o=await createOrder(n=>place(n,cart,f,pro),'已建立訂單');cart={};stage='all';tab=1;render();orderView(o)})
 let toggle=()=>{let off=$('[name=ship]').value==='自取';$('#delivery').hidden=off;$$('#delivery input').forEach(x=>x.disabled=off)}
 const hours=$('[name=hours]')
 hours.oninput=()=>$('#holdUntil').textContent=hours.value>=1&&hours.value<=720?'預計留貨至 '+dt(Date.now()+Number(hours.value)*3600000)+'（香港時間）':'請填寫 1 至 720 小時'
@@ -637,7 +645,7 @@ if(a==='manual')return manual()
 if(a==='pre')return modal('到貨候補',row(thumb(i)+grow(esc(itemText(i))))+input('customer','客人稱呼或帳號')+input('qty','數量',1,'number','required min="1" max="9999"')+input('batch','批次或預計到貨日')+sub('候補未佔用現貨。到貨後可轉為 24 小時自取留貨單，按當時售價計。')+submit('登記候補'),f=>update(n=>n.pre.push({id:uid(),item:i.id,customer:clean(f.customer),qty:integer(f.qty,1,9999),batch:clean(f.batch)})))
 if(a==='prelist')return modal('到貨候補',sub('先在貨品頁更新實際入庫數，再按批次分配給客人。')+(d.pre.map(p=>{let t=d.items.find(v=>v.id===p.item);return panel(row(thumb(t)+grow(esc(itemText(t)+' × '+p.qty)))+esc(p.customer+' · '+p.batch)+sub('可售 '+free(d,t)) +row(btn('allocate:'+p.id,'轉自取留貨','primary small',free(d,t)<p.qty?'disabled':'')+btn('drop:'+p.id,'移除','small')),'stack')}).join('')||empty('點選貨品相片，再選「登記到貨候補」。')))
 if(a==='drop')return modal('移除候補紀錄',submit('確認移除'),()=>update(n=>n.pre=n.pre.filter(p=>p.id!==k)))
-if(a==='allocate'){check(!Object.keys(cart).length,'請先處理本張訂單');let x=await update(n=>{let order=allocate(n,k,pro);n.pre=n.pre.filter(p=>p.id!==k);return order});orderView(x);return}
+if(a==='allocate'){check(!Object.keys(cart).length,'請先處理本張訂單');let x=await createOrder(n=>{let order=allocate(n,k,pro);n.pre=n.pre.filter(p=>p.id!==k);return order});orderView(x);return}
 if(a==='more')return modal('更多店務功能', [2,3,4,6,7].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+labels[j],'wide')).join(''))
 if(a==='customer'){let order=d.orders.find(x=>x.id===k),g=order&&customerSummary(d).find(x=>x.key===order.customer.trim().toLowerCase());if(g)return modal(g.name,sub('已收款未退款訂單合計 '+dollars(g.received))+g.orders.map(o=>line(grow('<b>'+esc(orderNo(o))+'</b><br>'+sub(day(o.at)+' · '+orderStatus(o)))+dollars(o.total)+btn('order:'+o.id,'詳情','small'),'pad')).join(''))}
 if(a==='shipfilter'){closeBox();shippingFilter=k;tab=7;return render()}
