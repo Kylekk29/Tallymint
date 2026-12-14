@@ -121,6 +121,32 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  saved=await snapshot(p);const completed=saved.orders.find(o=>o.customer==='@desktop-last');assert.equal(completed.state,'sent');assert.equal(saved.items.find(i=>i.id===one.id).stock,0);assert.equal(saved.money.filter(m=>m.order===completed.id).length,1);
  await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
  console.log('PASS workbench payment, pickup, inventory and report');
+ await p.locator('nav [data-do="tab:5"]').click();
+ await p.locator('[data-do="cashToday:in"]').click();await heading(p,'今日入帳');await p.locator('dialog [data-do=close]').click();
+ await p.locator('[data-do=todayOrders]').click();await heading(p,'今日新單');await p.locator('dialog [data-do=close]').click();
+ await p.locator('[data-do="dueDesk:urgent"]').click();await heading(p,'快到期留貨');await p.locator('dialog [data-do=close]').click();
+ console.log('PASS workbench cash, new orders and urgent hold drill-down');
+ const beforeImport=await snapshot(p);
+ const importRows=Array.from({length:20},(_,i)=>[i===0?'BAG-001':'IMPORT-'+i,i===0?'測試帆布袋':'匯入測試商品 '+i,'35',i===4?'wrong':'20']);
+ importRows[6][0]=importRows[5][0];
+ await p.locator('nav [data-do="tab:4"]').click();
+ await p.locator('details.shop-details').filter({hasText:'匯入、匯出及備份'}).locator('summary').click();
+ await p.locator('[data-do=import]').click();
+ async function uploadImport(rows){
+  const text=['SKU,Product,Price,Stock',...rows.map(row=>row.join(','))].join('\n');
+  await p.locator('dialog input[name=file]').setInputFiles({name:'merchant.csv',mimeType:'text/csv',buffer:Buffer.from(text)});
+  await p.getByRole('button',{name:'下一步：對應欄位'}).click();await heading(p,'對應 CSV 欄位');
+  await p.getByRole('button',{name:'預覽匯入'}).click();await heading(p,'預覽匯入');
+ }
+ await uploadImport(importRows);
+ assert.match(await p.locator('dialog').innerText(),/新增 16 · 更新 1 · 重複 2 · 錯誤 1/);
+ assert.ok(await p.getByRole('button',{name:'確認套用'}).isDisabled());assert.deepEqual(await snapshot(p),beforeImport);
+ await p.getByRole('button',{name:'重新選擇 CSV'}).click();importRows[4][3]='20';importRows[6][0]='IMPORT-6';
+ await uploadImport(importRows);assert.match(await p.locator('dialog').innerText(),/新增 19 · 更新 1 · 重複 0 · 錯誤 0/);
+ await p.getByRole('button',{name:'確認套用'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ const afterImport=await snapshot(p);assert.equal(afterImport.items.length,beforeImport.items.length+19);assert.equal(afterImport.items.find(i=>i.sku==='BAG-001').stock,20);assert.equal(afterImport.items.find(i=>i.sku==='BAG-001').cost,beforeImport.items.find(i=>i.sku==='BAG-001').cost);
+ await p.locator('nav [data-do="tab:0"]').click();
+ console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
  await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');await p.goto(await mailLink('reset'));await heading(p,'設定新密碼');await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
  // Use an independent account and browser session for delegated workspace access.

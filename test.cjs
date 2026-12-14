@@ -104,6 +104,19 @@ assert.throws(()=>loadCSV(s,r+'\n'+r.split('\n')[1]));assert.throws(()=>cents('0
 for(let j=1;j<30;j++)upsert(s,{...s.items[0],id:uid(),sku:'sku'+j,name:'sku'+j})
 assert.throws(()=>upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'}));s.serial=30;assert.throws(()=>place(s,{[s.items[0].id]:1},{customer:'x',ship:'自取',hours:1}))
 upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'},true);assert.equal(s.items.length,31)})
+await test('CSV mapping previews 20 rows, blocks duplicate and invalid stock, preserves old fields',()=>{
+ const shop=blank('Import');upsert(shop,{id:'existing',sku:'OLD',name:'Existing',specs:[],price:1000,cost:400,stock:5,low:2,img:'data:image/png;base64,AA=='},true);
+ const rows=Array.from({length:20},(_,i)=>[i===0?'OLD':'SKU-'+i,'Product '+i,'25',i===4?'wrong':'10']);
+ rows[6][0]=rows[5][0];
+ const original=structuredClone(shop),source=parseImportCSV(csv([['SKU','Product','Price','Stock'],...rows]));
+ const mapping=guessImportMapping(source.columns),first=previewImport(shop,source,mapping,true);
+ assert.equal(first.totals.update,1);assert.equal(first.totals.duplicate,2);assert.equal(first.totals.error,1);assert.equal(first.totals.new,16);
+ assert.ok(mergeEqual(original,shop));assert.equal(first.rows[0].beforeStock,5);assert.equal(first.rows[0].afterStock,10);
+ rows[4][3]='10';rows[6][0]='SKU-6';const corrected=previewImport(shop,parseImportCSV(csv([['SKU','Product','Price','Stock'],...rows])),mapping,true);
+ assert.equal(corrected.totals.new,19);assert.equal(corrected.totals.update,1);assert.equal(corrected.totals.error,0);
+ assert.equal(corrected.data.items[0].cost,400);assert.equal(corrected.data.items[0].low,2);assert.equal(corrected.data.items[0].img,shop.items[0].img);assert.equal(shop.items[0].stock,5);
+ assert.throws(()=>previewImport(shop,source,mapping.map((v,i)=>i===4?mapping[0]:v),true),/同一 CSV 欄/);
+});
 await test('batch waitlist allocation',()=>{
 let s=demoShop();s.pre=[{id:'1',item:s.items[0].id,qty:4,customer:'@abc'}];let o=allocate(s,'1');assert.equal(free(s,s.items[0]),6);assert.throws(()=>allocate(s,'1'));assert.equal(o.state,'hold')})
 await test('encrypted backup, bad password and tampering',async()=>{

@@ -208,6 +208,69 @@ sku=sku.toUpperCase();check(!used.has(sku),'匯入檔案有重複貨號');used.a
 let old=d.items.find(i=>i.sku===sku);upsert(d,{id:old?.id||uid(),sku,name,...variant,price:cents(price),cost:cents(cost,true),stock:integer(stock),low:integer(low),img:old?.img||''},pro)}return rows.length}
 
 
+// Map merchant CSV headers without mutating the shop until confirmation.
+const importRequired=[0,1,4,6];
+const importAliases=[
+ ['貨號','商品編號','sku','code','product code','item code'],
+ ['貨名','商品名稱','產品名稱','name','product','product name','item'],
+ ['顏色','颜色','colour','color'],['尺寸','尺碼','size'],
+ ['價格','價錢','單價','price','selling price','sale price','售價hk$'],
+ ['入貨價','成本價','cost','unit cost'],['庫存','數量','stock','quantity','qty','on hand'],
+ ['低庫存','補貨線','reorder level','low stock','min stock']
+];
+function parseImportCSV(text){
+ const rows=readCSV(text),columns=rows.shift();
+ check(columns?.length&&columns.length<=100&&rows.length>0&&rows.length<=1000,'CSV 須有標題及 1–1000 筆資料，最多 100 欄');
+ return {columns,rows};
+}
+function guessImportMapping(columns){
+ const norm=s=>s.normalize('NFKC').trim().toLowerCase();
+ const used=new Set();
+ return specHeader.map((label,i)=>{
+  const options=[label,...(importAliases[i]||[])].map(norm);
+  const found=columns.findIndex((c,j)=>!used.has(j)&&options.includes(norm(c)));
+  if(found>=0)used.add(found);return found;
+ });
+}
+function previewImport(d,source,mapping,pro){
+ check(Array.isArray(mapping)&&mapping.length===specHeader.length&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
+ check(importRequired.every(i=>mapping[i]>=0),'貨號、名稱、售價及現貨必須對應欄位');
+ const selected=mapping.filter(i=>i>=0);check(new Set(selected).size===selected.length,'同一 CSV 欄不可對應兩個欄位');
+ check((mapping[2]>=0)===(mapping[3]>=0),'顏色與尺碼須一起對應');
+ for(let i=8;i<specHeader.length;i+=2)check((mapping[i]>=0)===(mapping[i+1]>=0),'自訂規格名稱與內容須一起對應');
+ const stage=structuredClone(d),results=[],counts=new Map();
+ const decode=v=>(v??'').replace(/^'(?='*\s*[=+@-])/,'').trim();
+ const value=(row,i)=>mapping[i]<0?undefined:decode(row[mapping[i]]);
+ for(const row of source.rows){const sku=(value(row,0)||'').toUpperCase();if(sku)counts.set(sku,(counts.get(sku)||0)+1)}
+ for(const [index,row] of source.rows.entries()){
+  const sku=(value(row,0)||'').toUpperCase(),name=value(row,1)||'',before=d.items.find(i=>i.sku===sku);
+  const result={row:index+1,sku,name,status:'error',error:''};results.push(result);
+  try{
+   check(row.length===source.columns.length,'欄數與標題不同');check(sku,'貨號不可留空');
+   if(counts.get(sku)>1){result.status='duplicate';result.error='匯入檔案內重複貨號；請保留一筆';continue}
+   const item={...(before||{}),id:before?.id||uid(),sku,name,price:cents(value(row,4)),stock:integer(value(row,6)),
+    cost:cents(value(row,5)??String((before?.cost||0)/100),true),low:integer(value(row,7)??String(before?.low||0)),img:before?.img||''};
+   const variantMapped=mapping[2]>=0||mapping[3]>=0||mapping.slice(8).some(i=>i>=0);
+   if(variantMapped||!before){
+    const color=value(row,2)||'',size=value(row,3)||'',specs=[];
+    for(let i=8;i<specHeader.length;i+=2){const label=value(row,i)||'',v=value(row,i+1)||'';if(label||v)specs.push({label,value:v})}
+    if(color||size){check(!specs.length,'顏色及尺碼不可與自訂規格同時填寫');item.color=color;item.size=size;delete item.specs}
+    else Object.assign(item,specFields(specs));
+   }
+   upsert(stage,item,pro);
+   result.status=before?'update':'new';result.beforeStock=before?.stock??null;result.afterStock=item.stock;
+   result.beforePrice=before?.price??null;result.afterPrice=item.price;
+   result.beforeCost=before?.cost??null;result.afterCost=item.cost;
+   result.beforeLow=before?.low??null;result.afterLow=item.low;
+   result.beforeName=before?.name??null;result.afterName=item.name;
+   result.beforeSpec=before?[before.color,before.size].filter(Boolean).join(' · '):null;
+   result.afterSpec=[item.color,item.size].filter(Boolean).join(' · ');
+  }catch(e){result.error=e.message||'資料格式有誤'}
+ }
+ const totals={new:0,update:0,duplicate:0,error:0};for(const row of results)totals[row.status]++;
+ return {data:stage,rows:results,totals};
+}
+
 function publicOrders(d,now=Date.now()){
  return d.orders.filter(o=>o.portal&&o.portal.expires>now&&o.customer!=='已刪除').map(o=>({token:o.portal.token,expires:Math.floor(o.portal.expires/1000),order:orderNo(o),shop:d.name,state:o.state,until:Math.floor(o.until/1000),ship:o.ship,total:o.total,tracking:o.state==='sent'?o.tracking||'':'',lines:o.lines.map(l=>({name:l.name,color:l.color,size:l.size,qty:l.qty,price:l.price}))}));
 }
