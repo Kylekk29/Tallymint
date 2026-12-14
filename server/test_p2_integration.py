@@ -67,3 +67,24 @@ class P2IntegrationTests(unittest.TestCase):
         self.assertEqual(sum(m["amount"] for m in final["money"]),0)
         self.assertEqual(final["items"][0]["stock"],1)
         self.assertEqual(final["orders"][0]["pricing"],pricing)
+
+        # Real encrypted archive and restore to a different disposable directory.
+        import base64, sqlite3, sys, json
+        from pathlib import Path
+        from contextlib import closing
+        import backup, restore
+        source=Path(app.DB)
+        dest=source.parent/"p2-restored"
+        dest.mkdir()
+        target=dest/"restored.sqlite3"
+        with patch.object(backup,"DB",source),patch.object(backup,"DATA",source.parent),patch.dict(os.environ,{"TALLY_BACKUP_KEY":base64.b64encode(os.urandom(32)).decode(),"TALLY_BACKUP_S3_BUCKET":"","TALLY_S3_BUCKET":""}):
+            backup.main()
+            archive=next((source.parent/"backups").glob("*.enc"))
+            with patch.dict(os.environ,{"TALLY_DB":str(target),"TALLY_DATA":str(dest)}),patch.object(sys,"argv",["restore.py",str(archive)]):
+                restore.main()
+        with closing(sqlite3.connect(target)) as restored,closing(sqlite3.connect(source)) as original:
+            self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone(),("ok",))
+            for table in ("shops","public_orders","operations","partner_campaigns","partner_attribution"):
+                self.assertEqual(restored.execute("SELECT * FROM "+table+" ORDER BY 1").fetchall(),original.execute("SELECT * FROM "+table+" ORDER BY 1").fetchall(),table)
+            restored_doc=json.loads(restored.execute("SELECT document FROM shops WHERE user='kylestore'").fetchone()[0])
+            self.assertEqual(restored_doc["data"],final)

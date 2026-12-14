@@ -51,6 +51,10 @@ async function verify(browser,width){
    if(state==='sent')assert.equal(await page.locator('#tracking').innerText(),sample.tracking)
    if((width===1440&&state==='sent')||(width===390&&state==='hold'))await capture(state+'-'+width)
   }
+  response={json:{...sample,state:'unpaid',lines:[sample.lines[0]],total:22800,payment:{received:5000,refunded:0,net:5000,due:17800},preorder:{allocated:0,expected:1893456000}}};
+  await page.click('#refresh');await expectStatus('預訂 · 等待到貨');assert.match(await page.locator('#paymentSummary').innerText(),/178\.00/);assert.match(await page.locator('#paymentSummary').innerText(),/0 \/ 1/);
+  response={json:{...sample,state:'paid',lines:[sample.lines[0]],total:22800,payment:{received:22800,refunded:0,net:22800,due:0},preorder:{allocated:0,expected:1893456000}}};
+  await page.click('#refresh');await expectStatus('已收清 · 等待到貨');
   const color='A'.repeat(180),size='B'.repeat(180)
   response={json:{...sample,state:'sent',tracking:'X'.repeat(80),shop:'shop'.repeat(20),lines:[
    {...sample.lines[0],name:'<img src=x>'+'a'.repeat(48),color,size},
@@ -71,7 +75,7 @@ async function verify(browser,width){
    assert.equal(await page.locator('#tracking').textContent(),'')
    if(width===390&&status===404)await capture('invalid-390')
   }
-  assert.equal(requests.length,13)
+  assert.equal(requests.length,15)
   for(const req of requests){
    assert.equal(req.method(),'POST')
    assert.deepEqual(req.postDataJSON(),{token})

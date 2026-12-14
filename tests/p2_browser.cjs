@@ -1,0 +1,79 @@
+// All P2 flags enabled in an independent loopback-only HTTPS fixture.
+const {chromium,request}=require('playwright'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process'),assert=require('node:assert/strict');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-p2-')),base='https://localhost:8765',artifacts=path.resolve('browser-artifacts');
+fs.mkdirSync(artifacts,{recursive:true});
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',path.join(root,'key.pem'),'-out',path.join(root,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
+const server=spawn('python',['tests/browser_server.py',root,'--all-p2'],{stdio:['ignore','ignore','pipe']});
+let output='',browser,api;server.stderr.on('data',b=>output+=b.toString());
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const heading=(p,s)=>p.getByRole('heading',{name:s,exact:true}).waitFor();
+const field=(p,n)=>p.locator('dialog [name="'+n+'"]');
+const fill=(p,n,v)=>field(p,n).fill(v);
+const action=(p,a)=>p.locator('dialog [data-do="'+a+'"]').click();
+const submit=p=>p.locator('dialog button[type=submit]').click();
+const close=p=>action(p,'close');
+const data=async p=>{const res=await p.request.get(base+'/api/shop');assert.equal(res.status(),200);return (await res.json()).file.data};
+async function mailLink(){for(let i=0;i<50;i++){const file=path.join(root,'mail.jsonl');if(fs.existsSync(file)){const lines=fs.readFileSync(file,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);const m=lines.at(-1)?.body.match(/https:\/\/localhost:8765\/app[?#][A-Za-z0-9_=&%-]+/);if(m)return m[0]}await wait(100)}throw Error('verification mail missing')}
+async function fit(p,label){
+ for(const width of [320,360,390,430,768,1024,1366]){
+  await p.setViewportSize({width,height:844});
+  assert.ok(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),label+' '+width+'px overflow');
+ }
+ await p.setViewportSize({width:1366,height:900});
+}
+(async()=>{try{
+ api=await request.newContext({ignoreHTTPSErrors:true});let ready=false;
+ for(let i=0;i<60;i++){try{ready=(await api.get(base+'/api/health',{timeout:1000})).ok()}catch{}if(ready)break;await wait(150)}
+ assert.ok(ready);browser=await chromium.launch();
+ const adminContext=await browser.newContext({ignoreHTTPSErrors:true}),admin=await adminContext.newPage();
+ await admin.goto(base+'/admin');await admin.locator('#token').fill('browser-test-admin');await admin.getByRole('button',{name:'登入管理後台'}).click();await admin.locator('#workspace').waitFor({state:'visible'});
+ await admin.locator('nav [data-view="invite"]').click();await admin.locator('#partner-panel').waitFor({state:'visible'});
+ for(const [k,v] of Object.entries({code:'P2-TEST',campaign:'Fixture campaign',source:'Instagram',days:'30',quota:'2'}))await admin.locator('#partner-form [name="'+k+'"]').fill(v);
+ await admin.locator('#partner-form button').click();await admin.locator('#partner-campaigns').getByText(/P2-TEST/).waitFor();
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1366,height:900}}),p=await context.newPage(),errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');
+ for(const [k,v] of Object.entries({owner:'Fixture Owner',email:'p2@example.test',name:'P2 Shop',contact:'',pw:'SyntheticP2Pass123!',again:'SyntheticP2Pass123!',partner_code:'P2-TEST'}))await fill(p,k,v);
+ await submit(p);await heading(p,'請先驗證店舖電郵');
+ const verified=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');
+ await p.goto(await mailLink());assert.equal((await verified).status(),200);await p.waitForFunction(()=>!location.href.includes('verify='));
+ await context.clearCookies();await p.goto(base+'/app#login');await heading(p,'登入 Tallymint');
+ await fill(p,'user','p2@example.test');await fill(p,'pw','SyntheticP2Pass123!');await submit(p);await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});
+ await admin.locator('#partner-reload').click();await admin.locator('#partner-campaigns').getByText(/1\/2 註冊，1 已驗證，1 試用，0 人工確認付費/).waitFor();
+ console.log('PASS P2 partner campaign registration and verified trial');
+ await p.getByRole('button',{name:'新增貨品',exact:true}).click();await fill(p,'name','P2 預訂貨品');await fill(p,'price','100');await fill(p,'stock','0');await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ const item=(await data(p)).items[0];
+ await p.locator('nav [data-do="tab:6"]').click();await heading(p,'客戶管理');await p.locator('[data-do=crmEdit]').click();
+ await fill(p,'name','P2 Guest');await fill(p,'instagram','fixture_guest');await fit(p,'CRM');await submit(p);await p.locator('dialog').waitFor({state:'hidden'});
+ const customer=(await data(p)).customers[0];
+ await p.locator('#customerFind').fill('fixture_guest');await p.locator('#customerRows').getByText('P2 Guest',{exact:true}).waitFor();
+ await p.locator('nav [data-do="tab:1"]').click();await p.locator('[data-do=batchDesk]').click();await action(p,'batchNew');
+ await fill(p,'name','P2 Batch');await field(p,'itemId').selectOption(item.id);await fill(p,'capacity','5');await fit(p,'batch creation');await submit(p);
+ await heading(p,'預訂及代購批次');const batch=(await data(p)).preorderBatches[0];
+ await action(p,'batchView:'+batch.id);await action(p,'batchOrder:'+batch.id);
+ await fill(p,'qty','2');await fill(p,'customer','P2 Guest');await p.getByText('連結客戶紀錄（選填）',{exact:true}).click();
+ await fill(p,'customerPick','P2 Guest · '+customer.id);await field(p,'salesChannel').selectOption('instagram');
+ await p.getByText('折扣及指定成交價',{exact:true}).click();await field(p,'pricingMode').selectOption('固定金額 HK$');await fill(p,'pricingValue','20');await fill(p,'pricingReason','Fixture discount');
+ assert.match(await p.locator('#preorderDue').textContent(),/HK\$180\b/);await fit(p,'preorder checkout');await submit(p);
+ await p.getByText('付款：',{exact:false}).first().waitFor();let d=await data(p);const o=d.orders[0];assert.equal(o.total,18000);assert.equal(o.customerId,customer.id);assert.equal(o.salesChannel.id,'instagram');assert.equal(d.items[0].stock,0);
+ async function pay(amount,ref,refund=false){await action(p,(refund?'refund:':'pay:')+o.id);await fill(p,'amount',amount);await fill(p,'reference',ref);await fit(p,refund?'refund':'payment');await submit(p);await p.getByRole('heading',{name:'付款紀錄',exact:true}).waitFor()}
+ await pay('60','DEP');d=await data(p);assert.equal(d.money[0].amount,6000);assert.equal(d.orders[0].state,'unpaid');
+ await action(p,'dm:'+o.id);await field(p,'messageType').selectOption('尾數提醒');assert.match(await field(p,'msg').inputValue(),/120/);
+ await action(p,'editOrderTemplate:'+o.id);await fill(p,'template','尚欠 {{due}} · {{batch}}');await submit(p);await p.getByRole('dialog',{name:'覆核後複製'}).waitFor();assert.match(await field(p,'msg').inputValue(),/120.*P2 Batch/);
+ await close(p);await p.locator('nav [data-do="tab:1"]').click();await p.locator('[data-do="order:'+o.id+'"]').first().click();
+ await pay('120','BAL');d=await data(p);assert.equal(d.orders[0].state,'paid');assert.equal(await p.locator('dialog [data-do="send:'+o.id+'"]').count(),0);
+ await action(p,'batchView:'+batch.id);await action(p,'batchReceive:'+batch.id);await fill(p,'qty','1');await submit(p);await heading(p,'P2 Batch');
+ await action(p,'batchAllocate:'+o.id);await fill(p,'qty','1');await submit(p);await heading(p,'P2 Batch');
+ d=await data(p);assert.equal(d.items[0].stock,1);assert.equal(d.orders[0].preorderAllocated,1);
+ await action(p,'batchReceive:'+batch.id);await fill(p,'qty','1');await submit(p);await heading(p,'P2 Batch');
+ await action(p,'batchAllocate:'+o.id);await fill(p,'qty','1');await submit(p);await heading(p,'P2 Batch');
+ await action(p,'order:'+o.id);await action(p,'send:'+o.id);await submit(p);await p.locator('dialog').waitFor({state:'hidden'});
+ d=await data(p);assert.equal(d.orders[0].state,'sent');assert.equal(d.items[0].stock,0);
+ await p.locator('[data-do="order:'+o.id+'"]').first().click();await pay('20','REF',true);
+ d=await data(p);assert.equal(d.orders[0].state,'sent');assert.equal(d.money.reduce((n,m)=>n+m.amount,0),16000);
+ await close(p);await p.locator('nav [data-do="tab:3"]').click();await p.locator('[data-do=analyticsReport]').click();await heading(p,'進階營運分析');assert.match(await p.locator('dialog').innerText(),/未能計算/);await fit(p,'analytics');
+ const download=p.waitForEvent('download');await action(p,'analyticsExport');assert.match((await download).suggestedFilename(),/^analytics-/);
+ await p.screenshot({path:path.join(artifacts,'p2-analytics.png')});await close(p);await p.locator('[data-do=channelReport]').click();await heading(p,'按銷售渠道');assert.match(await p.locator('dialog').innerText(),/Instagram/);await fit(p,'channel report');
+ assert.deepEqual(errors,[]);console.log('PASS P2 CRM, discount, deposit, balance, preorder partial arrivals, refund, templates, channel and analytics browser flow');
+ }catch(e){console.error(e);console.error(output.slice(-2500).replace(/(verify|reset)=[^ &]+/g,'$1=[redacted]'));process.exitCode=1}
+ finally{await browser?.close();await api?.dispose();server.kill();fs.rmSync(root,{recursive:true,force:true})}})();

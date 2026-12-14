@@ -95,3 +95,8 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - 合作碼提交 `207b41e`／`5e90a44` CI 失敗：測試使用不適用 CI unittest discovery 的 `from server import`；日誌確認 ModuleNotFoundError。已改用同目錄 import；修正後 CI 待確認。亦修正訊息類別錯誤加入 STATES 的問題。
 
 - P2 合成 SQLite WSGI 跨功能回歸新增於 server/test_p2_integration.py；待 CI，未聲稱通過。
+
+
+## P2 全套驗收接續
+- `4d659866cd2c35a5cbc150f87e5207d3dbb62609` [CI 49298333163](https://github.com/Kylekk29/Tallymint/actions/runs/49298333163) PASS（214 Python tests，1 skipped: PostgreSQL 不執行 SQLite-only migration；33 JS groups，商戶 UI／規格、Chromium、Windows/Linux launcher、Docker、Compose/Caddy、隔離備份驗證、dependency audit）。[Static Security 49298333074](https://github.com/Kylekk29/Tallymint/actions/runs/49298333074) PASS。
+- 新增 all-P2 獨立瀏覽器、公開查單及跨功能備份實際還原測試，尚待此提交 CI。真機、正式 SMTP、實際商戶未測。

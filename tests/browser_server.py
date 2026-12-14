@@ -8,6 +8,9 @@ os.environ.update(TALLY_MFA_KEY=base64.b64encode(os.urandom(32)).decode(),TALLY_
 os.environ["TALLY_CUSTOM_ORDER_MESSAGES"]="1"
 os.environ["TALLY_SALES_CHANNELS"]="1"
 os.environ["TALLY_ORDER_DISCOUNTS"]="1"
+# Explicit opt-in in this disposable HTTPS fixture, not production.
+for flag in ("TALLY_ORDER_PAYMENTS","TALLY_CUSTOMERS","TALLY_PREORDERS","TALLY_PARTNER_PROMOS"):
+    os.environ[flag]="1" if "--all-p2" in sys.argv[2:] else "0"
 import app
 from development import DevelopmentServer
 app.mail_ready=lambda:True

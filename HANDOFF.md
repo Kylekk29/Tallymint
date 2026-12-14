@@ -2,6 +2,8 @@
 
 ## V1.0 商業候選開發
 
+- 已核對 `4d65986` 完整 CI 49298333163、安全 49298333074 成功；Python 214（213 通過、1 PostgreSQL 跳過 SQLite-only 遷移）、JS 33 組及商戶／規格測試、Chromium、雙平台 launcher、Compose/Caddy/Docker、隔離備份及 dependency audit 均成功。新增獨立 all-P2 loopback Chromium、公開查單新狀態及跨功能加密備份實際還原，待此提交 Actions；不改正式旗標或部署。
+
 - P2 整合：公開查單加入預訂分配數及預計到貨日（不披露批次或客戶 ID）。新增合成 SQLite WSGI 跨功能回歸，涵蓋 CRM、折扣、預訂、訂金尾數、拒重複參考、到貨分配、唯讀隔離、交付、部分退款、全退及退貨；測試已提交，待 exact-commit CI。
 
 - 修正 CI 合作碼測試匯入路徑；檢查訊息類別時修正前次提交的集合替換錯誤，訂單狀態集合保持原七種，新增類別僅屬訊息範本。完整新 SHA CI 待確認。
