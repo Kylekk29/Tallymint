@@ -207,6 +207,7 @@ def validate(d,user):
 def public_orders(data, now_ms):
     """Project only shareable fields. Erasing contact details also revokes tracking."""
     rows=[];payments=defaultdict(list)
+    batches={b['id']:b for b in data.get('preorderBatches',[])}
     for cash in data["money"]:
         if cash.get("order"):payments[cash["order"]].append(cash)
     for o in data["orders"]:
@@ -222,6 +223,9 @@ def public_orders(data, now_ms):
                 line.update(price=priced["unitPrice"],originalPrice=priced["originalPrice"],
                             discount=priced["discount"],net=priced["net"])
         if o.get("paymentVersion")==1:row["payment"]=payment_ledger.summary(o,payments[o["id"]])
+        if o.get("kind")=="preorder":
+            batch=batches[o["preorderBatchId"]]
+            row["preorder"]={"allocated":o["preorderAllocated"],"expected":batch["expectedAt"]//1000}
         rows.append(row)
     return rows
 

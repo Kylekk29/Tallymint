@@ -183,6 +183,7 @@ function render(order){
  message(...states[order.state])
  const box=$('paymentSummary');box.hidden=!order.payment;box.replaceChildren();
  if(order.payment){const p=order.payment;for(const [label,n] of [['累計實收',p.received],['累計退款',p.refunded],['淨實收',p.net],['尚欠尾數',p.due]]){const row=document.createElement('div');row.className='row';row.textContent=label+' '+money(n);box.append(row)}if(order.state==='unpaid')message('已收部分款項','尚欠尾數 '+money(p.due)+'。如已付款，請先向商戶核對。');}
+ if(order.preorder&&['unpaid','paid'].includes(order.state)){const p=order.preorder;box.hidden=false;const row=document.createElement('div');row.className='row';row.textContent='已分配 '+p.allocated+' / '+order.lines[0].qty+' 件 · 預計到貨 '+new Date(p.expected*1000).toLocaleDateString('zh-HK',{timeZone:'Asia/Hong_Kong'});box.append(row);if(p.allocated<order.lines[0].qty)message(order.state==='paid'?'已收清 · 等待到貨':'預訂 · 等待到貨','預計到貨日期只供參考，請留意商戶更新。');}
  $('detail').hidden=false
 }
 let request

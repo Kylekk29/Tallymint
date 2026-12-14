@@ -564,7 +564,7 @@ def public_projection(rows):
   return v
  for row in rows:
   base_fields={"token","expires","order","shop","state","until","ship","total","tracking","lines"}
-  if not isinstance(row,dict) or set(row) not in (base_fields,base_fields|{"fee"},base_fields|{"payment"},base_fields|{"fee","payment"}):raise ValueError("invalid shared order")
+  if not isinstance(row,dict) or not base_fields<=set(row) or not set(row)<=base_fields|{"fee","payment","preorder"}:raise ValueError("invalid shared order")
   priced="fee" in row
   token=row["token"]
   if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
@@ -597,6 +597,10 @@ def public_projection(rows):
    p={k:number(v,99999999999) for k,v in p.items()}
    if p["received"]>body["total"] or p["received"]-p["refunded"]!=p["net"] or p["due"]!=(body["total"]-p["received"] if body["state"]=="unpaid" else 0):raise ValueError("invalid payment summary")
    body["payment"]=p
+  if "preorder" in row:
+   p=row["preorder"]
+   if not isinstance(p,dict) or set(p)!={"allocated","expected"} or len(safe)!=1:raise ValueError("invalid preorder summary")
+   body["preorder"]={"allocated":number(p["allocated"],safe[0]["qty"]),"expected":number(p["expected"],253402300799)}
   out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
  return out
 

@@ -93,3 +93,5 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - P2-07 合作碼 SQLite 單元測試已新增，完整執行待 exact-commit CI。
 
 - 合作碼提交 `207b41e`／`5e90a44` CI 失敗：測試使用不適用 CI unittest discovery 的 `from server import`；日誌確認 ModuleNotFoundError。已改用同目錄 import；修正後 CI 待確認。亦修正訊息類別錯誤加入 STATES 的問題。
+
+- P2 合成 SQLite WSGI 跨功能回歸新增於 server/test_p2_integration.py；待 CI，未聲稱通過。
