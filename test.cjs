@@ -103,6 +103,31 @@ await test('separate linked returns after refund, partial quantities and no extr
  const unshipped=place(s,{x:1},{...f,directState:'paid'},true);transition(s,unshipped.id,'refund');assert.equal(returnSummary(s,unshipped),null);assert.throws(()=>transition(s,unshipped.id,'return',{x:1}));assert.equal(i.stock,3);
  const immediate=place(s,{x:1},f,true);transition(s,immediate.id,'refund','yes');assert.equal(returnSummary(s,immediate)[0].remaining,0);
 });
+await test('refund warns before external payment and cannot restock unverified legacy deliveries',()=>{
+ const s=blank('Legacy'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:2,cost:40,price:100,low:0};
+ upsert(s,i,true);
+ const o=place(s,{x:2},{mode:'direct',directState:'sent',ship:'自取',customer:'@return',method:'現金'},true);
+ const income=s.money[0],original=d;
+ d=s;
+ try{
+  s.money=[{...income,amount:100},{...income,id:'manual',order:null}];
+  action(o,'refund');
+  assert.ok($('dialog').innerHTML.includes('查看訂單收支核對'));
+  assert.ok(!$('dialog').innerHTML.includes('請先自行全額退款'));
+  assert.throws(()=>transition(s,o.id,'refund','yes'),/實收餘額/);
+  assert.equal(o.state,'sent');assert.equal(i.stock,0);assert.equal(s.money.length,2);
+  s.money=[income];s.moves=s.moves.filter(row=>row.reason!=='交付 '+orderNo(o));
+  o.number='<b>歷史單號</b>';
+  action(o,'refund');
+  assert.ok($('dialog').innerHTML.includes('今次只會記錄退款'));
+  assert.ok(!$('dialog').innerHTML.includes('回補庫存'));
+  assert.ok($('dialog').innerHTML.includes('&lt;b&gt;歷史單號&lt;/b&gt;'));
+  assert.throws(()=>transition(s,o.id,'refund','yes'),/未能核對交付/);
+  transition(s,o.id,'refund');
+  assert.equal(o.state,'refunded');assert.equal(i.stock,0);
+  assert.equal(sum(s.money,row=>row.amount),0);
+ }finally{d=original;closeBox()}
+});
 await test('shipping address, tracking, cancellation and timeout',()=>{
 let s=demoShop(),i=s.items[0];let f={customer:'demo',hours:1,ship:'順豐送貨',method:'其他'}
 assert.throws(()=>place(s,{[i.id]:1},f));f.receiver='sample';f.tel='00000000';f.where='demo pickup location';let a=place(s,{[i.id]:1},f);assert.equal(a.address.where,f.where)

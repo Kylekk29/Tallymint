@@ -22,6 +22,8 @@ summary{cursor:pointer;padding:10px 0;color:#125540;font-weight:600}
 progress{width:100%;accent-color:var(--accent)}
 .filters{max-width:100%;flex-wrap:wrap;overflow:visible}
 @media(pointer:coarse){.choice,.tilebody .plus,button.qty{width:40px;height:40px}.filters button,.small:not(.qty){min-height:44px}}
+button.cart-qty{width:auto;min-width:44px;padding-inline:6px;font-variant-numeric:tabular-nums}
+@media(pointer:coarse){button.cart-qty{min-height:44px}}
 @media(min-width:761px) and (max-width:1100px){.tiles{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}.filters{gap:6px}.panel{padding:14px}}
 @media(max-width:760px){html{scroll-padding-bottom:164px}dialog{max-height:92dvh}.stock-actions{flex-wrap:wrap}.filters{gap:5px}.filters button{padding:8px 10px}.workspace{font-size:14px}}
 @media(max-width:410px){dialog .pair{grid-template-columns:minmax(0,1fr)}.tiles{gap:8px}.stock-actions button{flex:1}.tilebody .amount{overflow-wrap:anywhere}}

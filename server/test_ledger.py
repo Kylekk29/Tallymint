@@ -63,6 +63,39 @@ class LedgerTests(unittest.TestCase):
         refund["money"][0]["amount"]=-100
         self.check(sent,refund)
 
+    def test_full_refund_requires_reconciled_linked_cash(self):
+        for received in (0,100,24400):
+            with self.subTest(received=received):
+                paid=shop("paid")
+                income=paid["money"][0]
+                paid["money"]=[dict(income,id="manual",order=None)]
+                if received:
+                    paid["money"].append(dict(income,amount=received))
+                self.check(paid,paid,True)
+                refund=deepcopy(paid)
+                refund["orders"][0]["state"]="refunded"
+                refund["money"].insert(0,dict(income,id="refund",amount=-24200))
+                self.check(paid,refund)
+
+        paid=shop("paid")
+        income=paid["money"][0]
+        paid["money"].append(dict(income,id="earlier-refund",amount=-100))
+        refund=deepcopy(paid)
+        refund["orders"][0]["state"]="refunded"
+        refund["money"].insert(0,dict(income,id="refund",amount=-24200))
+        self.check(paid,refund)
+
+    def test_legacy_refund_can_record_cash_without_unverified_restock(self):
+        sent=shop("sent")
+        sent["moves"]=[]
+        refund=deepcopy(sent)
+        refund["orders"][0]["state"]="refunded"
+        refund["money"].insert(0,dict(refund["money"][0],id="refund",amount=-24200))
+        self.check(sent,refund,True)
+        refund["items"][0]["stock"]=3
+        refund["moves"].insert(0,dict(itemId="A",at=1800,sku="A-1",delta=2,after=3,reason="退貨 O"))
+        self.check(sent,refund)
+
     def test_direct_sale_and_reservation_conversion(self):
         hold=shop()
         base=deepcopy(hold);base["orders"]=[];base["serial"]=0

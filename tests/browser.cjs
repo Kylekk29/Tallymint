@@ -66,6 +66,8 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.screenshot({path:path.join(artifacts,'overview.png')});
  await auditPages(p,1366);
  await auditPages(p,820);
+ await auditPages(p,768);
+ await auditPages(p,1024);
  await p.setViewportSize({width:1366,height:900});
  await p.locator('[data-do="range:30"]').click();
  assert.equal(await p.locator('.probes button').count(),30);
@@ -73,6 +75,12 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('.probes button span').last().waitFor();
  await p.locator('[data-do="range:7"]').click();
  await p.getByRole('button',{name:'查看合併執貨清單'}).click();await p.getByRole('dialog',{name:'合併執貨清單'}).waitFor();await p.getByRole('button',{name:'下載執貨 CSV'}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('[data-do="reconcileDesk"]').click();await p.getByRole('dialog',{name:'訂單收支核對'}).waitFor();await p.getByRole('button',{name:'查看收支帳簿'}).click();await heading(p,'收支帳簿');await p.locator('nav [data-do="tab:5"]').click();console.log('PASS daily desk, picking and reconciliation navigation');console.log('PASS live HTTPS demo loaded');await p.getByRole('button',{name:'開單',exact:true}).click();assert.ok(await p.locator('#tiles article').count()>=40);await p.locator('#tiles article').first().getByRole('button',{name:'加入訂單'}).click();await p.locator('.basket').getByRole('button',{name:'建立留貨單'}).click();await fill(p,'customer','@browser.demo');await p.getByRole('button',{name:'返回本張訂單'}).click();await p.locator('dialog').getByRole('button',{name:'建立留貨單'}).click();assert.equal(await p.locator('dialog [name=customer]').inputValue(),'@browser.demo');await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:'訂單管理',exact:true}).waitFor();await p.getByText('@browser.demo',{exact:true}).first().waitFor();await p.screenshot({path:path.join(artifacts,'demo-order.png')});
+ await p.getByRole('button',{name:'預覽給客人的訊息'}).click();
+ const message=p.getByRole('textbox',{name:'待複製訊息'});
+ assert.match(await message.inputValue(),/已為你留貨至/);
+ assert.doesNotMatch(await message.inputValue(),/付款|DEMO-FPS/);
+ await p.getByLabel('訊息範本').selectOption('留貨到期提醒');
+ assert.match(await message.inputValue(),/留貨將於/);
  await p.locator('dialog [data-do=close]').click();
  await p.locator('#orderFind').fill('@browser.demo');
  assert.match(await p.locator('#orderCount').innerText(),/^1 張/);
@@ -352,7 +360,8 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await m.locator('.toast').waitFor({state:'hidden'})
  await m.screenshot({path:path.join(artifacts,'login-mobile.png')});
  assert.ok(await m.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile login overflows');
- await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await auditPages(m,390);await auditPages(m,320);
+ await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});
+ for(const width of [360,390,430,320])await auditPages(m,width);
  await m.locator('nav [data-do="tab:0"]').click();
  await m.locator('[data-do="stockView:list"]').click();
  await m.locator('#find').fill('DEMO-LAST-1');
@@ -363,6 +372,19 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.match(await m.locator('.stock-available dd').textContent(),/^1$/);
  assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile stock list overflows');
  await m.screenshot({path:path.join(artifacts,'stock-list-320.png'),fullPage:true});
+ await m.locator('.stock-row').getByRole('button',{name:'加入訂單'}).click();
+ await m.locator('.mobile[data-do="basket"]').click();
+ await m.getByRole('button',{name:/輸入 .*數量，目前 1 件/}).click();
+ const quantity=m.getByRole('spinbutton',{name:'數量'});
+ await quantity.fill('2');
+ await m.getByRole('button',{name:'確認數量'}).click();
+ assert.equal(await quantity.evaluate(el=>el.validity.rangeOverflow),true);
+ await quantity.fill('0');
+ await m.getByRole('button',{name:'確認數量'}).click();
+ await m.getByRole('dialog',{name:'本張訂單'}).waitFor();
+ assert.equal(await m.getByRole('dialog').getByRole('button',{name:'直接開單'}).isDisabled(),true);
+ await m.getByRole('button',{name:'關閉',exact:true}).click();
+ console.log('PASS 320px manual quantity rejects overstock and zero removes item');
  await m.locator('[data-do="stockReset"]').click();
  assert.equal(await m.locator('#find').inputValue(),'');
  assert.ok(await m.locator('.stock-row').count()>1);

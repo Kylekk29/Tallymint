@@ -178,6 +178,10 @@ def _order_change(old, order, items, now_ms):
 def _cash_changes(previous, data, old_orders, orders, now_ms):
     # Merging on two devices can reorder rows. IDs and their contents are immutable.
     existing={m["id"]:m for m in previous["money"]}
+    balance=defaultdict(int)
+    for row in previous["money"]:
+        if row.get("order") is not None:
+            balance[row["order"]]+=row["amount"]
     added=defaultdict(list)
     today=datetime.fromtimestamp(now_ms//1000+8*3600,timezone.utc).date().isoformat()
     for row in data["money"]:
@@ -193,14 +197,16 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
             if row["method"]!=order["method"] or row.get("methodId")!=order.get("methodId"):return False
             added[row["order"]].append(row["amount"])
     if existing:return False
-    # Compare deltas, not lifetime balances. Pre-migration discrepancies remain
-    # visible and can be offset by a new, explicitly documented manual entry.
+    # Historical discrepancies stay visible and do not block unrelated writes.
+    # A new full refund must reconcile against the existing linked cash balance.
     for key,order in orders.items():
         before=old_orders.get(key,{}).get("state")
         expected=[]
         if before!=order["state"]:
             if order["state"]=="paid" or (before is None and order["state"]=="sent"):expected=[order["total"]]
-            if order["state"]=="refunded":expected=[-order["total"]]
+            if order["state"]=="refunded":
+                if balance[key]!=order["total"]:return False
+                expected=[-order["total"]]
         if added.get(key,[])!=expected:return False
     return True
 
@@ -242,6 +248,7 @@ def _stock_changes(previous, data, old_orders, orders, items):
                 if any(items[item].get(k)!=old_items[item].get(k) for k in fields):return False
             if dispatch or returned:
                 if item in required or item not in old_items:return False
+                if returned and _return_remaining(previous,old,item)!=line["qty"]:return False
                 required[item]=(-line["qty"],"交付 "+old.get("number",key)) if dispatch else (line["qty"],"退貨 "+key)
 
     # New paid-and-collected sales must have one stock movement per line and

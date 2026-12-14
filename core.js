@@ -150,8 +150,7 @@ if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sen
 return o}
 // Historical, linked stock moves are the source of truth. Refunded but
 // unshipped orders never qualify; unverifiable legacy history fails closed.
-function returnSummary(d,o){
- if(o.state!=='refunded')return null;
+function deliveryReturnSummary(d,o){
  const rows=[];
  for(const l of o.lines){
   const deliveries=d.moves.filter(m=>m.itemId===l.id&&m.reason==='交付 '+orderNo(o));
@@ -163,6 +162,25 @@ function returnSummary(d,o){
   rows.push({id:l.id,sku:l.sku,name:itemText(l),qty:l.qty,returned,remaining:l.qty-returned});
  }
  return rows;
+}
+function returnSummary(d,o){
+ return o.state==='refunded'?deliveryReturnSummary(d,o):null;
+}
+function refundCashMatches(d,o){
+ if(!Number.isSafeInteger(o.total)||o.total<=0)return false;
+ let balance=0n;
+ for(const row of d.money){
+  if(row.order!==o.id)continue;
+  if(!Number.isSafeInteger(row.amount))return false;
+  balance+=BigInt(row.amount);
+ }
+ return balance===BigInt(o.total);
+}
+function immediateRefundRestock(d,o){
+ if(o.state!=='sent')return false;
+ const rows=deliveryReturnSummary(d,o);
+ return !!rows?.length&&rows.every(row=>row.remaining===row.qty&&
+  d.items.some(i=>i.id===row.id&&i.sku===row.sku&&i.stock+row.qty<=999999));
 }
 function restockReturn(d,o,quantities){
  const rows=returnSummary(d,o);check(rows,'未能核對原訂單交付紀錄，不能自動退貨入庫');
@@ -182,7 +200,7 @@ else if(action==='cancel'){check(['hold','unpaid'].includes(o.state));o.state='c
 else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)
 for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty,'庫存不足');i.stock-=l.qty;movement(d,i,-l.qty,'交付 '+orderNo(o))}
 o.state='sent'}
-else if(action==='refund'){check(['sent','paid'].includes(o.state));if(o.state==='sent'&&value==='yes'){for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);check(i&&i.stock+l.qty<=999999,'退貨後庫存超出上限')}
+else if(action==='refund'){check(['sent','paid'].includes(o.state));check(refundCashMatches(d,o),'此訂單的帳簿實收餘額與訂單金額不符，請先核對入帳及退款紀錄');if(o.state==='sent'&&value==='yes'){check(immediateRefundRestock(d,o),'未能核對交付及可回補數量，請選擇只記錄退款')
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
 else if(action==='return')restockReturn(d,o,value)
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.portal}
