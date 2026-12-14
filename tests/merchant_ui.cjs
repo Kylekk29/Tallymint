@@ -10,7 +10,7 @@ const document={
 }
 const context=vm.createContext({
  document,calls,assert,crypto,sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},TextEncoder,TextDecoder,structuredClone,btoa,atob,location:{protocol:'file:'},
- navigator:{},window:{scrollTo(){}},setTimeout(){},clearTimeout(){},setInterval(fn){poll=fn},
+ navigator:{},window:{scrollTo(){}},scrollY:0,scrollTo(){},setTimeout(){},clearTimeout(){},setInterval(fn){poll=fn},
  async fetch(path,opts){
   calls.push({path,...opts})
   return {ok:true,json:async()=>context.response}
@@ -89,6 +89,21 @@ async function test(){
  assert.match(run("$('#orders').innerHTML"),/@demo.shipping/)
  run("location.pathname='';session=null;d=demoShop();filter='noImage';d.items[0].img='';delete d.items[0].art")
  assert.equal(run('stockRows().length'),1)
+ // Selected sixth variant stays visible; list shows price/photo and viewer cannot edit.
+ run("d=blank('Stock UX');session=null;q='';filter='all';cart={};stockView='grid';for(let j=0;j<6;j++)upsert(d,{id:'v'+j,sku:'VAR-'+j,name:'Test bag',specs:[{label:'物料',value:'布 '+j}],price:12800,cost:0,stock:5,low:1,img:'',art:['bag','#d1a26e','#f9efdc']},true);selected={'Test bag':'v5'};showTiles()")
+ assert.match(run("$('#tiles').innerHTML"),/data-do="choose:v5"[^>]*aria-pressed="true"/)
+ assert.match(run("$('#tiles').innerHTML"),/全部 6 款/)
+ run("q='物料 布 5';stockView='list';showTiles()")
+ assert.equal(run('stockRows().length'),1)
+ assert.match(run("$('#tiles').innerHTML"),/class="thumb"/)
+ assert.match(run("$('#tiles').innerHTML"),/128\.00/)
+ run("session={user:'reader',role:'viewer',managed:true};showTiles()")
+ assert.doesNotMatch(run("$('#tiles').innerHTML"),/data-do="(?:edit|plus):/)
+ assert.equal(run("allowed('stockReset')"),true)
+ run("session=null;cart={v5:5};d.items.find(i=>i.id==='v5').stock=1;tab=0")
+ await run("dispatch('minus:v5')")
+ assert.equal(run('cart.v5'),4)
+ run("cart={};q='';filter='all';stockView='grid';d=demoShop()")
  run("shippingFilter='pickup';showShipping(d.orders.find(o=>o.state==='paid').lines[0].sku)")
  assert.match(run("$('#shippingCount').textContent"),/^1 張/)
  run("showShipping('missing tracking code')")
