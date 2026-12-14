@@ -44,15 +44,15 @@ async function fit(p,label){
  await p.getByRole('button',{name:'新增貨品',exact:true}).click();await fill(p,'name','P2 預訂貨品');await fill(p,'price','100');await fill(p,'stock','0');await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
  const item=(await data(p)).items[0];
  await p.locator('nav [data-do="tab:6"]').click();await heading(p,'客戶管理');await p.locator('[data-do=crmEdit]').click();
- await fill(p,'name','P2 Guest');await fill(p,'instagram','fixture_guest');await fit(p,'CRM');await submit(p);await p.locator('dialog').waitFor({state:'hidden'});
+ await fill(p,'name','P2 Guest');await fill(p,'instagram','fixture_guest');await fill(p,'phone','91234567');await fill(p,'shippingName','Fixture Recipient');await fill(p,'shippingAddress','Fixture Locker');await fill(p,'note','Fixture note');await fit(p,'CRM');await submit(p);await p.locator('dialog').waitFor({state:'hidden'});
  const customer=(await data(p)).customers[0];
  await p.locator('#customerFind').fill('fixture_guest');await p.locator('#customerRows').getByText('P2 Guest',{exact:true}).waitFor();
  await p.locator('nav [data-do="tab:1"]').click();await p.locator('[data-do=batchDesk]').click();await action(p,'batchNew');
  await fill(p,'name','P2 Batch');await field(p,'itemId').selectOption(item.id);await fill(p,'capacity','5');await fit(p,'batch creation');await submit(p);
  await heading(p,'預訂及代購批次');const batch=(await data(p)).preorderBatches[0];
  await action(p,'batchView:'+batch.id);await action(p,'batchOrder:'+batch.id);
- await fill(p,'qty','2');await fill(p,'customer','P2 Guest');await p.getByText('連結客戶紀錄（選填）',{exact:true}).click();
- await fill(p,'customerPick','P2 Guest · '+customer.id);await field(p,'salesChannel').selectOption('instagram');
+ await fill(p,'qty','2');await fill(p,'customerSearch','91234567');await field(p,'customerPick').selectOption(customer.id);
+ await field(p,'ship').selectOption('順豐送貨');assert.equal(await field(p,'receiver').inputValue(),'Fixture Recipient');assert.equal(await field(p,'tel').inputValue(),'91234567');assert.equal(await field(p,'where').inputValue(),'Fixture Locker');await field(p,'ship').selectOption('自取');await field(p,'salesChannel').selectOption('instagram');
  await p.getByText('折扣及指定成交價',{exact:true}).click();await field(p,'pricingMode').selectOption('固定金額 HK$');await fill(p,'pricingValue','20');await fill(p,'pricingReason','Fixture discount');
  assert.match(await p.locator('#preorderDue').textContent(),/HK\$180\b/);await fit(p,'preorder checkout');await submit(p);
  await p.getByText('付款：',{exact:false}).first().waitFor();let d=await data(p);const o=d.orders[0];assert.equal(o.total,18000);assert.equal(o.customerId,customer.id);assert.equal(o.salesChannel.id,'instagram');assert.equal(d.items[0].stock,0);

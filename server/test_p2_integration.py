@@ -84,7 +84,9 @@ class P2IntegrationTests(unittest.TestCase):
                 restore.main()
         with closing(sqlite3.connect(target)) as restored,closing(sqlite3.connect(source)) as original:
             self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone(),("ok",))
-            for table in ("shops","public_orders","operations","partner_campaigns","partner_attribution"):
-                self.assertEqual(restored.execute("SELECT * FROM "+table+" ORDER BY 1").fetchall(),original.execute("SELECT * FROM "+table+" ORDER BY 1").fetchall(),table)
+            for query in ("SELECT * FROM shops ORDER BY 1", "SELECT * FROM public_orders ORDER BY 1",
+                          "SELECT * FROM operations ORDER BY 1", "SELECT * FROM partner_campaigns ORDER BY 1",
+                          "SELECT * FROM partner_attribution ORDER BY 1"):
+                self.assertEqual(restored.execute(query).fetchall(), original.execute(query).fetchall(), query)
             restored_doc=json.loads(restored.execute("SELECT document FROM shops WHERE user='kylestore'").fetchone()[0])
             self.assertEqual(restored_doc["data"],final)

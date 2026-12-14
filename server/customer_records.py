@@ -3,6 +3,7 @@ import re
 
 IDENT = re.compile(r"[A-Za-z0-9_-]{1,80}")
 FIELDS = {"id", "shopId", "name", "instagram", "phone", "email", "note", "createdAt", "updatedAt", "archived"}
+OPTIONAL_FIELDS = {"shippingName", "shippingAddress"}
 MAX_TIME = 253402300799999
 
 
@@ -18,13 +19,15 @@ def records(data):
         return None
     out = {}
     for row in rows:
-        if not isinstance(row, dict) or set(row) != FIELDS:
+        if not isinstance(row, dict) or not FIELDS <= set(row) <= FIELDS | OPTIONAL_FIELDS:
             return None
         key = row["id"]
         if not isinstance(key, str) or not IDENT.fullmatch(key) or key in out or row["shopId"] != data.get("id"):
             return None
         if not all(_text(row[k], n, k == "name") for k, n in
                    (("name", 80), ("instagram", 80), ("phone", 24), ("email", 254), ("note", 500))):
+            return None
+        if not all(_text(row.get(k, ""), n) for k, n in (("shippingName", 80), ("shippingAddress", 240))):
             return None
         if row["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", row["email"]):
             return None
@@ -51,6 +54,8 @@ def valid_change(previous, data, now_ms, enabled):
         if before == row:
             continue
         if row["updatedAt"] > now_ms + 300000:
+            return False
+        if before and not (OPTIONAL_FIELDS & before.keys()) <= row.keys():
             return False
         if before and (row["createdAt"] != before["createdAt"] or row["updatedAt"] < before["updatedAt"]):
             return False

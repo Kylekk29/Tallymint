@@ -37,3 +37,19 @@ class CustomerRecordTests(unittest.TestCase):
         self.assertFalse(valid_change(previous, data, 2000, True))
         del data["orders"][0]["customerId"]
         self.assertTrue(valid_change(previous, data, 2000, True))
+
+    def test_shipping_profile_legacy_and_history(self):
+        previous = dict(id="SHOP", customers=[customer("A")], orders=[])
+        data = deepcopy(previous)
+        data["customers"][0].update(shippingName="Recipient", shippingAddress="SF locker A", phone="91234567")
+        self.assertTrue(valid_change(previous, data, 2000, True))
+        self.assertFalse(valid_change(previous, data, 2000, False))
+        next_data = deepcopy(data)
+        next_data["customers"][0]["shippingAddress"] = "x" * 241
+        self.assertIsNone(records(next_data))
+        next_data = deepcopy(data)
+        del next_data["customers"][0]["shippingAddress"]
+        self.assertFalse(valid_change(data, next_data, 2000, True))
+        next_data = deepcopy(data)
+        next_data["customers"][0]["shippingAddress"] = ""
+        self.assertTrue(valid_change(data, next_data, 2000, True))

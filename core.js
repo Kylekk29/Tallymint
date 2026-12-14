@@ -271,11 +271,11 @@ function pricingSnapshot(lines,fee,{mode,value,overrides,reason}){
 }
 function saveCustomer(shop,id,fields){
  const prior=id?(shop.customers||[]).find(c=>c.id===id):null;check(!id||prior,'找不到客戶');
- const str=(k,max,required=false)=>{const value=String(fields[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
- const name=str('name',80,true),instagram=str('instagram',80),phone=str('phone',24),email=str('email',254),note=str('note',500);
+ const str=(k,max,required=false)=>{const value=String(fields[k]??prior?.[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
+ const name=str('name',80,true),instagram=str('instagram',80),phone=str('phone',24),email=str('email',254),note=str('note',500),shippingName=str('shippingName',80),shippingAddress=str('shippingAddress',240);
  check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'請核對電郵');
  check(!phone||/^\+?[\d() -]{8,24}$/.test(phone),'請核對電話');
- const now=Date.now(),row={id:prior?.id||uid(),shopId:shop.id,name,instagram,phone,email,note,createdAt:prior?.createdAt??now,updatedAt:Math.max(now,prior?.updatedAt??0),archived:fields.archived===true};
+ const now=Date.now(),row={id:prior?.id||uid(),shopId:shop.id,name,instagram,phone,email,note,shippingName,shippingAddress,createdAt:prior?.createdAt??now,updatedAt:Math.max(now,prior?.updatedAt??0),archived:(fields.archived??prior?.archived)===true};
  shop.customers??=[];if(prior)shop.customers[shop.customers.indexOf(prior)]=row;else{check(shop.customers.length<10000,'客戶數量已達上限');shop.customers.push(row)}return row;
 }
 function crmGroups(shop){

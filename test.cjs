@@ -23,8 +23,8 @@ await test('CRM same names stay distinct and historical snapshots do not follow 
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);
  const base={ship:'自取',customer:'Same',mode:'direct',directState:'unpaid',method:'現金'};
- const first=place(shop,{a:1},{...base,customerId:a.id},true);place(shop,{a:1},{...base,customerId:b.id},true);place(shop,{a:1},base,true);
- saveCustomer(shop,a.id,{name:'New name'});assert.equal(first.customer,'Same');assert.equal(first.customerId,a.id);assert.equal(crmGroups(shop).length,3);
+ saveCustomer(shop,a.id,{name:'Same',phone:'91234567',shippingName:'Receiver',shippingAddress:'Locker A',note:'Original'});const first=place(shop,{a:1},{...base,ship:'順豐送貨',receiver:'Receiver',tel:'91234567',where:'Locker A',customerId:a.id},true);place(shop,{a:1},{...base,customerId:b.id},true);place(shop,{a:1},base,true);
+ saveCustomer(shop,a.id,{name:'New name',shippingAddress:'Locker B'});assert.equal(shop.customers[0].note,'Original');assert.equal(first.address.where,'Locker A');assert.equal(first.customer,'Same');assert.equal(first.customerId,a.id);assert.equal(crmGroups(shop).length,3);
  saveCustomer(shop,b.id,{name:'Same',archived:true});assert.throws(()=>place(shop,{a:1},{...base,customerId:b.id},true),/封存/);
 });
 await test('event-based deposits, balance, refunds and monthly recognition',()=>{
