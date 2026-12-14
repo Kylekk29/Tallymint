@@ -7,9 +7,10 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timezone
 try:
-    from . import order_pricing
+    from . import order_pricing, payment_ledger
 except ImportError:
     import order_pricing
+    import payment_ledger
 
 STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -168,7 +169,7 @@ def validate(d,user):
     for m in d["methods"]:
         if not ident(m.get("id")) or m["id"] in method_ids or not all(text(m.get(k),n) for k,n in (("label",36),("type",80),("holder",80),("ref",200))):return False
         method_ids.add(m["id"])
-    money_ids=set()
+    money_ids=set();payment_rows=defaultdict(list)
     for m in d["money"]:
         if not ident(m.get("id")) or m["id"] in money_ids or not integer(m.get("amount"),-MAX_MONEY,MAX_MONEY) or not m["amount"]:return False
         if not text(m.get("note"),240) or not text(m.get("method"),120) or not isinstance(m.get("date"),str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",m["date"]):return False
@@ -176,6 +177,13 @@ def validate(d,user):
         except ValueError:return False
         if m.get("order") is not None and (not ident(m["order"]) or m["order"] not in orders):return False
         money_ids.add(m["id"])
+        order=orders.get(m.get("order"))
+        if "paymentEvent" in m or "reference" in m and order and order.get("paymentVersion")==1:
+            if not order or order.get("paymentVersion")!=1 or not payment_ledger.valid_event(m):return False
+        if order and "paymentVersion" in order:payment_rows[order["id"]].append(m)
+    for order in orders.values():
+        if "paymentVersion" in order:
+            if type(order["paymentVersion"]) is not int or order["paymentVersion"]!=1 or not payment_ledger.valid_history(order,payment_rows[order["id"]]):return False
     pre_ids=set()
     for p in d["pre"]:
         if not ident(p.get("id")) or p["id"] in pre_ids or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
@@ -187,7 +195,9 @@ def validate(d,user):
 
 def public_orders(data, now_ms):
     """Project only shareable fields. Erasing contact details also revokes tracking."""
-    rows=[]
+    rows=[];payments=defaultdict(list)
+    for cash in data["money"]:
+        if cash.get("order"):payments[cash["order"]].append(cash)
     for o in data["orders"]:
         if not o.get("portal") or o["portal"]["expires"]<=now_ms or o["customer"]=="已刪除":continue
         lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]]
@@ -200,6 +210,7 @@ def public_orders(data, now_ms):
             for line,priced in zip(lines,o["pricing"]["lines"]):
                 line.update(price=priced["unitPrice"],originalPrice=priced["originalPrice"],
                             discount=priced["discount"],net=priced["net"])
+        if o.get("paymentVersion")==1:row["payment"]=payment_ledger.summary(o,payments[o["id"]])
         rows.append(row)
     return rows
 
@@ -234,19 +245,19 @@ def _order_change(old, order, items, active_channels, now_ms):
     return old["tracking"]==order["tracking"]
 
 
-def _cash_changes(previous, data, old_orders, orders, now_ms):
+def _cash_changes(previous, data, old_orders, orders, now_ms, payments_enabled=False):
     # Merging on two devices can reorder rows. IDs and their contents are immutable.
     existing={m["id"]:m for m in previous["money"]}
     balance=defaultdict(int)
     linked_history=set()
-    prior_refunds=set()
+    prior_refunds=set();prior_rows=defaultdict(list)
     for row in previous["money"]:
         if row.get("order") is not None:
             key=row["order"]
-            balance[key]+=row["amount"]
+            balance[key]+=row["amount"];prior_rows[key].append(row)
             linked_history.add(key)
             if row["amount"]<0:prior_refunds.add(key)
-    added=defaultdict(list)
+    added=defaultdict(list);new_rows=defaultdict(list)
     today=datetime.fromtimestamp(now_ms//1000+8*3600,timezone.utc).date().isoformat()
     for row in data["money"]:
         prior=existing.pop(row["id"],None)
@@ -258,12 +269,24 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
         if row.get("methodId") is not None and not ident(row["methodId"]):return False
         if row.get("order") is not None:
             order=orders[row["order"]]
-            if row["method"]!=order["method"] or row.get("methodId")!=order.get("methodId"):return False
-            added[row["order"]].append(row["amount"])
+            if order.get("paymentVersion")==1:
+                if not payment_ledger.valid_event(row):return False
+                if row.get("methodId") is not None and not any(m["id"]==row["methodId"] and m["type"]+" · "+m["label"]==row["method"] for m in data["methods"]):return False
+                new_rows[row["order"]].append(row)
+            else:
+                if "paymentEvent" in row or row["method"]!=order["method"] or row.get("methodId")!=order.get("methodId"):return False
+                added[row["order"]].append(row["amount"])
     if existing:return False
     # Historical discrepancies stay visible and do not block unrelated writes.
     # A new full refund must reconcile against the existing linked cash balance.
     for key,order in orders.items():
+        old=old_orders.get(key)
+        if old and "paymentVersion" in old and order.get("paymentVersion")!=1:return False
+        if order.get("paymentVersion")==1:
+            if not payment_ledger.valid_change(old,order,prior_rows[key],new_rows[key],payments_enabled):return False
+            # Disable automatic combined refund/restock for event-based orders.
+            if old["state"]=="sent" and order["state"]=="refunded" and data["moves"]!=previous["moves"]:return False
+            continue
         before=old_orders.get(key,{}).get("state")
         expected=[]
         if before!=order["state"]:
@@ -358,7 +381,7 @@ def _stock_changes(previous, data, old_orders, orders, items):
     return True
 
 
-def valid_transition(previous, data, now_ms, *, pricing_enabled=False):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
@@ -377,5 +400,5 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False):
         row["id"]:row["name"] for row in data.get("salesChannels",[]) if not row["archived"]
     }}
     return (all(_order_change(old_orders.get(key),order,items,active_channels,now_ms) for key,order in orders.items())
-            and _cash_changes(previous,data,old_orders,orders,now_ms)
+            and _cash_changes(previous,data,old_orders,orders,now_ms,payments_enabled)
             and _stock_changes(previous,data,old_orders,orders,items))

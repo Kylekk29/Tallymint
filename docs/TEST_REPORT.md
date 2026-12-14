@@ -69,3 +69,8 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## P2-02 專項瀏覽器回歸
 
 - P2-02 專項 Chromium：只於 loopback 合成環境開折扣旗標；新增實際開單百分比及指定單價、缺原因拒絕、七種 viewport 無橫向溢出、成交快照、實收及全額退款對帳。已做測試腳本語法檢查，完整 Chromium 尚待 exact-commit CI，不表示已通過。
+
+
+## 付款事件增量
+
+基準 `b95cce4be33e8e8eb79e2dfce259b71caeb91659` [CI](https://github.com/Kylekk29/Tallymint/actions/runs/49293294374) 及 [安全](https://github.com/Kylekk29/Tallymint/actions/runs/49293294391) PASS。新增 payment_ledger 單元測試本地 NOT RUN；完整新提交待 CI。

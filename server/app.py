@@ -53,6 +53,7 @@ def custom_order_messages_enabled():return os.environ.get("TALLY_CUSTOM_ORDER_ME
 def sales_channels_enabled():return os.environ.get("TALLY_SALES_CHANNELS")=="1"
 def order_pricing_preview_enabled():return os.environ.get("TALLY_ORDER_PRICING_PREVIEW")=="1"
 def order_discounts_enabled():return os.environ.get("TALLY_ORDER_DISCOUNTS")=="1"
+def order_payments_enabled():return os.environ.get("TALLY_ORDER_PAYMENTS")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
  try:return str(ipaddress.ip_address(raw))
@@ -555,7 +556,7 @@ def public_projection(rows):
   return v
  for row in rows:
   base_fields={"token","expires","order","shop","state","until","ship","total","tracking","lines"}
-  if not isinstance(row,dict) or set(row) not in (base_fields,base_fields|{"fee"}):raise ValueError("invalid shared order")
+  if not isinstance(row,dict) or set(row) not in (base_fields,base_fields|{"fee"},base_fields|{"payment"},base_fields|{"fee","payment"}):raise ValueError("invalid shared order")
   priced="fee" in row
   token=row["token"]
   if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
@@ -582,6 +583,12 @@ def public_projection(rows):
   if priced:
    body["fee"]=number(row["fee"],99999999999)
    if sum(line["net"] for line in safe)+body["fee"]!=body["total"]:raise ValueError("invalid shared total")
+  if "payment" in row:
+   p=row["payment"]
+   if not isinstance(p,dict) or set(p)!={"received","refunded","net","due"}:raise ValueError("invalid payment summary")
+   p={k:number(v,99999999999) for k,v in p.items()}
+   if p["received"]>body["total"] or p["received"]-p["refunded"]!=p["net"] or p["due"]!=(body["total"]-p["received"] if body["state"]=="unpaid" else 0):raise ValueError("invalid payment summary")
+   body["payment"]=p
   out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
  return out
 
@@ -596,7 +603,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled()})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled()})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -905,7 +912,7 @@ def application(e,start):
     if managed(old):c.rollback();return send("409 Conflict",{"error":"店舖已升級"})
     try:f=legacy_to_managed(old,pw,r["user"])
     except (InvalidTag,ValueError,TypeError,KeyError):c.rollback();return send("409 Conflict",{"error":"舊版資料未能解密，原有資料未有改動"})
-    if any("pricing" in order for order in f["data"]["orders"]):
+    if any("pricing" in order or "paymentVersion" in order for order in f["data"]["orders"]):
      c.rollback();return send("409 Conflict",{"error":"舊版資料含未驗證折扣快照，原有資料未有改動"})
     if not sales_channels_enabled() and (f["data"].get("salesChannels") or any("salesChannel" in order for order in f["data"]["orders"])):
      c.rollback();return send("409 Conflict",{"error":"銷售渠道尚未開放，原有資料未有改動"})
@@ -1027,7 +1034,7 @@ def application(e,start):
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
-     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled()):
+     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled()):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
      if templates_changed:audit(c,"order_templates.update",r["user"])
      if data.get("salesChannels",[])!=previous.get("salesChannels",[]):audit(c,"sales_channels.update",r["user"])
