@@ -118,6 +118,7 @@ footer{padding:20px 0 32px}
 <section id="detail" hidden>
 <div class="row shop"><h2 id="shop"></h2><span id="number"></span></div>
 <ul id="lines" aria-label="訂購貨品"></ul>
+<div class="row" id="feeRow" hidden>運費 <span id="feeAmount" class="money"></span></div>
 <div class="row total">訂單總額 <span id="total" class="money"></span></div>
 <div class="delivery">
 <div class="row">交收方式 <strong id="delivery"></strong></div>
@@ -152,7 +153,11 @@ function line(item){
  variant.textContent=[item.color?.trim(),item.size?.trim(),'數量 '+item.qty].filter(Boolean).join(' · ')
  spec.append(variant)
  amount.className='money'
- amount.textContent=money(item.qty*item.price)
+ if(Object.hasOwn(item,'net')){
+  variant.textContent+=' · 原價 '+money(item.originalPrice)+' / 件 · 成交單價 '+money(item.price)
+  if(item.discount)variant.textContent+=' · 分攤折扣 '+money(item.discount)
+ }
+ amount.textContent=money(Object.hasOwn(item,'net')?item.net:item.qty*item.price)
  li.append(spec,amount)
  return li
 }
@@ -163,6 +168,8 @@ function render(order){
  $('number').textContent='訂單 '+order.order
  $('total').textContent=money(order.total)
  $('lines').replaceChildren(...lines)
+ $('feeRow').hidden=!Object.hasOwn(order,'fee')
+ if(Object.hasOwn(order,'fee'))$('feeAmount').textContent=money(order.fee)
  $('delivery').textContent=order.ship
  if(order.state==='sent'&&order.tracking){
   $('tracking').textContent=order.tracking
@@ -180,8 +187,8 @@ async function load(){
  const token=location.hash.slice(1)
  request?.abort()
  const current=request=new AbortController()
- $('detail').hidden=$('expiry').hidden=$('waybill').hidden=true
- for(const id of ['shop','number','total','lines','delivery','tracking','expiry'])$(id).replaceChildren()
+ $('detail').hidden=$('expiry').hidden=$('waybill').hidden=$('feeRow').hidden=true
+ for(const id of ['shop','number','total','lines','delivery','tracking','expiry','feeAmount'])$(id).replaceChildren()
  message('正在查詢訂單…')
  $('refresh').disabled=true
  const invalid=()=>message('連結無效或已過期','請開啟完整查單連結，或向商戶索取新連結。','quiet')

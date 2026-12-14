@@ -110,3 +110,32 @@ def quote_cart(data, request):
             raise ValueError("invalid cart item")
         lines.append(dict(id=key, qty=row["qty"], price=catalogue[key]["price"]))
     return quote(lines, request["fee"], request["mode"], request["value"], request["overrides"])
+
+
+def pricing_snapshot(lines, fee, mode, value, overrides, reason):
+    """Versioned, immutable calculation from catalogue line snapshots."""
+    if (not isinstance(reason, str) or not 1 <= len(reason) <= 160 or reason != reason.strip()
+            or re.search(r"[\x00-\x1f\x7f-\x9f]", reason)):
+        raise ValueError("invalid pricing reason")
+    if not isinstance(overrides, dict):
+        raise ValueError("invalid overrides")
+    result = quote(lines, fee, mode, value, overrides)
+    if not result["discount"] and all(row["unitPrice"] == row["originalPrice"] for row in result["lines"]):
+        raise ValueError("no price adjustment")
+    return dict(result, version=1, reason=reason, overrides=dict(overrides))
+
+
+def valid_pricing_snapshot(order):
+    """Check all derived values and types; never trust the submitted total."""
+    import json
+    try:
+        stored = order["pricing"]
+        if not isinstance(stored, dict):
+            return False
+        expected = pricing_snapshot(order["lines"], order["fee"], stored["mode"], stored["value"],
+                                    stored["overrides"], stored["reason"])
+        # Python bool equals int; canonical JSON comparison also checks types.
+        return (type(order["total"]) is int and order["total"] == expected["total"]
+                and json.dumps(stored, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True))
+    except (KeyError, TypeError, ValueError):
+        return False

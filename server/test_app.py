@@ -52,6 +52,55 @@ class ApiTests(unittest.TestCase):
     self.assertEqual(result["json"]["quote"]["originalSubtotal"],202)
     self.assertEqual(result["json"]["revision"],2)
     self.assertEqual(self.call("/api/shop",cookie=ck)["json"],before)
+ def test_discounted_order_snapshot_gate_and_locked_history(self):
+  from unittest.mock import patch
+  from copy import deepcopy
+  from datetime import datetime, timezone, timedelta
+  import re
+  user="discount-shop";data=dict(v=1,id="A"*16,name="Discount Shop",serial=0,items=[],orders=[],money=[],methods=[],pre=[],moves=[])
+  f=dict(format="Tallymint-2",user=user,data=data)
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"1","TALLY_ORDER_DISCOUNTS":"0"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   reg=self.call("/api/register","POST",dict(user=user,password="CorrectHorseBattery1!",email="discount@example.test",file=f))
+   self.assertEqual(reg["status"].split()[0],"201")
+   ck=reg["headers"]["Set-Cookie"].split(";",1)[0]
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"].split()[0],"200")
+   item=dict(id="A",sku="A-1",name="Bag",color="White",size="M",price=101,cost=20,stock=2,low=1,img="")
+   data["items"]=[item]
+   def put(doc,rev):return self.call("/api/shop","PUT",dict(file=dict(f,data=doc),revision=rev,operation_id=str(uuid.uuid4())),ck)
+   self.assertEqual(put(data,1)["status"].split()[0],"200")
+   t=app.now()*1000;today=(datetime.fromtimestamp(app.now(),timezone.utc)+timedelta(hours=8)).date().isoformat()
+   draft=deepcopy(data);draft["serial"]=1
+   lines=[dict(id="A",sku="A-1",name="Bag",color="White",size="M",price=101,cost=20,qty=2)]
+   order=dict(id="O",number="TM-00001",kind="direct",state="paid",at=t,until=0,customer="synthetic",ship="自取",address=None,fee=50,total=151,tracking="",method="現金",lines=lines,
+    pricing=app.order_pricing.pricing_snapshot(lines,50,"percent",5000,{},"熟客折扣"),
+    portal=dict(token="a"*64,expires=t+86400000))
+   draft["orders"]=[order]
+   draft["money"]=[dict(id="M",order="O",amount=151,note="訂單收款 TM-00001",method="現金",date=today)]
+   self.assertEqual(put(draft,2)["status"].split()[0],"400")
+   with patch.dict(os.environ,{"TALLY_ORDER_DISCOUNTS":"1"}):
+    bad=deepcopy(draft);bad["orders"][0]["pricing"]["discount"]=1
+    self.assertEqual(put(bad,2)["status"].split()[0],"400")
+    bad=deepcopy(draft);bad["items"][0]["price"]=201;bad["orders"][0]["lines"][0]["price"]=201
+    bad["orders"][0]["pricing"]=app.order_pricing.pricing_snapshot(bad["orders"][0]["lines"],50,"percent",5000,{},"熟客折扣")
+    bad["orders"][0]["total"]=251;bad["money"][0]["amount"]=251
+    self.assertEqual(put(bad,2)["status"].split()[0],"400")
+    self.assertEqual(put(draft,2)["status"].split()[0],"200")
+   shared=self.call("/api/public/order","POST",{"token":"a"*64})["json"]
+   self.assertEqual(shared["fee"],50);self.assertEqual(shared["lines"][0]["net"],101)
+   self.assertNotIn("reason",shared);self.assertNotIn("cost",shared["lines"][0])
+   # Existing orders remain serviceable when the new-order flag is disabled.
+   changed=deepcopy(draft);changed["orders"][0]["pricing"]["reason"]="改寫歷史"
+   self.assertEqual(put(changed,3)["status"].split()[0],"400")
+   changed=deepcopy(draft);changed["items"][0]["price"]=500
+   self.assertEqual(put(changed,3)["status"].split()[0],"200")
+   changed["orders"][0]["state"]="refunded"
+   changed["money"].insert(0,dict(id="R",order="O",amount=-151,note="全額退款 TM-00001",method="現金",date=today))
+   self.assertEqual(put(changed,4)["status"].split()[0],"200")
+   final=self.call("/api/shop",cookie=ck)["json"]["file"]["data"]
+   self.assertEqual(final["orders"][0]["pricing"],order["pricing"])
+   self.assertEqual(sum(row["amount"] for row in final["money"]),0)
+   self.assertEqual(final["items"][0]["stock"],2)
  def test_oversize_login_rejected_before_read(self):
   from unittest.mock import Mock
   stream=Mock()

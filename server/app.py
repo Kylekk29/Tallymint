@@ -52,6 +52,7 @@ def now():return int(time.time())
 def custom_order_messages_enabled():return os.environ.get("TALLY_CUSTOM_ORDER_MESSAGES")=="1"
 def sales_channels_enabled():return os.environ.get("TALLY_SALES_CHANNELS")=="1"
 def order_pricing_preview_enabled():return os.environ.get("TALLY_ORDER_PRICING_PREVIEW")=="1"
+def order_discounts_enabled():return os.environ.get("TALLY_ORDER_DISCOUNTS")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
  try:return str(ipaddress.ip_address(raw))
@@ -553,7 +554,9 @@ def public_projection(rows):
   if type(v) is not int or not 0<=v<=maximum:raise ValueError("invalid shared number")
   return v
  for row in rows:
-  if not isinstance(row,dict) or set(row)!={"token","expires","order","shop","state","until","ship","total","tracking","lines"}:raise ValueError("invalid shared order")
+  base_fields={"token","expires","order","shop","state","until","ship","total","tracking","lines"}
+  if not isinstance(row,dict) or set(row) not in (base_fields,base_fields|{"fee"}):raise ValueError("invalid shared order")
+  priced="fee" in row
   token=row["token"]
   if not isinstance(token,str) or not HASH.fullmatch(token):raise ValueError("invalid shared token")
   expiry=number(row["expires"],now()+31*86400)
@@ -563,13 +566,22 @@ def public_projection(rows):
   if not isinstance(lines,list) or not 1<=len(lines)<=500:raise ValueError("invalid shared lines")
   safe=[]
   for l in lines:
-   if not isinstance(l,dict) or set(l)!={"name","color","size","qty","price"}:raise ValueError("invalid shared line")
+   fields={"name","color","size","qty","price"}
+   if priced:fields|={"originalPrice","discount","net"}
+   if not isinstance(l,dict) or set(l)!=fields:raise ValueError("invalid shared line")
    qty=number(l["qty"],9999)
    if not qty:raise ValueError("invalid shared quantity")
-   safe.append({"name":string(l["name"],60),"color":string(l["color"],180),"size":string(l["size"],180),"qty":qty,"price":number(l["price"],99999999)})
+   line={"name":string(l["name"],60),"color":string(l["color"],180),"size":string(l["size"],180),"qty":qty,"price":number(l["price"],99999999999 if priced else 99999999)}
+   if priced:
+    line.update(originalPrice=number(l["originalPrice"],99999999999),discount=number(l["discount"],99999999999),net=number(l["net"],99999999999))
+    if not line["originalPrice"] or qty*line["price"]-line["discount"]!=line["net"]:raise ValueError("invalid shared price")
+   safe.append(line)
   h=digest(token)
   if h in out:raise ValueError("duplicate shared token")
   body={"order":string(row["order"],80),"shop":string(row["shop"],80),"state":row["state"],"until":number(row["until"],4102444800),"ship":string(row["ship"],40),"total":number(row["total"],99999999999),"tracking":string(row["tracking"],80) if row["state"]=="sent" else "","lines":safe}
+  if priced:
+   body["fee"]=number(row["fee"],99999999999)
+   if sum(line["net"] for line in safe)+body["fee"]!=body["total"]:raise ValueError("invalid shared total")
   out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
  return out
 
@@ -893,6 +905,8 @@ def application(e,start):
     if managed(old):c.rollback();return send("409 Conflict",{"error":"店舖已升級"})
     try:f=legacy_to_managed(old,pw,r["user"])
     except (InvalidTag,ValueError,TypeError,KeyError):c.rollback();return send("409 Conflict",{"error":"舊版資料未能解密，原有資料未有改動"})
+    if any("pricing" in order for order in f["data"]["orders"]):
+     c.rollback();return send("409 Conflict",{"error":"舊版資料含未驗證折扣快照，原有資料未有改動"})
     if not sales_channels_enabled() and (f["data"].get("salesChannels") or any("salesChannel" in order for order in f["data"]["orders"])):
      c.rollback();return send("409 Conflict",{"error":"銷售渠道尚未開放，原有資料未有改動"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料超出方案上限，未有改動"})
@@ -1013,7 +1027,7 @@ def application(e,start):
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
-     if not managed_validation.valid_transition(previous,data,now()*1000):
+     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled()):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
      if templates_changed:audit(c,"order_templates.update",r["user"])
      if data.get("salesChannels",[])!=previous.get("salesChannels",[]):audit(c,"sales_channels.update",r["user"])

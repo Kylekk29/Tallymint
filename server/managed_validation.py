@@ -6,6 +6,10 @@ committing it; validation never changes merchant records.
 import re
 from collections import defaultdict
 from datetime import date, datetime, timezone
+try:
+    from . import order_pricing
+except ImportError:
+    import order_pricing
 
 STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -150,7 +154,9 @@ def validate(d,user):
             if state in ("hold","unpaid","paid"):
                 if item not in items:return False
                 held[item]=held.get(item,0)+l["qty"]
-        if total!=o["total"]:return False
+        if "pricing" in o:
+            if not order_pricing.valid_pricing_snapshot(o):return False
+        elif total!=o["total"]:return False
         address=o.get("address")
         if address is not None and (not isinstance(address,dict) or not all(text(address.get(k),n) for k,n in (("name",80),("tel",24),("where",240)))):return False
         if "portal" in o:
@@ -181,15 +187,21 @@ def validate(d,user):
 
 def public_orders(data, now_ms):
     """Project only shareable fields. Erasing contact details also revokes tracking."""
-    return [
-        dict(token=o["portal"]["token"], expires=o["portal"]["expires"]//1000,
-             order=o.get("number", o["id"]), shop=data["name"], state=o["state"],
-             until=(o["until"]+999)//1000, ship=o["ship"], total=o["total"],
-             tracking=o["tracking"] if o["state"]=="sent" else "",
-             lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]])
-        for o in data["orders"]
-        if o.get("portal") and o["portal"]["expires"]>now_ms and o["customer"]!="已刪除"
-    ]
+    rows=[]
+    for o in data["orders"]:
+        if not o.get("portal") or o["portal"]["expires"]<=now_ms or o["customer"]=="已刪除":continue
+        lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]]
+        row=dict(token=o["portal"]["token"], expires=o["portal"]["expires"]//1000,
+                 order=o.get("number", o["id"]), shop=data["name"], state=o["state"],
+                 until=(o["until"]+999)//1000, ship=o["ship"], total=o["total"],
+                 tracking=o["tracking"] if o["state"]=="sent" else "", lines=lines)
+        if "pricing" in o:
+            row["fee"]=o["fee"]
+            for line,priced in zip(lines,o["pricing"]["lines"]):
+                line.update(price=priced["unitPrice"],originalPrice=priced["originalPrice"],
+                            discount=priced["discount"],net=priced["net"])
+        rows.append(row)
+    return rows
 
 
 NEXT_STATES = {"hold":{"unpaid","paid","expired","cancelled"}, "unpaid":{"paid","cancelled"}, "paid":{"sent","refunded"}, "sent":{"refunded"}}
@@ -211,7 +223,7 @@ def _order_change(old, order, items, active_channels, now_ms):
     if state!=before and state not in NEXT_STATES.get(before,()):return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
-    for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel"):
+    for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel","pricing"):
         if old.get(key)!=order.get(key):return False
     if before not in ("hold","unpaid") and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
     if order["customer"]=="已刪除" and state not in ("hold","unpaid","paid"):
@@ -346,13 +358,21 @@ def _stock_changes(previous, data, old_orders, orders, items):
     return True
 
 
-def valid_transition(previous, data, now_ms):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
     if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False
+    # Priced orders must use the locked prior catalogue, not a simultaneous
+    # catalogue edit submitted by the client. Existing snapshots are immutable.
+    prior_items={i["id"]:i for i in previous["items"]}
+    for key,order in orders.items():
+        if key in old_orders or "pricing" not in order:continue
+        if not pricing_enabled:return False
+        if any(line["id"] not in prior_items or any(prior_items[line["id"]].get(field)!=line.get(field)
+               for field in (*VARIANT,"price","cost")) for line in order["lines"]):return False
     active_channels={**BUILT_IN_SALES_CHANNELS,**{
         row["id"]:row["name"] for row in data.get("salesChannels",[]) if not row["archived"]
     }}

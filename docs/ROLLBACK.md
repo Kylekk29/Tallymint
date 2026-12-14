@@ -30,3 +30,5 @@ docker compose run --rm --no-deps -v "$PWD/recovery:/recovery:ro" backup \
 ## P2 報價預覽
 
 先關閉 `TALLY_ORDER_PRICING_PREVIEW`。此增量沒有改寫商戶文件格式或交易；不需要為此報價 API 單獨還原歷史快照。仍須沿用一般回退流程核對同期交易。不得把此兼容結論延伸到未來的折扣或付款持久化。
+
+折扣持久化增量另設 `TALLY_ORDER_DISCOUNTS=0`。關旗標只阻止新折扣單，不會移除已保存快照。若曾建立折扣單，不得直接回退至僅接受原價合計的舊版；先隔離、備份、核對並保存所有新交易，按一般回退流程實證後處理。未完成新版快照獨立還原驗收。

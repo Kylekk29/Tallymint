@@ -55,3 +55,7 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## P2-02 報價 API 增量
 
 基準 `390268f07eed2efd831e690adf3b0d8a3bd6aec0` 的 [CI 49285884760](https://github.com/Kylekk29/Tallymint/actions/runs/49285884760) 和 [安全 49285884698](https://github.com/Kylekk29/Tallymint/actions/runs/49285884698) 已由 GitHub 確認 PASS。隔離 Linux Python 以提取的 quote 函數及新 quote_cart 執行 `python -m unittest -v`：4 項通過，涵蓋伺服器商品原價、分攤、未知／重複商品、額外欄位及無修改。新增 WSGI API 回歸涵蓋旗標、驗證、來源、版本、拒絕未知商品 ID 和偽造金額、報價及不修改店舖；本地 NOT RUN（無完整工作樹，GitHub DNS 不通），由既有 unittest discover CI 執行，待 exact-commit 核對。未修改前端，毋須重新生成。真機、部署及全 P2 整合 NOT RUN。
+
+## P2-02 成交快照增量
+
+隔離 Linux 使用提取的定價函數和新 helper，`python -m unittest -v`：6 組通過（包括上一增量 4 組及新增 2 組），核對合計、分攤、原價、版本型別、原因及拒絕竄改。新增 WSGI 測試涵蓋關旗標拒絕、鎖內舊價、公開查單、歷史不可改及全額退款對帳；完整 API、瀏覽器、備份還原本地 NOT RUN，待 exact-commit CI。公開查單為直接維護源檔，不是 build_frontend 生成物；商戶生成檔未改。
