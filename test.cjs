@@ -98,7 +98,7 @@ await test('separate linked returns after refund, partial quantities and no extr
  const cash=structuredClone(s.money);assert.equal(returnSummary(s,o)[0].remaining,3);
  transition(s,o.id,'return',{x:1});assert.equal(i.stock,1);assert.equal(returnSummary(s,o)[0].remaining,2);
  assert.throws(()=>transition(s,o.id,'return',{x:3}));assert.equal(i.stock,1);
- transition(s,o.id,'return',{x:2});assert.equal(i.stock,3);assert.equal(returnSummary(s,o)[0].remaining,0);assert.deepEqual(s.money,cash);
+ transition(s,o.id,'return',{x:2});assert.equal(i.stock,3);assert.equal(returnSummary(s,o)[0].remaining,0);assert.ok(mergeEqual(s.money,cash),'Return must preserve every cashbook field');
  assert.throws(()=>transition(s,o.id,'return',{x:1}));assert.equal(i.stock,3);
  const unshipped=place(s,{x:1},{...f,directState:'paid'},true);transition(s,unshipped.id,'refund');assert.equal(returnSummary(s,unshipped),null);assert.throws(()=>transition(s,unshipped.id,'return',{x:1}));assert.equal(i.stock,3);
  const immediate=place(s,{x:1},f,true);transition(s,immediate.id,'refund','yes');assert.equal(returnSummary(s,immediate)[0].remaining,0);
