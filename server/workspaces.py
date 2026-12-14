@@ -65,7 +65,7 @@ def select(c, e, account):
         return account
     if not account["email_verified"] or json.loads(account["document"]).get("format") != "Tallymint-2":
         return None
-    if path not in ("/api/shop","/api/images","/api/images/usage","/api/auth/session","/api/entitlement") and not path.startswith("/api/images/"):
+    if path not in ("/api/shop","/api/shop/reconcile","/api/images","/api/images/usage","/api/auth/session","/api/entitlement") and not path.startswith("/api/images/"):
         return None
     row = c.execute("SELECT s.*,m.role AS access_role" + ACCESS +
                     "JOIN shops s ON s.user=w.shop WHERE i.login=? AND w.shop=? AND s.email_verified=1",

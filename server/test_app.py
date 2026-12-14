@@ -185,6 +185,21 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(stale["status"].split()[0],"409")
   latest=self.call("/api/shop",cookie=self.cookie)["json"]
   self.assertEqual(latest["revision"],3);self.assertEqual(latest["file"],second)
+ def test_reconcile_receipt_and_abandon_fences_delayed_write(self):
+  self.register()
+  first={"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())}
+  def reconcile(op,abandon=False):
+   return self.call("/api/shop/reconcile","POST",{"operation_id":op,"abandon":abandon},self.cookie)
+  self.assertEqual(reconcile(first["operation_id"])["json"]["state"],"unknown")
+  self.assertEqual(self.call("/api/shop","PUT",first,self.cookie)["json"]["revision"],2)
+  self.assertEqual(reconcile(first["operation_id"],True)["json"],{"state":"committed","revision":2})
+  delayed=dict(first,revision=2,operation_id=str(uuid.uuid4()))
+  self.assertEqual(reconcile(delayed["operation_id"],True)["json"]["state"],"abandoned")
+  self.assertEqual(self.call("/api/shop","PUT",delayed,self.cookie)["status"].split()[0],"409")
+  self.assertEqual(reconcile(delayed["operation_id"])["json"]["state"],"abandoned")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],2)
+  self.assertEqual(self.call("/api/shop/reconcile","POST",{"operation_id":first["operation_id"],"abandon":False})["status"].split()[0],"401")
+
  def test_legacy_operation_migration_fails_closed(self):
   self.register();op=str(uuid.uuid4())
   with app.db() as c:

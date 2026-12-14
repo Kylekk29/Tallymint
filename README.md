@@ -32,6 +32,9 @@ Two document formats currently coexist. Legacy Tallymint-1 records use client-si
 
 The legacy License-Desk and keys.py are retained for old offline builds; cloud codes are issued by the server, not the legacy signing tool. See CLOUD_ARCHITECTURE.md for limitations.
 
+## Uncertain sync recovery
+If a save loses its response, do not create a replacement order. Use the original confirmation or 核對及重試原提交: the client freezes the exact request and operation ID and checks the server receipt first. Reload retains only an opaque operation marker in this tab; the explicit recovery action checks the receipt and fences an uncommitted operation. No managed customer data is persisted for recovery. If the tab's storage is cleared or the merchant uses another device, inspect order/cashbook records manually before recreating an order. Automatic recovery is limited to 24 hours.
+
 ## Direct sales and reservations
 Create a direct order as unpaid or already paid; for immediate pickup, record actual receipt and handoff in one confirmation. Reservations are optional and have an expiry; convert an existing reservation to a formal order without re-entering lines or changing its ID. Both allocate available stock, but only handoff deducts physical stock. Refunds record money; restocking requires confirmation of returned sellable goods. All payments are merchant-reported.
 
