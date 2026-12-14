@@ -352,7 +352,23 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await m.locator('.toast').waitFor({state:'hidden'})
  await m.screenshot({path:path.join(artifacts,'login-mobile.png')});
  assert.ok(await m.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile login overflows');
- await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await auditPages(m,390);await auditPages(m,320);await m.setViewportSize({width:390,height:844});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
+ await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});await auditPages(m,390);await auditPages(m,320);
+ await m.locator('nav [data-do="tab:0"]').click();
+ await m.locator('[data-do="stockView:list"]').click();
+ await m.locator('#find').fill('DEMO-LAST-1');
+ await m.locator('.stock-row').waitFor();
+ assert.equal(await m.locator('.stock-row').count(),1);
+ await m.locator('.stock-name .thumb').waitFor();
+ assert.match(await m.locator('.stock-name .amount').textContent(),/HK\$128\b/);
+ assert.match(await m.locator('.stock-available dd').textContent(),/^1$/);
+ assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile stock list overflows');
+ await m.screenshot({path:path.join(artifacts,'stock-list-320.png'),fullPage:true});
+ await m.locator('[data-do="stockReset"]').click();
+ assert.equal(await m.locator('#find').inputValue(),'');
+ assert.ok(await m.locator('.stock-row').count()>1);
+ await m.locator('[data-do="stockView:grid"]').click();
+ console.log('PASS 320px stock list thumbnail, price, availability and reset');
+ await m.setViewportSize({width:390,height:844});await m.goto(base+'/admin');await m.locator('#token').fill('BrowserAdminNewPass123!');await m.getByRole('button',{name:'登入管理後台'}).click();await m.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflows');await m.screenshot({path:path.join(artifacts,'admin-mobile.png'),fullPage:true});await m.getByRole('button',{name:'登出',exact:true}).click();await m.locator('#workspace').waitFor({state:'hidden'});assert.deepEqual(errors,[]);console.log('PASS browser landing, demo order, signup, email verification, data persistence, password reset, admin login/logout, mobile');
  await m.locator('#token').fill('BrowserAdminNewPass123!');
  await m.locator('#load').click();
  await m.locator('nav [data-view="security"]').click();

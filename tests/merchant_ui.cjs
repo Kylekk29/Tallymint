@@ -96,7 +96,7 @@ async function test(){
  run("q='物料 布 5';stockView='list';showTiles()")
  assert.equal(run('stockRows().length'),1)
  assert.match(run("$('#tiles').innerHTML"),/class="thumb"/)
- assert.match(run("$('#tiles').innerHTML"),/128\.00/)
+ assert.match(run("$('#tiles').innerHTML"),/HK\$128\b/)
  run("session={user:'reader',role:'viewer',managed:true};showTiles()")
  assert.doesNotMatch(run("$('#tiles').innerHTML"),/data-do="(?:edit|plus):/)
  assert.equal(run("allowed('stockReset')"),true)
