@@ -53,3 +53,20 @@ class CustomerRecordTests(unittest.TestCase):
         next_data = deepcopy(data)
         next_data["customers"][0]["shippingAddress"] = ""
         self.assertTrue(valid_change(data, next_data, 2000, True))
+
+    def test_explicit_historical_profile_creation(self):
+        before = dict(id="SHOP", orders=[
+            dict(id="O", customer="Old", state="sent"),
+            dict(id="P", customer="Old", state="sent")])
+        after = deepcopy(before)
+        after["customers"] = [dict(customer("A"), name="New")]
+        after["orders"][0]["customerId"] = "A"
+        self.assertTrue(valid_change(before, after, 2000, True))
+        self.assertFalse(valid_change(before, after, 2000, False))
+        two = deepcopy(after)
+        two["orders"][1]["customerId"] = "A"
+        self.assertFalse(valid_change(before, two, 2000, True))
+        self.assertFalse(valid_change(after, two, 2000, True))
+        erased = deepcopy(before)
+        erased["orders"][0]["customer"] = "已刪除"
+        self.assertFalse(valid_change(erased, after, 2000, True))

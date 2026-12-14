@@ -60,13 +60,22 @@ def valid_change(previous, data, now_ms, enabled):
         if before and (row["createdAt"] != before["createdAt"] or row["updatedAt"] < before["updatedAt"]):
             return False
     old_orders = {o["id"]: o for o in previous["orders"]}
+    promoted = set()
     for order in data["orders"]:
         prior = old_orders.get(order["id"])
         customer = order.get("customerId")
         if prior:
             if customer != prior.get("customerId"):
-                if not (customer is None and order["customer"] == "已刪除" and order["state"] not in ("hold", "unpaid", "paid")):
+                if customer is None and order["customer"] == "已刪除" and order["state"] not in ("hold", "unpaid", "paid"):
+                    continue
+                # Explicitly promote a single historical order to a new shop-local
+                # profile. Never reassign an existing link or infer same-name matches.
+                row = current.get(customer)
+                if (not enabled or prior.get("customerId") is not None
+                        or prior["customer"] == "已刪除" or order["customer"] != prior["customer"]
+                        or not row or row["archived"] or customer in old or customer in promoted):
                     return False
+                promoted.add(customer)
         elif customer is not None:
             row = current.get(customer)
             if not enabled or not row or row["archived"] or row["name"] != order["customer"]:

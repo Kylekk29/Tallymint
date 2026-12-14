@@ -279,6 +279,14 @@ function saveCustomer(shop,id,fields){
  const now=Date.now(),row={id:prior?.id||uid(),shopId:shop.id,name,instagram,phone,email,note,shippingName,shippingAddress,createdAt:prior?.createdAt??now,updatedAt:Math.max(now,prior?.updatedAt??0),archived:(fields.archived??prior?.archived)===true};
  shop.customers??=[];if(prior)shop.customers[shop.customers.indexOf(prior)]=row;else{check(shop.customers.length<10000,'客戶數量已達上限');shop.customers.push(row)}return row;
 }
+function customerFromOrder(shop,orderId,fields){
+ const order=shop.orders.find(o=>o.id===orderId);
+ check(order&&!order.customerId&&order.customer!=='已刪除','此訂單已連結客戶或已清除客戶資料，請重新載入');
+ check(fields.archived!==true,'新客戶必須為使用中');
+ const customer=saveCustomer(shop,null,fields);
+ order.customerId=customer.id;
+ return customer;
+}
 function crmGroups(shop){
  const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0}]));
  const money=new Map();for(const m of shop.money){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
