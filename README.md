@@ -41,6 +41,9 @@ Managed holds expire by server time. The authenticated shop API and public track
 ## Direct sales and reservations
 Create a direct order as unpaid or already paid; for immediate pickup, record actual receipt and handoff in one confirmation. Reservations are optional and have an expiry; convert an existing reservation to a formal order without re-entering lines or changing its ID. Both allocate available stock, but only handoff deducts physical stock. Refunds record money; restocking requires confirmation of returned sellable goods. All payments are merchant-reported.
 
+## Received returns
+After refunding an already delivered order, open it and use 確認收到退貨. Enter only sellable quantities actually received this time. A linked stock movement records each SKU and quantity; the server caps cumulative returns by proven delivered quantities and rejects over-return. Cashbook is unchanged. Existing simultaneous full refund/restock stays supported. Old orders without reliable delivery evidence require manual review; do not infer or invent return history.
+
 ## CSV import preview
 Map merchant CSV headings to SKU, name, selling price, physical stock and optional fields. Review each row and before/after values. Duplicate SKUs and errors block the entire import. Existing photos and unmapped optional fields are retained. Revision conflicts reject rather than automatically rebase. Limits: 1,000 data rows, 100 columns, 2 MB.
 

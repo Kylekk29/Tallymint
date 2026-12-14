@@ -35,6 +35,8 @@ services:
   expiry:
     build: .
     restart: unless-stopped
+    healthcheck:
+      disable: true
     environment:
       TALLY_DB: /data/tallymint.sqlite3
       TALLY_DATA: /data

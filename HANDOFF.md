@@ -3,6 +3,12 @@
 Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
 This P0 update started from main at 48743085930d9437374d9b5f3ac226eb3f170bfe. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
+## P1 independent linked returns — 2026-12-14
+- Refund and later physical return are separate operations. After full refund, the order detail shows per-SKU returned and remaining quantities, and permits a later partial or complete return of sellable goods. Each return is an immutable stock movement linked to the original order ID; it does not alter cashbook, payment or refund. Preserve existing immediate refund/restock path.
+- Both client and locked server validate original delivery evidence and historical return quantities. Cumulative returned quantity cannot exceed original delivered quantity; a repeated or concurrent stale return cannot create extra stock. Unshipped or unverifiable legacy orders fail closed, require manual review. No schema migration or rewriting old orders. Not a physical-unit serial tracker: merchant confirms goods actually received.
+- Added JS lifecycle, Python ledger, two-session concurrent return API case (also PostgreSQL), and Chromium refund then later receipt test. CI pending. Compose expiry worker health check disabled because it is not an HTTP server.
+- P0 exact c426cf6 full CI 49207044381 and security 49207044344 passed; PR #13 merged as d6e0766. Logs confirm HK$1 real response-drop/reload and SQLite/PostgreSQL barrier concurrency.
+
 ## P1 reservation deadline authority — 2026-12-14
 - Managed reservation expiry now uses server time under the existing write transaction. GET/login, public tracking and PUT normalize overdue holds, increment revision once when necessary, update existing public projections without recreating revoked links, never change cash or physical inventory. Expired PUT returns a canonical conflict; new reservations cannot be created already overdue. Legacy encrypted shops remain client-expired only.
 - Dedicated Compose expiry service scans shop slugs in bounded batches, rechecks each due shop under the writer lock, repeats every 30 seconds; on-demand API checks remain authoritative if worker is delayed or stopped. No schema changes. Full-document scans need scale testing before production; offline browsers can still display stale data until sync. Local launcher does not run the separate worker, but API enforces expiry.

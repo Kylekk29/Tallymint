@@ -185,6 +185,50 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(stale["status"].split()[0],"409")
   latest=self.call("/api/shop",cookie=self.cookie)["json"]
   self.assertEqual(latest["revision"],3);self.assertEqual(latest["file"],second)
+ def test_independent_return_api_receipt_and_quantity_cap(self):
+  from unittest.mock import patch
+  from copy import deepcopy
+  from concurrent.futures import ThreadPoolExecutor
+  from threading import Barrier
+  import re
+  user="return-shop";pw="CorrectHorseBattery1!"
+  data=dict(v=1,id="A"*16,name="Returns",serial=0,items=[],orders=[],money=[],methods=[],pre=[],moves=[])
+  doc=dict(format="Tallymint-2",user=user,data=data)
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   reg=self.call("/api/register","POST",dict(user=user,password=pw,email="return@example.com",file=doc))
+   cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
+   self.call("/api/auth/verify/confirm","POST",dict(token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)))
+   second=self.call("/api/login","POST",dict(user=user,password=pw))["headers"]["Set-Cookie"].split(";",1)[0]
+   item=dict(id="A",sku="A-1",name="Bag",color="Black",size="M",price=100,cost=0)
+   data["items"]=[dict(item,stock=3,low=0)]
+   def body(d,rev):return dict(file=dict(doc,data=d),revision=rev,operation_id=str(uuid.uuid4()))
+   def put(d,rev):return self.call("/api/shop","PUT",body(d,rev),cookie)
+   self.assertEqual(put(data,1)["json"]["revision"],2)
+   t=app.now()*1000
+   data["serial"]=1;data["orders"]=[dict(id="O",number="TM-00001",kind="direct",state="sent",at=t,until=0,customer="synthetic",ship="自取",address=None,fee=0,total=300,tracking="",method="現金",lines=[dict(item,qty=3)])]
+   data["money"]=[dict(id="M",order="O",amount=300,note="訂單收款 TM-00001",method="現金",date="2026-12-14")]
+   data["items"][0]["stock"]=0
+   data["moves"]=[dict(itemId="A",sku="A-1",at=t,delta=-3,after=0,reason="交付 TM-00001")]
+   self.assertEqual(put(data,2)["json"]["revision"],3)
+   data["orders"][0]["state"]="refunded";data["money"].insert(0,dict(data["money"][0],id="R",amount=-300,note="全額退款 TM-00001"))
+   self.assertEqual(put(data,3)["json"]["revision"],4)
+   def returned(d,qty):
+    x=deepcopy(d);x["items"][0]["stock"]+=qty;x["moves"].insert(0,dict(itemId="A",sku="A-1",at=t,delta=qty,after=x["items"][0]["stock"],reason="退貨 O"));return x
+   one=returned(data,1);first=body(one,4)
+   self.assertEqual(self.call("/api/shop","PUT",first,cookie)["json"]["revision"],5)
+   self.assertTrue(self.call("/api/shop","PUT",first,cookie)["json"]["duplicate"])
+   self.assertEqual(put(returned(one,3),5)["status"].split()[0],"400")
+   # Two devices attempt to return the remaining two units from the same revision.
+   both=returned(one,2);bodies=[body(both,5),body(both,5)];barrier=Barrier(2)
+   def submit(i):
+    barrier.wait(timeout=10);return self.call("/api/shop","PUT",bodies[i],[cookie,second][i])
+   with ThreadPoolExecutor(max_workers=2) as executor:results=list(executor.map(submit,range(2)))
+   self.assertEqual(sorted(x["status"].split()[0] for x in results),["200","409"])
+   latest=self.call("/api/shop",cookie=cookie)["json"];self.assertEqual(latest["revision"],6)
+   self.assertEqual(latest["file"]["data"],both);self.assertEqual(latest["file"]["data"]["money"],data["money"])
+   self.assertEqual(put(returned(both,1),6)["status"].split()[0],"400")
+   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["file"]["data"],both)
+
  def test_reservation_expiry_read_write_and_idle_sweep(self):
   from unittest.mock import patch
   from copy import deepcopy
