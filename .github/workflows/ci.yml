@@ -32,7 +32,11 @@ jobs:
       - name: Install server dependencies
         run: pip install -r server/requirements.txt
       - name: Build all client bundles
-        run: python build.py
+        run: |
+          python build_frontend.py
+          git diff --exit-code -- Tallymint.html License-Desk.html web/index.html web/app.webmanifest web/icon-192.png web/icon-512.png
+          python build.py
+          git diff --exit-code -- Tallymint.html License-Desk.html web/index.html web/app.webmanifest web/icon-192.png web/icon-512.png
       - name: JavaScript syntax
         run: |
           node --check core.js

@@ -1,21 +1,24 @@
 import unittest
 import tempfile
 import ssl
-from preview import preview_origin, preview_application, local_tls
+from development import development_origin, codespaces_application, local_tls, run_development_server
+from unittest.mock import Mock
+from contextlib import redirect_stdout
+from io import StringIO
 
-class PreviewTests(unittest.TestCase):
+class DevelopmentTests(unittest.TestCase):
     def test_codespaces_origin(self):
-        self.assertEqual(preview_origin({"CODESPACE_NAME":"test-123","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}), "https://test-123-8000.app.github.dev")
+        self.assertEqual(development_origin({"CODESPACE_NAME":"test-123","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}), "https://test-123-8000.app.github.dev")
     def test_missing_or_invalid_environment(self):
         for env in ({"CODESPACES":"true"}, {"CODESPACE_NAME":"test","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"https://evil.example/"}, {"CODESPACE_NAME":"test/other","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}):
             with self.assertRaises(ValueError):
-                preview_origin(env)
+                development_origin(env)
 
     def test_proxy_origin_rewrite_only_for_same_origin_json(self):
         origin = "https://example-8000.app.github.dev"
         def capture(environ, start):
             return environ.get("HTTP_ORIGIN")
-        wrapped = preview_application(capture, origin)
+        wrapped = codespaces_application(capture, origin)
         for local in ("http://localhost:8000", "http://127.0.0.1:8000"):
             e = {"HTTP_ORIGIN":local,"HTTP_SEC_FETCH_SITE":"same-origin","CONTENT_TYPE":"application/json","REQUEST_METHOD":"POST"}
             self.assertEqual(wrapped(e,None),origin)
@@ -28,8 +31,22 @@ class PreviewTests(unittest.TestCase):
         self.assertIsNone(wrapped({},None))
 
     def test_local_origin_and_certificate(self):
-        self.assertEqual(preview_origin({}), "https://localhost:8000")
-        self.assertEqual(preview_origin({}, 8443), "https://localhost:8443")
+        self.assertEqual(development_origin({}), "https://localhost:8000")
+        self.assertEqual(development_origin({}, 8443), "https://localhost:8443")
         with tempfile.TemporaryDirectory() as tmp:
             context = local_tls(tmp)
             self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+
+    def test_help_and_invalid_port_do_not_build(self):
+        builder = Mock()
+        for args, code in ((["--help"], 0), (["--port", "1"], 2)):
+            with redirect_stdout(StringIO()), self.assertRaises(SystemExit) as exc:
+                run_development_server(args, build_assets=builder)
+            self.assertEqual(exc.exception.code, code)
+        builder.assert_not_called()
+
+    def test_legacy_import_aliases(self):
+        import preview
+        self.assertIs(preview.main, run_development_server)
+        self.assertIs(preview.preview_origin, development_origin)
+        self.assertIs(preview.preview_application, codespaces_application)

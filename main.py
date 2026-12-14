@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""Cross-platform Tallymint development entry point."""
-import os
-import runpy
-from pathlib import Path
+"""Canonical local development command: python main.py."""
+from build_frontend import build_frontend
+from server.development import run_development_server
+
 
 def main():
-    root = Path(__file__).resolve().parent
-    os.chdir(root)
-    runpy.run_path(str(root/"build.py"), run_name="__main__")
-    from server.preview import main as serve
-    serve()
+    run_development_server(build_assets=build_frontend)
+
 
 if __name__ == "__main__":
     main()
