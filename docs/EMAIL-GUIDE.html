@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tallymint 電郵操作指南</title>
+<style>
+:root{color-scheme:light;--ink:#17352c;--muted:#405f54;--paper:#fff;--line:#cddfd7;--accent:#08604b;--wash:#eef6f1}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.65 system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}
+main{width:min(100% - 32px, 850px);margin:32px auto 52px}
+header,section{padding:clamp(18px,4vw,32px);border:1px solid var(--line);border-radius:16px;background:var(--paper);margin-bottom:14px}
+header{background:#daf0e3}h1,h2,h3,p{margin:0 0 .65rem}h1{font-size:clamp(28px,5vw,42px);line-height:1.2}h2{font-size:23px}h3{font-size:17px}p:last-child,ol:last-child,ul:last-child{margin-bottom:0}
+nav,ul,ol{margin-top:.65rem}nav{display:flex;gap:6px 18px;flex-wrap:wrap}ol,ul{padding-left:1.45rem}li+li{margin-top:.45rem}
+a{color:var(--accent);font-weight:650;text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.flow,.message{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;overflow-wrap:anywhere}.flow{font-weight:700}
+details{border-top:1px solid var(--line);padding:10px 0}summary{font-weight:700;cursor:pointer;min-height:32px}pre{background:#17352c;color:#f2f8f4;padding:14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}code{overflow-wrap:anywhere}
+small{color:var(--muted)}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two>*{min-width:0}@media(max-width:600px){.two{grid-template-columns:1fr} main{margin-top:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p><strong>Tallymint</strong></p>
+<h1>由零設定網站電郵</h1>
+<p>用 <code>info@tallymint.shop</code> 作例子。你可以用同一個地址處理客戶來信同系統通知，亦可以用兩個地址分流。</p>
+<nav aria-label="本頁章節"><a href="#plan">揀方案</a><a href="#terms">認識名詞</a><a href="#send">設定自動寄信</a><a href="#inbox">打開信箱收發</a><a href="#test">測試同上線</a></nav>
+</header>
+<section id="plan">
+<h2>先選擇你要嘅使用方式</h2>
+<div class="two">
+<div><h3>想有似 Yahoo Mail 嘅完整信箱</h3>
+<p>喺網域信箱服務開一個 <code>info@tallymint.shop</code>。用服務商嘅網頁信箱或 App 睇收件箱、撰寫、覆客同睇寄件備份。想用原生 Gmail 介面管理自訂網域，可以用 Google Workspace。用其他服務商就用佢自己嘅網頁信箱。</p>
+<p>開通前確認方案允許應用程式透過 SMTP 寄註冊及重設密碼信。支援嘅話，可以先用同一服務商寄系統信；亦可將系統信交畀 Brevo，方便獨立查投遞紀錄。</p>
+<p><a href="https://workspace.google.com/products/gmail/">Google Workspace Gmail</a> · <a href="https://www.zoho.com/mail/zohomail-pricing.html">Zoho Mail 方案</a></p></div>
+<div><h3>想盡量免月費開始</h3>
+<p>Cloudflare Email Routing 將客人寄去 <code>info@tallymint.shop</code> 嘅信轉寄去現有收件箱。Brevo 用已驗證嘅 <code>tallymint.shop</code> 網域自動寄驗證信同重設密碼信。Brevo 免費方案每日 300 封，域名同 VPS 費用另計。</p>
+<p>喺普通 Gmail 直接覆信，寄件人通常係 Gmail 地址。如果每封人手回覆都要顯示 <code>info@tallymint.shop</code>，就揀完整網域信箱，或者用支援獨立 SMTP 設定嘅郵件程式。</p>
+<p><a href="https://developers.cloudflare.com/email-service/get-started/route-emails/">Cloudflare 收信轉寄</a> · <a href="https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan">Brevo 免費額度</a></p></div>
+</div>
+</section>
+<section id="terms">
+<h2>SMTP、IMAP 同網頁信箱點分？</h2>
+<ul>
+<li><strong>信箱</strong> 保存信件同寄件備份。Webmail 係信箱嘅瀏覽器介面，Yahoo Mail、Gmail 同 Zoho Mail 都係例子。</li>
+<li><strong>SMTP</strong> 用嚟寄。Tallymint 喺伺服器連 SMTP，交畀郵件服務商投遞。你用信箱嘅網頁撰寫時，服務商會處理寄送。</li>
+<li><strong>IMAP</strong> 用嚟同步信箱。通常係 Outlook、Thunderbird 等郵件程式連其他服務商信箱先需要填。Tallymint 嘅發信功能只用 SMTP。</li>
+<li><strong>MX</strong> 係網域嘅收信地址記錄。DNS 用佢指示其他郵件伺服器將 <code>info@tallymint.shop</code> 嘅信交去邊。完整信箱同 Cloudflare 轉寄，揀其一做根網域嘅收信服務。</li>
+<li><strong>SPF、DKIM 同 DMARC</strong> 係收件方核對寄件網域身份用嘅記錄。按你揀嘅寄件服務商提供嘅值設定。</li>
+<li><strong>App Password</strong> 係部分信箱服務為程式簽發嘅獨立密碼，例如合資格 Gmail 帳戶開啟兩步驗證後可建立。Brevo 就用佢簽發嘅 SMTP Key。</li>
+</ul>
+</section>
+<section id="send">
+<h2>Tallymint 點樣自動寄？</h2>
+<div class="flow">客人註冊或要求重設密碼 → Tallymint 建立一次性連結 → SMTP 服務投遞 → 客人喺自己信箱打開</div>
+<p>Tallymint 現時用電郵一次性連結驗證同重設密碼。登入雙重認證係另一套流程，認證碼由認證器產生。選填推廣同產品通知只記錄選擇。</p>
+<ol>
+<li>確認 <code>tallymint.shop</code> 已有公開 DNS。開通寄件服務，並按佢提供嘅記錄驗證網域。</li>
+<li>喺服務商建立 SMTP 登入憑證。以下用 Brevo 做例子，寄件人同回覆地址都用 <code>info@tallymint.shop</code>。用其他服務商時，將主機、埠同登入資料換成佢提供嘅值。</li>
+<li>將設定填入 VPS 上 Tallymint 嘅 <code>.env</code>。保留驗證電郵設定，然後執行 <code>docker compose config --quiet</code> 同 <code>docker compose up -d app</code>。</li>
+</ol>
+<pre><code>TALLY_SMTP_HOST=smtp-relay.brevo.com
+TALLY_SMTP_PORT=587
+TALLY_SMTP_STARTTLS=1
+TALLY_SMTP_USER=your-brevo-smtp-login
+TALLY_SMTP_PASSWORD=your-brevo-smtp-key
+TALLY_SMTP_FROM="Tallymint &lt;info@tallymint.shop&gt;"
+TALLY_SMTP_REPLY_TO=info@tallymint.shop
+TALLY_REQUIRE_EMAIL_VERIFICATION=1</code></pre>
+<p>普通個人 Gmail 可用 <code>smtp.gmail.com:587</code> 同 App Password 由你嘅 Gmail 地址寄信。想從 <code>info@tallymint.shop</code> 正式寄出，先用支援該寄件身份嘅服務驗證網域或信箱。</p>
+<p><a href="https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP">Brevo SMTP 設定與憑證</a> · <a href="https://support.google.com/accounts/answer/185833">Google App Password</a></p>
+</section>
+<section id="inbox">
+<h2>客人來信同人手回覆</h2>
+<div class="flow">客人寫信去 info@tallymint.shop → 網域信箱或轉寄 → 你喺網頁信箱或 App 覆信</div>
+<div class="two">
+<div><h3>電腦網頁</h3><p>登入你揀嘅網頁信箱。收到信，開啟後撳「回覆」。想主動寄信，就撳「撰寫」，填收件人、主旨、內容，再核對寄件地址。用 Gmail 接收轉寄就上 <a href="https://mail.google.com/">Gmail 網頁</a>。</p></div>
+<div><h3>手機 App</h3><p>用郵件服務商嘅 App，或者喺 Gmail App 右上角頭像揀「新增其他帳戶」。如果係 Google Workspace，揀 Google。其他服務商若要手動設定，就照佢提供嘅 IMAP 同 SMTP 資料填。<a href="https://support.google.com/mail/answer/6078445">Gmail App 加帳戶教學</a></p></div>
+</div>
+<p>「寄件人」係對方見到嘅地址。「回覆地址」決定對方撳 Reply 時寄去邊。SMTP 服務嘅投遞面板可以睇送達同退信紀錄，完整信箱嘅 Webmail 就用嚟讀信、回覆同開新信。</p>
+</section>
+<section id="test">
+<h2>先本機試，再用正式信箱驗收</h2>
+<ol>
+<li>本機啟動後打開 <a href="https://localhost:5555/app#register">Tallymint 註冊頁</a>。用測試資料，喺啟動視窗或日誌搵 <code>TEST MAIL</code>，試驗證同忘記密碼。本機信會記錄喺日誌。</li>
+<li>VPS 上線後用第二個信箱註冊。收到信後，核對寄件地址同連結係咪 <code>https://tallymint.shop</code>；再測一次重設密碼。</li>
+<li>用第二個信箱寄一封測試來信去 <code>info@tallymint.shop</code>，再用你揀嘅網頁信箱或 App 覆信。喺第二個信箱確認回信嘅寄件地址符合預期。測試系統信嘅 Reply 去向。</li>
+</ol>
+<details><summary>睇驗證信示範</summary><div class="message"><p><strong>主旨</strong>　驗證你的 Tallymint 店舖電郵</p><p>你好！請開啟郵件內嘅連結完成驗證。連結 24 小時內有效。</p><small>示範。實際信件先會包含可用連結。</small></div></details>
+<details><summary>睇重設密碼信示範</summary><div class="message"><p><strong>主旨</strong>　重設你的 Tallymint 密碼</p><p>開啟郵件內嘅連結設定新密碼。連結 30 分鐘內有效，只可用一次。</p><small>示範。無提出重設要求可忽略。</small></div></details>
+<p>繼續部署時，跟 <a href="VPS.md">VPS 手冊</a>設定網域、HTTPS、Nginx 同備份。店主操作可睇 <a href="MERCHANT-GUIDE.md">店主手冊</a>。</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,5 +1,6 @@
 Tallymint 小店管家 0.9  |  店主測試指南
-本機測試版 · 先用虛構資料練習
+本機離線測試版 · 先用虛構資料練習
+現行雲端版本請看 docs/MERCHANT-GUIDE.md。VPS 部署請看 docs/VPS.md。
 
 開始
 解壓後直接用桌面 Chrome 或 Edge 開啟 Tallymint.html。Windows x64 另附可選的 Tallymint.exe 啟動器，會用預設瀏覽器開啟旁邊的 HTML。這個啟動器未經數碼簽署或 Windows 實機測試。若出現安全提示，請勿停用系統保護，直接開啟 HTML 即可。

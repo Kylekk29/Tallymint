@@ -4,7 +4,7 @@ from pathlib import Path
 from wsgiref.simple_server import make_server
 root=Path(sys.argv[1]).resolve()
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"server"))
-os.environ.update(TALLY_MFA_KEY=base64.b64encode(os.urandom(32)).decode(),TALLY_ORIGIN="https://localhost:8765",TALLY_DB=str(root/"test.sqlite3"),TALLY_DATA=str(root),TALLY_ACCOUNT_V2="1",TALLY_REQUIRE_EMAIL_VERIFICATION="1",TALLY_ADMIN_TOKEN="browser-test-admin")
+os.environ.update(TALLY_MFA_KEY=base64.b64encode(os.urandom(32)).decode(),TALLY_ORIGIN="https://localhost:8765",TALLY_DB=str(root/"test.sqlite3"),TALLY_DATA=str(root),TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1",TALLY_REQUIRE_EMAIL_VERIFICATION="1",TALLY_ADMIN_TOKEN="browser-test-admin")
 import app
 from development import DevelopmentServer
 app.mail_ready=lambda:True

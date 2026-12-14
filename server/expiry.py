@@ -7,9 +7,14 @@ except ImportError:
     import app
 
 def run():
+    next_cleanup = 0
     while True:
         try:
             count=app.expire_due_shops()
+            if not app.postgres_runtime.configured() and time.monotonic() >= next_cleanup:
+                with app.db() as connection:
+                    connection.execute("DELETE FROM trial_claims WHERE expires<=?", (app.now(),))
+                next_cleanup = time.monotonic() + 3600
             if count:logging.info("Expired %d reservations",count)
         except Exception:
             # A later sweep retries. Reads and writes still enforce the deadline.

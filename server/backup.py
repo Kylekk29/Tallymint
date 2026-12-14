@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Daily authenticated archive of the SQLite database and local product images."""
-import os,sqlite3,time,tarfile,tempfile,base64,secrets,sys,hashlib,json,re
+import os,sqlite3,time,tarfile,tempfile,base64,secrets,sys,hashlib,json,re,hmac
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -74,17 +74,52 @@ def verify_archive(archive):
   images.add(name)
  return images
 
+def atomic_write(target, *chunks):
+ """Publish only complete files, with private permissions on Linux."""
+ with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+  pending=Path(stage)/target.name
+  with pending.open("xb") as stream:
+   pending.chmod(0o600)
+   for chunk in chunks:stream.write(chunk)
+   stream.flush()
+   os.fsync(stream.fileno())
+  pending.replace(target)
+
+def success_record(target,key):
+ """Bind the health marker to this file, key and configured destination."""
+ info=target.stat()
+ metadata=[target.name,info.st_size,info.st_mtime_ns,os.environ.get("TALLY_BACKUP_S3_BUCKET",""),
+           os.environ.get("TALLY_S3_ENDPOINT",""),os.environ.get("TALLY_S3_BUCKET","")]
+ signature=hmac.digest(key,b"TallymintBackupHealthV1"+json.dumps(metadata).encode(),"sha256")
+ return target.name.encode()+b" "+signature.hex().encode()
+
+def check_health():
+ # Constant-cost freshness check. A restore drill still needs to verify the full archive.
+ folder=DATA/"backups"
+ record=(folder/".last-success").read_bytes()
+ name=record.partition(b" ")[0].decode("ascii")
+ if not re.fullmatch(r"tallymint-\d{8}-\d{6}-[a-f0-9]{12}\.tar\.gz\.enc",name):
+  raise RuntimeError("Invalid backup health record")
+ target=folder/name
+ if target.is_symlink() or not target.is_file() or not hmac.compare_digest(record,success_record(target,backup_key())):
+  raise RuntimeError("Backup archive, key or destination changed")
+ if not 0<=time.time()-target.stat().st_mtime<=26*3600:
+  raise RuntimeError("Backup is stale or clock is incorrect")
+
 def main():
  if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite backup is disabled in PostgreSQL mode; use an isolated test database only")
- key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}.tar.gz.enc"
+ key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(mode=0o700,parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}-{secrets.token_hex(6)}.tar.gz.enc"
  with tempfile.TemporaryDirectory() as tmp:
   tmp=Path(tmp);snapshot=tmp/"tallymint.sqlite3";archive_path=tmp/"archive.tar.gz"
   if not DB.is_file():raise RuntimeError("Missing source database")
-  src=sqlite3.connect(DB);dst=sqlite3.connect(snapshot)
+  src=sqlite3.connect(DB.resolve().as_uri()+"?mode=ro",uri=True);dst=sqlite3.connect(snapshot)
   try:
    src.backup(dst)
    # Authentication sessions and pending verification links are not business data.
    tables={r[0] for r in dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+   if not tables or dst.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:
+    raise RuntimeError("Missing schema or invalid backup database")
+   dst.execute("PRAGMA secure_delete=ON")
    if "staff_sessions" in tables:dst.execute("DELETE FROM staff_sessions")
    if "sessions" in tables:dst.execute("DELETE FROM sessions")
    if "admin_links" in tables:dst.execute("DELETE FROM admin_links")
@@ -94,6 +129,8 @@ def main():
    if "admin_sessions" in tables:dst.execute("DELETE FROM admin_sessions")
    if "admin_credentials" in tables:dst.execute("DELETE FROM admin_credentials")
    if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
+   # Never reinstate opt-ins withdrawn after the snapshot.
+   if "email_preferences" in tables:dst.execute("DELETE FROM email_preferences")
    dst.commit()
    required=image_references(dst,bool(os.environ.get("TALLY_S3_BUCKET")))
   finally:dst.close();src.close()
@@ -121,7 +158,7 @@ def main():
   with tarfile.open(archive_path,"r:gz") as archive:
    if not required<=verify_archive(archive):raise ValueError("Missing managed image in backup")
   nonce=secrets.token_bytes(12);ciphertext=AESGCM(key).encrypt(nonce,archive_path.read_bytes(),AAD)
-  target.write_bytes(MAGIC+nonce+ciphertext)
+  atomic_write(target,MAGIC,nonce,ciphertext)
  bucket=os.environ.get("TALLY_BACKUP_S3_BUCKET","")
  if bucket:
   import boto3
@@ -139,9 +176,14 @@ def main():
     if expired:s3.delete_objects(Bucket=bucket,Delete={"Objects":expired,"Quiet":True})
     if not page.get("IsTruncated"):break
     token=page.get("NextContinuationToken")
-  except Exception as exc:print("WARNING: off-site backup retention cleanup failed; configure an S3 lifecycle policy: "+str(exc),file=sys.stderr)
+  except Exception as exc:print("WARNING: off-site backup retention cleanup failed; configure an S3 lifecycle policy: "+type(exc).__name__,file=sys.stderr)
+ # Never prune the previous recovery points after a failed upload.
  cutoff=time.time()-14*86400
  for old in folder.glob("tallymint-*.tar.gz.enc"):
   if old.stat().st_mtime<cutoff:old.unlink()
+ atomic_write(folder/".last-success",success_record(target,key))
  print(str(target))
-if __name__=="__main__":main()
+if __name__=="__main__":
+ if sys.argv[1:]==["--check"]:check_health()
+ elif len(sys.argv)==1:main()
+ else:raise SystemExit("usage: python server/backup.py [--check]")

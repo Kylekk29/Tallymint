@@ -81,6 +81,8 @@ h2{font-size:clamp(28px,3.15vw,44px);letter-spacing:-.04em}
 details{padding:21px 0;border-bottom:1px solid var(--line)}
 summary{font-size:18px;font-weight:650;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:18px}
 summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--mint)}details[open] summary:after{content:"−"}
+nav .links a[href="/app#login"],footer a{display:inline-flex;align-items:center;min-height:44px}
+footer span a{padding-inline:3px}
 footer{flex-wrap:wrap;padding:24px 0;border-top:1px solid var(--line);font-size:14px;gap:10px}
 @media(max-width:930px){
 .links{gap:16px}.hero{grid-template-columns:48% 52%}.actions{font-size:15px;gap:10px}.actions .button{padding:13px 15px}.notice{padding:9px 10px;gap:8px}.paid{top:0}.ship{bottom:1%}.workflow,.price{gap:4%}.preview{padding:7% 5%}.band span{gap:8px;font-size:15px}
@@ -217,10 +219,10 @@ steps.forEach((step,index)=>step.onclick=()=>{
 fetch('/api/signup/options',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(x=>{
  if(!x)return
  const note=document.getElementById('signup-note')
- if(x.managed_accounts&&x.email_ready){
-  note.textContent='90 日免費試用 · 毋須信用卡或邀請碼'
+ if(x.managed_accounts&&x.email_ready&&x.open_signup){
+  note.textContent='60 日免費試用 · 毋須信用卡或邀請碼'
   document.querySelector('nav .signup').textContent='免費試用'
-  document.getElementById('pilot-copy').textContent='免費試用 90 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
+  document.getElementById('pilot-copy').textContent='每個電郵信箱每 365 日可免費試用 60 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
  }else if(x.managed_accounts&&!x.email_ready){
   note.textContent='暫停新店註冊，歡迎先試玩示範店。'
   document.querySelectorAll('.signup').forEach(a=>a.hidden=true)

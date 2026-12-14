@@ -1,0 +1,16 @@
+**
+!server/
+!server/*.py
+!server/requirements.txt
+server/test*.py
+!web/
+!web/*.html
+!web/*.js
+!web/*.png
+!web/*.webmanifest
+!core.js
+!ui.js
+!page.html
+!public.json
+!issuer.html
+!build_frontend.py

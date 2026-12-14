@@ -2,14 +2,22 @@
 
 Shop inventory, orders, shipping and cashbook web application for independent Instagram merchants. The hosted HTTPS application is the canonical client across browser, installable PWA and Windows launcher.
 
-## Development handoff
-Read [HANDOFF.md](HANDOFF.md) for the current product direction, launch commands, architecture, test status and next development priorities. Use main as the canonical branch.
+## Documentation
+
+| Reader | Start here |
+| --- | --- |
+| Merchant or pilot tester | [Merchant guide](docs/MERCHANT-GUIDE.md) for registration, first order, staff and renewal |
+| Email operator | [Email guide](docs/EMAIL-GUIDE.html) for webmail, SMTP, account messages and delivery testing |
+| VPS operator | [VPS runbook](docs/VPS.md) for setup, launch checks, monitoring, backup and recovery |
+| Developer | [Cloud architecture](CLOUD_ARCHITECTURE.md) for APIs and storage, then [current handoff](HANDOFF.md) for release status |
+| Pilot owner | [Pilot notes](PILOT.md) and [commercial product decisions](docs/COMMERCIAL_PRODUCT.md) |
 
 ## Start
-- Read CLOUD_ARCHITECTURE.md and .env.example.
-- Set a real domain, random admin token and backup encryption key. Configure SMTP for email verification, then start Docker Compose.
-- Visit /admin to invite merchants. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
+- Follow the [VPS deployment and release checks](docs/VPS.md). The default Compose stack binds HTTP to 127.0.0.1:5555 for host Nginx. Supply HTTPS, SMTP, independent admin, MFA and backup secrets.
+- The new .env.example selects public managed registration with a 60-day trial. The trial lasts exactly 60 × 24 hours from registration. New managed accounts receive an automatically generated unique shop URL. Latin letters and digits in the name are used when possible, and names without a usable URL name receive a generated shop identifier. Matching names can have separate accounts. Existing shop URLs remain stable. On SQLite, new public trials are claimed at email verification, once per mailbox per 365 days. A keyed fingerprint survives account deletion. Keep TALLY_MFA_KEY stable. Existing shop deadlines and .env files are unchanged. Set TALLY_OPEN_SIGNUP=0 for single-use invitations from /admin. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
+
+Managed SQLite owners can independently opt into Tallymint promotions and product updates at registration or later in shop settings. Both default to off. The verified owner's GET and PUT /api/email/preferences use boolean marketing_email and update_email fields. No campaign sender is enabled. Account verification and password reset are independent of these choices. Restores reset optional email preferences to off.
 
 ## Run locally (Windows, macOS, Linux) or in private Codespaces
 
@@ -22,7 +30,7 @@ The launcher builds the web assets and starts the complete development API. On a
 
 In Codespaces the same command detects the forwarded HTTPS hostname and uses disposable data. Keep the port Private and open the exact printed URL. The known Codespaces loopback Origin rewrite is handled only in its private preview middleware; other origins remain rejected. Local HTTPS and production retain exact Origin verification.
 
-This development launcher binds only to loopback, clears inherited production settings, disables Stripe, and uses local SQLite and simulated mail. It is not a public deployment method. Use synthetic records only. For a real deployment, use the documented Docker Compose and HTTPS configuration with actual SMTP and backups. `main.py` calls `build_frontend.build_frontend()` and `server.development.run_development_server()` directly. Frontend assets are regenerated on normal development startup, not when requesting help or resetting the admin password. The old `python server/preview.py` remains a compatibility entry point (without auto-build). Production runs the WSGI API under Gunicorn in Docker, behind Caddy HTTPS; neither FastAPI nor Flask is currently used.
+This development launcher binds only to loopback, clears inherited production settings, disables Stripe, and uses local SQLite and simulated mail. It is not a public deployment method. Use synthetic records only. For a real deployment, use the documented Docker Compose and HTTPS configuration with actual SMTP and backups. `main.py` calls `build_frontend.build_frontend()` and `server.development.run_development_server()` directly. Frontend assets are regenerated on normal development startup, not when requesting help or resetting the admin password. The old `python server/preview.py` remains a compatibility entry point (without auto-build). Production runs the WSGI API under Gunicorn in Docker, behind host Nginx HTTPS; neither FastAPI nor Flask is currently used.
 
 ## Build and verify
 Run `python build_frontend.py` (old `python build.py` remains a compatibility alias), node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
@@ -76,7 +84,7 @@ For merchant TOTP, set TALLY_MFA_KEY to a separate base64-encoded 32-byte random
 Managed sync checks order transitions, cash entries, stock changes and public tracking projections against the locked revision. Record corrections as new entries. Historical discrepancies remain visible. The 7/14/30-day chart uses Hong Kong calendar dates, including today. Expense totals include refunds. Stock counts use available quantities.
  
 ## Recovery safety
-Stop both the app and scheduled backup writer before restoring. New archives omit active sessions and pending verification tokens; restore also strips them from older archives and checks SQLite integrity. All devices must sign in again. Admin credential hashes are omitted from backups and stripped on restore/migration. Before starting a restored production deployment, replace TALLY_ADMIN_TOKEN with a newly generated secret and set a new custom password from the private management console; never reuse the old bootstrap. Reconcile billing, redeemed codes, deletions and image objects against the recovery point before reopening access.
+Stop the app, expiry and scheduled backup workers before restoring. New archives omit active sessions and pending verification tokens; restore also strips them from older archives and checks SQLite integrity. All devices must sign in again. Admin credential hashes are omitted from backups and stripped on restore/migration. Before starting a restored production deployment, replace TALLY_ADMIN_TOKEN with a newly generated secret and set a new custom password from the private management console; never reuse the old bootstrap. Reconcile billing, redeemed codes, deletions and image objects against the recovery point before reopening access.
 
 ## Server-enforced storage allowance
 Trial/free 4 MiB, Starter 16 MiB, Pro 32 MiB, Business 90 MiB of encoded document (legacy encrypted blob or managed JSON). The API enforces this at registration, sync and applicable password rotation; a downgraded existing document may remain the same encoded size or shrink until within the allowance. Managed trial permits 500 variants and unlimited orders within its document limit; managed updates also enforce applicable item and order serial limits. Legacy product/order counts remain client-side. Image storage is separate: provisional limits are 128 MiB/1,000 objects for trial/free, 512 MiB/3,000 for Starter, 2 GiB/10,000 for Pro and 5 GiB/30,000 for Business. Existing images count toward the limits, identical content is deduplicated, and downgrades do not delete existing data. Merchants can inspect current use in 店舖設定 → 查看雲端圖片用量. These are technical limits, not final public plan promises. Image usage currently scans the tenant's storage prefix, not a scalable metering ledger.

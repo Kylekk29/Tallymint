@@ -61,7 +61,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1366,height:900}}),p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto(base);await p.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();await p.screenshot({path:path.join(artifacts,'landing-desktop.png'),fullPage:true});
+ await p.goto(base);await p.getByText('60 日免費試用 · 毋須信用卡或邀請碼').waitFor();await p.screenshot({path:path.join(artifacts,'landing-desktop.png'),fullPage:true});
  await p.goto(base+'/demo');await heading(p,'營運總覽');await heading(p,'今日工作台');
  await p.screenshot({path:path.join(artifacts,'overview.png')});
  await auditPages(p,1366);
@@ -83,7 +83,10 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'清除搜尋及篩選'}).click();
  assert.equal(await p.locator('#orderFind').inputValue(),'');
  console.log('PASS checkout back preserves customer and order filtering retains query');
- await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'瀏覽器測試店',user:'browser-shop',contact:'public@example.com',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
+ await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'Browser Shop',contact:'public@example.com',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
+ const promo=p.locator('dialog [name=marketing_email]'),updates=p.locator('dialog [name=update_email]')
+ assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),false)
+ await updates.check()
  assert.match(await p.locator('.agreement').innerText(),/read and agree/);
  for(const route of ['/terms','/privacy']){
   const [legal]=await Promise.all([context.waitForEvent('page'),p.locator('.agreement a[href="'+route+'"]').click()]);
@@ -91,9 +94,9 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
   assert.match(await legal.locator('main').innerText(),/Kyle Huang/);
   await legal.close();
  }
- assert.equal(await p.locator('dialog [name=user]').inputValue(),'browser-shop');
+ assert.equal(await p.locator('dialog [name=user]').count(),0);
  await p.getByRole('button',{name:'建立免費帳戶',exact:true}).click();await heading(p,'請先驗證店舖電郵');assert.ok(p.url().endsWith('/shop/browser-shop'));console.log('PASS live registration');
- const verifyResponse=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');await p.goto(await mailLink('verify'));assert.equal((await verifyResponse).status(),200);console.log('PASS live email verification');await p.waitForFunction(()=>!location.search.includes('verify='));
+ const verifyResponse=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');await p.goto(await mailLink('verify'));assert.equal((await verifyResponse).status(),200);console.log('PASS live email verification');await p.waitForFunction(()=>!location.href.includes('verify='));
  await context.clearCookies();await p.goto(base+'/shop/browser-shop#login');await p.reload();await heading(p,'登入 Tallymint');
  assert.equal(await p.locator('dialog [name=code]').isVisible(),false)
  await p.locator('.toast').waitFor({state:'hidden'})
@@ -102,11 +105,19 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'text');
  await p.locator('[data-do="reveal"]').click();
  assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'password');
- await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('瀏覽器測試店',{exact:true}).waitFor();
+ await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('Browser Shop',{exact:true}).waitFor();
  await heading(p,'開始營運');
  await p.screenshot({path:path.join(artifacts,'first-product.png')});
  await p.getByRole('button',{name:'已有 Excel？匯入商品 CSV'}).waitFor();
- await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'查看雲端圖片用量'}).click();await p.getByRole('dialog',{name:'雲端圖片用量'}).waitFor();await p.getByText('0.00 / 128.00 MiB',{exact:true}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('nav [data-do="tab:5"]').click();console.log('PASS image quota visibility and named dialog');
+ await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'電郵通知設定'}).click()
+ assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),true)
+ await updates.uncheck();await p.getByRole('button',{name:'儲存通知設定'}).click()
+ await p.locator('dialog').waitFor({state:'hidden'})
+ await p.getByRole('button',{name:'電郵通知設定'}).click()
+ assert.equal(await updates.isChecked(),false);assert.equal(await promo.isChecked(),false)
+ await p.getByRole('button',{name:'關閉',exact:true}).click()
+ console.log('PASS separate optional email choices and withdrawal')
+ await p.getByRole('button',{name:'查看雲端圖片用量'}).click();await p.getByRole('dialog',{name:'雲端圖片用量'}).waitFor();await p.getByText('0.00 / 128.00 MiB',{exact:true}).waitFor();await p.getByRole('button',{name:'關閉',exact:true}).click();await p.locator('nav [data-do="tab:5"]').click();console.log('PASS image quota visibility and named dialog');
  await p.getByRole('button',{name:'新增貨品',exact:true}).click();
  await p.locator('#addSpec').click();await p.locator('.spec-label').fill('物料');await p.locator('.spec-value').fill('帆布');
  await p.locator('.product-details summary').click();
@@ -238,7 +249,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('nav [data-do="tab:0"]').click();
  console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
- await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');await p.goto(await mailLink('reset'));await heading(p,'設定新密碼');await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
+ await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');
+ const resetLink=await mailLink('reset')
+ await p.goto(base+'/app#login');await heading(p,'登入 Tallymint')
+ await p.evaluate(()=>{location.hash='#reset='})
+ await heading(p,'重設連結不完整')
+ await p.evaluate(hash=>{location.hash=hash},new URL(resetLink).hash)
+ await heading(p,'設定新密碼')
+ assert.equal(new URL(p.url()).hash,'')
+ await p.getByRole('button',{name:'索取新的重設連結'}).waitFor();await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
  // Use an independent account and browser session for delegated workspace access.
  const staff=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:820,height:1050}})
  const worker=await staff.newPage()
@@ -247,7 +266,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  const data={v:1,id:'DEADBEEFDEADBEEF',name:'職員測試店',serial:0,items:[],orders:[],money:[],methods:[],moves:[],pre:[]}
  const created=await staff.request.post(base+'/api/register',{headers,data:{user,email:'employee@example.com',password:require('node:crypto').randomBytes(18).toString('hex'),file:{format:'Tallymint-2',user,data}}})
  assert.equal(created.status(),201)
- const token=new URL(await mailLink('verify')).searchParams.get('verify')
+ const token=new URLSearchParams(new URL(await mailLink('verify')).hash.slice(1)).get('verify')
  assert.equal((await staff.request.post(base+'/api/auth/verify/confirm',{headers,data:{token}})).status(),200)
  await p.locator('nav [data-do="tab:4"]').click()
  await p.locator('[data-do=workspaces]').click()
@@ -328,7 +347,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await heading(p,'營運總覽')
  console.log('PASS merchant MFA enrolment, challenge and recovery login')
  await p.goto(base+'/admin');await p.locator('#token').fill('browser-test-admin');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.screenshot({path:path.join(artifacts,'admin.png')});await p.locator('#search').fill('nonexistent-shop');await p.getByText('沒有符合條件的商戶').waitFor();await p.locator('#search').fill('browser-shop');await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'管理授權'}).click();assert.equal(await p.locator('#grantUser').inputValue(),'browser-shop');await p.getByRole('button',{name:'覆核授權設定'}).click();await p.getByRole('dialog',{name:'確認開通／續期'}).waitFor();await p.getByRole('button',{name:'取消',exact:true}).click();await p.locator('nav [data-view="security"]').click();await p.locator('#current-password').fill('browser-test-admin');await p.locator('#new-password').fill('BrowserAdminNewPass123!');await p.locator('#confirm-password').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'儲存新密碼'}).click();await p.locator('#workspace').waitFor({state:'hidden'});await p.locator('#token').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'登出',exact:true}).click();await p.locator('#workspace').waitFor({state:'hidden'});
- const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('90 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/app#login');
+ const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('60 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/app#login');
  await heading(m,'登入 Tallymint');
  await m.locator('.toast').waitFor({state:'hidden'})
  await m.screenshot({path:path.join(artifacts,'login-mobile.png')});

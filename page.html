@@ -112,6 +112,10 @@ input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible,sum
 .tilebody>.grow,.stock-name,.stock-name small,.spec-choice{overflow-wrap:anywhere;white-space:normal;min-width:0}
 dialog .head{background:#f3f9f2}
 dialog::backdrop{background:#092d2666;backdrop-filter:blur(4px)}
+.email-choices{min-width:0;margin:0;padding:8px 14px 12px;border:1px solid #c9dbd3;border-radius:12px}
+.email-choices legend{font-size:14px;font-weight:650;padding:0 4px}
+.email-choices label{display:flex;align-items:center;gap:10px;min-height:42px;margin:0;font-size:14px;cursor:pointer}
+.email-choices input[type=checkbox]{flex:none;width:19px;height:19px;min-height:0;margin:0;padding:0;accent-color:#075e4b}
 .legal-links,.agreement{font-size:13px;line-height:1.6;color:#47665a;overflow-wrap:anywhere}
 .legal-links{text-align:center;padding:12px 0}
 .agreement a,.legal-links a{font-weight:600;color:#075e4b;text-decoration:underline;text-underline-offset:3px}
@@ -212,6 +216,23 @@ dialog.auth-screen input{border-radius:11px;min-height:46px}
  .login-links button{min-height:42px}
 }
 @media(max-height:560px) and (max-width:760px){.login-banner{display:none}}
+.auth-only dialog.auth-screen.registration{max-width:640px}
+dialog.auth-screen.registration[open]{display:block}
+dialog.auth-screen.registration .login-banner{padding:12px 24px}
+dialog.auth-screen.registration .login-banner .brand{font-size:20px}
+dialog.auth-screen.registration .login-banner .storefront,
+dialog.auth-screen.registration .login-banner p{display:none}
+dialog.auth-screen.registration .head{padding-top:18px}
+dialog.auth-screen.registration .content{align-content:start}
+.registration-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.registration-fields > *{min-width:0}
+dialog.auth-screen .email-choices input[type=checkbox]{min-height:0;border-radius:initial}
+@media(min-width:561px){
+ .registration-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:560px) and (max-width:760px){
+ dialog.auth-screen.registration .login-banner{display:none}
+}
 .auth-only aside,.auth-only .body{display:none}
 @media(max-width:760px){aside nav{margin:0}nav .nav-more{display:grid;justify-items:center;gap:4px}}
 .first-product{display:grid;place-items:center;text-align:center;gap:12px;padding:clamp(30px,8vw,90px) 14px}.first-product>.ic{width:64px;height:64px;background:var(--pale);color:var(--accent);border-radius:19px;padding:15px}.first-product p{color:var(--muted)}.first-product .primary{margin-top:8px;min-width:200px}

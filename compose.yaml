@@ -2,12 +2,15 @@ services:
   app:
     build: .
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
+      TALLY_PRODUCTION: "1"
       TALLY_ORIGIN: https://${TALLY_DOMAIN:?set TALLY_DOMAIN}
       TALLY_DB: /data/tallymint.sqlite3
       TALLY_DATA: /data
       TALLY_ADMIN_TOKEN: ${TALLY_ADMIN_TOKEN:?set TALLY_ADMIN_TOKEN}
-      TALLY_MFA_KEY: ${TALLY_MFA_KEY:-}
+      TALLY_MFA_KEY: ${TALLY_MFA_KEY:?set TALLY_MFA_KEY}
       TALLY_ACCOUNT_V2: ${TALLY_ACCOUNT_V2:-0}
       TALLY_OPEN_SIGNUP: ${TALLY_OPEN_SIGNUP:-0}
       TALLY_REQUIRE_EMAIL_VERIFICATION: ${TALLY_REQUIRE_EMAIL_VERIFICATION:-1}
@@ -16,6 +19,7 @@ services:
       TALLY_SMTP_USER: ${TALLY_SMTP_USER:-}
       TALLY_SMTP_PASSWORD: ${TALLY_SMTP_PASSWORD:-}
       TALLY_SMTP_FROM: ${TALLY_SMTP_FROM:-}
+      TALLY_SMTP_REPLY_TO: ${TALLY_SMTP_REPLY_TO:-}
       TALLY_SMTP_STARTTLS: ${TALLY_SMTP_STARTTLS:-1}
       TALLY_ENABLE_STRIPE: ${TALLY_ENABLE_STRIPE:-0}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -30,11 +34,13 @@ services:
       TALLY_S3_SECRET_KEY: ${TALLY_S3_SECRET_KEY:-}
     volumes:
       - tally_data:/data
-    expose:
-      - "8000"
+    ports:
+      - "127.0.0.1:5555:8000"
   expiry:
     build: .
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     healthcheck:
       disable: true
     environment:
@@ -48,7 +54,15 @@ services:
     command: ["python", "server/expiry.py"]
   backup:
     build: .
+    healthcheck:
+      test: ["CMD", "python", "server/backup.py", "--check"]
+      interval: 5m
+      timeout: 10s
+      retries: 2
+      start_period: 5m
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       TALLY_DB: /data/tallymint.sqlite3
       TALLY_DATA: /data
@@ -65,18 +79,6 @@ services:
         condition: service_healthy
     volumes:
       - tally_data:/data
-    command: ["sh", "-c", "while true; do python server/backup.py; sleep 86400; done"]
-  proxy:
-    image: caddy:2
-    restart: unless-stopped
-    ports: ["80:80","443:443"]
-    environment:
-      TALLY_DOMAIN: ${TALLY_DOMAIN:?set TALLY_DOMAIN}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+    command: ["sh", "-c", "while true; do if python server/backup.py; then sleep 86400; else sleep 21600; fi; done"]
 volumes:
   tally_data:
-  caddy_data:
-  caddy_config:

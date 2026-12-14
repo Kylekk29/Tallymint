@@ -20,14 +20,38 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_oversize_login_rejected_before_read(self):
+  from unittest.mock import Mock
+  stream=Mock()
+  result=self.call("/api/login","POST",headers={"CONTENT_LENGTH":"65537","wsgi.input":stream})
+  self.assertTrue(result["status"].startswith("400"))
+  stream.read.assert_not_called()
+ def test_public_managed_trial_does_not_consume_invites(self):
+  from unittest.mock import patch
+  with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1"),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email"):
+   self.assertTrue(self.call("/api/signup/options")["json"]["open_signup"])
+   self.assertEqual(self.call("/api/signup/options")["json"]["pilot_days"],60)
+   code=app.invite(365)
+   doc={"format":"Tallymint-2","user":"store","data":{"v":1,"id":"A"*16,"name":"Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}}
+   result=self.call("/api/register","POST",dict(user="store",password="CorrectHorseBattery1!",email="shop@example.com",file=doc,invite=code))
+   self.assertTrue(result["status"].startswith("201"))
+   self.assertAlmostEqual(result["json"]["entitlement"]["until"]/1000,app.now()+60*86400,delta=5)
+   with app.db() as c:self.assertIsNotNone(c.execute("SELECT 1 FROM invites WHERE hash=?",(app.digest(code),)).fetchone())
  def test_managed_account_password_reset_and_isolation(self):
   from unittest.mock import patch
   user="studio";email="owner@example.com";pw="CorrectHorseBattery1!"
   doc={"format":"Tallymint-2","user":user,"data":{"v":1,"id":"A"*16,"name":"123 Studio","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"lic":""}}
   with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"0"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
-   result=self.call("/api/register","POST",{"user":user,"password":pw,"email":email,"file":doc})
+   self.assertFalse(self.call("/api/signup/options")["json"]["open_signup"])
+   signup={"user":user,"password":pw,"email":email,"file":doc}
+   self.assertTrue(self.call("/api/register","POST",signup)["status"].startswith("409"))
+   code=app.invite(7)
+   result=self.call("/api/register","POST",dict(signup,invite=code))
    self.assertEqual(result["status"].split()[0],"201");ck=result["headers"]["Set-Cookie"].split(";",1)[0]
-   self.assertGreater(result["json"]["entitlement"]["until"],(app.now()+89*86400)*1000)
+   self.assertAlmostEqual(result["json"]["entitlement"]["until"]/1000,app.now()+7*86400,delta=5)
+   replay=dict(signup,user="other-shop",email="other@example.com",file=dict(doc,user="other-shop"),invite=code)
+   self.assertTrue(self.call("/api/register","POST",replay)["status"].startswith("409"))
+   self.assertIn("/app#verify=",mail.call_args.args[2])
    self.assertEqual(result["json"]["entitlement"]["limits"],{"items":500,"orders":-1})
    self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
    import re
@@ -547,7 +571,7 @@ class ApiTests(unittest.TestCase):
    def __init__(self,*a,**kw):pass
    def __enter__(self):return self
    def __exit__(self,*a):pass
-   def starttls(self):pass
+   def starttls(self, **kwargs):pass
    def login(self,*a):pass
    def send_message(self,msg):sent.append(msg)
   os.environ.update({"TALLY_REQUIRE_EMAIL_VERIFICATION":"1","TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_PORT":"587","TALLY_SMTP_FROM":"Tallymint <noreply@test.example>","TALLY_SMTP_STARTTLS":"1"})

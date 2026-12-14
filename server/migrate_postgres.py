@@ -27,12 +27,12 @@ def source_snapshot(path):
         if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise ValueError("Source SQLite foreign-key check failed")
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        # Fixed statements preserve the migration guard without interpolating SQL identifiers.
-        for name, query in (
-            ("identities", "SELECT 1 FROM identities LIMIT 1"),
-            ("admin_accounts", "SELECT 1 FROM admin_accounts LIMIT 1"),
-            ("staff_accounts", "SELECT 1 FROM staff_accounts LIMIT 1"),
-        ):
+        identity_checks = {
+            "identities": "SELECT 1 FROM identities LIMIT 1",
+            "admin_accounts": "SELECT 1 FROM admin_accounts LIMIT 1",
+            "staff_accounts": "SELECT 1 FROM staff_accounts LIMIT 1",
+        }
+        for name, query in identity_checks.items():
             if name in tables and conn.execute(query).fetchone():
                 raise ValueError("PostgreSQL cannot preserve SQLite identity, membership and MFA data")
         yield conn

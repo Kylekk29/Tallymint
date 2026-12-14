@@ -1,5 +1,8 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
 import sys,os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+import logging
+import ssl
+import unicodedata
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -7,11 +10,44 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
+def validate_production_config():
+ # Only the web service receives production credentials. Offline workers and
+ # local development also import this module, without TALLY_PRODUCTION.
+ if os.environ.get("TALLY_PRODUCTION","0")=="0":return
+ if os.environ["TALLY_PRODUCTION"]!="1":raise ValueError("TALLY_PRODUCTION must be 0 or 1")
+ label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+ origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",ORIGIN)
+ if not origin or (origin[1] and (int(origin[1])>65535 or origin[1]=="443")):
+  raise ValueError("TALLY_ORIGIN must be a lowercase HTTPS origin without a path or default port")
+ token=os.environ.get("TALLY_ADMIN_TOKEN","")
+ if not re.fullmatch(r"[!-~]{32,200}",token) or token.startswith("replace-with-") or len(set(token))<8:
+  raise ValueError("Generate a random TALLY_ADMIN_TOKEN with openssl rand -hex 32")
+ encoded=os.environ.get("TALLY_MFA_KEY","")
+ try:key=base64.b64decode(encoded,validate=True)
+ except ValueError:key=b""
+ if len(key)!=32 or len(set(key))<8 or token in (encoded,key.hex()):
+  raise ValueError("Generate a separate TALLY_MFA_KEY with openssl rand -base64 32")
+ if os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION")!="1":
+  raise ValueError("Production requires TALLY_REQUIRE_EMAIL_VERIFICATION=1")
+ if not all(os.environ.get(name,"").strip() for name in ("TALLY_SMTP_HOST","TALLY_SMTP_FROM")):
+  raise ValueError("Set TALLY_SMTP_HOST and TALLY_SMTP_FROM")
+ reply_to=os.environ.get("TALLY_SMTP_REPLY_TO","").strip()
+ if reply_to and not EMAIL.fullmatch(reply_to):
+  raise ValueError("TALLY_SMTP_REPLY_TO must be a single email address")
+ port=os.environ.get("TALLY_SMTP_PORT","587")
+ if not re.fullmatch(r"[0-9]{1,5}",port) or not 1<=int(port)<=65535:
+  raise ValueError("Invalid TALLY_SMTP_PORT")
+ if int(port)!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")!="1":
+  raise ValueError("Production SMTP requires STARTTLS or implicit TLS on port 465")
+ if bool(os.environ.get("TALLY_SMTP_USER"))!=bool(os.environ.get("TALLY_SMTP_PASSWORD")):
+  raise ValueError("Set both TALLY_SMTP_USER and TALLY_SMTP_PASSWORD or neither")
+
+validate_production_config()
 def now():return int(time.time())
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
@@ -42,6 +78,11 @@ def init():
   CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,detail TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS email_tokens(hash TEXT PRIMARY KEY,user TEXT NOT NULL,kind TEXT NOT NULL,expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS email_preferences(
+   user TEXT PRIMARY KEY REFERENCES shops(user) ON DELETE CASCADE,
+   marketing_email INTEGER NOT NULL DEFAULT 0 CHECK(marketing_email IN (0,1)),
+   update_email INTEGER NOT NULL DEFAULT 0 CHECK(update_email IN (0,1)),
+   updated INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS license_codes(hash TEXT PRIMARY KEY,user TEXT NOT NULL,plan TEXT NOT NULL,days INTEGER NOT NULL,expires INTEGER NOT NULL,created INTEGER NOT NULL,redeemed INTEGER);
   CREATE TABLE IF NOT EXISTS public_orders(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user) ON DELETE CASCADE,expires INTEGER NOT NULL,body TEXT NOT NULL);CREATE INDEX IF NOT EXISTS public_orders_user ON public_orders(user);""")
   cols={x["name"] for x in c.execute("PRAGMA table_info(shops)")}
@@ -61,6 +102,7 @@ def init():
   c.execute("CREATE INDEX IF NOT EXISTS session_user_expiry ON sessions(user,expires)")
   workspaces.migrate(c)
   staff.migrate(c)
+  trials.migrate(c)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -156,6 +198,30 @@ def issue(c,user,e):
  return cookie(token,43200)
 def account_v2_enabled():return os.environ.get("TALLY_ACCOUNT_V2","0")=="1"
 def managed(f):return isinstance(f,dict) and f.get("format")=="Tallymint-2"
+def reserved_shop_user(user):
+ return user.endswith(".") or bool(re.fullmatch(r"con|prn|aux|nul|com[0-9]|lpt[0-9]",user.split(".")[0]))
+
+def shop_slug_base(name):
+ letters="".join(ch for ch in unicodedata.normalize("NFKD",name.lower()) if not unicodedata.combining(ch))
+ base=re.sub(r"[^a-z0-9]+","-",letters).strip("-")[:40].rstrip("-")
+ if len(base)<3 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
+ return base
+
+def shop_user_taken(c,user):
+ if c.execute("SELECT 1 FROM shops WHERE user=?",(user,)).fetchone():return True
+ return not postgres_runtime.configured() and bool(c.execute("SELECT 1 FROM staff_accounts WHERE login=?",(user,)).fetchone())
+
+def available_shop_slug(c,base):
+ # The caller holds the same writer lock through the shop insert.
+ for number in range(1,21):
+  suffix="" if number==1 else "-"+str(number)
+  candidate=base[:40-len(suffix)].rstrip("-")+suffix
+  if not shop_user_taken(c,candidate):return candidate
+ for _ in range(3):
+  candidate="shop-"+secrets.token_hex(6)
+  if not shop_user_taken(c,candidate):return candidate
+ raise RuntimeError("暫時未能分配店舖網址，請稍後再試")
+
 def valid_managed(f,user):
  if not isinstance(f,dict) or set(f)!={"format","user","data"} or not managed(f) or f["user"]!=user:return False
  d=f["data"]
@@ -204,25 +270,63 @@ def entitlement(r):
  limits={"items":500 if modern_trial else 30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":-1 if modern_trial else 30 if plan in ("trial","free") else -1}
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
 PREVIEW_MAIL=False
+EMAIL_PREFERENCES=("marketing_email","update_email")
+def save_email_preferences(c,user,choices):
+ c.execute("""INSERT INTO email_preferences(user,marketing_email,update_email,updated)
+              VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET
+              marketing_email=excluded.marketing_email,update_email=excluded.update_email,
+              updated=excluded.updated""",(user,choices["marketing_email"],choices["update_email"],now()))
+
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
 def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
  if not host or not sender:raise RuntimeError("電郵服務尚未設定")
- port=int(os.environ.get("TALLY_SMTP_PORT","587"));msg=EmailMessage();msg["From"]=sender;msg["To"]=to;msg["Subject"]=subject;msg.set_content(body)
- cls=smtplib.SMTP_SSL if port==465 else smtplib.SMTP
- with cls(host,port,timeout=20) as smtp:
-  if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")=="1":smtp.starttls()
+ port=int(os.environ.get("TALLY_SMTP_PORT","587"))
+ msg=EmailMessage()
+ msg["From"]=sender
+ msg["To"]=to
+ msg["Subject"]=subject
+ reply_to=os.environ.get("TALLY_SMTP_REPLY_TO","").strip()
+ if reply_to:msg["Reply-To"]=reply_to
+ msg.set_content(body)
+ if port==465:connection=smtplib.SMTP_SSL(host,port,timeout=20,context=ssl.create_default_context())
+ else:connection=smtplib.SMTP(host,port,timeout=20)
+ with connection as smtp:
+  if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")=="1":smtp.starttls(context=ssl.create_default_context())
   user=os.environ.get("TALLY_SMTP_USER","")
   if user:smtp.login(user,os.environ.get("TALLY_SMTP_PASSWORD",""))
   smtp.send_message(msg)
-def verify_url(token):return ORIGIN+"/app?"+urllib.parse.urlencode({"verify":token})
+def verify_url(token):return ORIGIN+"/app#"+urllib.parse.urlencode({"verify":token})
+def prepare_email_link(c,user,kind):
+ # Hold the writer lock only for issuance. Older links remain usable during SMTP.
+ created=now()
+ c.execute("DELETE FROM email_tokens WHERE expires<=?",(created,))
+ previous=[row["hash"] for row in c.execute("SELECT hash FROM email_tokens WHERE user=? AND kind=?",(user,kind))]
+ token=secrets.token_urlsafe(32)
+ c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(token),user,kind,created+(1800 if kind=="reset" else 86400)))
+ return token,previous
+
+def deliver_email_link(c,kind,token,previous,to,subject,body):
+ # The issuing transaction is committed. Only retire known hashes, never
+ # reinsert a link consumed or revoked by a concurrent request.
+ try:send_email(to,subject,body)
+ except Exception:
+  logging.getLogger(__name__).warning("Email delivery failed (%s)",kind)
+  c.execute("DELETE FROM email_tokens WHERE hash=?",(digest(token),))
+  return False
+ if previous:
+  c.execute("BEGIN IMMEDIATE")
+  for old in previous:c.execute("DELETE FROM email_tokens WHERE hash=?",(old,))
+  c.commit()
+ return True
+
 def audit(c,action,target,detail=""):
  c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
  c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
 def response(start,status,data,headers=()):
  b=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode();start(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(b))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),*headers]);return [b]
 def send_file(start,status,b,mime,headers=()):
- start(status,[("Content-Type",mime),("Content-Length",str(len(b))),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Referrer-Policy","no-referrer"),*headers]);return [b]
+ start(status,[("Content-Type",mime),("Content-Length",str(len(b))),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Permissions-Policy","camera=(self), microphone=(), geolocation=()"),("Referrer-Policy","no-referrer"),*headers]);return [b]
 def json_pairs(pairs):
  out={}
  for key,value in pairs:
@@ -244,10 +348,18 @@ def json_depth(value,depth=0):
  elif isinstance(value,list):
   for child in value:json_depth(child,depth+1)
 
+# Bound reads before JSON decoding. Only document and image writes need large bodies.
+BODY_LIMITS={
+ ("PUT","/api/shop"):100_000_000,
+ ("POST","/api/auth/migrate"):100_000_000,
+ ("POST","/api/auth/password/change"):100_000_000,
+ ("POST","/api/register"):5_000_000,
+ ("POST","/api/images"):17_001_024,
+}
 def payload(e):
  if e.get("CONTENT_TYPE","").split(";")[0]!="application/json":raise ValueError("JSON required")
  n=int(e.get("CONTENT_LENGTH") or 0)
- if n<=0 or n>100_000_000:raise ValueError("invalid body size")
+ if n<=0 or n>BODY_LIMITS.get((e.get("REQUEST_METHOD"),e.get("PATH_INFO")),65536):raise ValueError("invalid body size")
  raw=e["wsgi.input"].read(n)
  if len(raw)!=n:raise ValueError("incomplete JSON body")
  try:p=json.loads(raw,object_pairs_hook=json_pairs,parse_float=json_float,parse_constant=json_constant)
@@ -467,7 +579,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -506,8 +618,11 @@ def application(e,start):
     if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
     c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='verify' AND expires>?",(digest(token),now())).fetchone()
     if not row:c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
-    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE hash=?",(digest(token),));audit(c,"email.verified",row["user"],"email address verified");c.commit()
-    return send("200 OK",{"ok":True})
+    repeated=False
+    if not postgres_runtime.configured():
+     repeated=trials.confirm(c,row["user"],now(),os.environ.get("TALLY_MFA_KEY","").encode())
+    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(row["user"],));audit(c,"email.verified",row["user"],"email address verified");c.commit()
+    return send("200 OK",{"ok":True,"trial_used":repeated})
    if path=="/api/auth/password/reset/request" and method=="POST":
     email=p.get("email")
     if not isinstance(email,str) or len(email)>254 or not EMAIL.fullmatch(email):return send("400 Bad Request",{"error":"請輸入有效電郵"})
@@ -517,13 +632,10 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     rows=email_accounts(c,email);r=rows[0] if len(rows)==1 else None;reset_token=None
     if r and r["email_verified"] and managed(json.loads(r["document"])):
-     reset_token=secrets.token_urlsafe(32)
-     c.execute("DELETE FROM email_tokens WHERE expires<=? OR (user=? AND kind='reset')",(now(),r["user"]))
-     c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(reset_token),r["user"],"reset",now()+1800))
+     reset_token,previous=prepare_email_link(c,r["user"],"reset")
     c.commit()
     if reset_token:
-     try:send_email(r["email"],"重設你的 Tallymint 密碼",ORIGIN+"/app#"+urllib.parse.urlencode({"reset":reset_token})+"\n連結 30 分鐘內有效，只可使用一次。如果不是你提出要求，請忽略。")
-     except Exception:pass
+     deliver_email_link(c,"reset",reset_token,previous,r["email"],"重設你的 Tallymint 密碼",ORIGIN+"/app#"+urllib.parse.urlencode({"reset":reset_token})+"\n連結 30 分鐘內有效，只可使用一次。如果不是你提出要求，請忽略。")
     return send("200 OK",{"ok":True})
    if path=="/api/auth/password/reset/confirm" and method=="POST":
     raw,new=p.get("token"),p.get("new_password")
@@ -540,6 +652,11 @@ def application(e,start):
     return send("200 OK",{"ok":True},[cookie()])
    if path in ("/api/register","/api/login") and method=="POST":
     u,pw=p.get("user"),p.get("password")
+    auto_slug=path=="/api/register" and "user" not in p and managed(p.get("file")) and "user" not in p["file"]
+    if auto_slug:
+     data=p["file"].get("data")
+     if not isinstance(data,dict) or not isinstance(data.get("name"),str) or not 1<=len(data["name"])<=80:return send("400 Bad Request",{"error":"店舖名稱格式不符"})
+     u=shop_slug_base(data["name"])
     if not isinstance(u,str) or len(u)>254 or not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
     u=u.strip().lower()
     if path.endswith("login") and EMAIL.fullmatch(u):
@@ -548,36 +665,44 @@ def application(e,start):
      if not u:derive(pw,bytes(16));return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
     staff_login=path.endswith("login") and not postgres_runtime.configured() and "_" in u and re.fullmatch(r"[a-z0-9_.-]{5,65}",u)
     if not USER.fullmatch(u) and not staff_login:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
-    if not rate(c,"user:"+u) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    if (not auto_slug and not rate(c,"user:"+u)) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
+     if auto_slug:f=dict(f,user=u)
      modern=managed(f)
-     if u.endswith(".") or re.fullmatch(r"con|prn|aux|nul|com[0-9]|lpt[0-9]",u.split(".")[0]):return send("400 Bad Request",{"error":"請選擇其他店舖帳號"})
+     choices={key:p.get(key,False) for key in EMAIL_PREFERENCES}
+     if any(type(value) is not bool for value in choices.values()):return send("400 Bad Request",{"error":"電郵偏好格式不符"})
+     if any(choices.values()) and (not modern or postgres_runtime.configured()):return send("409 Conflict",{"error":"此帳戶模式暫不支援選收電郵"})
+     if reserved_shop_user(u):return send("400 Bad Request",{"error":"請選擇其他店舖帳號"})
      if not modern and account_v2_enabled():return send("409 Conflict",{"error":"請使用新版註冊頁面"})
      if modern and not account_v2_enabled():return send("409 Conflict",{"error":"新帳戶模式尚未啟用"})
      require_verify=modern or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
      if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
+     if auto_slug and not rate(c,"signup-email:"+digest(email.lower())):return send("429 Too Many Requests",{"error":"請稍後再試"})
      if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"]):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品資料"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
-     c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token else None
-     reserved=not postgres_runtime.configured() and c.execute("SELECT 1 FROM staff_accounts WHERE login=?",(u,)).fetchone()
-     if reserved or (not modern and not open_signup and not inv) or c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone() or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
-     salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=now()+90*86400 if modern else inv["until"] if inv else now()+14*86400
+     c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
+     if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if auto_slug:
+      u=available_shop_slug(c,u);f["user"]=u
+      if file_size(f)>DOCUMENT_LIMITS["trial"]:c.rollback();return send("413 Content Too Large",{"error":"試用店舖資料容量超出上限"})
+     salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=inv["until"] if inv else trials.deadline(now()) if modern else now()+14*86400
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
-     if not postgres_runtime.configured():workspaces.provision(c,u)
-     verify_token=""
-     if require_verify:
-      verify_token=secrets.token_urlsafe(32);c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),u,"verify",now()+86400))
+     if not postgres_runtime.configured():
+      workspaces.provision(c,u)
+      if modern:save_email_preferences(c,u,choices)
+      if modern and open_signup:c.execute("INSERT INTO pending_trials VALUES(?)",(u,))
+     if require_verify:verify_token,previous=prepare_email_link(c,u,"verify")
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+     result={"file":f,"revision":1,"entitlement":entitlement(r)}
      if require_verify:
-      try:send_email(email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
-      except Exception:return send("503 Service Unavailable",{"error":"帳戶已建立，但驗證郵件未能寄出；請登入後重新發送驗證郵件"},[h])
-     return send("201 Created",{"file":f,"revision":1,"entitlement":entitlement(r)},[h])
+      result["verification_mail_sent"]=deliver_email_link(c,"verify",verify_token,previous,email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
+     return send("201 Created",result,[h])
     r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not r and staff_login:return staff.login(sys.modules[__name__],c,e,u,pw,send)
     candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
@@ -684,6 +809,19 @@ def application(e,start):
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
    allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
+   if path=="/api/email/preferences":
+    if postgres_runtime.configured() or not managed(json.loads(r["document"])):return send("409 Conflict",{"error":"此帳戶模式暫不支援選收電郵"})
+    if e.get("tally.role")!="owner":return send("403 Forbidden",{"error":"只有店主可管理電郵偏好"})
+    if method=="GET":
+     row=c.execute("SELECT marketing_email,update_email FROM email_preferences WHERE user=?",(r["user"],)).fetchone()
+     return send("200 OK",{key:bool(row and row[key]) for key in EMAIL_PREFERENCES})
+    if method!="PUT":return send("405 Method Not Allowed",{"error":"method"})
+    if set(p)!=set(EMAIL_PREFERENCES) or any(type(value) is not bool for value in p.values()):return send("400 Bad Request",{"error":"電郵偏好格式不符"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["user"]!=r["user"] or e.get("tally.role")!="owner" or not current["email_verified"]:
+     c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    save_email_preferences(c,r["user"],p);c.commit()
+    return send("200 OK",p)
    if path in ("/api/staff","/api/staff/password") and not postgres_runtime.configured():
     return staff.route(sys.modules[__name__],c,e,p,r,send)
    if path in ("/api/workspaces","/api/auth/mfa") and not postgres_runtime.configured():
@@ -718,9 +856,9 @@ def application(e,start):
     force=p.get("force") is True and account_v2_enabled() and not managed(json.loads(current["document"]))
     if current["email_verified"] and not force:c.rollback();return send("200 OK",{"ok":True,"verified":True})
     if not current["email"] or not mail_ready():c.rollback();return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
-    verify_token=secrets.token_urlsafe(32);c.execute("DELETE FROM email_tokens WHERE expires<?",(now(),));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(current["user"],));c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(verify_token),current["user"],"verify",now()+86400));c.commit()
-    try:send_email(current["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}")
-    except Exception:return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
+    verify_token,previous=prepare_email_link(c,current["user"],"verify");c.commit()
+    if not deliver_email_link(c,"verify",verify_token,previous,current["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}"):
+     return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True})
    if path=="/api/auth/migrate" and method=="POST":
     if not account_v2_enabled():return send("409 Conflict",{"error":"資料升級尚未啟用"})

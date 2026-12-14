@@ -126,7 +126,7 @@ def run_development_server(argv=None, *, build_assets=None):
         os.environ["TALLY_MFA_KEY"] = base64.b64encode(key_path.read_bytes()).decode()
         password = secrets.token_urlsafe(24)
         os.environ.update(TALLY_ORIGIN=origin, TALLY_DB=str(data/"tallymint.sqlite3"),
-                          TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",
+                          TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1",
                           TALLY_REQUIRE_EMAIL_VERIFICATION="1",
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
         sys.path.insert(0, str(ROOT))

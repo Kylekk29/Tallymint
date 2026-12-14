@@ -40,6 +40,8 @@ def main():
    if "admin_sessions" in tables:check.execute("DELETE FROM admin_sessions")
    if "admin_credentials" in tables:check.execute("DELETE FROM admin_credentials")
    if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
+   # Never reinstate opt-ins withdrawn after the snapshot.
+   if "email_preferences" in tables:check.execute("DELETE FROM email_preferences")
   remote=out/"s3-images"
   if remote.is_dir() and not os.environ.get("TALLY_S3_BUCKET",""):raise SystemExit("Backup contains cloud images; set TALLY_S3_BUCKET and credentials before restore")
   if remote.is_dir():
