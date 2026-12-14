@@ -55,6 +55,15 @@ await test('unpaid order amendments preserve prices, reserve stock and reject pa
  assert.throws(()=>amendOrder(shop,o.id,{A:4},'0','客人要求更改'),/可售/);assert.throws(()=>amendOrder(shop,o.id,{A:0,B:0},'0','客人要求更改'),/至少/);
  transition(shop,o.id,'pay','現金');assert.throws(()=>amendOrder(shop,o.id,{A:1},'0','客人要求更改'),/未收款/);
 });
+await test('atomic batch delivery with repeated SKU and invalid tracking rejection',()=>{
+ const shop=blank('Fixture');upsert(shop,{id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
+ const a=place(shop,{A:2},{customer:'Guest',ship:'順豐送貨',receiver:'Guest',tel:'91234567',where:'Fixture',mode:'direct',directState:'paid',method:'現金'},true);
+ const b=place(shop,{A:1},{customer:'Guest B',ship:'自取',mode:'direct',directState:'paid',method:'現金'},true);
+ const before=JSON.stringify(shop),money=JSON.stringify(shop.money);
+ assert.throws(()=>dispatchBatch(shop,[{id:b.id},{id:a.id,tracking:''}]));assert.equal(JSON.stringify(shop),before);
+ dispatchBatch(shop,[{id:b.id},{id:a.id,tracking:'TRACK'}]);
+ assert.equal(shop.items[0].stock,2);assert.equal(a.state,'sent');assert.equal(b.state,'sent');assert.equal(shop.moves[0].after,2);assert.equal(shop.moves[1].after,4);assert.equal(JSON.stringify(shop.money),money);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);

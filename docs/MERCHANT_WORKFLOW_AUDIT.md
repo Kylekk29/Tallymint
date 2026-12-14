@@ -43,3 +43,6 @@ P1：自訂日期及 CSV 同範圍、批量改價保留歷史快照、明確客�
 
 ## Merchant Experience Refinement 第三批
 P0：普通未收款訂單的商品／數量／運費修訂，保留原成交價及修訂歷史，鎖內核對商品價、實收、容量與實物庫存；不可用於折扣、預訂或已有金流的訂單。仍欠批量寄件、Passkey、全角色真機與正式放行。
+
+## Merchant Experience Refinement 第四批
+P1：批量交收與運單登記，原子修訂、同 SKU 多單逐筆核對庫存及回退，不混合金流操作。新增 JS、Python、Chromium 回歸。Passkey、實體手機及正式驗收仍未完成。

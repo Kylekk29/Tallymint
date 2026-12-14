@@ -433,11 +433,48 @@ def _return_remaining(previous, order, item):
     return remaining if remaining>=0 else None
 
 
+def _batch_dispatch_stock_changes(previous,data,old_orders,orders,items,old_items,dispatched,offset):
+    # A batch is exclusively a delivery revision. Replay each movement, in
+    # chronological order, including repeated SKUs across distinct orders.
+    if not 2<=len(dispatched)<=100 or old_orders.keys()!=orders.keys() or old_items.keys()!=items.keys():
+        return False
+    mutable=("orders","items","moves")
+    if {k:v for k,v in previous.items() if k not in mutable}!={k:v for k,v in data.items() if k not in mutable}:
+        return False
+    required={}
+    for key,old in old_orders.items():
+        order=orders[key]
+        if key not in dispatched:
+            if order!=old:return False
+            continue
+        if {k:v for k,v in order.items() if k not in ("state","tracking")}!={k:v for k,v in old.items() if k not in ("state","tracking")}:
+            return False
+        for line in old["lines"]:
+            item=line["id"];event=(item,"交付 "+(old.get("number") or key))
+            if event in required or item not in old_items:return False
+            required[event]=(-line["qty"],line["sku"])
+    if offset!=len(required):return False
+    balances={k:v["stock"] for k,v in old_items.items()}
+    for move in reversed(data["moves"][:offset]):
+        item=move.get("itemId")
+        event=(item,move["reason"])
+        if required.pop(event,None)!=(move["delta"],move["sku"]) or item not in balances:return False
+        balances[item]+=move["delta"]
+        if balances[item]<0 or move["after"]!=balances[item]:return False
+    if required:return False
+    return all(item["stock"]==balances[key] and
+               {k:v for k,v in item.items() if k!="stock"}=={k:v for k,v in old_items[key].items() if k!="stock"}
+               for key,item in items.items())
+
+
 def _stock_changes(previous, data, old_orders, orders, items):
     old_items={i["id"]:i for i in previous["items"]}
     if not old_items.keys()<=items.keys():return False
     offset=len(data["moves"])-len(previous["moves"])
     if offset<0 or data["moves"][offset:]!=previous["moves"]:return False
+    dispatched={key for key,old in old_orders.items() if old["state"]=="paid" and orders[key]["state"]=="sent"}
+    if len(dispatched)>1:
+        return _batch_dispatch_stock_changes(previous,data,old_orders,orders,items,old_items,dispatched,offset)
     events={}
     for move in data["moves"][:offset]:
         key=move.get("itemId")

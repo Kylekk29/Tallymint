@@ -480,6 +480,19 @@ function setProductPrices(shop,prices){
 function customerCSV(shop){
  return [['客戶編號','名稱','Instagram','電話','電郵','常用收件人','常用寄件地址','備註','狀態'],...(shop.customers||[]).map(x=>[x.id,x.name,x.instagram,x.phone,x.email,x.shippingName||'',x.shippingAddress||'',x.note,x.archived?'已封存':'使用中'])];
 }
+function dispatchBatch(shop,entries){
+ check(Array.isArray(entries)&&entries.length>=1&&entries.length<=100&&new Set(entries.map(e=>e.id)).size===entries.length,'請選擇 1 至 100 張不同訂單');
+ const totals=new Map();
+ const rows=entries.map(e=>{
+  const o=shop.orders.find(x=>x.id===e.id);check(o&&readyToDispatch(o),'部分訂單未能交付，請重新核對');
+  const tracking=o.ship==='自取'?'':clean(e.tracking,80);
+  for(const line of o.lines)totals.set(line.id,(totals.get(line.id)||0)+line.qty);
+  return {id:o.id,tracking};
+ });
+ for(const [id,qty] of totals){const item=shop.items.find(i=>i.id===id);check(item&&item.stock>=qty,'現貨不足，未有交付任何訂單')}
+ for(const row of rows)transition(shop,row.id,'send',row.tracking);
+ return rows.length;
+}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 check(o.paymentVersion!==1||!['pay','refund','cancel'].includes(action),'此訂單須透過付款事件處理');
