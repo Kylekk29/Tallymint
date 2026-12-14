@@ -1,10 +1,15 @@
 """Exercise shop-scoped employees through the public SQLite WSGI routes."""
+import base64
 import os
 import re
+import secrets
 import unittest
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
+import admin_identity
+import backup
 import test_app
 import app
 
@@ -168,6 +173,112 @@ class StaffTests(unittest.TestCase):
             self.assertNotIn("PRIVATE_",str(projection))
         self.denied(self.call("/api/images/usage", cookie=cookie))
         self.assertEqual(self.success(self.call("/api/shop", cookie=self.owner))["file"]["data"],data)
+
+    def test_private_documents_images_and_backups_across_shop_and_admin_roles(self):
+        # Only synthetic, disposable SQLite data and bundled product icons are used.
+        other = self.register("other-shop")
+        scope_other = {"HTTP_X_TALLY_WORKSPACE": "other-shop"}
+
+        def upload(cookie, filename):
+            raw = (app.WEB / filename).read_bytes()
+            data = "data:image/png;base64," + base64.b64encode(raw).decode()
+            return self.success(self.call("/api/images", "POST", {"data": data}, cookie))["url"], raw
+
+        def populate(cookie, image_url, label):
+            snapshot = self.success(self.call("/api/shop", cookie=cookie))
+            doc = snapshot["file"]
+            item = dict(id="sku", sku="BAG-1", name="Cloth Bag", size="M", color="Black",
+                        price=500, cost=100, low=0, stock=2, img=image_url)
+            order = dict(id="order", number="TM-00001", state="paid", kind="direct",
+                         customer=f"{label}_CUSTOMER", at=app.now()*1000, until=0,
+                         ship="自取", method="現金", tracking="", fee=0, total=500,
+                         lines=[dict(id="sku", sku="BAG-1", name="Cloth Bag", size="M",
+                                     color="Black", qty=1, price=500, cost=100)])
+            income = dict(id="income", order="order", date="2026-12-14", amount=500,
+                          note=f"{label}_PAYMENT", method="現金")
+            doc["data"].update(items=[item], orders=[order], money=[income], serial=1)
+            self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=snapshot["revision"],
+                                  operation_id=str(uuid.uuid4())), cookie))
+            return doc
+
+        owner_image, raw = upload(self.owner, "icon-192.png")
+        unlisted_image, _ = upload(self.owner, "icon-512.png")
+        other_image, same_bytes = upload(other, "icon-192.png")
+        self.assertEqual(raw, same_bytes)
+        self.assertNotEqual(owner_image, other_image)
+        owner_doc = populate(self.owner, owner_image, "FIRST_PRIVATE")
+        other_doc = populate(other, other_image, "SECOND_PRIVATE")
+
+        def assert_tenant_snapshot(result, expected, excluded):
+            self.assertEqual(self.success(result)["file"], expected)
+            self.assertEqual(result["headers"]["Cache-Control"], "no-store")
+            self.assertNotIn(excluded, result["body"].decode())
+
+        self.success(self.create(role="editor"))
+        editor = self.employee(role="editor")
+        for cookie in (self.owner, editor):
+            assert_tenant_snapshot(self.call("/api/shop", cookie=cookie), owner_doc, "SECOND_PRIVATE")
+            self.denied(self.call("/api/shop", cookie=cookie, headers=scope_other))
+            self.assertEqual(self.call(other_image, cookie=cookie)["status"], "404 Not Found")
+        assert_tenant_snapshot(self.call("/api/shop", cookie=other), other_doc, "FIRST_PRIVATE")
+        self.assertEqual(self.call(owner_image, cookie=other)["status"], "404 Not Found")
+
+        self.success(self.manage("role", role="viewer"))
+        viewer_result = self.call("/api/shop", cookie=editor)
+        projection = self.success(viewer_result)["file"]["data"]
+        self.assertEqual((projection["items"][0]["stock"], projection["items"][0]["reserved"]), (2, 1))
+        self.assertNotIn("cost", projection["items"][0])
+        self.assertEqual(projection["orders"], [])
+        self.assertEqual(projection["money"], [])
+        self.assertNotIn(b"_PRIVATE_", viewer_result["body"])
+        image = self.call(owner_image, cookie=editor)
+        self.assertEqual(image["body"], raw)
+        self.assertEqual(image["headers"]["Cache-Control"], "private, no-store")
+        for route in (unlisted_image, other_image):
+            self.assertEqual(self.call(route, cookie=editor)["status"], "404 Not Found")
+        self.success(self.manage("pause"))
+        self.success(self.manage("resume"))
+        self.denied(self.call("/api/shop", cookie=editor))
+        self.denied(self.call(owner_image, cookie=editor))
+        viewer = self.employee(role="viewer")
+
+        bootstrap, shared, password = (secrets.token_urlsafe(32) for _ in range(3))
+        seed = secrets.token_bytes(20)
+        with patch.dict(os.environ, TALLY_PRODUCTION="1", TALLY_ADMIN_TOKEN=bootstrap), \
+                patch.object(app, "now", return_value=app.now()) as clock:
+            def admin_login(body):
+                result = self.call("/api/admin/login", "POST", body)
+                self.success(result)
+                return result["headers"]["Set-Cookie"].split(";", 1)[0]
+
+            admin = admin_login({"password": bootstrap})
+            self.success(self.call("/api/admin/password", "POST", dict(current_password=bootstrap,
+                                  new_password=shared), admin))
+            admin = admin_login({"password": shared})
+            data = dict(name="director", password=password, code=admin_identity.totp(seed, app.now()//30))
+            self.success(self.call("/api/admin/enrol", "POST", dict(data, current_password=shared,
+                                  seed=base64.b32encode(seed).decode()), admin))
+            clock.return_value += 30
+            admin = admin_login(dict(data, code=admin_identity.totp(seed, app.now()//30)))
+            listing = self.call("/api/admin/shops", cookie=admin)
+            self.assertEqual({shop["user"] for shop in self.success(listing)["shops"]}, {"kylestore", "other-shop"})
+            for response in (listing, self.call("/api/admin/audit", cookie=admin)):
+                self.success(response)
+                self.assertNotIn(b"_PRIVATE_", response["body"])
+            for route in ("/api/shop", owner_image, other_image):
+                self.denied(self.call(route, cookie=admin))
+            for cookie in (self.owner, other, viewer):
+                self.denied(self.call("/api/admin/shops", cookie=cookie))
+
+            key = base64.b64encode(secrets.token_bytes(32)).decode()
+            with patch.dict(os.environ, TALLY_BACKUP_KEY=key, TALLY_BACKUP_S3_BUCKET="", TALLY_S3_BUCKET=""), \
+                    patch.object(backup, "DB", Path(app.DB)), patch.object(backup, "DATA", app.DATA):
+                backup.main()
+                backup.check_health()
+                archives = list((app.DATA / "backups").glob("*.enc"))
+                self.assertEqual(len(archives), 1)
+                for cookie in ("", self.owner, other, viewer, admin):
+                    self.assertEqual(self.call("/backups/" + archives[0].name, cookie=cookie)["status"], "404 Not Found")
 
     def test_pause_resume_reset_and_removal_never_restore_old_sessions(self):
         self.success(self.create())
