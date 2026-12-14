@@ -64,13 +64,29 @@ function merge3(base,local,remote,path='店舖資料'){
  throw Error('同一欄位「'+path+'」在另一裝置也被修改，雲端版本未被覆蓋。請核對後重試。');
 }
 
-const pending=o=>o.state==='hold'||o.state==='paid'
+const pending=o=>['hold','unpaid','paid'].includes(o.state)
 const methodId=(d,label)=>d.methods.find(m=>m.type+' · '+m.label===label)?.id||null
 const orderNo=o=>o.number||o.id
 function normalizeOrderNumbers(base,local,remote,out){
  if(!Array.isArray(base.orders)||!Array.isArray(local.orders)||!Array.isArray(remote.orders)||!Array.isArray(out.orders))return
  const baseIds=new Set(base.orders.map(o=>o.id)),used=new Set(base.orders.map(orderNo));let serial=Math.max(base.serial||0,local.serial||0,remote.serial||0)
- for(const o of out.orders){let number=orderNo(o);if(!baseIds.has(o.id)&&used.has(number)){do{o.number='TM-'+String(++serial).padStart(5,'0')}while(used.has(o.number));number=o.number}used.add(number)}
+ for(const o of out.orders){
+  let number=orderNo(o);
+  if(!baseIds.has(o.id)&&used.has(number)){
+   // The remote record is already committed. Only a new local order may be renumbered.
+   const oldNumber=number;
+   do{o.number='TM-'+String(++serial).padStart(5,'0')}while(used.has(o.number));
+   number=o.number;
+   for(const m of out.money||[])if(m.order===o.id&&m.note==='訂單收款 '+oldNumber)m.note='訂單收款 '+number;
+   // Stock movements are not ID-keyed and concurrent movements may conflict.
+   // Only the local newly created direct pickup has this movement.
+   if(o.kind==='direct'&&o.state==='sent'&&!remote.orders.some(x=>x.id===o.id)){
+    for(const l of o.lines){const matches=(out.moves||[]).filter(m=>m.itemId===l.id&&m.reason==='交付 '+oldNumber&&m.delta===-l.qty);
+     check(matches.length===1,'交付紀錄有衝突，請核對後重試');matches[0].reason='交付 '+number;}
+   }
+  }
+  used.add(number)
+ }
  out.serial=Math.max(out.serial||0,serial)
 }
 function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
@@ -124,13 +140,20 @@ let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
 check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼')}
 let fee=cents(f.fee||'0',true),total=lines.reduce((a,l)=>a+l.qty*l.price,fee);check(Number.isSafeInteger(total)&&total<=99999999999,'請拆分為較小訂單')
-let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at:Date.now(),customer:clean(f.customer),ship:f.ship,address,fee,total,until:Date.now()+integer(f.hours,1,720)*3600000,state:'hold',lines,method:f.method,methodId:d.methods.find(m=>m.type+' · '+m.label===f.method)?.id||null,tracking:''}
-d.orders.unshift(o);return o}
+const direct=f.mode==='direct',desired=direct?f.directState:'hold';
+check(!direct||['unpaid','paid','sent'].includes(desired),'請選擇付款及交付狀態');
+check(desired!=='sent'||f.ship==='自取','只限即場自取可同時確認交付');
+const customer=clean(f.customer),method=clean(f.method,120),at=Date.now(),until=direct?0:at+integer(f.hours,1,720)*3600000;
+let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,customer,ship:f.ship,address,fee,total,until,kind:direct?'direct':'reservation',state:direct?'unpaid':'hold',lines,method,methodId:methodId(d,method),tracking:''}
+d.orders.unshift(o);
+if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
+return o}
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
-if(action==='pay'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
-else if(action==='cancel'){check(o.state==='hold');o.state='cancelled'}
+if(action==='pay'){check(o.state==='unpaid'||o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
+else if(action==='convert'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效');o.state='unpaid'}
+else if(action==='cancel'){check(['hold','unpaid'].includes(o.state));o.state='cancelled'}
 else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)
 for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty,'庫存不足');i.stock-=l.qty;movement(d,i,-l.qty,'交付 '+orderNo(o))}
 o.state='sent'}
@@ -203,7 +226,7 @@ function inventoryInsights(d,now=Date.now()){
 function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until);
- const due=holds.filter(o=>o.until>now),expired=holds.filter(o=>o.until<=now);
+ const due=holds.filter(o=>o.until>now),expired=holds.filter(o=>o.until<=now),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
  const paid=shop.orders.filter(o=>o.state==='paid').sort((a,b)=>a.at-b.at);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
  const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
@@ -211,7 +234,7 @@ function dailyWork(shop,now=Date.now()){
  const ledger=new Map(),known=new Set(shop.orders.map(o=>o.id)),orphan=[];
  for(const m of shop.money)if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
  const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0},expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
- return {today,due,expired,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total(due,o=>o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
+ return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
  const rows=new Map(),orders=shop.orders.filter(o=>o.state==='paid'&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));

@@ -32,6 +32,9 @@ Two document formats currently coexist. Legacy Tallymint-1 records use client-si
 
 The legacy License-Desk and keys.py are retained for old offline builds; cloud codes are issued by the server, not the legacy signing tool. See CLOUD_ARCHITECTURE.md for limitations.
 
+## Direct sales and reservations
+Create a direct order as unpaid or already paid; for immediate pickup, record actual receipt and handoff in one confirmation. Reservations are optional and have an expiry; convert an existing reservation to a formal order without re-entering lines or changing its ID. Both allocate available stock, but only handoff deducts physical stock. Refunds record money; restocking requires confirmation of returned sellable goods. All payments are merchant-reported.
+
 ## Daily merchant workflow
 營運總覽 → 今日工作台 shows Hong Kong day cash movements, active/expiring reservations, paid shipping/pickup queues and a read-only order-to-cashbook consistency check (not bank reconciliation). The first-order checklist derives progress from the actual shop records. 合併執貨清單 groups paid unfulfilled order lines by historical SKU and variant and exports CSV without customer addresses, names, payment account numbers or costs. No automatic state changes or telemetry are introduced by these views. Exports of shop documents include image references, not separate cloud image binaries; unsynced drafts are separate.
  

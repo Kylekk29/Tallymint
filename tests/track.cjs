@@ -8,7 +8,7 @@ const sample={
  shop:'晴日選物',order:'TM-00023',until:1893456000,total:32800,ship:'順豐送貨',tracking:'DEMO-123456',
  lines:[{name:'帆布托特袋',color:'奶白',size:'大碼',price:22800,qty:1},{name:'手織杯墊',color:'霧綠',size:'圓形',price:5000,qty:2}]
 }
-const labels={hold:'等待付款',paid:'商戶已確認收款',sent:'商戶已登記交付／寄件',expired:'留貨已過期',cancelled:'訂單已取消',refunded:'商戶已記錄退款'}
+const labels={unpaid:'等待付款',hold:'等待付款',paid:'商戶已確認收款',sent:'商戶已登記交付／寄件',expired:'留貨已過期',cancelled:'訂單已取消',refunded:'商戶已記錄退款'}
 async function verify(browser,width){
  const page=await browser.newPage({viewport:{width,height:950},serviceWorkers:'block',timezoneId:'UTC'})
  page.setDefaultTimeout(4000)
@@ -71,7 +71,7 @@ async function verify(browser,width){
    assert.equal(await page.locator('#tracking').textContent(),'')
    if(width===390&&status===404)await capture('invalid-390')
   }
-  assert.equal(requests.length,12)
+  assert.equal(requests.length,13)
   for(const req of requests){
    assert.equal(req.method(),'POST')
    assert.deepEqual(req.postDataJSON(),{token})

@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timezone
 
-STATES={"hold","paid","sent","expired","cancelled","refunded"}
+STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 BAD_KEYS={"__proto__","constructor","prototype"}
 MAX_MONEY=99_999_999_999
@@ -88,6 +88,10 @@ def validate(d,user):
         if not ident(key) or key in orders or not text(number,80) or number in numbers or not isinstance(state,str) or state not in STATES:return False
         if not all(text(o.get(k),n,k=="tracking") for k,n in (("customer",80),("ship",80),("method",120),("tracking",80))):return False
         if not integer(o.get("at"),0,MAX_TIMESTAMP) or not integer(o.get("until"),0,MAX_TIMESTAMP) or not integer(o.get("fee"),0,MAX_MONEY) or not integer(o.get("total"),1,MAX_MONEY):return False
+        kind=o.get("kind")
+        if "kind" in o and kind not in ("direct","reservation"):return False
+        if kind=="direct" and (o["until"]!=0 or state in ("hold","expired")):return False
+        if kind=="reservation" and o["until"]<=o["at"]:return False
         lines=o.get("lines")
         if not isinstance(lines,list) or not lines:return False
         total=o["fee"];seen=set()
@@ -98,7 +102,7 @@ def validate(d,user):
             if not text(l.get("sku"),40) or variant_key(l) is None:return False
             if not integer(l.get("qty"),1,9999) or not integer(l.get("price"),1,MAX_MONEY) or not integer(l.get("cost"),0,MAX_MONEY):return False
             total+=l["qty"]*l["price"];seen.add(item)
-            if state in ("hold","paid"):
+            if state in ("hold","unpaid","paid"):
                 if item not in items:return False
                 held[item]=held.get(item,0)+l["qty"]
         if total!=o["total"]:return False
@@ -143,24 +147,27 @@ def public_orders(data, now_ms):
     ]
 
 
-NEXT_STATES = {"hold":{"paid","expired","cancelled"}, "paid":{"sent","refunded"}, "sent":{"refunded"}}
+NEXT_STATES = {"hold":{"unpaid","paid","expired","cancelled"}, "unpaid":{"paid","cancelled"}, "paid":{"sent","refunded"}, "sent":{"refunded"}}
 VARIANT = ("sku","name","color","size","specs")
 
 
 def _order_change(old, order, items, now_ms):
     state=order["state"]
     if old is None:
-        return (state=="hold" and order["until"]>order["at"] and not order["tracking"]
-                and all(all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
+        direct=order.get("kind")=="direct"
+        allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
+            state=="hold" and order["until"]>order["at"] and (order.get("kind")!="reservation" or order["until"]>now_ms))
+        return (allowed and not order["tracking"]
+                and all(line["id"] in items and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))
     before=old["state"]
     if state!=before and state not in NEXT_STATES.get(before,()):return False
-    if before=="hold" and state=="paid" and old["until"]<=now_ms:return False
+    if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
-    for key in ("number","at","until","fee","total","lines","ship"):
+    for key in ("number","at","until","fee","total","lines","ship","kind"):
         if old.get(key)!=order.get(key):return False
-    if before!="hold" and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
-    if order["customer"]=="已刪除" and state not in ("hold","paid"):
+    if before not in ("hold","unpaid") and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
+    if order["customer"]=="已刪除" and state not in ("hold","unpaid","paid"):
         return not order.get("address") and not order["tracking"] and not order.get("portal")
     if old["customer"]!=order["customer"] or old.get("address")!=order.get("address"):return False
     if before=="paid" and state=="sent":
@@ -192,7 +199,7 @@ def _cash_changes(previous, data, old_orders, orders, now_ms):
         before=old_orders.get(key,{}).get("state")
         expected=[]
         if before!=order["state"]:
-            if order["state"]=="paid":expected=[order["total"]]
+            if order["state"]=="paid" or (before is None and order["state"]=="sent"):expected=[order["total"]]
             if order["state"]=="refunded":expected=[-order["total"]]
         if added.get(key,[])!=expected:return False
     return True
@@ -219,11 +226,21 @@ def _stock_changes(previous, data, old_orders, orders, items):
         for line in old["lines"]:
             item=line["id"]
             if item in old_items:
-                fields=VARIANT if old["state"] in ("hold","paid") else ("sku",)
+                fields=VARIANT if old["state"] in ("hold","unpaid","paid") else ("sku",)
                 if any(items[item].get(k)!=old_items[item].get(k) for k in fields):return False
             if dispatch or returned:
                 if item in required or item not in old_items:return False
                 required[item]=(-line["qty"],"交付 "+old.get("number",key)) if dispatch else (line["qty"],"退貨 "+key)
+
+    # New paid-and-collected sales must have one stock movement per line and
+    # a matching income row. Structural validation also protects all other
+    # pending allocations against the resulting physical stock.
+    for key,order in orders.items():
+        if key in old_orders or order["state"]!="sent":continue
+        for line in order["lines"]:
+            item=line["id"]
+            if item in required or item not in old_items:return False
+            required[item]=(-line["qty"],"交付 "+order.get("number",key))
 
     for key,item in items.items():
         prior=old_items.get(key)
