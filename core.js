@@ -89,7 +89,31 @@ function normalizeOrderNumbers(base,local,remote,out){
  }
  out.serial=Math.max(out.serial||0,serial)
 }
-function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;return d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?l.qty:0),0):0),0)}
+function batchCounts(shop,batch){
+ const orders=shop.orders.filter(o=>o.kind==='preorder'&&o.preorderBatchId===batch.id);
+ return {orders,booked:orders.reduce((n,o)=>n+(o.state==='cancelled'?0:o.lines[0].qty),0),allocated:orders.reduce((n,o)=>n+o.preorderAllocated,0),pending:orders.filter(o=>['unpaid','paid'].includes(o.state))};
+}
+function batchAvailable(shop,batch){return batch.received-batchCounts(shop,batch).allocated}
+function batchOpen(batch,now=Date.now()){return !batch.completed&&batch.opensAt<=now&&now<batch.closesAt}
+function readyToDispatch(o){return o.state==='paid'&&(o.kind!=='preorder'||o.preorderAllocated===o.lines[0].qty)}
+function addPreorderBatch(shop,f){
+ const item=shop.items.find(i=>i.id===f.itemId);check(item,'找不到貨品');
+ const row={id:uid(),name:clean(f.name),itemId:item.id,opensAt:f.opensAt,closesAt:f.closesAt,expectedAt:f.expectedAt,capacity:integer(f.capacity,1,999999),received:0,completed:false};
+ check([row.opensAt,row.closesAt,row.expectedAt].every(Number.isSafeInteger)&&row.opensAt<row.closesAt&&row.closesAt<=row.expectedAt&&row.closesAt>Date.now(),'請核對開始、截單及到貨日期');
+ shop.preorderBatches??=[];check(shop.preorderBatches.length<5000,'批次數量已達上限');shop.preorderBatches.push(row);return row;
+}
+function receivePreorder(shop,id,qty){
+ const b=(shop.preorderBatches||[]).find(x=>x.id===id);check(b&&!b.completed,'批次已完成');
+ qty=integer(qty,1,b.capacity-b.received);const item=shop.items.find(i=>i.id===b.itemId);check(item&&item.stock+qty<=999999,'現貨數量超出上限');
+ b.received+=qty;item.stock+=qty;movement(shop,item,qty,'預訂到貨 '+id);
+}
+function allocatePreorder(shop,id,qty){
+ const o=shop.orders.find(x=>x.id===id);check(o?.kind==='preorder'&&['paid','unpaid'].includes(o.state),'訂單已結束');
+ const b=(shop.preorderBatches||[]).find(x=>x.id===o.preorderBatchId);check(b&&!b.completed,'批次已完成');
+ qty=integer(qty,1,Math.min(batchAvailable(shop,b),o.lines[0].qty-o.preorderAllocated));
+ o.preorderAllocated+=qty;
+}
+function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;const orders=d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?(o.kind==='preorder'?o.preorderAllocated:l.qty):0),0):0),0);return orders+(d.preorderBatches||[]).filter(b=>b.itemId===id&&!b.completed).reduce((n,b)=>n+batchAvailable(d,b),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
 function specFields(specs){
@@ -242,8 +266,11 @@ function crmGroups(shop){
  return [...groups.values()].sort((a,b)=>b.latest-a.latest);
 }
 function place(d,cart,f,pro){
+const batch=f.preorderBatchId?(d.preorderBatches||[]).find(b=>b.id===f.preorderBatchId):null;
+check(!f.preorderBatchId||batch&&batchOpen(batch)&&Object.keys(cart).length===1&&Object.hasOwn(cart,batch.itemId)&&f.mode==='direct'&&f.directState==='unpaid','預訂已截單或資料有誤');
+if(batch)check(integer(cart[batch.itemId],1,9999)+batchCounts(d,batch).booked<=batch.capacity,'預訂數量超出批次上限');
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
-let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
+let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&(batch||free(d,i)>=qty),'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
 check(lines.length>0,'請先選擇貨品')
 let address=null
 if(f.ship!=='自取'){address={name:clean(f.receiver),tel:clean(f.tel,24),where:clean(f.where,240)}
@@ -261,6 +288,7 @@ let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,custom
 if(channel)o.salesChannel={id:channel.id,name:channel.name}
 if(pricing)o.pricing=pricing;
 if(profile)o.customerId=profile.id;
+if(batch){o.kind='preorder';o.preorderBatchId=batch.id;o.preorderAllocated=0;}
 d.orders.unshift(o);
 if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
 return o}
@@ -354,7 +382,7 @@ let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,me
 if(action==='pay'){check(o.state==='unpaid'||o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');check(paymentCashClear(d,o),'此訂單已有關聯收支，請先核對帳簿，切勿重複收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
 else if(action==='convert'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效');o.state='unpaid'}
 else if(action==='cancel'){check(['hold','unpaid'].includes(o.state));o.state='cancelled'}
-else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)
+else if(action==='send'){check(readyToDispatch(o),'尚未收清款項或貨品未分配齊全');if(o.ship!=='自取')o.tracking=clean(value,80)
 for(let l of o.lines){let i=d.items.find(x=>x.id===l.id);check(i&&i.stock>=l.qty,'庫存不足');i.stock-=l.qty;movement(d,i,-l.qty,'交付 '+orderNo(o))}
 o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));check(refundCashMatches(d,o),'此訂單的帳簿實收餘額與訂單金額不符，請先核對入帳及退款紀錄');if(o.state==='sent'&&value==='yes'){check(immediateRefundRestock(d,o),'未能核對交付及可回補數量，請選擇只記錄退款')
@@ -495,7 +523,7 @@ function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until);
  const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>b.until-a.until),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
- const paid=shop.orders.filter(o=>o.state==='paid').sort((a,b)=>a.at-b.at);
+ const paid=shop.orders.filter(readyToDispatch).sort((a,b)=>a.at-b.at);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
  const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
  const received=total(cash,m=>Math.max(0,m.amount)),spent=total(cash,m=>Math.max(0,-m.amount));
@@ -505,7 +533,7 @@ function dailyWork(shop,now=Date.now()){
  return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
- const rows=new Map(),orders=shop.orders.filter(o=>o.state==='paid'&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));
+ const rows=new Map(),orders=shop.orders.filter(o=>readyToDispatch(o)&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));
  for(const o of orders)for(const l of o.lines){
   // Group by historical SKU and variant fields, not display name alone.
   const key=JSON.stringify([l.id,l.sku,l.name,l.color,l.size]);

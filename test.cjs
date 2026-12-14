@@ -9,6 +9,16 @@ vm.runInContext(script,context)
 let checks=0
 async function test(name,fn){await vm.runInContext('('+fn.toString()+')()',context);console.log('PASS',name);checks++}
 ;(async()=>{
+await test('preorder arrivals reserve physical stock and require allocation before delivery',()=>{
+ const shop=blank('Batch');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:0,low:1,img:''},true);
+ const now=Date.now(),b=addPreorderBatch(shop,{name:'Batch',itemId:'a',opensAt:now-1000,closesAt:now+100000,expectedAt:now+200000,capacity:5});
+ const o=place(shop,{a:2},{ship:'自取',customer:'Guest',mode:'direct',directState:'unpaid',method:'現金',preorderBatchId:b.id},true);
+ assert.equal(shop.items[0].stock,0);assert.equal(free(shop,shop.items[0]),0);assert.equal(o.preorderAllocated,0);
+ recordOrderPayment(shop,o.id,'payment',1000,'FPS',day(),'A');receivePreorder(shop,b.id,1);assert.equal(shop.items[0].stock,1);assert.equal(free(shop,shop.items[0]),0);
+ allocatePreorder(shop,o.id,1);assert.equal(free(shop,shop.items[0]),0);assert.throws(()=>allocatePreorder(shop,o.id,1));
+ recordOrderPayment(shop,o.id,'payment',1000,'現金',day(),'B');assert.equal(readyToDispatch(o),false);assert.throws(()=>transition(shop,o.id,'send'));
+ receivePreorder(shop,b.id,1);allocatePreorder(shop,o.id,1);assert.equal(readyToDispatch(o),true);transition(shop,o.id,'send');assert.equal(shop.items[0].stock,0);assert.equal(free(shop,shop.items[0]),0);
+});
 await test('CRM same names stay distinct and historical snapshots do not follow profile changes',()=>{
  const shop=blank('CRM');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const a=saveCustomer(shop,null,{name:'Same',instagram:'same'}),b=saveCustomer(shop,null,{name:'Same',instagram:'same'});assert.notEqual(a.id,b.id);
