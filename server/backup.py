@@ -76,7 +76,7 @@ def verify_archive(archive):
 
 def main():
  if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite backup is disabled in PostgreSQL mode; use an isolated test database only")
- key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}.tar.gz.enc"
+ key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}-{secrets.token_hex(4)}.tar.gz.enc"
  with tempfile.TemporaryDirectory() as tmp:
   tmp=Path(tmp);snapshot=tmp/"tallymint.sqlite3";archive_path=tmp/"archive.tar.gz"
   if not DB.is_file():raise RuntimeError("Missing source database")
@@ -121,7 +121,14 @@ def main():
   with tarfile.open(archive_path,"r:gz") as archive:
    if not required<=verify_archive(archive):raise ValueError("Missing managed image in backup")
   nonce=secrets.token_bytes(12);ciphertext=AESGCM(key).encrypt(nonce,archive_path.read_bytes(),AAD)
-  target.write_bytes(MAGIC+nonce+ciphertext)
+  # Publish only complete encrypted archives.
+  temporary=None
+  try:
+   with tempfile.NamedTemporaryFile(dir=folder,prefix=".backup-",delete=False) as stream:
+    temporary=Path(stream.name);stream.write(MAGIC+nonce+ciphertext);stream.flush();os.fsync(stream.fileno())
+   os.replace(temporary,target)
+  finally:
+   if temporary is not None and temporary.exists():temporary.unlink()
  bucket=os.environ.get("TALLY_BACKUP_S3_BUCKET","")
  if bucket:
   import boto3

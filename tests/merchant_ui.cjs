@@ -28,7 +28,12 @@ async function test(){
   {date:'2026-12-12',income:800,expense:0},
   {date:'2026-12-13',income:1200,expense:350}
  ])
- run("session={user:'owner',managed:true,role:'owner',entitlement:{active:true}}")
+ run("session={user:'owner',managed:true,role:'owner',entitlement:{active:true,plan:'trial',until:Date.now()+86400000}}")
+ assert.equal(run('entitlementLabel()'),'免費試用')
+ run("session.entitlement.until=Date.now()-1")
+ assert.equal(run('entitlementLabel()'),'授權已到期')
+ await assert.rejects(run('update(()=>{})'),/授權已到期/)
+ run("session.entitlement={active:true}")
  context.response={user:'owner',workspaces:[{user:'owner',role:'owner'},{user:'away',role:'editor'}],members:[{user:'reader',role:'viewer'}]}
  await run("dispatch('workspaces')")
  assert.match(run("$('dialog').innerHTML"),/teamMember:reader/)

@@ -65,7 +65,7 @@ services:
         condition: service_healthy
     volumes:
       - tally_data:/data
-    command: ["sh", "-c", "while true; do python server/backup.py; sleep 86400; done"]
+    command: ["sh", "-c", "while true; do if python server/backup.py; then sleep 86400; else echo 'Backup failed; retry in 300 seconds' >&2; sleep 300; fi; done"]
   proxy:
     image: caddy:2
     restart: unless-stopped

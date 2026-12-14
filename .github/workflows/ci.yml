@@ -48,6 +48,7 @@ jobs:
           node test.cjs
           node tests/merchant_ui.cjs
           node tests/specs.cjs
+          node tests/pwa.cjs
       - name: Python syntax and API tests
         env:
           TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci

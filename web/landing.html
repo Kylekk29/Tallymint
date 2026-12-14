@@ -220,7 +220,7 @@ fetch('/api/signup/options',{credentials:'same-origin'}).then(r=>r.ok?r.json():n
  if(x.managed_accounts&&x.email_ready){
   note.textContent='90 日免費試用 · 毋須信用卡或邀請碼'
   document.querySelector('nav .signup').textContent='免費試用'
-  document.getElementById('pilot-copy').textContent='免費試用 90 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
+  document.getElementById('pilot-copy').textContent='免費試用 90 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。到期後須開通付費方案才可繼續修改資料。'
  }else if(x.managed_accounts&&!x.email_ready){
   note.textContent='暫停新店註冊，歡迎先試玩示範店。'
   document.querySelectorAll('.signup').forEach(a=>a.hidden=true)
