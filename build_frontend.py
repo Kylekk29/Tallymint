@@ -15,7 +15,11 @@ def build_frontend():
         (ROOT/name).write_text(content, encoding="utf8")
 
     pub=rd('public.json')
-    code=(rd('core.js')+'\n'+rd('ui.js')).replace('__PUBLIC__',pub)
+    ui=rd('ui.js')
+    marker='// __SHOP_SYNC__\n'
+    if ui.count(marker)!=1:
+        raise ValueError('Missing or duplicate shop sync source marker')
+    code=(rd('core.js')+'\n'+ui.replace(marker,rd('frontend/shop_sync.js'))).replace('__PUBLIC__',pub)
     # Embed the storefront once so even the standalone client works without fetching artwork.
     landing=rd('web/landing.html')
     scene=landing.split('<svg class="scene"',1)[1].split('>',1)[1].split('</svg>',1)[0]

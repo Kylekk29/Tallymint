@@ -1,6 +1,8 @@
 # Tallymint Cloud — shop workspaces and revisioned documents
 
 ## Architecture
+Incremental modernization: keep the modular single-server architecture and existing frontend. Optional FastAPI/Uvicorn is an explicit local migration path with two native public read routes and an a2wsgi fallback to the original WSGI business API. Shared health/signup functions avoid divergence. Production Gunicorn and database behavior remain unchanged. No production ASGI switch until security, parity, proxy/load and recovery tests pass. The frontend sync/recovery module is assembled byte-for-byte into the existing client. PWA cache allowlists only the public shell, never API or sensitive URLs. Native applications and offline writes are out of scope.
+
 Development entry point `main.py` delegates to `server/development.py` and the deterministic `build_frontend.py` asset generator. Production uses Gunicorn directly with `server.app:application`, behind Caddy. The local WSGI runner, synthetic mail and temporary TLS certificate are development-only. No framework or database migration is implied by the launcher rename.
 
 Independent received returns reuse immutable stock movement history. Under the revision lock, a refunded order must have exactly one matching original delivery per line; positive linked return movements cumulatively cannot exceed original quantity, and no cash delta is accepted. No schema change or legacy history rewrite. Unverifiable old orders fail closed. Concurrent returns are serialized by revision CAS; an uncertain response uses the existing operation-receipt recovery.

@@ -41,6 +41,7 @@ jobs:
         run: |
           node --check core.js
           node --check ui.js
+          node --check frontend/shop_sync.js
           node --check test.cjs
           node --check web/sw.js
       - name: Existing client tests
@@ -48,6 +49,7 @@ jobs:
           node test.cjs
           node tests/merchant_ui.cjs
           node tests/specs.cjs
+          node tests/pwa.cjs
       - name: Python syntax and API tests
         env:
           TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci
@@ -61,6 +63,13 @@ jobs:
           node tests/landing.cjs
           node tests/track.cjs
           TALLY_TEST_QR_DECODER=node_modules/jsqr/dist/jsQR.js node tests/browser.cjs
+      - name: Install optional ASGI migration runtime
+        run: pip install -r server/requirements-asgi.txt
+      - name: ASGI migration HTTPS browser parity
+        env:
+          TALLY_TEST_ASGI: "1"
+          TALLY_TEST_QR_DECODER: node_modules/jsqr/dist/jsQR.js
+        run: node tests/browser.cjs
       - name: Upload browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,7 +97,7 @@ jobs:
             desktop/Tallymint.ini.example
           retention-days: 30
       - name: Dependency audit
-        run: pip install pip-audit && pip-audit -r server/requirements.txt
+        run: pip install pip-audit && pip-audit -r server/requirements.txt && pip-audit -r server/requirements-asgi.txt
       - name: Package tracked source files
         run: |
           mkdir -p /tmp/tallymint-source

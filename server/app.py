@@ -456,6 +456,16 @@ def public_projection(rows):
   out[h]=(expiry,json.dumps(body,ensure_ascii=False,separators=(",",":")))
  return out
 
+def signup_options():
+ enabled=account_v2_enabled()
+ return {"managed_accounts":enabled,"open_signup":enabled or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if enabled else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL}
+
+def health_status():
+ try:
+  with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
+ except (sqlite3.Error,psycopg.Error,RuntimeError):return 503,{"status":"unavailable"}
+ return 200,{"status":"ok","database":"postgresql" if postgres_runtime.configured() else "sqlite","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"}
+
 def application(e,start):
  path=e.get("PATH_INFO","");method=e.get("REQUEST_METHOD","GET")
  def send(code,data,headers=()):return response(start,code,data,headers)
@@ -467,12 +477,10 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":account_v2_enabled() or os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_days":90 if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",signup_options())
  if path=="/api/health" and method=="GET":
-  try:
-   with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
-  except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"status":"unavailable"})
-  return send("200 OK",{"status":"ok","database":"postgresql" if postgres_runtime.configured() else "sqlite","image_storage":"s3" if os.environ.get("TALLY_S3_BUCKET") else "persistent-volume"})
+  status,data=health_status()
+  return send("200 OK" if status==200 else "503 Service Unavailable",data)
  if path=="/api/webhooks/stripe" and method=="POST":
   if not stripe_enabled():return send("404 Not Found",{"error":"not found"})
   try:return stripe_webhook(e,start,send)

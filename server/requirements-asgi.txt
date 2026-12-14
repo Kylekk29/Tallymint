@@ -1,0 +1,5 @@
+# Optional migration environment; production requirements.txt is unchanged.
+-r requirements.txt
+fastapi==0.168.0
+uvicorn==0.56.0
+a2wsgi==1.10.10

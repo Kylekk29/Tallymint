@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir -r /app/server/requirements.txt && useradd --syst
 COPY server /app/server
 COPY web /app/web
 COPY core.js ui.js page.html public.json issuer.html build_frontend.py /app/
+COPY frontend /app/frontend
 RUN python build_frontend.py && python -m compileall -q server && chown -R tally:tally /app /data
 USER tally
 ENV TALLY_DB=/data/tallymint.sqlite3 TALLY_DATA=/data

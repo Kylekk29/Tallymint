@@ -95,6 +95,7 @@ def run_development_server(argv=None, *, build_assets=None):
     parser = argparse.ArgumentParser(description="Start Tallymint locally or in a private Codespace")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
+    parser.add_argument("--asgi", action="store_true", help="Opt-in FastAPI/Uvicorn migration runtime (local only)")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
     if not 1024 <= args.port <= 65535:
@@ -103,6 +104,15 @@ def run_development_server(argv=None, *, build_assets=None):
         origin = development_origin(os.environ, args.port)
     except ValueError as exc:
         raise SystemExit(str(exc))
+    if args.asgi:
+        if not origin.startswith("https://localhost:"):
+            parser.error("--asgi is for local migration testing only")
+        try:
+            import uvicorn
+            import fastapi
+            import a2wsgi
+        except ImportError:
+            parser.error("Install optional dependencies: python -m pip install -r server/requirements-asgi.txt")
     # Parse and validate the command before generating assets. Password recovery
     # does not need the browser bundles, and --help exits in argparse.
     if build_assets is not None and not args.reset_admin_password:
@@ -170,6 +180,16 @@ def run_development_server(argv=None, *, build_assets=None):
         print("Use fictional data. Test emails appear here.", flush=True)
         print("Database:", data/"tallymint.sqlite3", flush=True)
         print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)
+        if args.asgi:
+            from server.asgi import create_asgi
+            print("Tallymint ready.", flush=True)
+            # Disable proxy header trust on loopback. Keep TLS and simulated
+            # email/SQLite from the same isolated development configuration.
+            uvicorn.run(create_asgi(application), host="127.0.0.1", port=args.port,
+                        ssl_certfile=str(scratch/"localhost.pem"),
+                        ssl_keyfile=str(scratch/"localhost-key.pem"),
+                        proxy_headers=False, access_log=False)
+            return
         with make_server("127.0.0.1", args.port, application, server_class=DevelopmentServer) as server:
             if context:
                 server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)

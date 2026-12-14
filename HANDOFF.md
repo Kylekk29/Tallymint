@@ -3,6 +3,11 @@
 Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
 This launcher naming update started from main at 4081327aa110b86231d655defd818d08a1907cb4. Always fetch current main and current Actions results; this snapshot is not a substitute for live verification.
 
+## Incremental modernization (Phase 2–4) — 2026-12-14
+- User chose to retain current frontend; Vue/React/Vite rewrite not needed. Start from main e8eff3b (PR #15 exact 7e5746a passed full CI 49214789652 and static security 49214789503). Optional FastAPI/Uvicorn entry point via `python main.py --asgi --temporary` after installing optional requirements-asgi.txt. Native public health/signup routes share existing service functions. Remaining API and web routes use a2wsgi adapter to the existing implementation. This is a migration boundary only, not a full FastAPI migration. Production Gunicorn unchanged; no database migration or live deployment.
+- Extract sync, receipts and retry functions to frontend/shop_sync.js. Existing HTML remains byte-identical; build and tests use single generated bundle. PWA cache v8 allowlists public shell paths with no query; private paths/API/other origins bypass. Windows, responsive web and mobile PWA continue using the same central API. No native apps or offline writes.
+- CI adds PWA policy regression, optional ASGI full Chromium HTTPS parity and dependency audit. Exact CI pending. Remaining: native auth/order routes only after separate review, production ASGI load/proxy tests, physical device acceptance, PostgreSQL migration/recovery.
+
 ## Development entry point cleanup — 2026-12-14
 
 - Main 4081327 passed full CI 49208555516 and static security 49208555544 (P0/P1 final merge). Rename canonical asset generator to build_frontend.py and development runtime to server/development.py. main.py calls named functions directly, no runpy or working-directory mutation. Normal launch regenerates assets from repository-relative paths; help, invalid arguments and password reset do not build. Retain old build.py and server/preview.py as compatibility shims. Production Dockerfile builds assets then runs the existing Gunicorn WSGI API behind Caddy; no API, schema, billing or security-policy changes.

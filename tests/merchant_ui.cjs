@@ -17,7 +17,8 @@ const context=vm.createContext({
  }
 })
 const read=file=>fs.readFileSync(file,'utf8')
-vm.runInContext((read('core.js')+'\n'+read('ui.js')).replace('__PUBLIC__',read('public.json')),context)
+// Test the actual generated client, not a second hand-maintained source assembler.
+vm.runInContext(read('Tallymint.html').split('<script>')[1].split('</script>')[0],context)
 const run=code=>vm.runInContext(code,context)
 async function test(){
  const series=run(`cashSeries({money:[

@@ -13,6 +13,13 @@ def capture(to,subject,body):
         f.write(json.dumps(dict(to=to,subject=subject,body=body))+"\n")
 app.send_email=capture
 app.init()
+if os.environ.get("TALLY_TEST_ASGI")=="1":
+    import uvicorn
+    from asgi import create_asgi
+    uvicorn.run(create_asgi(app.application),host="127.0.0.1",port=8765,
+                ssl_certfile=str(root/"cert.pem"),ssl_keyfile=str(root/"key.pem"),
+                proxy_headers=False,access_log=False)
+    raise SystemExit(0)
 with make_server("127.0.0.1",8765,app.application,server_class=DevelopmentServer) as server:
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(root/"cert.pem",root/"key.pem")
