@@ -539,7 +539,7 @@ function inventoryInsights(d,now=Date.now()){
  for(const m of d.money)if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
  for(const o of d.orders)if(['paid','sent'].includes(o.state)&&idx.has(paid.get(o.id)))for(const l of o.lines){let a=series.get(l.id);if(!a)series.set(l.id,a=Array(28).fill(0));a[idx.get(paid.get(o.id))]+=l.qty;}
  const shopStart=d.orders.reduce((v,o)=>Math.min(v,o.at||now),now);
- return d.items.map(i=>{
+ return d.items.filter(i=>!i.archived).map(i=>{
   const a=series.get(i.id)||Array(28).fill(0),observed=Math.max(1,Math.min(28,Math.floor((now-(i.createdAt||shopStart))/86400000)+1)),sold=a.reduce((x,y)=>x+y,0),daysSold=a.filter(x=>x>0).length;
   const lead=i.leadDays??7,buffer=i.bufferDays??3,inbound=i.inbound??0,available=Math.max(0,free(d,i)),reliable=observed>=14&&daysSold>=3;
   const daily=reliable?sold/observed:null,forecast=daily===null?null:Math.ceil(daily*7),target=Math.max(i.low||0,daily===null?0:Math.ceil(daily*(lead+buffer))),suggested=Math.max(0,target-available-inbound),cover=daily>0?available/daily:null;

@@ -47,6 +47,8 @@ def main():
         context=ssl.create_default_context(cafile=cert)
         with urllib.request.urlopen(origin+"/api/health",context=context,timeout=10) as response:
             assert json.load(response)["status"]=="ok"
+        with urllib.request.urlopen(origin+"/api/signup/options",context=context,timeout=10) as response:
+            assert json.load(response)["customers"] is True
         req=urllib.request.Request(origin+"/api/admin/login",data=json.dumps({"password":password}).encode(),
             headers={"Content-Type":"application/json","Origin":origin})
         with urllib.request.urlopen(req,context=context,timeout=10) as response:

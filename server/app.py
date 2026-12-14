@@ -906,7 +906,8 @@ def application(e,start):
     return workspaces.route(sys.modules[__name__],c,e,p,r,send)
    if path=="/api/auth/session" and method=="GET":
     f=json.loads(r["document"])
-    return send("200 OK",{**staff_info(e,r),"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
+    owner_email={"account_email":r["email"]} if e.get("tally.role","owner")=="owner" and not e.get("tally.staff") else {}
+    return send("200 OK",{**staff_info(e,r),**owner_email,"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
    if path=="/api/auth/sessions" and method=="GET":
     rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
     return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})

@@ -45,6 +45,8 @@ class WorkspaceTests(unittest.TestCase):
         doc = read()["json"]["file"]
         self.assertEqual(doc["user"],"studio")
         self.assertTrue(doc["data"]["viewerInventory"])
+        self.assertNotIn("account_email", self.call("/api/auth/session",cookie=staff,headers=self.scope)["json"])
+        self.assertEqual(self.call("/api/auth/session",cookie=self.cookies["studio"])["json"]["account_email"],"studio@example.org")
         self.assertEqual(doc["data"]["orders"],[])
         self.assertEqual(self.call("/api/shop",cookie=staff)["json"]["file"]["user"],"worker")
         def write():
@@ -53,6 +55,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.member("editor")["status"],"200 OK")
         doc = read()["json"]["file"]
         self.assertNotIn("viewerInventory",doc["data"])
+        self.assertNotIn("account_email", self.call("/api/auth/session",cookie=staff,headers=self.scope)["json"])
+        self.assertNotEqual(self.call("/api/auth/password/change","POST",dict(current_password=self.password,new_password="DifferentPassword123!"),staff,self.scope)["status"],"200 OK")
         doc["data"]["name"]="replacement"
         self.assertEqual(write()["status"],"403 Forbidden")
         doc["data"]["name"]="studio"
