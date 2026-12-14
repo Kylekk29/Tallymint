@@ -15,6 +15,10 @@ MAX_TIMESTAMP=253402300799999
 MESSAGE_TYPES={"hold","hold_expiry","hold_released","order","payment","receipt","pickup","collected","dispatch","tracking","cancelled","refunded"}
 MESSAGE_FIELDS={"shop","order","items","customer","total","deadline","payment_method","tracking"}
 MESSAGE_VARIABLE=re.compile(r"\{\{([a-z_]+)\}\}")
+BUILT_IN_SALES_CHANNELS={
+    "instagram":"Instagram","whatsapp":"WhatsApp","market":"市集","facebook":"Facebook",
+    "webstore":"自家網店","retail":"實體店","other":"其他",
+}
 
 def text(v,n,empty=False):
     return isinstance(v,str) and len(v)<=n and (empty or bool(v.strip())) and not any(ord(c)<32 for c in v)
@@ -24,6 +28,29 @@ def integer(v,lo,hi):
 
 def ident(v):
     return isinstance(v,str) and bool(IDENT.fullmatch(v))
+
+def _channel_name(name):
+    return text(name,40) and name==name.strip() and not re.search(r"[\x7f-\x9f]",name)
+
+def _custom_channel_ids(channels):
+    if not isinstance(channels,list) or len(channels)>50:return None
+    ids=set();active_names={name.casefold() for name in BUILT_IN_SALES_CHANNELS.values()}
+    for channel in channels:
+        if not isinstance(channel,dict) or set(channel)!={"id","name","archived"}:return None
+        key,name,archived=channel["id"],channel["name"],channel["archived"]
+        if not ident(key) or key.lower() in BUILT_IN_SALES_CHANNELS or key in ids:return None
+        if not _channel_name(name) or type(archived) is not bool:return None
+        if not archived:
+            if name.casefold() in active_names:return None
+            active_names.add(name.casefold())
+        ids.add(key)
+    return ids
+
+def sales_channels_changed(previous,data):
+    if data.get("salesChannels",[])!=previous.get("salesChannels",[]):return True
+    def snapshots(doc):
+        return {order["id"]:order["salesChannel"] for order in doc["orders"] if "salesChannel" in order}
+    return snapshots(previous)!=snapshots(data)
 
 def safe_tree(value):
     stack=[(value,0)]
@@ -70,6 +97,8 @@ def validate(d,user):
     if not text(d.get("name"),80):return False
     if "ownerName" in d and not text(d["ownerName"],80,True):return False
     if "contactEmail" in d and not text(d["contactEmail"],254,True):return False
+    custom_channel_ids=_custom_channel_ids(d.get("salesChannels",[]))
+    if custom_channel_ids is None:return False
     if "orderMessageTemplates" in d:
         templates=d["orderMessageTemplates"]
         if not isinstance(templates,dict) or not templates.keys()<=MESSAGE_TYPES:return False
@@ -96,6 +125,12 @@ def validate(d,user):
     for o in d["orders"]:
         key=o.get("id");number=o.get("number",key);state=o.get("state")
         if not ident(key) or key in orders or not text(number,80) or number in numbers or not isinstance(state,str) or state not in STATES:return False
+        if "salesChannel" in o:
+            channel=o["salesChannel"]
+            if not isinstance(channel,dict) or set(channel)!={"id","name"}:return False
+            channel_id,channel_name=channel["id"],channel["name"]
+            if not ident(channel_id) or not _channel_name(channel_name):return False
+            if channel_id not in custom_channel_ids and BUILT_IN_SALES_CHANNELS.get(channel_id)!=channel_name:return False
         if not all(text(o.get(k),n,k=="tracking") for k,n in (("customer",80),("ship",80),("method",120),("tracking",80))):return False
         if not integer(o.get("at"),0,MAX_TIMESTAMP) or not integer(o.get("until"),0,MAX_TIMESTAMP) or not integer(o.get("fee"),0,MAX_MONEY) or not integer(o.get("total"),1,MAX_MONEY):return False
         kind=o.get("kind")
@@ -161,9 +196,11 @@ NEXT_STATES = {"hold":{"unpaid","paid","expired","cancelled"}, "unpaid":{"paid",
 VARIANT = ("sku","name","color","size","specs")
 
 
-def _order_change(old, order, items, now_ms):
+def _order_change(old, order, items, active_channels, now_ms):
     state=order["state"]
     if old is None:
+        channel=order.get("salesChannel")
+        if channel and active_channels.get(channel["id"])!=channel["name"]:return False
         direct=order.get("kind")=="direct"
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
@@ -174,7 +211,7 @@ def _order_change(old, order, items, now_ms):
     if state!=before and state not in NEXT_STATES.get(before,()):return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
-    for key in ("number","at","until","fee","total","lines","ship","kind"):
+    for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel"):
         if old.get(key)!=order.get(key):return False
     if before not in ("hold","unpaid") and any(old.get(k)!=order.get(k) for k in ("method","methodId")):return False
     if order["customer"]=="已刪除" and state not in ("hold","unpaid","paid"):
@@ -304,6 +341,9 @@ def valid_transition(previous, data, now_ms):
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
     if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False
-    return (all(_order_change(old_orders.get(key),order,items,now_ms) for key,order in orders.items())
+    active_channels={**BUILT_IN_SALES_CHANNELS,**{
+        row["id"]:row["name"] for row in data.get("salesChannels",[]) if not row["archived"]
+    }}
+    return (all(_order_change(old_orders.get(key),order,items,active_channels,now_ms) for key,order in orders.items())
             and _cash_changes(previous,data,old_orders,orders,now_ms)
             and _stock_changes(previous,data,old_orders,orders,items))

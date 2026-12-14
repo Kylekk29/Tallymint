@@ -1,0 +1,132 @@
+"""Regress the gated managed sales-channel workflow on a disposable SQLite shop."""
+import os
+import re
+import unittest
+import uuid
+from copy import deepcopy
+from unittest.mock import patch
+
+import test_app
+from test_ledger import shop
+
+
+class SalesChannelTests(unittest.TestCase):
+    setUp = test_app.ApiTests.setUp
+    tearDown = test_app.ApiTests.tearDown
+    call = test_app.ApiTests.call
+
+    def register(self, user="channel-shop"):
+        data = dict(shop(), name=user, items=[], orders=[], serial=0)
+        file = dict(format="Tallymint-2", user=user, data=data)
+        password = "SyntheticChannelOwner1!"
+        with patch.object(test_app.app,"mail_ready",return_value=True), patch.object(test_app.app,"send_email") as mail:
+            rsp = self.call("/api/register","POST",dict(user=user,password=password,email=user+"@example.org",file=file))
+        self.assertEqual(rsp["status"].split()[0],"201",rsp["json"])
+        token = re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+        self.assertEqual(self.call("/api/auth/verify/confirm","POST",dict(token=token))["status"].split()[0],"200")
+        return rsp["headers"]["Set-Cookie"].split(";",1)[0]
+
+    def put(self, cookie, data, revision, code, user="channel-shop", operation=None):
+        file = dict(format="Tallymint-2",user=user,data=data)
+        body = dict(file=file,revision=revision,operation_id=operation or str(uuid.uuid4()))
+        rsp = self.call("/api/shop","PUT",body,cookie)
+        self.assertEqual(rsp["status"].split()[0],str(code),rsp["json"])
+        return rsp["json"]
+
+    def get(self,cookie):
+        return self.call("/api/shop",cookie=cookie)["json"]
+
+    def test_gated_writes_preserve_history_on_disable(self):
+        with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_SALES_CHANNELS="0"):
+            self.assertIs(self.call("/api/signup/options")["json"]["sales_channels"],False)
+            cookie = self.register()
+            order = shop()
+            order["items"][0]["stock"] = 10
+            order["orders"][0]["salesChannel"] = dict(id="instagram",name="Instagram")
+            self.put(cookie,order,1,403)
+            legacy = deepcopy(order)
+            del legacy["orders"][0]["salesChannel"]
+            self.assertEqual(self.put(cookie,legacy,1,200)["revision"],2)
+            with patch.dict(os.environ,TALLY_SALES_CHANNELS="1"):
+                self.assertIs(self.call("/api/signup/options")["json"]["sales_channels"],True)
+                self.put(cookie,order,2,400)
+                order = deepcopy(legacy)
+                order["salesChannels"] = [dict(id="own-market",name="Weekend Event",archived=False)]
+                new = dict(deepcopy(order["orders"][0]),id="NEW",number="TM-00002",
+                           salesChannel=dict(id="own-market",name="Weekend Event"))
+                order["orders"].append(new)
+                order["serial"] = 2
+                operation = str(uuid.uuid4())
+                self.assertEqual(self.put(cookie,order,2,200,operation=operation)["revision"],3)
+            self.assertTrue(self.put(cookie,order,2,200,operation=operation)["duplicate"])
+            renamed = deepcopy(order)
+            renamed["salesChannels"][0]["name"] = "Local Event"
+            self.put(cookie,renamed,3,403)
+            order["orders"][1]["state"] = "unpaid"
+            self.assertEqual(self.put(cookie,order,3,200)["revision"],4)
+            stored = self.get(cookie)["file"]["data"]
+            self.assertNotIn("salesChannel",stored["orders"][0])
+            self.assertEqual(stored["orders"][1]["salesChannel"],new["salesChannel"])
+
+    def test_renamed_and_archived_channels_keep_snapshots(self):
+        with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_SALES_CHANNELS="1"):
+            cookie = self.register()
+            data = shop()
+            data["items"][0]["stock"] = 10
+            custom = dict(id="direct-market",name="Art Fair",archived=False)
+            data["salesChannels"] = [custom]
+            data["orders"][0]["salesChannel"] = dict(id=custom["id"],name=custom["name"])
+            self.assertEqual(self.put(cookie,data,1,200)["revision"],2)
+            invalid = deepcopy(data)
+            invalid["salesChannels"].append(dict(id="dupe",name="ART FAIR",archived=False))
+            self.put(cookie,invalid,2,400)
+            invalid["salesChannels"][1]["name"] = "instagram"
+            self.put(cookie,invalid,2,400)
+            invalid["salesChannels"][1].update(id="instagram",name="Unused")
+            self.put(cookie,invalid,2,400)
+            custom["name"] = "New Name"
+            self.assertEqual(self.put(cookie,data,2,200)["revision"],3)
+            bad_history = deepcopy(data)
+            bad_history["orders"][0]["salesChannel"]["name"] = "New Name"
+            self.put(cookie,bad_history,3,400)
+            self.put(cookie,dict(data,salesChannels=[]),3,400)
+            stale = deepcopy(data)
+            stale["orders"].append(dict(deepcopy(stale["orders"][0]),id="STALE",number="TM-00002"))
+            stale["serial"] = 2
+            self.put(cookie,stale,3,400)
+            custom["archived"] = True
+            self.assertEqual(self.put(cookie,data,3,200)["revision"],4)
+            stale["salesChannels"] = deepcopy(data["salesChannels"])
+            stale["orders"][1]["salesChannel"]["name"] = "New Name"
+            self.put(cookie,stale,4,400)
+            stored = self.get(cookie)
+            self.assertEqual(stored["revision"],4)
+            self.assertEqual(stored["file"]["data"]["orders"][0]["salesChannel"]["name"],"Art Fair")
+            with test_app.app.db() as db:
+                rows = db.execute("SELECT detail FROM admin_audit WHERE action='sales_channels.update' AND target=?",("channel-shop",)).fetchall()
+            self.assertEqual([row["detail"] for row in rows],["","",""])
+
+    def test_editor_can_select_but_cannot_manage_and_other_shops_cannot_reference(self):
+        with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_SALES_CHANNELS="1"):
+            owner = self.register()
+            other = self.register("other-shop")
+            password = "SyntheticChannelEmployee1!"
+            staff = self.call("/api/staff","POST",dict(action="create",username="worker",
+                              role="editor",new_password=password),owner)
+            self.assertTrue(staff["status"].startswith("2"),staff["json"])
+            login = self.call("/api/login","POST",dict(user="channel-shop_worker",password=password))
+            self.assertEqual(login["status"].split()[0],"200",login["json"])
+            editor = login["headers"]["Set-Cookie"].split(";",1)[0]
+            config = self.get(owner)["file"]["data"]
+            config["salesChannels"] = [dict(id="only-here",name="Pop-up",archived=False)]
+            self.assertEqual(self.put(owner,config,1,200)["revision"],2)
+            changed = deepcopy(config)
+            changed["salesChannels"][0]["archived"] = True
+            self.put(editor,changed,2,403)
+            order = shop()
+            order["orders"][0]["salesChannel"] = dict(id="only-here",name="Pop-up")
+            self.put(other,order,1,400,user="other-shop")
+            order["salesChannels"] = config["salesChannels"]
+            order["name"] = config["name"]
+            self.assertEqual(self.put(editor,order,2,200)["revision"],3)
+            self.assertEqual(self.get(owner)["file"]["data"]["orders"][0]["salesChannel"]["name"],"Pop-up")

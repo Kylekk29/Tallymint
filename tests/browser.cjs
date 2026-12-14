@@ -146,6 +146,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('heading',{name:'試用單品',exact:true}).waitFor();
  assert.equal(await p.locator('.spec-choice').filter({hasText:/^(帆布|棉)$/}).count(),2);
  console.log('PASS custom variants and mobile single product with automatic SKU');
+ const customChannel='測試市集';
+ await p.locator('nav [data-do="tab:1"]').click();
+ await p.getByRole('button',{name:'渠道管理',exact:true}).click();
+ await p.getByRole('button',{name:'新增自訂渠道',exact:true}).click();
+ await p.getByLabel('渠道名稱',{exact:true}).fill(customChannel);
+ await p.getByRole('button',{name:'儲存渠道',exact:true}).click();
+ const channels=p.getByRole('dialog',{name:'管理銷售渠道'});
+ await channels.getByText(customChannel,{exact:true}).waitFor();
+ await channels.locator('[data-do=close]').click();
  // Prepare both carts before either write: the second tab must rebase against
  // the first committed revision, and show the final serial instead of its draft.
  const otherDevice=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -160,16 +169,29 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  }
  await prepareHold(p,'測試帆布袋','@desktop-concurrent',false);
  await prepareHold(otherPage,'測試帆布袋','@mobile-concurrent',true);
+ await otherPage.getByRole('combobox',{name:/^銷售渠道/}).selectOption({label:customChannel});
  await p.getByRole('button',{name:'確認留貨'}).click();await p.getByRole('heading',{name:/TM-00001/}).waitFor();
  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.getByRole('heading',{name:/TM-00002/}).waitFor();
  const snapshot=async page=>(await (await page.request.get(base+'/api/shop')).json()).file.data;
- let saved=await snapshot(otherPage);assert.equal(saved.orders.find(o=>o.customer==='@mobile-concurrent').number,'TM-00002');
+ let saved=await snapshot(otherPage);
+ const mobileHold=saved.orders.find(o=>o.customer==='@mobile-concurrent');
+ assert.equal(mobileHold.number,'TM-00002');
+ assert.equal(mobileHold.salesChannel.name,customChannel);
+ assert.ok(mobileHold.salesChannel.id);
+ assert.equal(saved.orders.find(o=>o.customer==='@desktop-concurrent').salesChannel,undefined);
  await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
  await prepareHold(p,'試用單品','@desktop-last',false,true);await prepareHold(otherPage,'試用單品','@mobile-last',true);
+ await p.getByRole('combobox',{name:/^銷售渠道/}).selectOption({label:'Instagram'});
  await p.getByRole('button',{name:'確認開單'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
+ assert.match(await p.getByRole('dialog').innerText(),/銷售渠道[：:·\s]*Instagram/);
  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.locator('#error').filter({hasText:/庫存不足/}).waitFor();
  saved=await snapshot(p);const one=saved.items.find(i=>i.name==='試用單品');assert.equal(one.stock,1);assert.equal(saved.orders.filter(o=>o.lines.some(l=>l.id===one.id)).length,1);assert.equal(saved.orders.find(o=>o.customer==='@desktop-last').state,'unpaid');
+ assert.deepEqual(saved.orders.find(o=>o.customer==='@desktop-last').salesChannel,{id:'instagram',name:'Instagram'});
  await otherDevice.close();await p.locator('dialog [data-do=close]').click();
+ await p.locator('#orderFind').fill('Instagram');
+ assert.match(await p.locator('#orderCount').innerText(),/^1 張訂單/);
+ assert.match(await p.locator('#orders').innerText(),/@desktop-last/);
+ await p.locator('#orderFind').fill('');
  console.log('PASS concurrent serial and direct order vs hold for final unit');
  // Workbench -> payment -> pickup -> stock and report, all in the existing shop.
  await p.locator('nav [data-do="tab:5"]').click();await p.locator('[data-do=dueDesk]').click();
@@ -181,6 +203,14 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
  await p.getByText('未能計算',{exact:true}).waitFor();
  await p.getByText(/有 1 件已售貨品的成交成本未確認/).waitFor();
+ await p.getByRole('button',{name:'渠道分析',exact:true}).click();
+ const channelReport=p.getByRole('dialog',{name:'按銷售渠道'});
+ await channelReport.getByRole('heading',{name:'Instagram',exact:true}).waitFor();
+ const [channelCsv]=await Promise.all([p.waitForEvent('download'),channelReport.getByRole('button',{name:'匯出渠道 CSV',exact:true}).click()]);
+ assert.match(channelCsv.suggestedFilename(),/^sales-channels-\d{4}-\d{2}\.csv$/);
+ assert.match(fs.readFileSync(await channelCsv.path(),'utf8'),/"instagram","Instagram","1","2500","2500","0","","1"/);
+ await channelReport.locator('[data-do=close]').click();
+ console.log('PASS custom channel on mobile hold, Instagram snapshot, channel search, report and CSV');
  console.log('PASS workbench payment, pickup, inventory and report');
  // Actual network response loss: forward the PUT to the HTTPS API, wait
  // for its successful commit, then abort the response to the browser.

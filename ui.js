@@ -549,9 +549,44 @@ function edit(i,variant=false){
  remove.onclick=()=>{x.img='';delete x.art;remove.hidden=true;$('#photo').value='';$('#preview').innerHTML=img(x);promise=Promise.resolve()}
 }
 function methodList(){return ['現金',...d.methods.map(m=>m.type+' · '+m.label),'其他']}
+function salesChannelsEnabled(){return !!(session?.managed&&signupOptions.sales_channels)}
+function canManageSalesChannels(){return salesChannelsEnabled()&&session.role==='owner'&&session.entitlement?.active&&session.entitlement.email_verified!==false}
+function channelPicker(){
+ if(!salesChannelsEnabled())return '';
+ return '<label>銷售渠道<select name="salesChannel"><option value="">未指定</option>'+
+  salesChannels(d).filter(channel=>!channel.archived).map(channel=>'<option value="'+esc(channel.id)+'">'+esc(channel.name)+'</option>').join('')+'</select></label>';
+}
+function channelManagement(){
+ check(canManageSalesChannels(),'此帳戶沒有管理銷售渠道的權限');
+ const custom=d.salesChannels||[];
+ modal('管理銷售渠道',sub('預設：'+builtInSalesChannels.map(channel=>esc(channel.name)).join('、'))+
+  (custom.length?custom.map(channel=>line(grow(esc(channel.name))+(channel.archived?pill('已封存','quiet'):
+   row(btn('editChannel:'+channel.id,'改名','small')+btn('archiveChannel:'+channel.id,'封存','small warn'))),'pad')).join(''):
+   empty('未有自訂渠道'))+btn('editChannel','新增自訂渠道','primary wide'));
+}
+function editSalesChannel(id){
+ check(canManageSalesChannels(),'此帳戶沒有管理銷售渠道的權限');
+ const existing=id?d.salesChannels?.find(channel=>channel.id===id&&!channel.archived):null;
+ check(!id||existing,'找不到可更改的渠道');
+ modal(existing?'更改渠道名稱':'新增自訂渠道',
+  input('channelName','渠道名稱',existing?.name||'','text','required maxlength="40"')+
+  sub('已開立的訂單會保留當時的渠道名稱。')+submit('儲存渠道'),async form=>{
+   await update(n=>saveSalesChannel(n,id,form.channelName),'已儲存渠道');
+   channelManagement();
+  });
+}
+function confirmArchiveChannel(id){
+ check(canManageSalesChannels(),'此帳戶沒有管理銷售渠道的權限');
+ const existing=d.salesChannels?.find(channel=>channel.id===id&&!channel.archived);
+ check(existing,'找不到可封存的渠道');
+ modal('封存渠道',sub('封存「'+esc(existing.name)+'」後，新訂單不能選擇此渠道。舊單及報表仍可查閱。')+submit('確認封存'),async()=>{
+  await update(n=>archiveSalesChannel(n,id),'已封存渠道');
+  channelManagement();
+ });
+}
 function checkout(mode='hold'){
 const direct=mode==='direct';
-modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+input('customer','客人稱呼或帳號')+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+pair(select('method','客人付款方式',methodList())+price('fee','向客人收取運費',0))+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{let o=await createOrder(n=>place(n,cart,{...f,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};orderQuery='';stage='all';tab=1;render();orderView(o)})
+modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+input('customer','客人稱呼或帳號')+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+pair(select('method','客人付款方式',methodList())+price('fee','向客人收取運費',0))+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{let o=await createOrder(n=>place(n,cart,{...f,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};orderQuery='';stage='all';tab=1;render();orderView(o)})
 // Restore this cart's non-payment details only; always reconfirm payment.
 for(const field of $$('dialog input[name],dialog select[name]'))if(field.name!=='payment'&&Object.hasOwn(checkoutDraft,field.name))field.value=checkoutDraft[field.name];
 const capture=()=>{
@@ -571,16 +606,23 @@ function orderStatus(o){
  if(o.state==='sent')return o.ship==='自取'?'已自取':'已寄出'
  return states[o.state]
 }
-function orders(){return title('訂單管理','',row(btn('prelist','到貨候補 '+d.pre.length,'small')+btn('tab:0',icon('plus')+'揀貨開單','primary small')))+'<div class="stack"><input type="search" id="orderFind" aria-label="搜尋訂單" value="'+esc(orderQuery)+'" placeholder="搜尋訂單、客人、收件電話、商品或運單"><div class="filters">'+Object.entries({all:'全部',...states}).map(([k,v])=>btn('stage:'+k,v,stage===k?'active':'','aria-pressed="'+(stage===k)+'"')).join('')+'</div><small id="orderCount" role="status"></small><div id="orders" class="stack"></div></div>'}
+function orders(){return title('訂單管理','',row((canManageSalesChannels()?btn('channelManagement','渠道管理','small'):'')+btn('prelist','到貨候補 '+d.pre.length,'small')+btn('tab:0',icon('plus')+'揀貨開單','primary small')))+'<div class="stack"><input type="search" id="orderFind" aria-label="搜尋訂單" value="'+esc(orderQuery)+'" placeholder="搜尋訂單、客人、收件電話、商品或運單"><div class="filters">'+Object.entries({all:'全部',...states}).map(([k,v])=>btn('stage:'+k,v,stage===k?'active':'','aria-pressed="'+(stage===k)+'"')).join('')+'</div><small id="orderCount" role="status"></small><div id="orders" class="stack"></div></div>'}
 function showOrders(s){
  const words=s.trim().toLowerCase().split(/\s+/).filter(Boolean);
- const rows=d.orders.filter(o=>(stage==='all'||stage===o.state)&&words.every(word=>[orderNo(o),o.id,o.tracking,o.customer,o.address?.name,o.address?.tel,...o.lines.flatMap(i=>[itemText(i),i.sku])].join(' ').toLowerCase().includes(word))).sort((a,b)=>b.at-a.at);
+ const channelNames=salesChannelsEnabled()?new Map(salesChannels(d).map(channel=>[channel.id,channel.name])):null;
+ const rows=d.orders.filter(o=>{
+  if(stage!=='all'&&stage!==o.state)return false;
+  if(!words.length)return true;
+  const channel=channelNames?(o.salesChannel?o.salesChannel.name+' '+(channelNames.get(o.salesChannel.id)||''):'未指定'):'';
+  const searchable=[orderNo(o),o.id,o.tracking,o.customer,o.address?.name,o.address?.tel,channel,...o.lines.flatMap(i=>[itemText(i),i.sku])].join(' ').toLowerCase();
+  return words.every(word=>searchable.includes(word));
+ }).sort((a,b)=>b.at-a.at);
  $('#orderCount').textContent=rows.length+' 張訂單 · 最近開單優先';
  $('#orders').innerHTML=rows.map(o=>panel(line(grow('<b>'+esc(o.customer)+'</b>　'+sub(orderNo(o)+' · '+day(o.at)))+pill(orderStatus(o),orderTone(o)))+line(grow(orderLines(o)+'<br>'+sub(esc(o.ship)+(o.state==='hold'?' · '+dt(o.until)+' 前付款':'')))+'<b>'+dollars(o.total)+'</b>'+btn('order:'+o.id,'查看訂單','small'),'pad order-row'))).join('')||panel(empty(d.orders.length?'未有符合條件的訂單':'未有訂單，先選擇商品開單。')+(d.orders.length?btn('orderReset','清除搜尋及篩選','wide'):btn('tab:0','選擇商品','primary wide')));
 }
 const dt=t=>new Date(t+28800000).toISOString().slice(0,16).replace('T',' ')
 function orderView(o){let a=o.address
-modal(orderNo(o)+' · '+orderStatus(o),'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+'<div>'+orderLines(o)+'</div>'+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,'確認付款','primary')+btn('cancel:'+o.id,'取消訂單','warn'):'')+(o.state==='paid'?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):'')+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
+modal(orderNo(o)+' · '+orderStatus(o),'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+(salesChannelsEnabled()?sub('銷售渠道 · '+esc(o.salesChannel?.name||'未指定')):'')+'<div>'+orderLines(o)+'</div>'+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,'確認付款','primary')+btn('cancel:'+o.id,'取消訂單','warn'):'')+(o.state==='paid'?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):'')+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
 }
 function returnPanel(o){
  const rows=returnSummary(d,o);
@@ -704,6 +746,26 @@ function editOrderTemplate(o){
 }
 function month(){return '<input id="period" style="width:165px;margin:0" type="month" value="'+period+'" aria-label="月份">'}
 const monthFlows=()=>d.money.filter(m=>m.date.startsWith(period))
+function channelReport(){
+ check(salesChannelsEnabled(),'目前未開放銷售渠道');
+ const rows=salesChannelStats(d,period);
+ const amount=value=>value<0n?'−HK$'+channelAmount(-value):'HK$'+channelAmount(value);
+ modal('按銷售渠道',sub(esc(period)+' · 以香港時間計算。正式訂單數按開單月份，其餘數字按收款或退款月份。')+
+  (rows.length?rows.map(channel=>panel('<h3>'+esc(channel.name)+'</h3>'+
+   line('正式訂單數<b>'+channel.orders+'</b>')+line('已收款貨品銷售額<b>'+amount(channel.revenue)+'</b>')+
+   line('實收<b>'+amount(channel.received)+'</b>')+line('退款<b>'+amount(channel.refunds)+'</b>')+
+   line('貨品毛利<b>'+(channel.unknownCostUnits?'未能計算':amount(channel.margin))+'</b>')+
+   (channel.unknownCostUnits?sub(channel.unknownCostUnits+' 件成交成本未確認。'):''),'stack')).join(''):
+   empty('本月未有正式訂單或收支'))+
+  sub('實收及退款包括運費，貨品銷售額及毛利排除運費和已全額退款的訂單。')+
+  (rows.length?btn('channelExport','匯出渠道 CSV','wide'):''));
+}
+function exportSalesChannels(){
+ check(salesChannelsEnabled(),'目前未開放銷售渠道');
+ const rows=salesChannelStats(d,period).map(channel=>[period,channel.id,channel.name,channel.orders,
+  channel.revenue,channel.received,channel.refunds,channel.unknownCostUnits?'':channel.margin,channel.unknownCostUnits]);
+ download('sales-channels-'+period+'.csv',csv([['香港月份','渠道識別碼','渠道','正式訂單數','已收款貨品銷售額（港仙）','實收（港仙）','退款（港仙）','貨品毛利（港仙）','成本未確認件數'],...rows]),'text/csv');
+}
 function money(){let all=monthFlows(),inc=sum(all.filter(m=>m.amount>0),m=>m.amount),exp=inc-sum(all,m=>m.amount)
 return title('收支帳簿','',btn('manual',icon('plus')+'記一筆','primary'))+'<div class="stack">'+line(month()+btn('cashcsv','匯出本月 CSV','small'))+panel('<div class="triple">'+[['流入',inc],['流出',exp],['淨現金流',inc-exp]].map(([k,v])=>'<div>'+sub(k)+'<h3 class="wrap">'+dollars(v)+'</h3></div>').join('')+'</div>')+sub('在訂單登記收款或退款後，帳簿會同步更新，毋須再記一次。這裏不會連接銀行或核對入帳。')+panel(all.sort((a,b)=>b.date.localeCompare(a.date)).map(m=>line(grow('<b>'+esc(m.note)+'</b><br>'+sub(esc([m.date,m.method,m.order?(d.orders.find(o=>o.id===m.order)?orderNo(d.orders.find(o=>o.id===m.order)):'找不到訂單'):'手動'].join(' · '))))+'<b class="'+(m.amount>0?'good':'warn')+'">'+(m.amount>0?'+':'−')+dollars(Math.abs(m.amount))+'</b>','pad')).join('')||empty('本月沒有收支'))+'</div>'}
 function manual(){modal('新增手動收支',pair(select('side','類別',['支出','收入'])+price('amount','金額 HK$'))+input('note','用途／原因（可自訂）')+pair(input('date','交易日期',day(),'date','required max="'+day()+'"')+select('method','帳戶',methodList()))+sub('只記帳，不會轉帳或更改庫存。如要更正，請記一筆相反金額並註明原因。')+submit('確認記帳'),f=>update(n=>{check(f.date<=day());n.money.unshift({id:uid(),date:f.date,at:Date.now(),note:clean(f.note),amount:cents(f.amount)*(f.side==='支出'?-1:1),method:f.method,methodId:methodId(n,f.method)});period=f.date.slice(0,7)}))}
@@ -725,7 +787,7 @@ const stockValue=unknownStock?line('已知現貨成本<b>'+dollars(inventoryCost
 const a=new Map(),m=new Map()
 const names=new Map(d.items.map(i=>[i.id,productCaption(i)])),soldNames=new Map()
 lines.forEach(i=>{soldNames.set(i.sku,productCaption(i));a.set(i.sku,(a.get(i.sku)||0)+i.qty)});flows.forEach(i=>m.set(i.method,(m.get(i.method)||0)+i.amount))
-return title('營運報表','',month()+btn('intelligence','智能補貨','primary small'))+'<div class="stack">'+panel(line('已收款貨品銷售額<b>'+dollars(rev)+'</b>','pad')+costs+sub('按收款月份統計，排除已退款訂單、運費及手動收支。舊單沿用原價及成本。退款會重算原月毛利，現金流則按實際退款月份入帳。'))+'<div class="split">'+panel('<h3>銷售件數</h3>'+([...a].sort((x,y)=>y[1]-x[1]).slice(0,10).map(([k,v])=>line(grow(esc(soldNames.get(k)))+'<b>'+v+' 件</b>','pad')).join('')||empty('未有已付款訂單')))+panel('<h3>按付款方式計算的淨收支</h3>'+([...m].map(([k,v])=>line(esc(k)+'<b>'+dollars(v)+'</b>','pad')).join('')||empty('未有收支')) )+'</div>'+panel(stockValue+'<h3 style="margin-top:20px">近期庫存變動</h3>'+d.moves.slice(0,15).map(m=>line(grow(esc(names.get(m.itemId)||visibleCode(m)||'舊款貨品')+'<br>'+sub(dt(m.at)+' · '+esc(m.reason)))+'<b>'+(m.delta>0?'+':'')+m.delta+'　餘 '+m.after+'</b>','pad')).join(''))+'</div>'}
+return title('營運報表','',month()+(salesChannelsEnabled()?btn('channelReport','渠道分析','small'):'')+btn('intelligence','智能補貨','primary small'))+'<div class="stack">'+panel(line('已收款貨品銷售額<b>'+dollars(rev)+'</b>','pad')+costs+sub('按收款月份統計，排除已退款訂單、運費及手動收支。舊單沿用原價及成本。退款會重算原月毛利，現金流則按實際退款月份入帳。'))+'<div class="split">'+panel('<h3>銷售件數</h3>'+([...a].sort((x,y)=>y[1]-x[1]).slice(0,10).map(([k,v])=>line(grow(esc(soldNames.get(k)))+'<b>'+v+' 件</b>','pad')).join('')||empty('未有已付款訂單')))+panel('<h3>按付款方式計算的淨收支</h3>'+([...m].map(([k,v])=>line(esc(k)+'<b>'+dollars(v)+'</b>','pad')).join('')||empty('未有收支')) )+'</div>'+panel(stockValue+'<h3 style="margin-top:20px">近期庫存變動</h3>'+d.moves.slice(0,15).map(m=>line(grow(esc(names.get(m.itemId)||visibleCode(m)||'舊款貨品')+'<br>'+sub(dt(m.at)+' · '+esc(m.reason)))+'<b>'+(m.delta>0?'+':'')+m.delta+'　餘 '+m.after+'</b>','pad')).join(''))+'</div>'}
 function staffRoles(role='viewer'){
  return '<fieldset class="staff-roles"><legend>權限</legend><div>'+
  [['viewer','只可查貨'],['editor','可處理訂單、庫存及收支']].map(([key,description])=>
@@ -942,6 +1004,11 @@ if(a==='dueDesk')return dueDesk(k||'all')
 if(a==='cashToday'&&['in','out','all'].includes(k))return todayCash(k)
 if(a==='todayOrders')return todayOrders()
 if(a==='reconcileDesk')return reconcileDesk()
+if(a==='channelManagement')return channelManagement()
+if(a==='editChannel')return editSalesChannel(k)
+if(a==='archiveChannel')return confirmArchiveChannel(k)
+if(a==='channelReport')return channelReport()
+if(a==='channelExport')return exportSalesChannels()
 if(a==='pickList'&&['all','shipping','pickup'].includes(k))return pickDesk(k)
 if(a==='pickCsv'&&['all','shipping','pickup'].includes(k)){let x=pickingList(d,k);return download('Tallymint-pick-'+day()+'-'+k+'.csv',csv([['SKU','貨名','商品規格','數量','訂單編號'],...x.rows.map(r=>[r.sku,r.name,specText(r),r.qty,r.orders.join('、')])]),'text/csv')}
 if(a==='intelligence')return intelligence()

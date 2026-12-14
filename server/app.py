@@ -50,6 +50,7 @@ def validate_production_config():
 validate_production_config()
 def now():return int(time.time())
 def custom_order_messages_enabled():return os.environ.get("TALLY_CUSTOM_ORDER_MESSAGES")=="1"
+def sales_channels_enabled():return os.environ.get("TALLY_SALES_CHANNELS")=="1"
 def client_ip(e):
  raw=e.get('HTTP_X_REAL_IP','').strip()
  try:return str(ipaddress.ip_address(raw))
@@ -582,7 +583,7 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled()})
+ if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled()})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -685,7 +686,7 @@ def application(e,start):
      if auto_slug and not rate(c,"signup-email:"+digest(email.lower())):return send("429 Too Many Requests",{"error":"請稍後再試"})
      if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
-     if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"]):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品資料"})
+     if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"] or f["data"].get("salesChannels")):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品或設定銷售渠道"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
@@ -877,6 +878,8 @@ def application(e,start):
     if managed(old):c.rollback();return send("409 Conflict",{"error":"店舖已升級"})
     try:f=legacy_to_managed(old,pw,r["user"])
     except (InvalidTag,ValueError,TypeError,KeyError):c.rollback();return send("409 Conflict",{"error":"舊版資料未能解密，原有資料未有改動"})
+    if not sales_channels_enabled() and (f["data"].get("salesChannels") or any("salesChannel" in order for order in f["data"]["orders"])):
+     c.rollback();return send("409 Conflict",{"error":"銷售渠道尚未開放，原有資料未有改動"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料超出方案上限，未有改動"})
     c.execute("UPDATE shops SET document=?,iv='',revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));audit(c,"shop.migrate",r["user"]);c.commit()
@@ -977,6 +980,8 @@ def application(e,start):
      templates_changed=data.get("orderMessageTemplates",{})!=previous.get("orderMessageTemplates",{})
      if templates_changed and not custom_order_messages_enabled():
       c.rollback();return send("403 Forbidden",{"error":"目前未開放自訂訂單訊息範本"})
+     if not sales_channels_enabled() and managed_validation.sales_channels_changed(previous,data):
+      c.rollback();return send("403 Forbidden",{"error":"目前未開放銷售渠道"})
      existing_images={i.get("img") for i in previous["items"]}
      new_images={i.get("img","") for i in data["items"]}-existing_images
      for url in new_images:
@@ -996,6 +1001,7 @@ def application(e,start):
      if not managed_validation.valid_transition(previous,data,now()*1000):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
      if templates_changed:audit(c,"order_templates.update",r["user"])
+     if data.get("salesChannels",[])!=previous.get("salesChannels",[]):audit(c,"sales_channels.update",r["user"])
      p["public_orders"]=managed_validation.public_orders(data,now()*1000)
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:

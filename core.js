@@ -132,6 +132,58 @@ check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
 if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有訂單紀錄，無法更改貨號');check(!held(d,i.id)||sameVariant(old,i),'未完成訂單的款式不可更名或修改規格');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
 else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
+const builtInSalesChannels=[
+ {id:'instagram',name:'Instagram'},{id:'whatsapp',name:'WhatsApp'},{id:'market',name:'市集'},
+ {id:'facebook',name:'Facebook'},{id:'webstore',name:'自家網店'},{id:'retail',name:'實體店'},{id:'other',name:'其他'}
+];
+function salesChannels(data){return [...builtInSalesChannels,...(data.salesChannels||[])]}
+function saveSalesChannel(data,id,name){
+ const value=clean(name,40),custom=data.salesChannels||[];
+ const previous=id?custom.find(channel=>channel.id===id):null;
+ check(!id||previous&&!previous.archived,'渠道已封存或不存在');
+ check(previous||custom.length<50,'自訂渠道已達 50 個');
+ check(!salesChannels(data).some(channel=>!channel.archived&&channel.id!==id&&channel.name.toLowerCase()===value.toLowerCase()),'已有同名銷售渠道');
+ if(previous)previous.name=value;
+ else data.salesChannels=[...custom,{id:uid(),name:value,archived:false}];
+}
+function archiveSalesChannel(data,id){
+ const channel=data.salesChannels?.find(entry=>entry.id===id);
+ check(channel&&!channel.archived,'渠道已封存或不存在');
+ channel.archived=true;
+}
+function salesChannelStats(data,month){
+ const names=new Map(salesChannels(data).map(channel=>[channel.id,channel.name]));
+ const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set();
+ const group=order=>{
+  const id=order.salesChannel?.id||'';
+  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0});
+  return groups.get(id);
+ };
+ for(const entry of data.money){
+  const order=orders.get(entry.order);
+  if(!order||!entry.date.startsWith(month)||!entry.amount)continue;
+  const row=group(order);
+  if(entry.amount>0){row.received+=BigInt(entry.amount);paidOrders.add(order.id)}
+  else row.refunds-=BigInt(entry.amount);
+ }
+ for(const order of data.orders){
+  if(['hold','expired','cancelled'].includes(order.state))continue;
+  if(day(order.at).startsWith(month))group(order).orders++;
+  if(!paidOrders.has(order.id)||!['paid','sent'].includes(order.state))continue;
+  const row=group(order),revenue=BigInt(order.total)-BigInt(order.fee);
+  row.revenue+=revenue;
+  row.margin+=revenue;
+  for(const line of order.lines){
+   if(Number.isSafeInteger(line.cost)&&line.cost>0)row.margin-=BigInt(line.cost)*BigInt(line.qty);
+   else row.unknownCostUnits+=line.qty;
+  }
+ }
+ return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
+}
+function channelAmount(cents){
+ const amount=cents<0n?-cents:cents;
+ return (cents<0n?'-':'')+(amount/100n).toString()+'.'+String(amount%100n).padStart(2,'0');
+}
 function place(d,cart,f,pro){
 check(pro||d.serial<30,'試用版已達 30 張訂單，仍可完成舊單及匯出資料')
 let lines=Object.entries(cart).map(([id,q])=>{let i=d.items.find(v=>v.id===id);let qty=integer(q,1,9999);check(i&&free(d,i)>=qty,'可售庫存不足');validateVariant(i);return {id,qty,sku:i.sku,name:i.name,color:i.color,size:i.size,price:i.price,cost:i.cost,...(Object.hasOwn(i,'specs')?{specs:structuredClone(i.specs)}:{})}})
@@ -144,7 +196,10 @@ const direct=f.mode==='direct',desired=direct?f.directState:'hold';
 check(!direct||['unpaid','paid','sent'].includes(desired),'請選擇付款及交付狀態');
 check(desired!=='sent'||f.ship==='自取','只限即場自取可同時確認交付');
 const customer=clean(f.customer),method=clean(f.method,120),at=Date.now(),until=direct?0:at+integer(f.hours,1,720)*3600000;
+const channel=f.salesChannel&&salesChannels(d).find(entry=>entry.id===f.salesChannel&&!entry.archived);
+check(!f.salesChannel||channel,'銷售渠道已更改，請重新選擇');
 let number='TM-'+String(++d.serial).padStart(5,'0'),o={id:uid(),number,at,customer,ship:f.ship,address,fee,total,until,kind:direct?'direct':'reservation',state:direct?'unpaid':'hold',lines,method,methodId:methodId(d,method),tracking:''}
+if(channel)o.salesChannel={id:channel.id,name:channel.name}
 d.orders.unshift(o);
 if(direct&&desired!=='unpaid'){transition(d,o.id,'pay',method);if(desired==='sent')transition(d,o.id,'send')}
 return o}

@@ -17,6 +17,41 @@ await test('daily desk uses HKT, excludes expired holds, separates cash and chec
  s.money=[{id:'m1',order:'3',amount:3000,date:'2026-12-14'},{id:'m2',order:'4',amount:4000,date:'2026-12-13'},{id:'m3',order:'5',amount:5000,date:'2026-12-13'},{id:'m4',order:'5',amount:-5000,date:'2026-12-14'},{id:'m5',amount:200,date:'2026-12-14'},{id:'m6',order:'missing',amount:100,date:'2026-12-14'}];
  let w=dailyWork(s,now);assert.equal(w.today,'2026-12-14');assert.equal(w.awaiting,1000);assert.equal(w.urgent.length,1);assert.equal(w.expired.length,1);assert.equal(w.shipping.length,1);assert.equal(w.pickup.length,1);assert.equal(w.received,3300);assert.equal(w.spent,5000);assert.equal(w.net,-1700);assert.equal(w.discrepancies.length,1);assert.equal(w.discrepancies[0].id,'6');assert.equal(w.orphan.length,1);assert.equal(w.newOrders,6);
 });
+await test('sales channels keep order snapshots, reject archived selection and preserve unspecified legacy orders',()=>{
+ const shop=blank('Channels');
+ upsert(shop,{id:'item',sku:'SKU',name:'Bag',specs:[],price:5000,cost:2000,stock:12,low:1,img:''},true);
+ saveSalesChannel(shop,null,'假日市集');
+ const custom=shop.salesChannels[0].id,cart={item:1},base={ship:'自取',customer:'Alias',mode:'direct',directState:'unpaid',method:'現金'};
+ assert.throws(()=>saveSalesChannel(shop,null,'instagram'),/同名/);
+ const legacy=place(shop,cart,base,true),order=place(shop,cart,{...base,salesChannel:custom},true);
+ assert.equal(Object.hasOwn(legacy,'salesChannel'),false);
+ assert.equal(order.salesChannel.name,'假日市集');
+ saveSalesChannel(shop,custom,'週末攤位');
+ archiveSalesChannel(shop,custom);
+ assert.equal(order.salesChannel.name,'假日市集');
+ assert.equal(order.method,'現金');
+ const serial=shop.serial;
+ assert.throws(()=>place(shop,cart,{...base,salesChannel:custom},true),/重新選擇/);
+ assert.equal(shop.serial,serial);
+});
+await test('channel report separates Hong Kong order month from cash, refunds, and historical cost',()=>{
+ const shop=blank('Channel report'),at=Date.UTC(2026,11,31,16,10);
+ const order=(id,state,price,cost,channel)=>({id,state,total:price,fee:100,at,lines:[{qty:1,cost}],
+  ...(channel?{salesChannel:{id:channel,name:'Historic label'}}:{})});
+ shop.orders=[order('a','sent',5100,2000,'instagram'),order('b','refunded',3100,800,'instagram'),
+  order('c','cancelled',5100,2000,'instagram'),order('d','paid',2100,0),order('e','hold',2100,0,'whatsapp')];
+ shop.money=[{order:'a',date:'2027-01-03',amount:5100},{order:'b',date:'2027-01-02',amount:3100},
+  {order:'b',date:'2027-02-01',amount:-3100},{order:'d',date:'2027-01-02',amount:2100},
+  {date:'2027-01-01',amount:999}];
+ const january=salesChannelStats(shop,'2027-01'),instagram=january.find(channel=>channel.id==='instagram');
+ assert.equal(instagram.orders,2);assert.equal(instagram.revenue,5000n);
+ assert.equal(instagram.received,8200n);assert.equal(instagram.margin,3000n);
+ assert.equal(instagram.name,'Instagram');assert.equal(january.find(channel=>channel.id==='').unknownCostUnits,1);
+ assert.equal(january.some(channel=>channel.id==='whatsapp'),false);
+ const february=salesChannelStats(shop,'2027-02')[0];
+ assert.equal(february.orders,0);assert.equal(february.refunds,3100n);
+ assert.equal(february.revenue,0n);assert.equal(channelAmount(-12345n),'-123.45');
+});
 await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
  let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
  let o=(id,state,ship,lines)=>({id,state,ship,lines,customer:'private',address:{tel:'12345678'}});

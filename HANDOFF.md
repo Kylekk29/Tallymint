@@ -5,6 +5,7 @@
 - 先看 [30 項追蹤](docs/V1_RELEASE_TRACKER.md)、[測試證據](docs/TEST_REPORT.md) 及 [放行條件](docs/V1_RELEASE_ACCEPTANCE.md)。本輪從已核對 GitHub `main` 的 `569a959` 開始。固定 60 日試用範本、現行授權、人工續期、Stripe 關閉及 SQLite 架構。
 - 本輪處理正式管理員具名 MFA 閘門、API 錯誤最少披露、受鎖定的全額退款實收核對、退貨入庫證據、隔離備份驗證、Compose 啟動檢查、手機購物籃數量及訊息預覽。歷史單保留，現有文件格式不變。詳見 [遷移](docs/MIGRATION.md) 及 [回退](docs/ROLLBACK.md)。
 - 第二批加入 CSV 庫存覆蓋／加貨、兩店權限回歸、成本未知提示及自訂訂單範本。自訂範本依 `TALLY_CUSTOM_ORDER_MESSAGES` 控制，預設關閉。合成測試可開啟，待營運驗收才可供正式商戶使用。
+- 渠道程式支援開單、歷史快照、搜尋、月報和 CSV，依 `TALLY_SALES_CHANNELS` 控制並預設關閉。啟用前核對不同角色及舊單；部分付款推出時重新核對渠道月報的營業額、實收及退款。
 - **NO-GO。** 新 CRM、歷史折扣分攤、部分付款事件、預訂批次、來源及渠道等仍待完整實作。下一輪先收束兩店權限與歷史帳簿測試，以舊版合成 SQLite 建立相容付款事件及折扣快照驗收，再串連預訂和報表。正式環境、真機及商戶驗收由 Kyle 核准。
 
 Updated 2026-12-14. Canonical branch: main. Repository: Kylekk29/Tallymint.
