@@ -74,7 +74,19 @@ jobs:
       - name: Build Windows cloud launcher
         run: bash desktop/build.sh
       - name: Validate Compose configuration
-        run: TALLY_DOMAIN=app.example.com TALLY_ADMIN_TOKEN=ci-test-secret TALLY_BACKUP_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= docker compose config --quiet
+        # Ephemeral CI-only credentials; never use production secrets here.
+        run: |
+          export TALLY_DOMAIN=app.example.com
+          export TALLY_ADMIN_TOKEN="$(openssl rand -hex 32)"
+          export TALLY_MFA_KEY="$(openssl rand -base64 32)"
+          export TALLY_BACKUP_KEY="$(openssl rand -base64 32)"
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.caddy.yaml config --quiet
+          if env -u TALLY_MFA_KEY docker compose --env-file /dev/null config --quiet 2>/tmp/tallymint-compose-missing-mfa.log; then
+            echo "Compose unexpectedly accepted a missing MFA key" >&2
+            exit 1
+          fi
+          grep -q 'TALLY_MFA_KEY' /tmp/tallymint-compose-missing-mfa.log
       - name: Validate Caddy configuration
         run: docker run --rm -e TALLY_DOMAIN=app.example.com -v ${{ github.workspace }}/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build Docker image
