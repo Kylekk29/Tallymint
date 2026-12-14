@@ -643,7 +643,8 @@ function returnDialog(o){
  });
 }
 function action(o,a){
-if(a==='refund'&&!refundCashMatches(d,o))return modal('請先核對訂單收支',sub('帳簿內與此訂單關聯的實收餘額與訂單金額不符。請先核對實際入帳及已退款項，再決定是否退款。')+btn('reconcileDesk','查看訂單收支核對','wide'))
+if(a==='pay'&&!paymentCashClear(d,o))return modal('請先核對訂單收支',sub('此訂單已有關聯收支紀錄。請先核對實際入帳及退款，不要再次向客人收款。')+btn('reconcileDesk','查看訂單收支核對','wide'))
+if(a==='refund'&&!refundCashMatches(d,o))return modal('請先核對訂單收支',sub('帳簿內的實收餘額與訂單金額不符，或已有退款紀錄。請先核對實際入帳及已退款項，切勿重複退款。')+btn('reconcileDesk','查看訂單收支核對','wide'))
 let opts=methodList();if(!opts.includes(o.method))opts.push(o.method)
 let copyMap={convert:['轉正式訂單','保留原單號、貨品及客戶資料；待付款正式訂單不會因原留貨期限而失效。'],cancel:[o.state==='hold'?'取消留貨':'取消訂單','可售數量將恢復，不會修改現貨。'],erase:['清除客戶資料','此訂單的客戶代號、地址、電話及運單號會永久刪除，查單連結亦會撤銷。舊備份需分開處理。'],pay:['確認已入帳',select('value','實際收款方式',opts,o.method)+'<p>請先點收現金或核對銀行入帳。確認後只會記帳，不會代收款項或查核轉帳。</p>'],send:[o.ship==='自取'?'確認已交收':'登記已寄出',o.ship==='自取'?'確認後將扣減現貨並標記為已交收。':input('value','運單編號')+sub('寄出包裹後才登記。確認後會扣減現貨，不會安排速遞。')]}
 if(a==='refund'){

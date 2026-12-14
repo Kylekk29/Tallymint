@@ -138,6 +138,35 @@ await test('separate linked returns after refund, partial quantities and no extr
  const unshipped=place(s,{x:1},{...f,directState:'paid'},true);transition(s,unshipped.id,'refund');assert.equal(returnSummary(s,unshipped),null);assert.throws(()=>transition(s,unshipped.id,'return',{x:1}));assert.equal(i.stock,3);
  const immediate=place(s,{x:1},f,true);transition(s,immediate.id,'refund','yes');assert.equal(returnSummary(s,immediate)[0].remaining,0);
 });
+await test('payment and refund preflight rejects ambiguous historical cash before external action',()=>{
+ const s=blank('Legacy preflight'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:4,cost:40,price:100,low:0};
+ upsert(s,i,true);
+ const f={mode:'direct',directState:'unpaid',ship:'自取',customer:'Alias',method:'現金'},o=place(s,{x:2},f,true),original=d;
+ d=s;
+ try{
+  const row={id:'old',order:o.id,amount:100,note:'舊款',date:day(),method:'現金'};
+  for(const rows of [[row],[{...row,amount:o.total}],[row,{...row,id:'old-refund',amount:-100}]]){
+   s.money=rows;
+   const before=JSON.stringify(s);
+   action(o,'pay');
+   assert.ok($('dialog').innerHTML.includes('查看訂單收支核對'));
+   assert.ok(!$('dialog').innerHTML.includes('請先點收現金'));
+   assert.throws(()=>transition(s,o.id,'pay','現金'),/已有關聯收支/);
+   assert.equal(JSON.stringify(s),before);
+  }
+  s.money=[{...row,order:null}];transition(s,o.id,'pay','現金');
+  assert.equal(o.state,'paid');
+  const income=s.money.find(m=>m.order===o.id);
+  income.amount+=100;
+  s.money.push({...row,id:'earlier-refund',amount:-100});
+  const before=JSON.stringify(s);
+  action(o,'refund');
+  assert.ok($('dialog').innerHTML.includes('查看訂單收支核對'));
+  assert.ok(!$('dialog').innerHTML.includes('請先自行全額退款'));
+  assert.throws(()=>transition(s,o.id,'refund'),/實收餘額/);
+  assert.equal(JSON.stringify(s),before);
+ }finally{d=original;closeBox()}
+});
 await test('refund warns before external payment and cannot restock unverified legacy deliveries',()=>{
  const s=blank('Legacy'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:2,cost:40,price:100,low:0};
  upsert(s,i,true);

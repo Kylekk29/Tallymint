@@ -221,12 +221,15 @@ function deliveryReturnSummary(d,o){
 function returnSummary(d,o){
  return o.state==='refunded'?deliveryReturnSummary(d,o):null;
 }
+function paymentCashClear(d,o){
+ return !d.money.some(row=>row.order===o.id);
+}
 function refundCashMatches(d,o){
  if(!Number.isSafeInteger(o.total)||o.total<=0)return false;
  let balance=0n;
  for(const row of d.money){
   if(row.order!==o.id)continue;
-  if(!Number.isSafeInteger(row.amount))return false;
+  if(!Number.isSafeInteger(row.amount)||row.amount<0)return false;
   balance+=BigInt(row.amount);
  }
  return balance===BigInt(o.total);
@@ -249,7 +252,7 @@ function restockReturn(d,o,quantities){
 function transition(d,id,action,value=''){
 let o=d.orders.find(v=>v.id===id);check(o,'找不到訂單')
 let add=(n,note)=>d.money.unshift({id:uid(),order:id,date:day(),amount:n,note,method:o.method,methodId:o.methodId||null,at:Date.now()})
-if(action==='pay'){check(o.state==='unpaid'||o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
+if(action==='pay'){check(o.state==='unpaid'||o.state==='hold'&&o.until>Date.now(),'留貨已失效或已收款');check(paymentCashClear(d,o),'此訂單已有關聯收支，請先核對帳簿，切勿重複收款');o.method=clean(value,120);o.methodId=d.methods.find(m=>m.type+' · '+m.label===o.method)?.id||null;o.state='paid';add(o.total,'訂單收款 '+orderNo(o))}
 else if(action==='convert'){check(o.state==='hold'&&o.until>Date.now(),'留貨已失效');o.state='unpaid'}
 else if(action==='cancel'){check(['hold','unpaid'].includes(o.state));o.state='cancelled'}
 else if(action==='send'){check(o.state==='paid');if(o.ship!=='自取')o.tracking=clean(value,80)

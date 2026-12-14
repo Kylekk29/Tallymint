@@ -9,7 +9,7 @@
 | 編號 | 狀態 | 現況／本輪修改及證據 | 尚欠驗收或功能 |
 | --- | --- | --- | --- |
 | P0-01 安全 | Needs improvement | `server/app.py`、`server/admin_identity.py` 限制正式模式首次管理登入並清理 API 錯誤。SQLite 兩店測試用店主、編輯、唯讀及具名管理員核對私人文件、圖片、降級、撤銷和備份邊界。 | 全部匯出路徑、圖片完整解碼、員工 MFA、刪店外部儲存復原及獨立環境審查。 |
-| P0-02 交易 | Needs improvement | `server/managed_validation.py`、`core.js`、`ui.js` 對帳後才可全額退款，可靠交付紀錄才可回補。Ledger API 測試確認被拒操作維持原狀。基準已有到期、最後一件及重試覆蓋。 | 訂金、多次付款、部分退款及預訂整合；本輪加強舊單已有關聯款項或退款時的全額付款／退款限制，回歸測試待 exact-commit CI。 |
+| P0-02 交易 | Needs improvement | `server/managed_validation.py`、`core.js`、`ui.js` 對帳後才可全額退款，可靠交付紀錄才可回補。Ledger API 測試確認被拒操作維持原狀。基準已有到期、最後一件及重試覆蓋。 | 訂金、多次付款、部分退款及預訂整合；本輪加強舊單已有關聯款項或退款時的全額付款／退款限制；介面在指示商戶自行收款／退款前提示核對，前端核心再次驗證。8 個精確提取的 guard 情景通過，完整回歸待 exact-commit CI。 |
 | P0-03 備份 | Requires owner acceptance | `server/restore.py` 提供唯讀檔案驗證，修正空圖片備份還原；`server/test_backup_security.py` 使用虛構資料。 | 真實異地下載還原、通知、RPO／RTO，及新 P2 資料覆蓋。 |
 | P0-04 帳戶 | Requires owner acceptance | 既有公開／邀請註冊、驗證重寄、重設密碼、店舖識別、服務端撤銷和商戶 TOTP。正式管理員須完成 MFA 才可操作商戶及授權。 | 真實 SMTP、管理員恢復演練、全角色 MFA 與會話核對。 |
 | P0-05 訂閱 | Needs improvement | `server/trials.py`、`server/app.py`、`web/admin.html` 有 60 日範本、人工續期、帳戶碼及試用限制，基準 CI 已測相關模組。 | 到期及復權的兩店匯出驗收、人工轉化來源；既有期限須保留。 |
