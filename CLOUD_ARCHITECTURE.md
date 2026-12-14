@@ -1,6 +1,8 @@
 # Tallymint Cloud — shop workspaces and revisioned documents
 
 ## Architecture
+Development entry point `main.py` delegates to `server/development.py` and the deterministic `build_frontend.py` asset generator. Production uses Gunicorn directly with `server.app:application`, behind Caddy. The local WSGI runner, synthetic mail and temporary TLS certificate are development-only. No framework or database migration is implied by the launcher rename.
+
 Independent received returns reuse immutable stock movement history. Under the revision lock, a refunded order must have exactly one matching original delivery per line; positive linked return movements cumulatively cannot exceed original quantity, and no cash delta is accepted. No schema change or legacy history rewrite. Unverifiable old orders fail closed. Concurrent returns are serialized by revision CAS; an uncertain response uses the existing operation-receipt recovery.
 
 Managed reservation expiry is enforced by the server at login/read/write and public tracking, using the existing transaction and revision counter. The Compose expiry worker scans shop slugs in batches, rechecks due documents under the shared writer lock, and repeats after 30 seconds. This is correctness-first and requires load testing for large catalogs/tenant counts; no new expiry index or schema migration. Client clocks do not authorize expired managed orders; legacy encrypted records remain opaque. Public token revocation is preserved.
@@ -44,7 +46,7 @@ Product photos are uploaded separately to private S3-compatible object storage o
 - Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.
 
 ## Tests
-Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and python build.py. CI performs build, syntax checks, client tests, API tests and dependency audit.
+Run python -m unittest discover -s server -p 'test_*.py', node test.cjs and python build_frontend.py. CI performs build, syntax checks, client tests, API tests and dependency audit.
 
 
 ## Windows client

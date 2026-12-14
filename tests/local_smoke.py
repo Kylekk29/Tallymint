@@ -8,6 +8,7 @@ import ssl
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 import urllib.request
 
@@ -20,8 +21,9 @@ def main():
     env=dict(os.environ)
     for k in ("CODESPACE_NAME","CODESPACES","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"):
         env.pop(k,None)
+    launch_dir=tempfile.TemporaryDirectory(prefix="tallymint-launch-cwd-")
     proc=subprocess.Popen([sys.executable,str(ROOT/"main.py"),"--temporary","--port",str(port)],
-        cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        cwd=launch_dir.name,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     lines=queue.Queue()
     def reader():
         for line in proc.stdout:
@@ -57,6 +59,7 @@ def main():
         except subprocess.TimeoutExpired:
             proc.kill();proc.wait()
         proc.stdout.close()
+        launch_dir.cleanup()
 
 if __name__=="__main__":
     main()
