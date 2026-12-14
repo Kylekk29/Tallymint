@@ -139,7 +139,7 @@ def public_orders(data, now_ms):
     return [
         dict(token=o["portal"]["token"], expires=o["portal"]["expires"]//1000,
              order=o.get("number", o["id"]), shop=data["name"], state=o["state"],
-             until=o["until"]//1000, ship=o["ship"], total=o["total"],
+             until=(o["until"]+999)//1000, ship=o["ship"], total=o["total"],
              tracking=o["tracking"] if o["state"]=="sent" else "",
              lines=[{k:line[k] for k in ("name","color","size","qty","price")} for line in o["lines"]])
         for o in data["orders"]
@@ -156,7 +156,7 @@ def _order_change(old, order, items, now_ms):
     if old is None:
         direct=order.get("kind")=="direct"
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
-            state=="hold" and order["until"]>order["at"] and (order.get("kind")!="reservation" or order["until"]>now_ms))
+            state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
         return (allowed and not order["tracking"]
                 and all(line["id"] in items and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))

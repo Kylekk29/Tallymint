@@ -289,7 +289,7 @@ function inventoryInsights(d,now=Date.now()){
 function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until);
- const due=holds.filter(o=>o.until>now),expired=holds.filter(o=>o.until<=now),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
+ const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>b.until-a.until),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort((a,b)=>a.at-b.at);
  const paid=shop.orders.filter(o=>o.state==='paid').sort((a,b)=>a.at-b.at);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
  const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);

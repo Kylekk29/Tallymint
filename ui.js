@@ -174,7 +174,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
  }
  check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
  try{
-  const base=structuredClone(d);let n=structuredClone(d);expire(n);if(pro&&pro.until<=Date.now())pro=null;
+  const base=structuredClone(d);let n=structuredClone(d);if(!session.managed)expire(n);if(pro&&pro.until<=Date.now())pro=null;
   const result=fn(n);validateMergedShop(n);await uploadImages(n);
   const op=crypto.randomUUID(),marker={op,at:Date.now(),order:n.orders.find(o=>!base.orders.some(old=>old.id===o.id))?.id||null};
   const intent={user:session.user,marker,form:submittingForm,data:n,result,msg,dismiss,body:{file:await pack(n),revision:session.revision,operation_id:op,public_orders:publicOrders(n)}};
@@ -209,7 +209,7 @@ async function createOrder(fn,msg){
  return order;
 }
 function applyEntitlement(ent){if(!session)return;session.entitlement=ent;pro=ent.active&&(ent.plan!=='trial'||session.managed)?{until:ent.until,plan:ent.plan,limits:ent.limits}:null}
-async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)modal('請先驗證店舖電郵',sub(signupOptions.preview_mail?'本機試用不會寄電郵。請從啟動服務的視窗或輸出紀錄開啟驗證連結。':'請到收件箱開啟驗證連結。未收到可以再寄一次。')+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide'));if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
+async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)modal('請先驗證店舖電郵',sub(signupOptions.preview_mail?'本機試用不會寄電郵。請從啟動服務的視窗或輸出紀錄開啟驗證連結。':'請到收件箱開啟驗證連結。未收到可以再寄一次。')+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide'));if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!session.managed&&!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
 function reset(){writeIntent=null;orderQuery=customerQuery='';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);render();window.scrollTo(0,0)}
 function auth(mode='login'){
 if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
@@ -329,7 +329,7 @@ function showShipping(q){let needle=q.trim().toLowerCase();let rows=d.orders.fil
 function dailyDesk(){
  const w=dailyWork(d),ready=w.shipping.length+w.pickup.length,issues=w.discrepancies.length+w.orphan.length;
  const task=(label,value,desc,action)=>btn(action,grow('<b>'+label+'</b><br>'+sub(desc))+'<strong class="task-value">'+value+'</strong>','task-row','aria-label="'+esc(label+'，'+value)+'"');
- return '<section class="panel stack daily-workbench"><div class="line"><h2>今日工作台</h2>'+pill(w.today+' · 香港時間')+'</div><div class="desk-cash">'+[['今日入帳',w.received,'in'],['今日支出',w.spent,'out'],['今日淨現金流',w.net,'all']].map(([k,v,mode])=>btn('cashToday:'+mode,sub(k)+'<b>'+dollars(v)+'</b>','cash-tile','aria-label="'+esc(k+' '+dollars(v))+'"')).join('')+'</div>'+task('今日新單',w.newOrders+' 張','按香港時間建立的訂單','todayOrders')+task('待核對付款',(w.due.length+w.unpaid.length)+' 張','正式待付款 '+w.unpaid.length+' 張 · 留貨 '+w.due.length+' 張 · '+dollars(w.awaiting),'dueDesk')+task('快到期留貨',w.urgent.length+' 張','24 小時內到期','dueDesk:urgent')+(w.expired.length?task('已過付款期限',w.expired.length+' 張','留貨尚待系統同步解除','dueDesk:expired'):'')+task('待寄件',w.shipping.length+' 張','已付款','shipfilter:shipping')+task('待自取／面交',w.pickup.length+' 張','已付款','shipfilter:pickup')+(ready?btn('pickList:all','查看合併執貨清單','primary wide'):'')+task('訂單收支核對',issues?'有 '+issues+' 項待核對':'查看核對','比對訂單與帳簿','reconcileDesk')+'</section>';
+ return '<section class="panel stack daily-workbench"><div class="line"><h2>今日工作台</h2>'+pill(w.today+' · 香港時間')+'</div><div class="desk-cash">'+[['今日入帳',w.received,'in'],['今日支出',w.spent,'out'],['今日淨現金流',w.net,'all']].map(([k,v,mode])=>btn('cashToday:'+mode,sub(k)+'<b>'+dollars(v)+'</b>','cash-tile','aria-label="'+esc(k+' '+dollars(v))+'"')).join('')+'</div>'+task('今日新單',w.newOrders+' 張','按香港時間建立的訂單','todayOrders')+task('待核對付款',(w.due.length+w.unpaid.length)+' 張','正式待付款 '+w.unpaid.length+' 張 · 留貨 '+w.due.length+' 張 · '+dollars(w.awaiting),'dueDesk')+task('快到期留貨',w.urgent.length+' 張','24 小時內到期','dueDesk:urgent')+(w.expired.length?task('已過付款期限',w.expired.length+' 張','到期留貨不再接受付款；雲端同步後更新可售量','dueDesk:expired'):'')+task('待寄件',w.shipping.length+' 張','已付款','shipfilter:shipping')+task('待自取／面交',w.pickup.length+' 張','已付款','shipfilter:pickup')+(ready?btn('pickList:all','查看合併執貨清單','primary wide'):'')+task('訂單收支核對',issues?'有 '+issues+' 項待核對':'查看核對','比對訂單與帳簿','reconcileDesk')+'</section>';
 }
 function dueDesk(mode='all'){
  const w=dailyWork(d),rows=mode==='urgent'?w.urgent:mode==='expired'?w.expired:[...w.unpaid,...w.due];return modal(mode==='urgent'?'快到期留貨':mode==='expired'?'已過付款期限':'待收款跟進',sub('正式訂單不設留貨期限；暫時留貨按到期時間排列。')+(rows.length?rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(o.state==='unpaid'?'正式訂單 · '+dollars(o.total):dt(o.until)+' HKT · '+(o.until<=Date.now()?'已過期限':dollars(o.total))))+btn('order:'+o.id,'詳情','small')+(o.state==='unpaid'||o.until>Date.now()?btn('pay:'+o.id,'確認付款','primary small')+btn('dm:'+o.id,'預覽訊息','small'):'') ,'pad')).join(''):empty('未有待收款訂單。')));
@@ -844,12 +844,12 @@ if(a==='order')return orderView(o)
 if(a==='dm')return dm(o)
 if(['convert','pay','cancel','refund','send','erase'].includes(a))return action(o,a)}
 document.addEventListener('click',async e=>{let b=e.target.closest('[data-do]');if(!b||b.disabled||busy||submittingForm?.isConnected)return
-try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0])&& !pendingMarker()&&session?.role!=='viewer'&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false);await dispatch(b.dataset.do,b)}catch(err){fail(err)}})
+try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0])&& !session?.managed&&!pendingMarker()&&session?.role!=='viewer'&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false);await dispatch(b.dataset.do,b)}catch(err){fail(err)}})
 $('dialog').onclose=()=>{if(!$('dialog').open)closeBox()};$('dialog').oncancel=e=>{if(busy||submittingForm?.isConnected){e.preventDefault();return}if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){e.preventDefault();location.href='/'}}
 function activity(){clearTimeout(timer);if(session)timer=setTimeout(signout,900000)}
 for(let t of ['keydown','pointerdown','input'])document.addEventListener(t,activity)
-setInterval(async()=>{if(busy||pendingMarker())return;try{if(!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
-if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff())){
+setInterval(async()=>{if(busy||pendingMarker())return;try{if(!session?.managed&&!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
+if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff()||session.managed&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))){
  const current=session
  let latest,ent
  try{
@@ -877,7 +877,10 @@ if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff())){
   d=remote;session.role=latest.role;session.revision=latest.revision;session.iv=latest.file.iv
   closeBox();writeIntent=null;cart={};checkoutDraft={};orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
  }
- if($('dialog').open||Object.keys(cart).length)return
+ if($('dialog').open||Object.keys(cart).length){
+  // Keep checkout form intact; authoritative server state is rechecked on PUT.
+  return
+ }
  const changed=!mergeEqual(ent,session.entitlement)
  applyEntitlement(ent)
  if(changed)render()

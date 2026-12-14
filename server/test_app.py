@@ -61,7 +61,7 @@ class ApiTests(unittest.TestCase):
    bad=copy.deepcopy(good);bad["items"][0]["img"]="/api/images/other/"+"a"*64;self.assertEqual(put(bad,2)["status"].split()[0],"400")
    bad=copy.deepcopy(good);bad["items"][0]["__proto__"]={};self.assertEqual(put(bad,2)["status"].split()[0],"400")
    line={"id":"SKU1","sku":"BAG-1","name":"Bag","color":"White","size":"M","price":12000,"cost":4000,"qty":3}
-   bad=copy.deepcopy(good);bad["serial"]=1;bad["orders"]=[{"id":"ORDER1","number":"TM-00001","at":1000,"until":2000,"customer":"test","ship":"自取","method":"現金","tracking":"","address":None,"fee":0,"total":36000,"state":"hold","lines":[line]}]
+   bad=copy.deepcopy(good);bad["serial"]=1;bad["orders"]=[{"id":"ORDER1","number":"TM-00001","at":app.now()*1000,"until":(app.now()+3600)*1000,"customer":"test","ship":"自取","method":"現金","tracking":"","address":None,"fee":0,"total":36000,"state":"hold","lines":[line]}]
    self.assertEqual(put(bad,2)["status"].split()[0],"400")
    bad["orders"][0]["lines"][0]["qty"]=1;self.assertEqual(put(bad,2)["status"].split()[0],"400")
    bad["orders"][0]["total"]=12000;self.assertEqual(put(bad,2)["status"].split()[0],"200")
@@ -185,6 +185,59 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(stale["status"].split()[0],"409")
   latest=self.call("/api/shop",cookie=self.cookie)["json"]
   self.assertEqual(latest["revision"],3);self.assertEqual(latest["file"],second)
+ def test_reservation_expiry_read_write_and_idle_sweep(self):
+  from unittest.mock import patch
+  from copy import deepcopy
+  import re
+  user="expiry-shop";pw="CorrectHorseBattery1!"
+  data=dict(v=1,id="A"*16,name="Expiry",serial=0,items=[],orders=[],money=[],methods=[],pre=[],moves=[])
+  doc=dict(format="Tallymint-2",user=user,data=data)
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   reg=self.call("/api/register","POST",dict(user=user,password=pw,email="expiry@example.com",file=doc))
+   cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
+   self.call("/api/auth/verify/confirm","POST",dict(token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)))
+   item=dict(id="A",sku="A-1",name="Bag",color="Black",size="M",price=100,cost=0)
+   data["items"]=[dict(item,stock=3,low=0)]
+   def put(d,rev):
+    return self.call("/api/shop","PUT",dict(file=dict(doc,data=d),revision=rev,operation_id=str(uuid.uuid4())),cookie)
+   self.assertEqual(put(data,1)["json"]["revision"],2)
+   base=app.now()
+   def hold(key,number,deadline,token):
+    return dict(id=key,number=number,kind="reservation",state="hold",at=base*1000,until=deadline*1000,customer="synthetic",ship="自取",address=None,fee=0,total=100,tracking="",method="現金",lines=[dict(item,qty=1)],portal=dict(token=token,expires=(base+3600)*1000))
+   data["serial"]=1;data["orders"]=[hold("ONE","TM-00001",base+60,"a"*64)]
+   self.assertEqual(put(data,2)["json"]["revision"],3)
+   before=self.call("/api/shop",cookie=cookie)["json"]
+   self.assertEqual(before["file"]["data"]["orders"][0]["state"],"hold")
+   with patch.object(app,"now",return_value=base+60):
+    # Public tracking alone materializes the expiry; no merchant session needed.
+    self.assertEqual(self.call("/api/public/order","POST",dict(token="a"*64))["json"]["state"],"expired")
+    expired=self.call("/api/shop",cookie=cookie)["json"]
+    self.assertEqual(expired["revision"],4);self.assertEqual(expired["file"]["data"]["orders"][0]["state"],"expired")
+    self.assertEqual(expired["file"]["data"]["items"][0]["stock"],3)
+    self.assertEqual(expired["file"]["data"]["money"],[])
+    self.assertEqual(put(before["file"]["data"],3)["status"].split()[0],"409")
+    next_data=deepcopy(expired["file"]["data"]);next_data["serial"]=2;next_data["orders"].insert(0,hold("TWO","TM-00002",base+120,"b"*64))
+    self.assertEqual(put(next_data,4)["json"]["revision"],5)
+   with patch.object(app,"now",return_value=base+120):
+    # Separate worker expires even without a customer or employee read.
+    self.assertEqual(app.expire_due_shops(),1)
+    self.assertEqual(app.expire_due_shops(),0)
+    with app.db() as c:
+     row=c.execute("SELECT document,revision FROM shops WHERE user=?",(user,)).fetchone()
+     persisted=json.loads(row["document"])["data"]
+    self.assertEqual(row["revision"],6);self.assertTrue(all(o["state"]=="expired" for o in persisted["orders"]))
+    self.assertEqual(persisted["items"][0]["stock"],3);self.assertEqual(persisted["money"],[])
+    self.assertEqual(self.call("/api/public/order","POST",dict(token="b"*64))["json"]["state"],"expired")
+   # A deadline crossed immediately before PUT cannot be converted or paid.
+   with patch.object(app,"now",return_value=base+121):
+    next_data=deepcopy(persisted);next_data["serial"]=3;next_data["orders"].insert(0,hold("THREE","TM-00003",base+180,"c"*64))
+    self.assertEqual(put(next_data,6)["json"]["revision"],7)
+   with patch.object(app,"now",return_value=base+180):
+    converted=deepcopy(next_data);converted["orders"][0]["state"]="unpaid"
+    conflict=put(converted,7)
+    self.assertEqual(conflict["status"].split()[0],"409");self.assertEqual(conflict["json"]["file"]["data"]["orders"][0]["state"],"expired")
+    self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["revision"],8)
+
  def test_managed_simultaneous_direct_paid_and_hold_last_unit(self):
   from concurrent.futures import ThreadPoolExecutor
   from threading import Barrier

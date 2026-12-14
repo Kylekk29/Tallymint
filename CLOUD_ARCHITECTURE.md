@@ -1,6 +1,8 @@
 # Tallymint Cloud — shop workspaces and revisioned documents
 
 ## Architecture
+Managed reservation expiry is enforced by the server at login/read/write and public tracking, using the existing transaction and revision counter. The Compose expiry worker scans shop slugs in batches, rechecks due documents under the shared writer lock, and repeats after 30 seconds. This is correctness-first and requires load testing for large catalogs/tenant counts; no new expiry index or schema migration. Client clocks do not authorize expired managed orders; legacy encrypted records remain opaque. Public token revocation is preserved.
+
 New managed orders support an explicit direct origin with an unpaid confirmed-order state and no expiry; a hold can convert to unpaid or paid without a new ID. The locked snapshot transition validator checks cash and stock deltas, including atomic paid-and-collected pickup. No existing document migration is required. Expiry still depends on a client sync, with a server deadline check that prevents payment or conversion after expiry.
 
 Viewer access is a server-side allowlisted inventory projection rather than a full revisioned document. Both shop-scoped staff login and workspace GET use this projection. Product image reads are limited to currently referenced images. Editors continue using the full operational document; do not treat this role as least-privilege access.

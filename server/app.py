@@ -98,6 +98,48 @@ def shop_document(r, role="owner"):
  return {"format":"Tallymint-2","user":r["user"],"data":{"v":1,"name":data["name"],"viewerInventory":True,
          "items":items,"orders":[],"money":[],"methods":[],"pre":[],"moves":[],"serial":0}}
 
+def due_document(row,at_ms):
+ """Compute deadline transitions using server time; encrypted legacy shops are opaque."""
+ f=json.loads(row["document"])
+ if not managed(f):return None,()
+ due=[o for o in f["data"]["orders"] if o["state"]=="hold" and o["until"]<=at_ms]
+ if not due:return None,()
+ for order in due:order["state"]="expired"
+ return f,due
+
+def expire_locked(c,row,at_ms):
+ """Caller holds the shared writer transaction. Never touch cash or physical stock."""
+ f,due=due_document(row,at_ms)
+ if not due:return row,0
+ c.execute("UPDATE shops SET document=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),row["user"],row["revision"]))
+ for order in due:
+  portal=order.get("portal")
+  if not portal:continue
+  # Update an existing projection only; never recreate a revoked link.
+  key=digest(portal["token"])
+  projection=c.execute("SELECT body FROM public_orders WHERE hash=? AND user=? AND expires>?",(key,row["user"],at_ms//1000)).fetchone()
+  if projection:
+   body=json.loads(projection["body"]);body["state"]="expired";body["tracking"]=""
+   c.execute("UPDATE public_orders SET body=? WHERE hash=? AND user=?",(json.dumps(body,ensure_ascii=False,separators=(",",":")),key,row["user"]))
+ return c.execute("SELECT * FROM shops WHERE user=?",(row["user"],)).fetchone(),len(due)
+
+def expire_due_shops():
+ """Bounded per-shop reads and transactions; safe to run from a separate worker."""
+ count=0;after=""
+ while True:
+  with db() as c:users=[r["user"] for r in c.execute("SELECT user FROM shops WHERE user>? ORDER BY user LIMIT 100",(after,)).fetchall()]
+  if not users:return count
+  for user in users:
+   with db() as c:
+    row=c.execute("SELECT * FROM shops WHERE user=?",(user,)).fetchone()
+    if not row or not due_document(row,now()*1000)[1]:continue
+    c.execute("BEGIN IMMEDIATE")
+    row=c.execute("SELECT * FROM shops WHERE user=?",(user,)).fetchone()
+    if row:
+     _,changed=expire_locked(c,row,now()*1000);count+=changed
+    c.commit()
+  after=users[-1]
+
 def revoke_token(c,token):
  if token:
   c.execute("DELETE FROM sessions WHERE hash=?",(digest(token),))
@@ -445,10 +487,19 @@ def application(e,start):
     token=p.get("token")
     if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if not isinstance(token,str) or not HASH.fullmatch(token):return send("404 Not Found",{"error":"連結無效或已過期"})
-    row=c.execute("SELECT body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+    row=c.execute("SELECT user,body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
     if not row:return send("404 Not Found",{"error":"連結無效或已過期"})
     body=json.loads(row["body"])
-    if body["state"]=="hold" and body["until"]<=now():body["state"]="expired"
+    if body["state"]=="hold" and body["until"]<=now():
+     c.execute("BEGIN IMMEDIATE")
+     row=c.execute("SELECT user,body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+     if not row:c.rollback();return send("404 Not Found",{"error":"連結無效或已過期"})
+     shop=c.execute("SELECT * FROM shops WHERE user=?",(row["user"],)).fetchone()
+     if shop:expire_locked(c,shop,now()*1000)
+     row=c.execute("SELECT body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+     if not row:c.commit();return send("404 Not Found",{"error":"連結無效或已過期"})
+     body=json.loads(row["body"]);c.commit()
+     if body["state"]=="hold" and body["until"]<=now():body["state"]="expired"
     return send("200 OK",body)
    if path=="/api/auth/verify/confirm" and method=="POST":
     token=p.get("token")
@@ -539,6 +590,7 @@ def application(e,start):
      c.rollback();return send("401 Unauthorized",{"error":"請輸入有效的驗證碼或備用碼","mfa_required":True})
     prior,prior_token=auth(c,e)
     revoke_token(c,prior_token)
+    current,_=expire_locked(c,current,now()*1000)
     h=issue(c,u,e);c.commit()
     return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
    if path=="/api/logout" and method=="POST":
@@ -732,7 +784,13 @@ def application(e,start):
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
-   if path=="/api/shop" and method=="GET":return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+   if path=="/api/shop" and method=="GET":
+    if due_document(r,now()*1000)[1]:
+     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+     r,_=expire_locked(c,current,now()*1000);c.commit()
+    return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
    if path=="/api/shop/reconcile" and method=="POST":
     op=p.get("operation_id");abandon=p.get("abandon")
     if set(p)!={"operation_id","abandon"} or type(abandon) is not bool or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"操作識別碼不正確"})
@@ -764,7 +822,11 @@ def application(e,start):
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
      c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
     if managed(f)!=managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"資料格式已變更，請重新登入及更新應用程式"})
-    if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"另一部裝置已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
+    current,expired=expire_locked(c,current,now()*1000)
+    if current["revision"]!=rev or expired:
+     if expired:c.commit()
+     else:c.rollback()
+     return send("409 Conflict",{"error":"另一部裝置或留貨到期已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
     if managed(f):

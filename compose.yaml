@@ -32,6 +32,18 @@ services:
       - tally_data:/data
     expose:
       - "8000"
+  expiry:
+    build: .
+    restart: unless-stopped
+    environment:
+      TALLY_DB: /data/tallymint.sqlite3
+      TALLY_DATA: /data
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - tally_data:/data
+    command: ["python", "server/expiry.py"]
   backup:
     build: .
     restart: unless-stopped
