@@ -180,7 +180,7 @@ function salesChannelStats(data,month){
  const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
-  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false});
+  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
   return groups.get(id);
  };
  for(const entry of data.money){
@@ -192,10 +192,11 @@ function salesChannelStats(data,month){
  }
  for(const order of data.orders){
   if(['hold','expired','cancelled'].includes(order.state))continue;
-  if(day(order.at).startsWith(month))group(order).orders++;
+  if(day(order.at).startsWith(month)){group(order).orders++;if(order.kind==='preorder')group(order).preorders++;}
   if(!paidOrders.has(order.id)||!['paid','sent'].includes(order.state))continue;
   const row=group(order),revenue=BigInt(order.total)-BigInt(order.fee);
   row.revenue+=revenue;
+  if(order.pricing)row.discount+=BigInt(order.pricing.originalSubtotal)-revenue;
   row.margin+=revenue;
   if(order.paymentVersion===1&&partiallyRefunded.has(order.id))row.unallocatedRefund=true;
   for(const line of order.lines){
@@ -203,7 +204,32 @@ function salesChannelStats(data,month){
    else row.unknownCostUnits+=line.qty;
   }
  }
+ const paid=new Map();for(const m of data.money)if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&day(o.at).startsWith(month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
+}
+function advancedStats(shop,month){
+ const orders=new Map(shop.orders.map(o=>[o.id,o])),payments=new Map(),products=new Map(),customers=new Map(),batches=new Map();
+ let received=0n,refunds=0n,manualIn=0n,manualOut=0n,discount=0n,revenue=0n,knownCost=0n,unknownCostUnits=0,unallocatedRefund=false,unknownCustomerOrders=0,recognized=0,due=0n;
+ for(const m of shop.money){
+  if(m.order&&orders.has(m.order)){let p=payments.get(m.order)||{in:0n,out:0n};if(m.amount>0)p.in+=BigInt(m.amount);else p.out-=BigInt(m.amount);payments.set(m.order,p);}
+  if(!m.date.startsWith(month))continue;
+  const amount=BigInt(m.amount);
+  if(m.order&&orders.has(m.order)){if(amount>0n)received+=amount;else refunds-=amount}
+  else if(!m.order){if(amount>0n)manualIn+=amount;else manualOut-=amount}
+ }
+ const selected=new Set(reportableOrders(shop,month).map(o=>o.id));
+ for(const o of shop.orders){
+  const p=payments.get(o.id)||{in:0n,out:0n};
+  if(o.state==='unpaid'&&BigInt(o.total)>p.in)due+=BigInt(o.total)-p.in;
+  if(o.kind==='preorder'){const row=batches.get(o.preorderBatchId)||{orders:0,units:0,allocated:0,received:0n,refunded:0n};if(!['cancelled','expired','refunded'].includes(o.state)){row.orders++;row.units+=o.lines.reduce((n,l)=>n+l.qty,0);row.allocated+=o.preorderAllocated||0}row.received+=p.in;row.refunded+=p.out;batches.set(o.preorderBatchId,row)}
+  if(!selected.has(o.id))continue;
+  recognized++;revenue+=BigInt(o.total)-BigInt(o.fee);
+  if(o.customerId&&o.customer!=='已刪除')customers.set(o.customerId,(customers.get(o.customerId)||0)+1);else unknownCustomerOrders++;
+  if(o.pricing)discount+=BigInt(o.pricing.originalSubtotal)-(BigInt(o.total)-BigInt(o.fee));
+  if(p.out>0n)unallocatedRefund=true;
+  for(const l of o.lines){const row=products.get(l.sku)||{sku:l.sku,name:l.name,units:0,knownCost:0n,unknownCostUnits:0};row.units+=l.qty;if(Number.isSafeInteger(l.cost)&&l.cost>0){const cost=BigInt(l.cost)*BigInt(l.qty);row.knownCost+=cost;knownCost+=cost}else{row.unknownCostUnits+=l.qty;unknownCostUnits+=l.qty}products.set(l.sku,row)}
+ }
+ return {received,refunds,manualIn,manualOut,discount,revenue,knownCost,unknownCostUnits,unallocatedRefund,unknownCustomerOrders,recognized,due,knownCustomers:customers.size,repeatCustomers:[...customers.values()].filter(n=>n>1).length,products:[...products.values()].sort((a,b)=>b.units-a.units||a.sku.localeCompare(b.sku)),batches:[...(shop.preorderBatches||[])].map(b=>({id:b.id,name:b.name,arrived:b.received,capacity:b.capacity,...(batches.get(b.id)||{orders:0,units:0,allocated:0,received:0n,refunded:0n})}))};
 }
 function channelAmount(cents){
  const amount=cents<0n?-cents:cents;
