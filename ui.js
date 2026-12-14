@@ -841,12 +841,16 @@ let [title,explain]=copyMap[a];if(a==='send')explain='<div class="info wrap">'+e
 const orderTemplateIds={
  '留貨確認':'hold','留貨到期提醒':'hold_expiry','留貨已到期':'hold_released','訂單確認':'order',
  '付款通知':'payment','收款確認':'receipt','自取通知':'pickup','交收完成':'collected',
- '寄件通知':'dispatch','運單號碼通知':'tracking','取消訂單通知':'cancelled','退款通知':'refunded'
+ '寄件通知':'dispatch','運單號碼通知':'tracking','取消訂單通知':'cancelled','退款通知':'refunded','訂金通知':'deposit','尾數提醒':'balance','部分退款通知':'partial_refund','預訂確認':'preorder','到貨通知':'arrival','等待到貨通知':'preorder_wait'
 }
-const orderTemplateFields=['shop','order','items','customer','total','deadline','payment_method','tracking']
+const orderTemplateFields=['shop','order','items','customer','total','deadline','payment_method','tracking','received','refunded','due','allocated','expected','batch']
 function orderMessageOptions(o){
  if(!o||o.customer==='已刪除')return []
- if(o.kind==='preorder'&&o.state==='paid'&&!readyToDispatch(o))return ['收款確認'];
+ if(o.kind==='preorder'&&['paid','unpaid'].includes(o.state)){
+  const arrived=o.preorderAllocated===o.lines[0].qty,options=['預訂確認',arrived?'到貨通知':'等待到貨通知'];
+  if(o.state==='unpaid')options.push(...(paymentSummary(d,o).received?['訂金通知','尾數提醒']:['付款通知']));
+  else options.push('收款確認',...(arrived&&o.ship==='自取'?['自取通知']:[]));return options;
+ }
  if(o.paymentVersion===1&&o.state==='unpaid')return ['訂金通知','尾數提醒'];
  if(o.paymentVersion===1&&o.state==='sent'&&paymentSummary(d,o).refunded)return ['部分退款通知',...(o.ship==='自取'?['交收完成']:['寄件通知'])];
  switch(o.state){
@@ -872,11 +876,12 @@ function checkOrderTemplate(template){
  return template
 }
 function orderMessage(o,type,useCustom=true){
- if(o.paymentVersion===1){const s=paymentSummary(d,o);if(['訂金通知','尾數提醒','部分退款通知'].includes(type))return [d.name+' ｜ '+orderNo(o),'訂單總額 '+dollars(o.total),'累計實收 '+dollars(s.received),'累計退款 '+dollars(s.refunded),'尚欠尾數 '+dollars(s.due),type==='尾數提醒'&&s.due?'請核對尾數後聯絡店舖。':'請核對交易紀錄。'].join('\n');}
+ check(orderMessageOptions(o).includes(type),'此訂單狀態不適用該訊息');
+ const s=paymentSummary(d,o),batch=(d.preorderBatches||[]).find(b=>b.id===o.preorderBatchId);
  const until=o.state==='hold'?dt(o.until)+'（香港時間）':''
  const tracking=o.state==='sent'&&o.ship!=='自取'?o.tracking||'':''
  const fields={shop:d.name,order:orderNo(o),items:o.lines.map(l=>itemText(l)+' × '+l.qty).join('\n'),
-  customer:o.customer,total:dollars(o.total),deadline:until,payment_method:o.method,tracking}
+  customer:o.customer,total:dollars(o.total),deadline:until,payment_method:o.method,tracking,received:dollars(s.received),refunded:dollars(s.refunded),due:dollars(s.due),allocated:o.kind==='preorder'?o.preorderAllocated+' / '+o.lines[0].qty:'',expected:batch?dt(batch.expectedAt)+'（香港時間）':'',batch:batch?.name||''}
  const template=useCustom&&customOrderMessages()?d.orderMessageTemplates?.[orderTemplateIds[type]]:null
  if(template)return template.replace(/\{\{([a-z_]+)\}\}/g,(_,key)=>Object.hasOwn(fields,key)?fields[key]:'')
  const method=type==='付款通知'?d.methods.find(m=>m.type+' · '+m.label===o.method):null
@@ -885,7 +890,13 @@ function orderMessage(o,type,useCustom=true){
   留貨到期提醒:'提提你，留貨將於 '+until+'屆滿。如仍想購買，請在期限前回覆。',
   訂單確認:'已為你開單。確認付款後，我哋會再安排交收。',
   付款通知:'應付 '+dollars(o.total)+'。'+(method?'\n'+[method.type,method.holder,method.ref].filter(Boolean).join(' · '):'請先向店舖確認收款資料。'),
-  收款確認:'已確認收款，稍後安排交收。',
+  收款確認:o.kind==='preorder'&&!readyToDispatch(o)?'已確認收清款項，待貨品到齊後再安排交收。':'已確認收款，稍後安排交收。',
+  訂金通知:'已登記收款 '+fields.received+'，尚欠 '+fields.due+'。',
+  尾數提醒:'目前尚欠尾數 '+fields.due+'，請核對後聯絡店舖。',
+  部分退款通知:'店舖已登記累計退款 '+fields.refunded+'，請核對到帳紀錄。',
+  預訂確認:'已建立預訂 '+fields.batch+'。預計到貨 '+fields.expected+'；實際到貨以通知為準。',
+  到貨通知:'貨品已分配齊全（'+fields.allocated+'）。'+(s.due>0?'尚欠 '+fields.due+'，收清後安排交收。':'請回覆確認交收安排。'),
+  等待到貨通知:'目前分配 '+fields.allocated+'。預計到貨 '+fields.expected+'，有更新會再通知。',
   自取通知:'已確認收款。請回覆確認自取時間及地點。',
   交收完成:'已完成交收。',
   寄件通知:'包裹已寄出。'+(o.tracking?'\n'+o.ship+'運單號碼：'+o.tracking:''),
@@ -910,7 +921,7 @@ function dm(o){
 function editOrderTemplate(o){
  check(canEditOrderTemplates(),'此帳戶沒有修改範本的權限')
  const options=orderMessageOptions(o),current=$('dialog [name=messageType]').value
- check(options.includes(current)&&orderTemplateIds[current],'此新付款訊息暫只支援系統範本')
+ check(options.includes(current)&&orderTemplateIds[current],'此訂單狀態不適用該範本')
  const id=orderTemplateIds[current]
  modal('自訂範本 · '+current,
   '<label>範本內容<textarea name="template" rows="6" maxlength="1200">'+esc(d.orderMessageTemplates?.[id]||'')+'</textarea></label>'+

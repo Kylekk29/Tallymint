@@ -14,13 +14,13 @@ except ImportError:
     import customer_records
     import preorder_batches
 
-STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded"}
+STATES={"hold","unpaid","paid","sent","expired","cancelled","refunded","deposit","balance","partial_refund","preorder","arrival","preorder_wait"}
 IDENT=re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 BAD_KEYS={"__proto__","constructor","prototype"}
 MAX_MONEY=99_999_999_999
 MAX_TIMESTAMP=253402300799999
 MESSAGE_TYPES={"hold","hold_expiry","hold_released","order","payment","receipt","pickup","collected","dispatch","tracking","cancelled","refunded"}
-MESSAGE_FIELDS={"shop","order","items","customer","total","deadline","payment_method","tracking"}
+MESSAGE_FIELDS={"shop","order","items","customer","total","deadline","payment_method","tracking","received","refunded","due","allocated","expected","batch"}
 MESSAGE_VARIABLE=re.compile(r"\{\{([a-z_]+)\}\}")
 BUILT_IN_SALES_CHANNELS={
     "instagram":"Instagram","whatsapp":"WhatsApp","market":"市集","facebook":"Facebook",
