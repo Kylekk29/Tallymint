@@ -172,7 +172,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
   if(!writeIntent||!submittingForm||writeIntent.form!==submittingForm)throw pendingError();
   busy=true;try{return await resumeIntent(writeIntent)}catch{throw pendingError()}finally{busy=false}
  }
- check(session.entitlement?.active,'店舖授權已到期或未生效，請先續期');busy=true
+ check(session.entitlement?.active&&!entitlementExpired(),'店舖授權已到期或未生效，請先續期');busy=true
  try{
   const base=structuredClone(d);let n=structuredClone(d);if(!session.managed)expire(n);if(pro&&pro.until<=Date.now())pro=null;
   const result=fn(n);validateMergedShop(n);await uploadImages(n);
@@ -257,7 +257,7 @@ function modernAuth(mode='login'){
  const security=reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):
  '<div class="login-factor" hidden>'+input('code','認證碼或一次性復原碼','','text','maxlength="80" autocomplete="one-time-code" autocapitalize="none"')+'</div>'
  modal(reg?'建立免費帳戶':'登入 Tallymint',
- (reg?sub('90 日免費試用，毋須信用卡。'):'')+account+password+security+
+ (reg?sub('90 日免費試用，毋須信用卡或邀請碼。試用後須開通付費方案才可繼續修改資料。'):'')+account+password+security+
  (reg?registrationNotice:'')+submit(reg?'建立免費帳戶':'登入')+line(btn(reg?'login':'register',reg?'返回登入':'免費註冊','ghost small')+(!reg?btn('forgot','忘記密碼？','ghost small'):''),'login-links')+(!reg?legalLinks:''),async f=>{
   const user=f.user.trim().toLowerCase()
   let r
@@ -299,14 +299,16 @@ check(/^[a-z0-9_.-]{3,40}$/.test(user),'帳號格式不符');for(const o of open
 let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(),invite:f.invite.trim(),file});await enter(file,opened.key,opened.data,r)
 })}
 const labels=['商品','訂單','收支','報表','設定','總覽','客戶','寄件'],states={hold:'留貨中',unpaid:'待付款',paid:'待寄件／自取',sent:'已寄出／交收',expired:'已逾期',cancelled:'已取消',refunded:'已退款'}
+function entitlementExpired(){const ent=session?.entitlement;return !!ent&&(ent.active===false||(Number.isFinite(ent.until)&&ent.until<=Date.now()))}
+function entitlementLabel(){if(entitlementExpired())return '授權已到期';const plan=session?.entitlement?.plan;return plan==='trial'?'免費試用':plan?plan.toUpperCase()+' 方案':'店舖帳戶'}
 function render(){
 const focused=document.activeElement,focusId=['find','orderFind','customerFind','shippingFind','period'].includes(focused?.id)?focused.id:null;
 const caret=focusId&&focused.type==='search'?[focused.selectionStart,focused.selectionEnd]:null;
 if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
 if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
-$('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+(j===4&&session?.role==='viewer'?'我的帳號':labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':'示範內容不會保存')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
-$('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.actor||session.user)+' · 雲端同步':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
-$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping][tab]()+(tab===4?legalLinks:'')
+$('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+(j===4&&session?.role==='viewer'?'我的帳號':labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?entitlementLabel():'互動示範')+sub(session?'手機、電腦同步':'示範內容不會保存')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
+$('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.actor||session.user)+' · 雲端同步':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?entitlementLabel():'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
+$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+((session&&entitlementExpired())?panel(line(grow('<b>試用或訂閱已到期</b><br>'+sub('現有資料仍可查閱；續期後可繼續修改。'))+(!isStaff()?btn('billing','開通／續期','small primary'):''),'pad'),'stack'):'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping][tab]()+(tab===4?legalLinks:'')
 if(tab===0){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()}}
 if(tab===1){$('#orderFind').oninput=e=>showOrders(orderQuery=e.target.value);showOrders(orderQuery)}
 if(tab===6){$('#customerFind').oninput=e=>showCustomers(customerQuery=e.target.value);showCustomers(customerQuery)}

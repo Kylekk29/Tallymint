@@ -6,9 +6,9 @@ Shop inventory, orders, shipping and cashbook web application for independent In
 Read [HANDOFF.md](HANDOFF.md) for the current product direction, launch commands, architecture, test status and next development priorities. Use main as the canonical branch.
 
 ## Start
-- Read CLOUD_ARCHITECTURE.md and .env.example.
+- Follow [部署及營運手冊](docs/DEPLOYMENT.md), CLOUD_ARCHITECTURE.md and .env.example.
 - Set a real domain, random admin token and backup encryption key. Configure SMTP for email verification, then start Docker Compose.
-- Visit /admin to invite merchants. Confirm payment outside the app (FPS/bank transfer, etc.), then grant an account directly or generate an account-bound single-use renewal code.
+- After launch checks, enable TALLY_ACCOUNT_V2=1 for public 90-day Trial registration without invitations. Confirm payment outside the app (FPS/bank transfer, etc.), then grant Starter/Pro/Business in /admin or issue a shop-bound single-use renewal code.
 - Stripe is retained but disabled by default. No Stripe account is required for manual billing.
 
 ## Run locally (Windows, macOS, Linux) or in private Codespaces
@@ -28,7 +28,7 @@ This development launcher binds only to loopback, clears inherited production se
 Run `python build_frontend.py` (old `python build.py` remains a compatibility alias), node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
 
 ## Security and limits
-Two document formats currently coexist. Legacy Tallymint-1 records use client-side password-derived AES-GCM encryption; forgotten legacy encryption passwords cannot be recovered. Managed Tallymint-2 records use server-managed documents, with login passwords for authentication only; verified-email password reset preserves the business data. Neither format is a zero-knowledge service. Managed signup is gated by TALLY_ACCOUNT_V2 and requires verified email. Keep it disabled for production until launch gates pass. Product images are private; access expiry and managed document quotas and integrity checks are server-enforced. Legacy product/order counts remain client-side. Do not commit .env, signing keys, backups or merchant records. SQLite remains the default; independent security review, staging recovery drills and privacy compliance are required before live sales.
+Two document formats currently coexist. Legacy Tallymint-1 records use client-side password-derived AES-GCM encryption; forgotten legacy encryption passwords cannot be recovered. Managed Tallymint-2 records use server-managed documents, with login passwords for authentication only; verified-email password reset preserves the business data. Neither format is a zero-knowledge service. Managed signup is public when TALLY_ACCOUNT_V2=1, requires verified email and creates Trial only. Expiry preserves read/export access and blocks business writes. SMTP requires certificate-verified TLS/STARTTLS. Keep signup disabled until launch gates pass. Product images are private; access expiry and managed document quotas and integrity checks are server-enforced. Legacy product/order counts remain client-side. Do not commit .env, signing keys, backups or merchant records. SQLite remains the default; independent security review, staging recovery drills and privacy compliance are required before live sales.
 
 The legacy License-Desk and keys.py are retained for old offline builds; cloud codes are issued by the server, not the legacy signing tool. See CLOUD_ARCHITECTURE.md for limitations.
 

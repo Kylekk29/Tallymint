@@ -1,5 +1,5 @@
 """Tallymint single-node cloud API. Keep behind HTTPS; SQLite is the initial single-node database."""
-import sys,os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
+import sys,os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,ssl,urllib.parse,urllib.request,urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -209,9 +209,13 @@ def send_email(to,subject,body):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
  if not host or not sender:raise RuntimeError("電郵服務尚未設定")
  port=int(os.environ.get("TALLY_SMTP_PORT","587"));msg=EmailMessage();msg["From"]=sender;msg["To"]=to;msg["Subject"]=subject;msg.set_content(body)
- cls=smtplib.SMTP_SSL if port==465 else smtplib.SMTP
- with cls(host,port,timeout=20) as smtp:
-  if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")=="1":smtp.starttls()
+ # Verify the SMTP certificate before transmitting credentials or reset links.
+ context=ssl.create_default_context()
+ if port!=465 and os.environ.get("TALLY_SMTP_STARTTLS","1")!="1":
+  raise RuntimeError("SMTP requires verified TLS (465) or STARTTLS")
+ connection=smtplib.SMTP_SSL(host,port,timeout=20,context=context) if port==465 else smtplib.SMTP(host,port,timeout=20)
+ with connection as smtp:
+  if port!=465:smtp.starttls(context=context)
   user=os.environ.get("TALLY_SMTP_USER","")
   if user:smtp.login(user,os.environ.get("TALLY_SMTP_PASSWORD",""))
   smtp.send_message(msg)

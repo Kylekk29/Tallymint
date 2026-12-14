@@ -20,6 +20,48 @@ class ApiTests(unittest.TestCase):
  def register(self,user="merchant"):
   r=self.call("/api/register","POST",{"user":user,"password":"CorrectHorseBattery1!","file":self.makefile(user)})
   self.assertEqual(r["status"].split()[0],"201");self.cookie=r["headers"]["Set-Cookie"].split(";",1)[0];return r
+ def test_public_trial_cannot_self_upgrade_and_expiry_preserves_data(self):
+  from unittest.mock import patch
+  import re
+  user="trialshop";pw="CorrectHorseBattery1!";data={"v":1,"id":"A"*16,"name":"Pilot","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}
+  doc={"format":"Tallymint-2","user":user,"data":data}
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_V2":"1","TALLY_OPEN_SIGNUP":"0","TALLY_ENABLE_STRIPE":"0","TALLY_ADMIN_TOKEN":"test-secret"}),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+   self.assertTrue(self.call("/api/signup/options")["json"]["open_signup"])
+   result=self.call("/api/register","POST",{"user":user,"password":pw,"email":"trial@example.com","file":doc,"plan":"business","status":"active","until":9999999999})
+   self.assertEqual(result["status"].split()[0],"201")
+   ent=result["json"]["entitlement"]
+   self.assertEqual(ent["plan"],"trial");self.assertEqual(ent["status"],"trialing");self.assertFalse(ent["email_verified"])
+   ck=result["headers"]["Set-Cookie"].split(";",1)[0]
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
+   verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":verify})["status"].split()[0],"200")
+   grant="/api/admin/shops/"+user+"/grant"
+   self.assertEqual(self.call(grant,"POST",{"plan":"starter","days":30},ck)["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":"fake-license-not-issued-12345"},ck)["status"].split()[0],"409")
+   self.assertEqual(self.call("/api/billing/checkout","POST",{"plan":"starter"},ck)["status"].split()[0],"404")
+   with app.db() as c:c.execute("UPDATE shops SET until=? WHERE user=?",(app.now()-1,user))
+   expired=self.call("/api/entitlement",cookie=ck)["json"]
+   self.assertFalse(expired["active"]);self.assertEqual(expired["plan"],"free")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],doc)
+   self.assertEqual(self.call("/api/shop","PUT",{"file":doc,"revision":1,"operation_id":str(uuid.uuid4())},ck)["status"].split()[0],"402")
+   admin={"HTTP_AUTHORIZATION":"Bearer test-secret"}
+   self.assertEqual(self.call(grant,"POST",{"plan":"starter","days":30},headers=admin)["status"].split()[0],"200")
+   paid=self.call("/api/entitlement",cookie=ck)["json"]
+   self.assertTrue(paid["active"]);self.assertEqual(paid["plan"],"starter")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],doc)
+   self.assertEqual(self.call("/api/shop","PUT",{"file":doc,"revision":1,"operation_id":str(uuid.uuid4())},ck)["status"].split()[0],"200")
+
+ def test_smtp_refuses_plaintext_and_verifies_tls(self):
+  from unittest.mock import patch
+  import ssl
+  with patch.dict(os.environ,{"TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_FROM":"sender@example.com","TALLY_SMTP_PORT":"587","TALLY_SMTP_STARTTLS":"0"}),patch("app.smtplib.SMTP") as smtp:
+   with self.assertRaisesRegex(RuntimeError,"requires verified TLS"):app.send_email("test@example.com","test","test")
+   smtp.assert_not_called()
+  with patch.dict(os.environ,{"TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_FROM":"sender@example.com","TALLY_SMTP_PORT":"465"}),patch("app.smtplib.SMTP_SSL") as smtp:
+   app.send_email("test@example.com","test","test")
+   ctx=smtp.call_args.kwargs["context"]
+   self.assertTrue(ctx.check_hostname);self.assertEqual(ctx.verify_mode,ssl.CERT_REQUIRED)
+
  def test_managed_account_password_reset_and_isolation(self):
   from unittest.mock import patch
   user="studio";email="owner@example.com";pw="CorrectHorseBattery1!"
@@ -547,7 +589,9 @@ class ApiTests(unittest.TestCase):
    def __init__(self,*a,**kw):pass
    def __enter__(self):return self
    def __exit__(self,*a):pass
-   def starttls(self):pass
+   def starttls(self,context=None):
+    import ssl
+    assert context.verify_mode==ssl.CERT_REQUIRED and context.check_hostname
    def login(self,*a):pass
    def send_message(self,msg):sent.append(msg)
   os.environ.update({"TALLY_REQUIRE_EMAIL_VERIFICATION":"1","TALLY_SMTP_HOST":"smtp.test","TALLY_SMTP_PORT":"587","TALLY_SMTP_FROM":"Tallymint <noreply@test.example>","TALLY_SMTP_STARTTLS":"1"})
