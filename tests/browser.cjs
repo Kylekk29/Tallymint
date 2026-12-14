@@ -404,6 +404,40 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('dialog button[type=submit]').click()
  await heading(p,'營運總覽')
  console.log('PASS merchant MFA enrolment, challenge and recovery login')
+ // Only this loopback fixture enables the discount feature.
+ await p.locator('nav [data-do="tab:5"]').click();await p.getByRole('button',{name:'新增貨品',exact:true}).click();
+ await fill(p,'name','折扣驗收貨品');await fill(p,'price','120');await fill(p,'stock','3');
+ await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ await prepareHold(p,'折扣驗收貨品','@discount-browser',false,true);
+ await p.getByText('折扣及指定成交價（選填）',{exact:true}).click();
+ await p.locator('dialog [name=pricingMode]').selectOption('百分比 %');
+ await fill(p,'pricingValue','10');await p.locator('dialog [name^="unit_"]').fill('100');await fill(p,'fee','5');
+ assert.match(await p.locator('#due').textContent(),/HK\$95\b/);
+ await p.locator('dialog [name=payment]').selectOption('已付款');
+ await p.getByRole('button',{name:'確認開單'}).click();
+ await p.locator('#error').filter({hasText:'請填寫折扣或指定成交價原因'}).waitFor();
+ await fill(p,'pricingReason','合成熟客優惠');
+ for(const width of [320,360,390,430,768,1024,1366]){
+  await p.setViewportSize({width,height:844});
+  assert.ok(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),width+'px discount checkout overflows');
+ }
+ await p.setViewportSize({width:1366,height:900});
+ await p.getByRole('button',{name:'確認開單'}).click();
+ await p.getByText('成交價及折扣',{exact:true}).waitFor();
+ await p.getByText('成交價及折扣',{exact:true}).click();
+ assert.match(await p.locator('dialog').innerText(),/合成熟客優惠/);
+ const discountDoc=await snapshot(p),discountOrder=discountDoc.orders.find(o=>o.customer==='@discount-browser');
+ assert.equal(discountOrder.total,9500);assert.equal(discountOrder.lines[0].price,12000);
+ assert.equal(discountOrder.pricing.lines[0].net,9000);assert.equal(discountOrder.pricing.discount,1000);
+ assert.equal(discountDoc.money.filter(m=>m.order===discountOrder.id).length,1);
+ assert.equal(discountDoc.money.find(m=>m.order===discountOrder.id).amount,9500);
+ await p.getByRole('button',{name:'記錄全額退款'}).click();await p.locator('dialog button[type=submit]').click();
+ await p.locator('dialog').waitFor({state:'hidden'});
+ const discountRefund=await snapshot(p);
+ assert.equal(discountRefund.orders.find(o=>o.id===discountOrder.id).state,'refunded');
+ assert.equal(discountRefund.money.filter(m=>m.order===discountOrder.id).reduce((sum,m)=>sum+m.amount,0),0);
+ assert.equal(discountRefund.items.find(i=>i.id===discountOrder.lines[0].id).stock,3);
+ console.log('PASS gated discount checkout, reason, seven viewport widths and refund reconciliation');
  await p.goto(base+'/admin');await p.locator('#token').fill('browser-test-admin');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.screenshot({path:path.join(artifacts,'admin.png')});await p.locator('#search').fill('nonexistent-shop');await p.getByText('沒有符合條件的商戶').waitFor();await p.locator('#search').fill('browser-shop');await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'管理授權'}).click();assert.equal(await p.locator('#grantUser').inputValue(),'browser-shop');await p.getByRole('button',{name:'覆核授權設定'}).click();await p.getByRole('dialog',{name:'確認開通／續期'}).waitFor();await p.getByRole('button',{name:'取消',exact:true}).click();await p.locator('nav [data-view="security"]').click();await p.locator('#current-password').fill('browser-test-admin');await p.locator('#new-password').fill('BrowserAdminNewPass123!');await p.locator('#confirm-password').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'儲存新密碼'}).click();await p.locator('#workspace').waitFor({state:'hidden'});await p.locator('#token').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'登出',exact:true}).click();await p.locator('#workspace').waitFor({state:'hidden'});
  const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('60 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/app#login');
  await heading(m,'登入 Tallymint');
