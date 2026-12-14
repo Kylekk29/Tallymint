@@ -39,6 +39,7 @@ Create a direct order as unpaid or already paid; for immediate pickup, record ac
 Map merchant CSV headings to SKU, name, selling price, physical stock and optional fields. Review each row and before/after values. Duplicate SKUs and errors block the entire import. Existing photos and unmapped optional fields are retained. Revision conflicts reject rather than automatically rebase. Limits: 1,000 data rows, 100 columns, 2 MB.
 
 ## Daily merchant workflow
+Today’s workbench opens cash and order detail lists and separates urgent and overdue reservation follow-up. Amounts are merchant-entered ledger records, not bank-confirmed balances.
 營運總覽 → 今日工作台 shows Hong Kong day cash movements, active/expiring reservations, paid shipping/pickup queues and a read-only order-to-cashbook consistency check (not bank reconciliation). The first-order checklist derives progress from the actual shop records. 合併執貨清單 groups paid unfulfilled order lines by historical SKU and variant and exports CSV without customer addresses, names, payment account numbers or costs. No automatic state changes or telemetry are introduced by these views. Exports of shop documents include image references, not separate cloud image binaries; unsynced drafts are separate.
  
 ## Sync integrity

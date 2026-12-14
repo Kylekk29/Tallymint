@@ -502,6 +502,8 @@ function previewImport(d,source,mapping,pro){
  check(Array.isArray(mapping)&&mapping.length===specHeader.length&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
  check(importRequired.every(i=>mapping[i]>=0),'貨號、名稱、售價及現貨必須對應欄位');
  const selected=mapping.filter(i=>i>=0);check(new Set(selected).size===selected.length,'同一 CSV 欄不可對應兩個欄位');
+ check((mapping[2]>=0)===(mapping[3]>=0),'顏色與尺碼須一起對應');
+ for(let i=8;i<specHeader.length;i+=2)check((mapping[i]>=0)===(mapping[i+1]>=0),'自訂規格名稱與內容須一起對應');
  const stage=structuredClone(d),results=[],counts=new Map();
  const decode=v=>(v??'').replace(/^'(?='*\s*[=+@-])/,'').trim();
  const value=(row,i)=>mapping[i]<0?undefined:decode(row[mapping[i]]);
@@ -817,10 +819,18 @@ function showShipping(q){let needle=q.trim().toLowerCase();let rows=d.orders.fil
 function dailyDesk(){
  const w=dailyWork(d),ready=w.shipping.length+w.pickup.length,issues=w.discrepancies.length+w.orphan.length;
  const task=(label,value,desc,action)=>line(grow('<b>'+label+'</b><br>'+sub(desc))+btn(action,value,'small'),'pad');
- return '<section class="panel stack" style="margin-bottom:16px"><div class="line"><h2>今日工作台</h2>'+pill(w.today+' · 香港時間')+'</div><div class="triple">'+[['今日入帳',w.received],['今日支出',w.spent],['今日淨現金流',w.net]].map(([k,v])=>'<div>'+sub(k)+'<h3 class="wrap">'+dollars(v)+'</h3></div>').join('')+'</div>'+sub('今日新單 '+w.newOrders+' 張')+task('待核對付款',(w.due.length+w.unpaid.length)+' 張','正式待付款 '+w.unpaid.length+' 張 · 留貨 '+w.due.length+' 張 · '+dollars(w.awaiting),'dueDesk')+task('快到期留貨',w.urgent.length+' 張','24 小時內到期','stage:hold')+(w.expired.length?task('已過付款期限',w.expired.length+' 張','留貨尚待系統同步解除','dueDesk'):'')+task('待寄件',w.shipping.length+' 張','已付款','shipfilter:shipping')+task('待自取／面交',w.pickup.length+' 張','已付款','shipfilter:pickup')+(ready?btn('pickList:all','查看合併執貨清單','primary wide'):'')+task('訂單收支核對',issues?'有 '+issues+' 項待核對':'查看核對','比對訂單與帳簿','reconcileDesk')+'</section>';
+ return '<section class="panel stack" style="margin-bottom:16px"><div class="line"><h2>今日工作台</h2>'+pill(w.today+' · 香港時間')+'</div><div class="triple">'+[['今日入帳',w.received,'in'],['今日支出',w.spent,'out'],['今日淨現金流',w.net,'all']].map(([k,v,mode])=>btn('cashToday:'+mode,sub(k)+'<b class="wrap">'+dollars(v)+'</b>','wide')).join('')+'</div>'+task('今日新單',w.newOrders+' 張','按香港時間建立的訂單','todayOrders')+task('待核對付款',(w.due.length+w.unpaid.length)+' 張','正式待付款 '+w.unpaid.length+' 張 · 留貨 '+w.due.length+' 張 · '+dollars(w.awaiting),'dueDesk')+task('快到期留貨',w.urgent.length+' 張','24 小時內到期','dueDesk:urgent')+(w.expired.length?task('已過付款期限',w.expired.length+' 張','留貨尚待系統同步解除','dueDesk:expired'):'')+task('待寄件',w.shipping.length+' 張','已付款','shipfilter:shipping')+task('待自取／面交',w.pickup.length+' 張','已付款','shipfilter:pickup')+(ready?btn('pickList:all','查看合併執貨清單','primary wide'):'')+task('訂單收支核對',issues?'有 '+issues+' 項待核對':'查看核對','比對訂單與帳簿','reconcileDesk')+'</section>';
 }
-function dueDesk(){
- const w=dailyWork(d),rows=[...w.unpaid,...w.expired,...w.due];return modal('待收款跟進',sub('正式訂單不設留貨期限；暫時留貨按到期時間排列。')+(rows.length?rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(o.state==='unpaid'?'正式訂單 · '+dollars(o.total):dt(o.until)+' HKT · '+(o.until<=Date.now()?'已過期限':dollars(o.total))))+btn('order:'+o.id,'詳情','small')+(o.state==='unpaid'||o.until>Date.now()?btn('pay:'+o.id,'確認付款','primary small')+btn('dm:'+o.id,'預覽訊息','small'):'') ,'pad')).join(''):empty('未有待收款訂單。')));
+function dueDesk(mode='all'){
+ const w=dailyWork(d),rows=mode==='urgent'?w.urgent:mode==='expired'?w.expired:[...w.unpaid,...w.due];return modal(mode==='urgent'?'快到期留貨':mode==='expired'?'已過付款期限':'待收款跟進',sub('正式訂單不設留貨期限；暫時留貨按到期時間排列。')+(rows.length?rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(o.state==='unpaid'?'正式訂單 · '+dollars(o.total):dt(o.until)+' HKT · '+(o.until<=Date.now()?'已過期限':dollars(o.total))))+btn('order:'+o.id,'詳情','small')+(o.state==='unpaid'||o.until>Date.now()?btn('pay:'+o.id,'確認付款','primary small')+btn('dm:'+o.id,'預覽訊息','small'):'') ,'pad')).join(''):empty('未有待收款訂單。')));
+}
+function todayCash(mode){
+ const rows=d.money.filter(m=>m.date===day()&&(mode==='all'||(mode==='in'?m.amount>0:m.amount<0)));
+ return modal(mode==='in'?'今日入帳':mode==='out'?'今日支出':'今日淨現金流',sub(day()+' · 香港時間 · 只反映已記錄款項')+line('合計 <b>'+dollars(sum(rows,m=>m.amount))+'</b>')+(rows.map(m=>line(grow(esc(m.note)+'<br>'+sub(esc(m.method)))+'<b>'+dollars(m.amount)+'</b>','pad')).join('')||empty('今日沒有相關紀錄。'))+btn('tab:2','查看收支帳簿','wide'));
+}
+function todayOrders(){
+ const rows=d.orders.filter(o=>day(o.at)===day());
+ return modal('今日新單',sub(day()+' · 香港時間')+(rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(orderStatus(o)))+btn('order:'+o.id,'查看訂單','small'),'pad')).join('')||empty('今日沒有新單。')));
 }
 function reconcileDesk(){
  const w=dailyWork(d);return modal('訂單收支核對',sub('只比較訂單和帳簿內的全額收款及退款紀錄。請自行核對銀行入帳，系統不會連接銀行或更改帳簿。')+(w.discrepancies.length?w.discrepancies.map(x=>panel(grow('<b>'+esc(x.number)+'</b><br>'+sub('收款：'+dollars(x.received)+' / 應有 '+dollars(x.expectIn))+'<br>'+sub('退款：'+dollars(x.refunded)+' / 應有 '+dollars(x.expectOut)))+btn('order:'+x.id,'查看訂單','small'),'stack')).join(''):'<p class="info">訂單與帳簿的紀錄相符。</p>')+(w.orphan.length?'<p class="error">另有 '+w.orphan.length+' 筆收支找不到對應訂單，請匯出帳簿核對。</p>':'')+btn('tab:2','查看收支帳簿','wide')+btn('allcsv','匯出全部收支 CSV','wide ghost'));
@@ -1182,7 +1192,7 @@ function importItems(){
 }
 function importMapping(source,mapping){
  const field=(label,i)=>'<label>'+esc(label)+(importRequired.includes(i)?'（必填）':'（選填）')+'<select name="column'+i+'" '+(importRequired.includes(i)?'required':'')+'><option value="">不匯入此欄</option>'+source.columns.map((c,j)=>'<option value="'+j+'" '+(mapping[i]===j?'selected':'')+'>'+esc((j+1)+'. '+(c||'未命名欄位'))+'</option>').join('')+'</select></label>';
- modal('對應 CSV 欄位',sub('找到 '+source.rows.length+' 筆資料。未對應的成本、低庫存線及規格會保留現有資料（新貨品預設 0 或無規格）。')+
+ modal('對應 CSV 欄位',sub('找到 '+source.rows.length+' 筆資料。未對應的成本及低庫存線會保留現有資料（新貨品預設 0）。如對應規格欄，將以 CSV 全組規格取代原有規格，請核對預覽；不對應任何規格欄則保留原有規格。')+
  [0,1,4,6,5,7].map(i=>field(specHeader[i],i)).join('')+'<details class="shop-details"><summary>顏色、尺碼及其他規格</summary>'+[2,3,...Array.from({length:specHeader.length-8},(_,i)=>i+8)].map(i=>field(specHeader[i],i)).join('')+'</details>'+submit('預覽匯入'),form=>{
   const chosen=specHeader.map((_,i)=>form['column'+i]===''||form['column'+i]===undefined?-1:Number(form['column'+i]));
   importPreview(source,chosen);
@@ -1235,7 +1245,9 @@ if(a==='switch'&&session?.managed)return switchShop(k)
 if(a==='teamMember'&&session?.managed)return teamMember(k)
 if(a==='mfa'&&session?.managed)return mfaSettings()
 if(a==='close'){if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){location.href='/';return}return closeBox()}
-if(a==='dueDesk')return dueDesk()
+if(a==='dueDesk')return dueDesk(k||'all')
+if(a==='cashToday'&&['in','out','all'].includes(k))return todayCash(k)
+if(a==='todayOrders')return todayOrders()
 if(a==='reconcileDesk')return reconcileDesk()
 if(a==='pickList'&&['all','shipping','pickup'].includes(k))return pickDesk(k)
 if(a==='pickCsv'&&['all','shipping','pickup'].includes(k)){let x=pickingList(d,k);return download('Tallymint-pick-'+day()+'-'+k+'.csv',csv([['SKU','貨名','商品規格','數量','訂單編號'],...x.rows.map(r=>[r.sku,r.name,specText(r),r.qty,r.orders.join('、')])]),'text/csv')}

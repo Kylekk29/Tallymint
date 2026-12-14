@@ -121,6 +121,11 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  saved=await snapshot(p);const completed=saved.orders.find(o=>o.customer==='@desktop-last');assert.equal(completed.state,'sent');assert.equal(saved.items.find(i=>i.id===one.id).stock,0);assert.equal(saved.money.filter(m=>m.order===completed.id).length,1);
  await p.locator('nav [data-do="tab:3"]').click();await heading(p,'營運報表');
  console.log('PASS workbench payment, pickup, inventory and report');
+ await p.locator('nav [data-do="tab:5"]').click();
+ await p.locator('[data-do="cashToday:in"]').click();await heading(p,'今日入帳');await p.locator('dialog [data-do=close]').click();
+ await p.locator('[data-do=todayOrders]').click();await heading(p,'今日新單');await p.locator('dialog [data-do=close]').click();
+ await p.locator('[data-do="dueDesk:urgent"]').click();await heading(p,'快到期留貨');await p.locator('dialog [data-do=close]').click();
+ console.log('PASS workbench cash, new orders and urgent hold drill-down');
  const beforeImport=await snapshot(p);
  const importRows=Array.from({length:20},(_,i)=>[i===0?'BAG-001':'IMPORT-'+i,i===0?'測試帆布袋':'匯入測試商品 '+i,'35',i===4?'wrong':'20']);
  importRows[6][0]=importRows[5][0];

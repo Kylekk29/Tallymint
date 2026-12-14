@@ -8,7 +8,8 @@ This P0 update started from main at 48743085930d9437374d9b5f3ac226eb3f170bfe. Al
 - PR #9 viewer privacy merged at b973310; PR #10 direct orders merged at 1cca80b. Exact direct-sales head a5aa7d7 passed full CI (49194180831) and static security (49194180785).
 - Existing CSV import supports custom column mapping, row-level new/update/duplicate/error preview and before/after values. No mutation before confirmation; any duplicate/error blocks the whole import. Preserve existing photos and unmapped optional fields. Revision conflicts reject rather than automatically rebase.
 - Added 20-row JS and Chromium fixtures. New branch CI pending; do not claim pass until verified. Updated pilot and privacy wording. No live deployment.
-- Remaining: workbench exact filters and today's cash/order drill-down, expiry release without online editor, independent post-refund return, full role/device acceptance and recovery drill.
+- Workbench now links today’s income, expenses, net cash and new orders to detail lists; urgent and overdue holds open matching queues. Added Chromium drill-down assertions. Mapping requires complete variant pairs; mapped variant groups replace existing variants after preview, while completely unmapped variant fields remain intact.
+- Remaining: expiry release without online editor, independent post-refund return, full role/device acceptance and recovery drill.
 
 ## P0 direct sales increment — 2026-12-14
 

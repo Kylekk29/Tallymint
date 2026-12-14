@@ -236,6 +236,8 @@ function previewImport(d,source,mapping,pro){
  check(Array.isArray(mapping)&&mapping.length===specHeader.length&&mapping.every(i=>Number.isInteger(i)&&i>=-1&&i<source.columns.length),'請檢查欄位對應');
  check(importRequired.every(i=>mapping[i]>=0),'貨號、名稱、售價及現貨必須對應欄位');
  const selected=mapping.filter(i=>i>=0);check(new Set(selected).size===selected.length,'同一 CSV 欄不可對應兩個欄位');
+ check((mapping[2]>=0)===(mapping[3]>=0),'顏色與尺碼須一起對應');
+ for(let i=8;i<specHeader.length;i+=2)check((mapping[i]>=0)===(mapping[i+1]>=0),'自訂規格名稱與內容須一起對應');
  const stage=structuredClone(d),results=[],counts=new Map();
  const decode=v=>(v??'').replace(/^'(?='*\s*[=+@-])/,'').trim();
  const value=(row,i)=>mapping[i]<0?undefined:decode(row[mapping[i]]);
