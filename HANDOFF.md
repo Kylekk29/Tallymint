@@ -2,6 +2,8 @@
 
 ## V1.0 商業候選開發
 
+- Nginx TLS termination：開發入口新增 `--http --origin https://...`，HTTP upstream 不生成憑證；預設 localhost HTTPS 不變。對外 origin 明確驗證，保留 Secure cookies、CSRF、模擬郵件及本機資料；正式 Compose/Gunicorn 原本已採 HTTP 127.0.0.1:5555，不改其部署。新增雙平台 HTTP upstream smoke（安全 cookie、跨來源拒絕）及參數回歸，完整 CI 待確認。未部署。
+
 - 修正店舖名稱政策：原先允許同名、只保證網址唯一；新 managed 註冊及改名現於資料庫 writer lock 內核對名稱（NFKC、casefold、空白正規化），不同名稱的網址碰撞仍可分配後綴。現有同名店舖保留原資料與網址，不自動合併或改名，舊加密資料遷移保留相容。新增 SQLite／PostgreSQL 同名競爭、改名及既有同名回歸；試用電郵規則不變。上輪 LAN 靜態安全掃描因兩個無 socket bind 的測試常數 B104 失敗，已針對測試加原因標註；本輪 CI 待確認。
 
 - LAN 真機測試：開發入口新增 `--host 0.0.0.0` 和可選 `--lan-ip`（RFC1918 IPv4），保留預設 loopback、HTTPS、精確 Origin、原本持久／臨時資料模式及 Codespaces 私有預覽。已補憑證 SAN、參數及雙綁定 launcher 測試，待 CI；正式 Compose 設定不變。基準 cb69dfb 的完整 CI 49320184381 及安全檢查 49320184395 已通過。

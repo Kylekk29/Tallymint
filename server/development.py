@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local HTTPS and private Codespaces development runtime. Not production."""
+"""Local HTTPS, private HTTP reverse-proxy and Codespaces development. Not production."""
 import os
 import base64
 import argparse
@@ -74,6 +74,15 @@ def lan_origin(address, port):
     return f"https://{ip}:{port}"
 
 
+def proxy_origin(value):
+    """Validate an explicitly configured public HTTPS origin; never infer it from headers."""
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    match = re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?", value or "")
+    if not match or (match[1] and (int(match[1]) > 65535 or match[1] == "443")):
+        raise ValueError("--origin must be an exact lowercase HTTPS origin, e.g. https://test.example.com")
+    return value
+
+
 def local_tls(folder, lan_ip=None):
     """Generate a short-lived self-signed certificate for the selected development address."""
     from cryptography import x509
@@ -106,6 +115,8 @@ def run_development_server(argv=None, *, build_assets=None):
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1",  # nosec B104 — explicit development-only opt-in
                         help="Listen on all IPv4 interfaces only when explicitly requested")
+    parser.add_argument("--http", action="store_true", help="Use plain HTTP upstream behind a trusted HTTPS reverse proxy")
+    parser.add_argument("--origin", help="Exact external HTTPS origin (required with --http)")
     parser.add_argument("--lan-ip", help="Private IPv4 address used by the phone/browser for HTTPS and exact Origin checks")
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
@@ -117,6 +128,15 @@ def run_development_server(argv=None, *, build_assets=None):
     except ValueError as exc:
         raise SystemExit(str(exc))
     local = origin.startswith("https://localhost:")
+    if args.http:
+        if not local or args.lan_ip or args.reset_admin_password:
+            parser.error("--http is for local reverse-proxy startup only; do not combine with --lan-ip or password recovery")
+        try:
+            origin = proxy_origin(args.origin)
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.origin is not None:
+        parser.error("--origin requires --http")
     if args.lan_ip:
         if not local or args.host == "127.0.0.1" or args.reset_admin_password:
             parser.error("--lan-ip requires local --host 0.0.0.0 and normal startup")
@@ -175,13 +195,17 @@ def run_development_server(argv=None, *, build_assets=None):
         with app.db() as conn:
             configured = bool(app.admin_credential(conn))
         application = app.application if local else codespaces_application(app.application, origin, args.port)
-        context = local_tls(scratch, args.lan_ip) if local else None
-        print("\nLocal HTTPS development — use the exact URL below." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
+        context = local_tls(scratch, args.lan_ip) if local and not args.http else None
+        if args.http:
+            print(f"\nHTTP upstream: http://{args.host}:{args.port} — behind HTTPS Nginx only.", flush=True)
+            print("Restrict upstream access to the trusted proxy. External HTTPS Origin and Secure cookies remain required.", flush=True)
+        else:
+            print("\nLocal HTTPS development — use the exact URL below." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
         if args.host != "127.0.0.1":
             print("WARNING: listening on all IPv4 interfaces. Trusted test network only; never expose to the public Internet.", flush=True)
-            if local and not args.lan_ip:
+            if local and not args.lan_ip and not args.http:
                 print("For phone access restart with --lan-ip YOUR_PRIVATE_IP; Origin remains localhost until then.", flush=True)
-        if local:
+        if context:
             print("TLS certificate:", scratch/"localhost.pem", flush=True)
             print("Your browser may warn about the temporary self-signed certificate.", flush=True)
         print("Open exactly:", origin, flush=True)

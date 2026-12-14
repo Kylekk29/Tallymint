@@ -6,6 +6,10 @@
 
 預設只使用主機 Nginx。保留 `compose.caddy.yaml` 和 `Caddyfile` 是供其他獨立部署環境選用的舊有替代代理，CI 仍會驗證。這台已有 Nginx 的 VPS 不應加上 Caddy overlay，避免同時搶佔 80/443。Caddy 配置通過不代表主機 Nginx 或正式 HTTPS 已通過驗收。
 
+## HTTP upstream 與 HTTPS 終結
+
+正式 Compose 已使用純 HTTP upstream `http://127.0.0.1:5555`，Nginx 負責對外 HTTPS，不需要在 Gunicorn 安裝憑證。不要將 upstream port 對外開放。若只在受限測試網域試用 Python 開發入口，可用 `python main.py --http --origin https://test.example.com --port 8000`，並將該測試 Nginx 代理到 `http://127.0.0.1:8000`。此入口仍是虛構資料及模擬郵件的開發模式，不可替代正式部署。
+
 ## 上線次序
 
 1. 在本機用[店主手冊](MERCHANT-GUIDE.md)完成註冊、首單、匯出及續期演練。

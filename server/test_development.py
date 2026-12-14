@@ -1,7 +1,7 @@
 import unittest
 import tempfile
 import ssl
-from development import development_origin, codespaces_application, local_tls, lan_origin, run_development_server
+from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, run_development_server
 from unittest.mock import Mock
 from contextlib import redirect_stdout
 from io import StringIO
@@ -50,6 +50,26 @@ class DevelopmentTests(unittest.TestCase):
             cert = x509.load_pem_x509_certificate((Path(tmp)/"localhost.pem").read_bytes())
             names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
             self.assertIn(ipaddress.ip_address("192.168.1.20"), names.get_values_for_type(x509.IPAddress))
+
+    def test_proxy_origin_validation(self):
+        self.assertEqual(proxy_origin("https://test.example.com"), "https://test.example.com")
+        self.assertEqual(proxy_origin("https://test.example.com:8443"), "https://test.example.com:8443")
+        for value in (None, "http://test.example.com", "https://test.example.com/",
+                      "https://test.example.com:443", "https://test.example.com:99999",
+                      "https://test.example.com/path", "https://test.example.com?x=1",
+                      "https://user@test.example.com", "https://Test.example.com"):
+            with self.assertRaises(ValueError):
+                proxy_origin(value)
+
+    def test_invalid_http_options_do_not_build(self):
+        builder = Mock()
+        for args in (["--http"], ["--origin", "https://test.example.com"],
+                     ["--http", "--origin", "http://test.example.com"],
+                     ["--http", "--origin", "https://test.example.com", "--reset-admin-password"]):
+            with self.assertRaises(SystemExit) as exc:
+                run_development_server(args, build_assets=builder)
+            self.assertEqual(exc.exception.code, 2)
+        builder.assert_not_called()
 
     def test_help_and_invalid_port_do_not_build(self):
         builder = Mock()
