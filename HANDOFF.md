@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Continued merchant flexibility fixes (2026-12-15)
+
+- `ca0fcfd` relaxed product edit rules so name corrections stay possible while reserved and terminal-order SKU revisions keep old order snapshots; `aa20434` updated `tests/specs.cjs`; `f86e068` removed the client merge guard that still blocked SKU edits on terminal orders while keeping pending-order variant locks.
+- Local verification after `f86e068`: `node --check core.js`, `node tests/specs.cjs`, `node test.cjs` (39 groups) passed; `build_frontend.py` regenerated bundles. Verify exact-commit CI for `f86e068` next; earlier `1599ec0` and `e02c8c1` CI + Security passed.
+- Next executable task: product stock adjustment reason + before/after preview; product movement history; order correction block reasons and amend impact preview; admin settings split.
+
+
 ## Ongoing Wave 0/1 merchant flexibility update (2026-12-15)
 
 - Newest commit `1599ec0` (on top of `7d91333`): payment requests now store the payment-method snapshot at creation/confirm (old requests keep original payee even after admin changes); admin policy form has FPS/AlipayHK enable toggles and Trial product-limit field; landing shows plan product caps; Ultra shows a contact action; coupon quote async responses cannot overwrite a newly selected plan; product name edits are allowed even when reserved, SKU edits are allowed unless locked by an active hold/cart (old SKU retained in skuHistory for search), and terminal-order SKU history is no longer rejected by managed validation.
