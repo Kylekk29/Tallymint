@@ -1,5 +1,15 @@
 # Tallymint — commercial development handoff
 
+## Latest autonomous batch (2026-12-15, continued)
+
+- New commits on `main`:
+  - `4b49e95` — `feat: require stock adjustment reasons and show movement history`: `core.js` `upsert(d,i,pro,stockReason)` now writes `盤點調整：<reason>` (legacy blank falls back to `盤點調整`); `ui.js edit()` requires a reason when existing stock changes, shows before→after/delta preview, and `detail()` shows the last 10 stock movements; `server/managed_validation.py` accepts exact `盤點調整` or `盤點調整：<1-80 chars>` and rejects arbitrary/control reasons; PWA cache bumped to v13.
+  - `de2af85` — `feat: explain blocked order edits and preview amendment impact`: `core.js` adds `orderAmendmentBlockReason()`; `canAmendOrder()` delegates to it; `ui.js orderView()` shows specific blocked-edit reason/next step; amend dialog shows original→new total, difference and reserved-stock impact; PWA cache bumped to v14.
+- Local verification for these commits: `node --check core.js`/`ui.js`, `node tests/specs.cjs` (includes new stock reason and order block assertions), `node test.cjs` (39 groups), Python `test_ledger` 12 tests OK; full `tests/browser.cjs` Chromium passed (desktop/tablet/mobile incl. 320px); `build_frontend.py` rebuilt bundles.
+- CI snapshot: `4b49e95` Static Security success; Tallymint CI was still in progress; `de2af85` CI was not yet checked. `d17cac5`/`c99d48e` CI status was transitioning; verify latest exact-commit Actions before promoting tracker rows to VERIFIED.
+- Next executable work: verify CI for `de2af85` and latest docs; then continue with Customer archive/restore explicit UI + pending-order guard evidence, admin policy/payment/retention split verification, admin backup/restore UI, legal terms/privacy Chinese localization, then Wave 0/2–4 tracker items chosen via `python task_queue.py`. Do not promote rows without exact-commit green CI.
+
+
 > CI snapshot at handoff: `1599ec0` and `e02c8c1` both workflows succeeded; `aa20434` Tallymint CI failed because client merge validation still blocked terminal SKU edits (fixed in `f86e068`); `f86e068` Tallymint CI was still running and its Security check succeeded; `d17cac5` Security succeeded and Tallymint CI was still running. Next session must verify exact-commit CI for `f86e068`/latest main before promoting any row to VERIFIED.
 
 ## Continued merchant flexibility fixes (2026-12-15)
