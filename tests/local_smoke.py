@@ -81,12 +81,24 @@ def main(mode="localhost", host="127.0.0.1"):
         else:raise RuntimeError("Launcher did not become ready")
         assert password and bool(cert)==tls
         context=ssl.create_default_context(cafile=cert) if tls else None
-        with urllib.request.urlopen(endpoint+"/api/health",context=context,timeout=10) as response:
+
+        def open_with_retry(build):
+            for attempt in range(5):
+                try:
+                    return urllib.request.urlopen(build(),context=context,timeout=10)
+                except urllib.error.HTTPError:
+                    raise
+                except (ConnectionError,urllib.error.URLError):
+                    if attempt==4:
+                        raise
+                    time.sleep(0.2)
+
+        with open_with_retry(lambda: endpoint+"/api/health") as response:
             assert json.load(response)["status"]=="ok"
-        with urllib.request.urlopen(endpoint+"/api/signup/options",context=context,timeout=10) as response:
+        with open_with_retry(lambda: endpoint+"/api/signup/options") as response:
             assert json.load(response)["customers"] is True
         secure=mode!="lan"
-        with urllib.request.urlopen(endpoint+"/api/demo/session",context=context,timeout=10) as response:
+        with open_with_retry(lambda: endpoint+"/api/demo/session") as response:
             check_cookie(response.headers,"__Host-tallymint-demo" if secure else "tallymint-demo-dev",secure)
 
         def login(request_origin, fetch_site=None):
@@ -95,9 +107,10 @@ def main(mode="localhost", host="127.0.0.1"):
                 headers["Origin"]=request_origin
             if fetch_site:
                 headers["Sec-Fetch-Site"]=fetch_site
-            request=urllib.request.Request(endpoint+"/api/admin/login",
-                data=json.dumps({"password":password}).encode(),headers=headers)
-            return urllib.request.urlopen(request,context=context,timeout=10)
+            def build():
+                return urllib.request.Request(endpoint+"/api/admin/login",
+                    data=json.dumps({"password":password}).encode(),headers=headers)
+            return open_with_retry(build)
 
         rejected=[(None,None), (origin + ".invalid",None)]
         if mode=="codespaces":
