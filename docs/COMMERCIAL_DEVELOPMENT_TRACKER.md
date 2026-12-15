@@ -16,10 +16,10 @@
 |---|---|---|---|---|---|---|---|
 | 原始 P0–P2 | 196 | 48 | 12 | 14 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 89 | 10 | 12 | 6 | 0 | 2 | 119 |
+| 補充技術 | 89 | 10 | 11 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 362 | 73 | 24 | 20 | 0 | 9 | 488 |
+| 合計 | 362 | 73 | 23 | 21 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -30,7 +30,7 @@
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 121 | 32 | 9 | 0 | 0 | 0 | 162 |
+| P1 | 121 | 32 | 8 | 1 | 0 | 0 | 162 |
 | P2 | 96 | 6 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
 | UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
@@ -397,7 +397,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | OR-08 | P1 | 訂單搜尋 — 客人暱稱、訂單號、SKU、渠道、付款/交收狀態、日期；保留 filter、空狀態及快速清除。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-09 | P1 | 單筆折扣 — 沿用 gated pricing，固定/百分比/自訂單價、原因、整數分、server quote；歷史價不重寫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-10 | P2 | 預訂批次 — 沿用 gated preorder；部分到貨、分配、延期、減量取消、退款、報表/查單；與現貨留貨區分。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| CRM-01 | P1 | 客戶檔案 — 沿用既有 ID、搜尋、修改、封存、歷史；直接打開原單；不自動合併同名/舊單。 | 既有客戶 ID、搜尋、修改、歷史及原單連結保留；新增明確封存／恢復按鈕，有待處理訂單（留貨/待付款/待交付）時阻止封存並提示先完成或取消；伺服器同步拒絕此類封存。 | 封存/恢復新 UI 未加入 browser E2E 自動斷言；實體裝置未驗。 | — | core.js; ui.js; server/customer_records.py; tests/specs.cjs; server/test_customer_records.py | — | — | tests/specs.cjs customer archive guard/restore; server/test_customer_records.py test_archive_restore_and_pending_orders; server/test_app.py | 本機 JS 39 groups/specs、Python test_customer_records+test_app 56 OK、full 268 OK (61 skipped)；exact-commit CI 待核 | 1d9491a | Security 49585149365 success；Tallymint CI in progress | browser E2E 新 UI 斷言及 exact-commit CI 待完成 | IMPLEMENTED — TESTS PENDING |
+| CRM-01 | P1 | 客戶檔案 — 沿用既有 ID、搜尋、修改、封存、歷史；直接打開原單；不自動合併同名/舊單。 | 既有客戶 ID、搜尋、修改、歷史及原單連結保留；新增明確封存／恢復按鈕，有待處理訂單（留貨/待付款/待交付）時阻止封存並提示先完成或取消；伺服器同步拒絕此類封存。 | 實體裝置未獨立驗收。 | — | core.js; ui.js; server/customer_records.py; tests/specs.cjs; tests/p2_browser.cjs; server/test_customer_records.py | — | — | tests/specs.cjs customer archive guard/restore; server/test_customer_records.py test_archive_restore_and_pending_orders; tests/p2_browser.cjs CRM archive/restore UI flow; server/test_app.py | 本機 specs、test.cjs 39 groups、p2_browser Chromium pass、Python test_customer_records+test_app 56 OK、full 268 OK (61 skipped)；exact-commit CI success | 1d9491a | CI 49585149354 success + Security 49585149365 success | 實體 iPhone/Android/iPad/Safari 未驗 | VERIFIED |
 | CRM-02 | P1 | 快速選客/建立 — 搜尋暱稱、電話（具權限）、IG；防殘留地址；散客/新客切換正確。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | CRM-03 | P0 | 私隱與清理 — 資料最少化、去識別、未完成單保護、匯出/刪除政策；保留必要交易記錄。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | CRM-04 | P2 | 回購分析 — 穩定 customer ID、未確認身份不計；按期間及來源分析，不向合作方共享個人資料。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
