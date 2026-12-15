@@ -48,6 +48,10 @@ Then run `python main.py`. Change the origin to your actual HTTPS test domain. E
 
 This development launcher defaults to loopback, clears inherited production settings, disables Stripe, and uses local SQLite and simulated mail. It is not a public deployment method. Use synthetic records only. For a real deployment, use the documented Docker Compose and HTTPS configuration with actual SMTP and backups. `main.py` calls `build_frontend.build_frontend()` and `server.development.run_development_server()` directly. Frontend assets are regenerated on normal development startup, not when requesting help or resetting the admin password. The old `python server/preview.py` remains a compatibility entry point (without auto-build). Production runs the WSGI API under Gunicorn in Docker, behind host Nginx HTTPS; neither FastAPI nor Flask is currently used.
 
+### Optional direct HTTP LAN development mode
+
+For trusted local/LAN browser testing only, `python main.py --plain-http` (optionally with `--host 0.0.0.0 --lan-ip <private-ip>`) serves the development app over direct HTTP. It prints a warning, uses non-`Secure` development cookie names, keeps HttpOnly/SameSite=Strict and exact Origin CSRF checks, and is rejected by production configuration (`TALLY_DEV_INSECURE_HTTP=1`). Never use it on untrusted networks or in production. The default local launcher remains HTTPS on localhost.
+
 ## Build and verify
 Run `python build_frontend.py` (old `python build.py` remains a compatibility alias), node test.cjs (Node 22+) and python -m unittest discover -s server -p 'test_*.py'. For Windows, copy `desktop/Tallymint.ini.example` to `Tallymint.ini` beside the EXE and set `Server=https://your-domain/app`. The EXE opens the hosted app in the default browser; it is not a native offline executable. Install mobile PWA through the browser. Do not deploy static web files alone; use the API and persistent database.
 

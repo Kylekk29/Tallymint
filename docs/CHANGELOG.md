@@ -1,5 +1,17 @@
 # Tallymint 變更紀錄
 
+## 2026-12-15 — Plain HTTP LAN development mode and HTTP UI compatibility
+
+### Added
+- `python main.py --plain-http` opt-in direct HTTP development mode for loopback/LAN (`--host 0.0.0.0 --lan-ip <private-ip>`); warning printed; production rejects `TALLY_DEV_INSECURE_HTTP=1`.
+- Development-only cookie names without `Secure` for HTTP mode (`tallymint-dev`, `tallymint-admin-dev`, `tallymint-demo-dev`) while preserving HttpOnly/SameSite=Strict and exact Origin CSRF checks.
+- UI hosted-mode compatibility over HTTP (`isHttp()`), managed login without Web Crypto `crypto.subtle` (image cache disabled when unavailable), `newOpId()` fallback for `crypto.randomUUID`.
+- Tests for invalid plain-HTTP option combinations.
+
+### Fixed
+- Chromium demo regression: expanded persistent demo seed to 40 product names/122 variants so quick-order tiles >= 40.
+- Bandit B608 in `server/test_demo.py` replaced with literal SQL checks.
+
 ## 2026-12-15 — Persistent public demo and two-character shop URLs
 
 ### Added

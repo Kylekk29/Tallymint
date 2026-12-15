@@ -1,28 +1,46 @@
 # Tallymint — commercial development handoff
 
-## NEXT SESSION — START HERE (2026-12-15)
+## NEXT SESSION — START HERE (2026-12-15, HANDOFF)
 
-**Repo / branch:** `https://github.com/Kylekk29/Tallymint`, canonical `main`.
+**Repo / branch:** `https://github.com/Kylekk29/Tallymint`, canonical `main`; HEAD at handoff `c6b2e60` (docs follow-up on top; verify with `git rev-parse HEAD` / `gh run list --branch main`).
 
-**Latest commits:** `afd95a5` Manual Billing Centre (check exact-commit CI); `395f735` docs cleanup; `fb64011`/`c677706` verified CI success. **Demo + 2-char shop URL commit is next; check `gh run list --branch main`.**
+**Verified CI evidence:**
+- `73396b1` (demo seed 122 variants/41 names + Bandit fix): Tallymint CI 49548065280 success, Static Security 49548063639 success.
+- `afd95a5` (Manual Billing Centre): Tallymint CI 49546147372 success, Static Security 49546147374 success.
+- `fb64011` (policy/coupon/redemption): CI 49540485679 success, Security 49540485651 success.
+- `8128b40` and `c650001` initially failed CI (demo tiles <40 + Bandit B608 in test) — fixed by `73396b1`; do not report old failed runs as passing.
+- `c6b2e60` (plain HTTP dev mode + UI HTTP compatibility) requires checking its own exact-commit Actions run.
 
-**Source of truth:** read `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md` in full (488 IDs; status/evidence now marked inline for touched IDs and in section 10). Per-ID register with required fields: `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md`. Never mark an ID done without its own evidence.
+**Source of truth:** `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md` (488 IDs, inline statuses + section 10), `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md` (full register + Handoff status), `docs/TEST_REPORT.md`, `docs/CHANGELOG.md`.
 
-**Progress in original 270 P0–P2:** 37 touched — VERIFIED 2 (J02, J15); IMPLEMENTED — TESTS PENDING 10 (J10, J12–J14, J16, J17, J19, K04, K12, J22); PARTIALLY IMPLEMENTED 13 (A06, C16, J01, J03–J08, J18, J20, J21, K05); BLOCKED 1 (J11 AlipayHK pending approved payment method); **NOT REVIEWED 244** (P0 remaining 44, P1 remaining 110, P2 remaining 90). Tech IDs: 22 touched (CP-01..06, RD-01..06, BIL-01..08 minus BIL-09, DB-07); UI: PAGE-UX-23/24/25 partial; 7 P3 remain DEFERRED P3.
+**Running local server (plain HTTP LAN mode requested by Kyle):**
+```
+.\.venv\Scripts\python.exe main.py --host 0.0.0.0 --lan-ip 192.168.1.30 --plain-http
+```
+- Open exactly `http://192.168.1.30:8000` (port **:8000** required; typing bare IP gave ERR_EMPTY_RESPONSE).
+- Admin: `http://192.168.1.30:8000/admin`, password `admin123!123`.
+- Local DB: `.tallymint-local/tallymint.sqlite3` (preserved; shop display name `kk` was repaired to shop user `kk` → `/shop/kk`, email marked verified locally; password unchanged).
+- `--plain-http` is development-only: it sets `TALLY_DEV_INSECURE_HTTP=1`, uses dev cookie names without `Secure` (`tallymint-dev`, `tallymint-admin-dev`, `tallymint-demo-dev`), keeps HttpOnly/SameSite=Strict and exact Origin CSRF checks. Production startup rejects this env var. Default `python main.py` remains localhost HTTPS with Secure `__Host-` cookies; never use `--plain-http` on untrusted networks or production.
+- UI HTTP compatibility: `isHttp()` enables hosted app/API/demo over http(s); managed login works without Web Crypto `crypto.subtle` (image cache simply disabled when unavailable); action IDs use `newOpId()` fallback when `crypto.randomUUID` is unavailable.
 
-**What is implemented in this increment:**
-- `server/commercial_policy.py`: versioned DB policy (`commercial_policy_versions`, `commercial_policy_state`, `trial_records`). Active version `2026-12-15.1`: new public signups 14 days; legacy shops' `until` untouched; HK$68 stored as 6800 minor with `pricing_approved=false`. `/api/signup/options` returns policy; landing/registration dynamic; admin `/api/admin/policy` GET/POST (audited).
-- `server/commercial_codes.py`: coupons (`coupon_campaigns`, `coupon_claims`; percent/amount/fixed_price, validity, max_uses, per_shop_limit, eligible_plan, eligible_first_payment, cycle_limit; quote + reserve/consume/release helpers with unique operation_id). Independent redemption (`redemption_codes` digest-only/plaintext shown once, `redemption_events` unique operation_id, `entitlement_grants`, `service_usage`; atomic redeem; same-plan extension from max(until, now); cross-plan fail closed unless `allow_cross_plan_redeem`; unit usage enforcement). Admin API/UI tabs 優惠碼 / 服務兌換碼; merchant Settings 套用優惠碼查價 / 兌換服務碼 / 我的兌換及權益.
-- `server/billing.py` Manual Billing Centre: `billing_requests` (quoted → awaiting_payment → submitted → reviewing → approved/rejected/expired/manual_exception/cancelled), `billing_proofs` (private JPG/PNG/WebP proof in `DATA/billing_proofs/<shop>/<request>.bin`, hashed, no public URL, admin-only download), `billing_receipts` (unique receipt per approved request), `billing_events` (append-only). Merchant endpoints `/api/billing/requests`, `/confirm`, `/cancel`, `/proof`, `/receipts`, `/requests/<id>`; admin endpoints `/api/admin/billing/requests`, `/review`, `/approve`, `/reject`, `/api/admin/billing/proofs/<id>`. Approval is one writer transaction: check reference/amount, consume coupon, extend `shops.until=max(until,now)+period_days`, insert receipt + entitlement grant (`source_type='payment'`) + events + audit. Reject releases coupon. Expired quote/mismatch → manual_exception. Duplicate verified reference, double/concurrent approval and restart replay never extend twice. Backup/restore includes and verifies billing proofs; account deletion removes private proofs. UI: merchant Settings `申請月費付款` / `我的付款記錄／上載證明` / `查看收據`; admin tab `付款審核` queue/history.
-- Tests: `server/test_commercial_codes.py` (8) and `server/test_billing.py` (9 incl. concurrent admin approval, replay/restart, duplicate references, tenant/role isolation, private proof permissions, backup archive proof, account deletion proof cleanup). Local: Python **250 OK / 60 skipped**; JS `test.cjs` 39 groups, `merchant_ui.cjs`, `specs.cjs` PASS; frontend regenerated with `python build_frontend.py`.
+**Progress in original 270 P0–P2:** 37 touched — VERIFIED 4 (J02, J15, B11, B15), IMPLEMENTED — TESTS PENDING 11 (J10, J12–J14, J16, J17, J19, K04, K12, J22, B06), PARTIALLY IMPLEMENTED 21 (A06, C16, C02, J01, J03–J08, J18, J20, J21, K05, B01, B02, B04, B07, B09, B10, B12), BLOCKED 1 (J11 AlipayHK), **NOT REVIEWED 233** (P2 majority). Tech IDs: ~22 touched; UI PAGE-UX-23/24/25 partial; P3 7 deferred. Update counts by re-running the tracker extraction after edits.
 
-**Manual Billing current gaps:** J11 AlipayHK BLOCKED (method allowlist only FPS/BANK until Kyle approves); payment instructions come from `commercial_policy.payment_instructions` (empty by default; never invent account data); PDF receipt not done (HTML receipt/details only); refund/adjustment workflow and admin manual-grant reason/old-new until audit still open; new admin/merchant billing UI not yet covered by Chromium tests.
-**Persistent Demo increment (after Manual Billing):** `server/demo.py` independent `DATA/demo/demo.sqlite3` with sessions/operations/events; endpoints `/api/demo/session` (GET/PUT/reset), `/api/demo/events`; `/demo` frontend loads and saves server-side with revision + operation_id, banner/reset/CTA/exit; TTL 24h, 200-session cap, 600KB/500-op quotas, separate cookie, no real DB/SMTP/billing/tracking side effects. Demo seed `demo-v1` includes 47 variants, 14 fake orders and DEMO-LAST-1. Also fixed 2-character shop URLs: name `kk` now creates shop user `kk` and `/shop/kk` (tests in `test_shop_slug.py`); existing shop URLs are never auto-renamed. New test `server/test_demo.py` (4 tests).
-**Next Task IDs:** finish remaining P0–P2 verification starting with Onboarding (C01–C18, ON-01..04) then UI/UX pass (UX micro items + PAGE-UX), notifications/outbox, monitoring/capacity, security/device checks.
+**Implemented increments:**
+1. Versioned commercial policy (14-day new public trial; legacy 60-day/shared `until` untouched; HK$68 flagged unapproved test price) + admin policy API + landing/registration dynamic.
+2. Universal Coupon Code and independent Service Redemption Code systems (SQLite DB tables, atomic/idempotent APIs, admin/merchant UI, audit, concurrency/restart tests).
+3. Manual Billing Centre (`server/billing.py`): server quote + coupon reservation, private payment proof (JPG/PNG/WebP, 8 MB, hashed, no public URL), admin review queue, atomic approve = receipt + coupon consume + entitlement grant + shop deadline + audit; reject releases coupon; expired/mismatch → manual_exception; backup/restore includes/verifies proofs; account deletion removes proofs.
+4. Persistent isolated public demo (`server/demo.py`): separate `DATA/demo/demo.sqlite3`, seed `demo-v1` (122 variants/41 active names/14 orders/DEMO-LAST-1), session cookie, revision + operation_id idempotency, TTL 24h, quotas, reset, expiry cleanup, no merchant DB/SMTP/billing/tracking side effects; `/demo` loads/saves server-side with banner/reset/apply/exit.
+5. Two-character Latin shop URLs: `kk` → `/shop/kk`; duplicate names still rejected; existing URLs never auto-renamed (local test shop repaired manually).
+6. Docs cleanup: removed obsolete GUIDE.txt/PRODUCT_REDESIGN.md/docs/COMMERCIAL_PRODUCT.md/docs/MERCHANT_WORKFLOW_AUDIT.md(merged)/docs/V1_RELEASE_TRACKER.md; updated links/copy.
 
-**Blocked/waiting for Kyle (safe defaults preserved):** trial activation timing/deadline, retention period, HK$48 first-three-months or other offers, month definition, cross-plan redemption policy, zero-due coupons, image BLOB policy, approved FPS/bank payment instructions and AlipayHK, formal deployment and real charging. Do not deploy, charge, enable Stripe, contact third parties, use real merchant data in tests, or weaken HTTPS/CSRF/auth/tenant isolation. P3 IDs (E22, G11, H14, J24, J25, N30, O14, BIL-09, OPS-05) stay unimplemented. PostgreSQL is experimental; new commercial code tables exist only in SQLite migrations and APIs return 409 under PostgreSQL mode.
+**Next work (in order):**
+1. **UI/UX pass (user says UI/UX still very bad):** audit actual pages at 320–1366 px and desktop; improve visible merchant workflow/landing/demo/admin polish, navigation hierarchy, forms/errors/empty/loading states, mobile touch/spacing, and the UX micro-item register; do not claim completion without Chromium (and ideally WebKit/real device) evidence.
+2. Remaining P0–P2 verification: Onboarding (C01–C18, ON-01..04), notifications/outbox (M/J09), monitoring/health (K16/K17/N10–N13), device/real-phone acceptance, session/security tests; P2 batches E–O.
+3. Blocked/Kyle decisions unchanged: AlipayHK/payment instructions, activation deadline, retention, HK$48 offer, month definition, cross-plan redemption, zero-due coupons, image BLOB policy, formal deployment/charging.
+4. P3 stays unimplemented: E22, G11, H14, J24, J25, N30, O14, BIL-09, OPS-05.
+5. Production remains **NO-GO**; no deployment/real charging/Stripe/third-party contact.
 
-**Local commands:** `.venv\Scripts\python.exe build_frontend.py`; `.venv\Scripts\python.exe -m unittest discover -s server -p "test_*.py"`; `node test.cjs`; `node tests/merchant_ui.cjs`; `node tests/specs.cjs`; update tracker/HANDOFF and check `gh run list --branch main` after every push.
+**Local commands:** `.venv\Scripts\python.exe build_frontend.py`; `.venv\Scripts\python.exe -m unittest discover -s server -p "test_*.py"` (254 tests OK / 60 PostgreSQL skipped at handoff); `node test.cjs`; `node tests/merchant_ui.cjs`; `node tests/specs.cjs`; after push check `gh run list --branch main` for exact commit CI + Static Security.
 
 ## V1.0 商業候選開發
 

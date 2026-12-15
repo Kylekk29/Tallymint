@@ -127,3 +127,10 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - New `server/test_demo.py` (4 tests): persisted session reload/restart, demo cookie rejected by merchant/admin APIs, cross-session isolation, stale revision/idempotency, invalid data/image reference rejection, reset only current session, anonymous event dedupe/validation, TTL replacement/cleanup, item/operation/session quotas, no email/main-DB/external side effects, concurrent revision conflict, last-unit hold availability zero.
 - New shop slug checks: `kk` → `kk`; `kk!` → `kk-2`; duplicate display names still rejected; existing URL behaviour preserved.
 - Local: Python 254 tests OK (skipped=60 PostgreSQL); JS 39 groups + merchant_ui + specs PASS; frontend regenerated. Chromium/WebKit and exact-commit CI to be checked after push.
+
+## Plain HTTP development mode tests (2026-12-15)
+
+- `server/test_development.py`: 10 tests PASS (invalid `--plain-http` combinations rejected, origin/certificate/settings regression).
+- Full local Python: Ran 254 tests, OK, skipped=60 (PostgreSQL); JS `test.cjs` 39 groups, `merchant_ui.cjs`, `specs.cjs` PASS; frontend rebuilt.
+- CI exact commit `73396b1`: Tallymint CI 49548065280 success, Static Security 49548063639 success (Chromium/WebKit, Compose, Docker, dependency audit). Exact-commit CI for `c6b2e60` to be verified after push.
+- Local runtime smoke (HTTP LAN mode): `http://192.168.1.30:8000/api/health` 200, `/app`, `/shop/kk`, `/demo`, `/admin` 200; admin login with `admin123!123` 200; dev cookie without `Secure`; signup options managed/open with 14-day policy.
