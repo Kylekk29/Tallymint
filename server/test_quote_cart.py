@@ -35,3 +35,17 @@ class CartQuoteTests(unittest.TestCase):
                         dict(self.request, overrides={"foreign": 0}), dict(self.request, value=99999)):
             with self.subTest(request=request), self.assertRaises(ValueError):
                 quote_cart(self.data, request)
+
+    def test_archived_cart_item_rejected_without_mutation(self):
+        self.data["items"][1]["archived"] = True
+        original = copy.deepcopy((self.data, self.request))
+        with self.assertRaisesRegex(ValueError, "archived cart item"):
+            quote_cart(self.data, self.request)
+        self.assertEqual((self.data, self.request), original)
+
+    def test_relisted_cart_item_can_be_quoted_again(self):
+        self.data["items"][1]["archived"] = True
+        with self.assertRaises(ValueError):
+            quote_cart(self.data, self.request)
+        self.data["items"][1]["archived"] = False
+        self.assertEqual(quote_cart(self.data, self.request)["total"], 2199)

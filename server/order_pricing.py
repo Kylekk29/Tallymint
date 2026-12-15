@@ -108,6 +108,8 @@ def quote_cart(data, request):
         key = row["id"]
         if not isinstance(key, str) or not LINE_ID.fullmatch(key) or key not in catalogue:
             raise ValueError("invalid cart item")
+        if catalogue[key].get("archived", False):
+            raise ValueError("archived cart item")
         lines.append(dict(id=key, qty=row["qty"], price=catalogue[key]["price"]))
     return quote(lines, request["fee"], request["mode"], request["value"], request["overrides"])
 
