@@ -1,7 +1,10 @@
 import unittest
+import io
+from contextlib import redirect_stdout, redirect_stderr
 from unittest.mock import patch
 
 import validate_tracker as validator
+import task_queue
 
 
 class TrackerValidationTests(unittest.TestCase):
@@ -46,3 +49,30 @@ class TrackerValidationTests(unittest.TestCase):
             errors = validator.verify_actions({"J02": row})
         self.assertIn("J02: run 234567 has mismatched head SHA deadbee", errors)
         self.assertIn("J02: no commit with successful CI and security workflows", errors)
+
+
+    def test_task_queue_limits_and_filters_without_writing_tracker(self):
+        output = io.StringIO()
+        with patch("sys.argv", ["task_queue.py", "--group", "original", "--priority", "P0", "--limit", "3"]), redirect_stdout(output):
+            task_queue.main()
+        selected = [line.split(" | ")[0] for line in output.getvalue().splitlines()
+                    if " | P0 | " in line]
+        self.assertTrue(selected)
+        self.assertLessEqual(len(selected), 3)
+        for task_id in selected:
+            self.assertEqual(self.plan[task_id], (3, "P0"))
+            self.assertNotIn(self.rows[task_id][-1], {"VERIFIED", "DEFERRED P3", "BLOCKED"})
+        self.assertEqual(validator.TRACKER.read_text(encoding="utf-8"), self.tracker)
+
+    def test_task_queue_explicit_ids_include_verified_and_deferred(self):
+        output = io.StringIO()
+        with patch("sys.argv", ["task_queue.py", "--ids", "J02", "E22"]), redirect_stdout(output):
+            task_queue.main()
+        self.assertIn("Task ID: J02", output.getvalue())
+        self.assertIn("Task ID: E22", output.getvalue())
+        self.assertIn("Acceptance status: DEFERRED P3", output.getvalue())
+
+    def test_task_queue_rejects_unknown_id(self):
+        with patch("sys.argv", ["task_queue.py", "--ids", "ZZ-99"]), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            task_queue.main()
+        self.assertEqual(error.exception.code, 2)
