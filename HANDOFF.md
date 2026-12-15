@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## P1 CSV and CRM implementation batch (2026-12-16)
+
+- Owner requested coding only, no manual tests in this batch. Existing GitHub Actions retained and will run on pushes; no new VERIFIED status. No deployment.
+- `b0fa9bf1b8a50012962223a0d0e6df00d914a6cd`: E12/C14/ST-06 CSV import rejected-row report, source physical start-line tracking including blank and quoted multiline rows, original fields and reasons exported through existing formula-safe CSV writer. G16 customer shipping copy preview, latest profile/workspace guard, existing clipboard manual fallback. No transaction or schema changes.
+- `d711fd9bfbd9f61d43291c9a699da4046d95f38a`: G01/G02 customer order history sorted newest first, 25 records per page, stable ID navigation with current group membership check and return to original page. Subsequent order mutation dialogs may not retain return context yet. Existing CRM scope and permissions preserved.
+- Rebuilt Tallymint.html and web/index.html using the canonical build_frontend.py HTML substitution rules via Connector (baseline generation matched tracked assets). PWA cache v18. No manual tests or full canonical Python build/validator executed. Code is unverified; browser, responsive, keyboard and physical-device checks remain outstanding. No changes to security, production data, billing or feature flags.
+- Tracker updated E12/G16/G01 to IMPLEMENTED — TESTS PENDING; G02/C14/ST-06 PARTIALLY IMPLEMENTED. All 162 P1 IDs remain the overall scope, not all completed. Next implementation: C08 verification resend feedback, F03/F10 merchant checkout and order refinement, E14/E15 inventory shortcuts; P0 safety invariants retained.
+
 ## P1 onboarding reliability batch (2026-12-16)
 
 - Code commit `53176ca6e82d4342ac868db16e7d825f8b51125d`: revalidate managed account document after reauthentication under SQLite write lock; changed legacy-format document returns 409 with rollback rather than attempting to access managed data. Defensive synthetic scenario, not confirmed production incident.
