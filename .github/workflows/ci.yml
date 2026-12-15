@@ -53,6 +53,8 @@ jobs:
           TALLY_TEST_POSTGRES_DSN: postgresql://tally_ci:local-ci-only@localhost:5432/tally_ci
         run: |
           python -m compileall -q server
+          python validate_tracker.py
+          python -m unittest discover -s tests -p test_tracker.py
           cd server && python -m unittest discover -v
       - name: Real browser regression (Chromium)
         run: |

@@ -18,11 +18,11 @@ Product photos are uploaded separately to private S3-compatible object storage o
 ## Deployment
 1. Follow [VPS deployment and release checks](docs/VPS.md) for host Nginx, SMTP, MFA secrets and backups.
 2. Copy .env.example to .env. Set TALLY_DOMAIN and generate a long random TALLY_ADMIN_TOKEN.
-3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Keep TALLY_ENABLE_STRIPE=0 (default). Confirm payment outside Tallymint and grant access directly in /admin or issue an account-bound, one-time code. To enable automated billing in future, configure Stripe prices and webhook secret, then explicitly set TALLY_ENABLE_STRIPE=1.
+3. Configure SMTP (host, port, credentials and verified sender) for required email verification. Keep `TALLY_ENABLE_STRIPE=0`. Rehearse the manual Billing Centre with fictional transfers while pricing and payment instructions await approval.
 4. Configure a private S3-compatible bucket for production image storage. If omitted, images use the persistent volume.
 5. Run docker compose up -d --build.
 6. Secure /admin with a named owner and MFA. The new example allows public managed registration. Invitations apply when TALLY_OPEN_SIGNUP=0.
-7. Verify /api/health, register a test shop, sign in from a second browser, upload images, test manual grant and redemption, and restore a backup. Test Stripe in sandbox only if enabling it.
+7. Verify `/api/health`, register a test shop, sign in from a second browser, upload images, test manual payment review and redemption, and restore a backup with synthetic merchant data and payment proofs.
 
 ## API and admin
 - `POST /api/register` creates a shop. Managed clients can omit both the top-level `user` and `file.user` to allocate a unique slug under the database writer lock. Compatible clients may still supply matching explicit identifiers. The response carries the canonical `file.user` and, when verification is required, `verification_mail_sent`. HTTP 201 with a false delivery flag means the account exists and the signed-in user can resend.
@@ -31,18 +31,27 @@ Product photos are uploaded separately to private S3-compatible object storage o
 - `GET /api/email/preferences` and `PUT /api/email/preferences` expose `marketing_email` and `update_email` to the verified managed SQLite owner. PUT requires both boolean fields. Neither flag triggers a mail campaign. Restores reset both preferences to off.
 - `GET /api/shop` and `PUT /api/shop` serve canonical revisioned documents and updates. Vault format depends on account type. Managed documents are readable by the app server.
 - POST /api/images and GET /api/images/{shop}/{sha256}: private image storage.
-- POST /api/billing/checkout and /api/billing/portal: Stripe subscription flow.
-- POST /api/webhooks/stripe: signed Stripe event processing.
-- /admin: authenticated shop list, invitations, direct grants and one-time account-bound codes.
-- POST /api/admin/licenses: issue a code for a registered shop after confirming external payment. POST /api/licenses/redeem: atomic redemption; codes are hashed at rest and cannot be reused. Direct grants and codes extend the existing expiry (or start from now if expired).
+- `/admin` exposes merchant records, payment review, coupons, service redemption, invitations, grants, audit and administrator security.
+- `GET /api/admin/licenses` lists issued one-time subscription codes by masked ID. `POST /api/admin/licenses` issues a generic or shop-bound code. `POST /api/licenses/redeem` atomically redeems a valid code once, with plaintext excluded from storage. This grant is independent of the manual payment receipt.
 - CLI: python server/app.py invite --days 14 --valid 7.
+
+## Commercial policy, billing and demo
+
+| Module | Storage and behavior |
+| --- | --- |
+| `server/commercial_policy.py` | Stores policy versions and per-shop trial records in SQLite. `GET /api/signup/options` exposes the active trial policy. Version `2026-12-15.1` calculates 14 days from registration for new public signup. Email verification remains required and existing deadlines are preserved. |
+| `server/commercial_codes.py` | Manages coupons and separate service redemption records. The billing request reserves a coupon against a server-priced quote. Approval consumes that reservation, with rejection or expiry releasing it. Service redemption records a distinct entitlement; cross-plan redemption and zero-due coupons are rejected by default. |
+| `server/billing.py` | Verified owners use `/api/billing/requests` and `/api/billing/receipts`. Proof metadata is stored in SQLite and files are held under `TALLY_DATA/billing_proofs`, with an authenticated admin route for viewing. Approval compares amount and reference with confirmed external payment and records receipt, entitlement and audit in the same writer transaction. |
+| `server/demo.py` | `/demo` shares the merchant frontend and uses a distinct cookie and SQLite file at `TALLY_DATA/demo/demo.sqlite3`. The API enforces revisions, idempotency, quotas and a 24-hour TTL. The expiry worker prunes sessions and reset affects only the current visitor. Demo data is outside merchant backups and the demo cannot send mail, create billing records or publish tracking links. |
+
+The manual Billing Centre and the commercial coupon and service-redemption APIs are SQLite features. The experimental PostgreSQL adapter does not offer parity for these endpoints.
 
 ## Important production limits
 - The server stores a scrypt password verifier and either a legacy client-encrypted document or a server-readable managed document. HTTPS protects login and sync in transit.
-- SQLite is for one server instance and a modest pilot only. Do not horizontally scale this deployment. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the database and local images daily. If TALLY_S3_BUCKET is configured, it also snapshots the private cloud image objects. Archives retain 14 days locally and the backup sidecar prunes off-site daily/ archives older than 14 days when the bucket permits deletion; configure an S3 lifecycle policy as a second layer. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately; losing it makes backups unrecoverable. Stop all writers and run server/restore.py to restore; if the archive contains S3 images, provide the original image bucket and credentials so those objects can be restored. Verify S3 encryption, retention and restore drills.
+- SQLite is for one server instance and a modest pilot only. Use persistent storage, off-server encrypted backups and tested restore procedures. The Compose backup sidecar creates an AES-256-GCM authenticated archive of the merchant database, local images and private payment proofs daily. If TALLY_S3_BUCKET is configured, it also snapshots the private cloud image objects. The sidecar currently prunes archives older than 14 days locally and in the off-site daily/ prefix when bucket permissions allow. Production retention still needs approval. Generate TALLY_BACKUP_KEY with openssl rand -base64 32 and keep it separately. Stop all writers before restore and verify S3 encryption and recovery in isolation. See the [recovery procedure](docs/ROLLBACK.md).
 - S3 bucket must be private, encrypted at rest and configured with least-privilege credentials.
 - Stripe is optional and disabled by default. When disabled, Checkout, Portal and webhook routes are unavailable. Manual grants and redemption are independent of Stripe. Expired accounts can read and export but cannot modify cloud data.
-- Verified managed accounts support password reset and SQLite supports optional TOTP. Email verification is enabled by default in Compose and requires a working SMTP sender; existing migrated accounts are grandfathered as verified. Admin invite and manual grant actions are audit-logged. Merchants can change their password while signed in (other sessions are revoked) and request account deletion; deletion cancels an active Stripe subscription, removes the account and active image objects, while encrypted rotating backups expire within 14 days.
+- Verified managed accounts support password reset and SQLite supports optional TOTP. Email verification is enabled by default in Compose and requires a working SMTP sender. Existing migrated accounts are grandfathered as verified. Admin invite and manual grant actions are audit-logged. Password changes revoke other sessions. A successful account deletion removes the active account, product images and private payment proof files. Older encrypted backup copies follow the archive cleanup described above.
 - The Windows EXE must open the configured hosted HTTPS URL; opening a local file:// HTML file cannot use the secure cloud session cookie.
 - Encoded document, image and applicable managed document quotas are enforced server-side. Legacy document item and order counts are client-side.
 - Review privacy notice, terms, retention, processor arrangements and Hong Kong PDPO compliance before real customer onboarding.
@@ -62,7 +71,7 @@ Legacy Tallymint-1 encrypts the shop document in the client using the original d
 
 
 ## Marketing website
-The landing page is at /, merchant workspace at /app, and /app#login or /app#register open the relevant forms. Existing /index.html remains available. Configure the Windows launcher URL with /app. The landing page advertises implemented features only.
+The landing page is at `/`, the persistent public demo at `/demo`, and the merchant workspace at `/app`. `/app#login` and `/app#register` open the matching forms. Existing `/index.html` remains available. Configure the Windows launcher URL with `/app`.
 
 
 ## Inventory Intelligence
@@ -92,4 +101,4 @@ The optional adapter uses parameterized psycopg queries, PostgreSQL-native schem
 
 
 ## PostgreSQL recovery and transaction boundaries
-See [the isolated database recovery drill](docs/POSTGRES_RECOVERY.md) and [owner key recovery design](docs/KEY_RECOVERY.md). The experimental runtime opens a connection per context. Writers start READ COMMITTED, take the shared transaction advisory lock before mutating rows, then commit or roll back. Connect, lock, statement and idle transaction limits are 10, 15, 60 and 30 seconds respectively. No automatic replay after failures. Check the original operation receipt and revision before retrying a sync, and reconcile any external effects separately. Tenant locking and automatic production failover remain open.
+See [the isolated database recovery drill](docs/POSTGRES_RECOVERY.md) and [current account recovery safeguards](#recovery-security). The experimental runtime opens a connection per context. Writers start READ COMMITTED, take the shared transaction advisory lock before mutating rows, then commit or roll back. Connect, lock, statement and idle transaction limits are 10, 15, 60 and 30 seconds respectively. No automatic replay after failures. Check the original operation receipt and revision before retrying a sync, and reconcile any external effects separately. Tenant locking and automatic production failover remain open.

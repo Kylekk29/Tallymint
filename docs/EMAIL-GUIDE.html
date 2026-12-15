@@ -81,7 +81,7 @@ TALLY_REQUIRE_EMAIL_VERIFICATION=1</code></pre>
 <section id="test">
 <h2>先本機試，再用正式信箱驗收</h2>
 <ol>
-<li>本機啟動後打開 <a href="https://localhost:5555/app#register">Tallymint 註冊頁</a>。用測試資料，喺啟動視窗或日誌搵 <code>TEST MAIL</code>，試驗證同忘記密碼。本機信會記錄喺日誌。</li>
+<li>用 <code>python main.py</code> 啟動後打開 <a href="https://localhost:8000/app#register">Tallymint 註冊頁</a>。如改過埠，使用啟動視窗顯示嘅網址。用測試資料，喺啟動視窗搵 <code>TEST MAIL</code>，試驗證同忘記密碼。本機測試信只會顯示喺日誌。</li>
 <li>VPS 上線後用第二個信箱註冊。收到信後，核對寄件地址同連結係咪 <code>https://tallymint.shop</code>；再測一次重設密碼。</li>
 <li>用第二個信箱寄一封測試來信去 <code>info@tallymint.shop</code>，再用你揀嘅網頁信箱或 App 覆信。喺第二個信箱確認回信嘅寄件地址符合預期。測試系統信嘅 Reply 去向。</li>
 </ol>

@@ -1,5 +1,15 @@
 # V1.0 測試證據
 
+## 2026-12-15 開單、訂單、教學與文件交接
+
+- Launcher 修正 `721f20c71e0c797c3762230b6b57839840ad9e3c` 在本機 Windows 驗證預設 HTTPS、HTTP upstream、開發 LAN HTTP、模擬 Codespaces 及正式模式拒絕不安全旗標。[Tallymint CI 49553673043](https://github.com/Kylekk29/Tallymint/actions/runs/49553673043) 和 [安全掃描 49553672961](https://github.com/Kylekk29/Tallymint/actions/runs/49553672961) PASS。
+- 商戶介面 `d2a92722ce063cf8dbb5f0af09f4184593f1a26d` 的 [CI 49557001693](https://github.com/Kylekk29/Tallymint/actions/runs/49557001693) 中，Windows／Linux Launcher PASS，Chromium suite 在測試定位失敗；[安全掃描 49557001894](https://github.com/Kylekk29/Tallymint/actions/runs/49557001894) PASS。後續已收窄兩個重複文字測試定位，最新結果以 exact SHA 核對。
+- 本機 Python 教學、試用、員工及備份共 22 項 PASS。JavaScript 核心 39 組、商戶 UI、規格及 3 項 Tracker 測試 PASS。商戶 Chromium 已走到註冊、教學跳過／重載／恢復、最後一件商品的舊購物籃，以及遺失開單回應／重載後核對原單。真正同步競爭由 API 測試另行覆蓋。
+- 商戶頁面 Chromium／WebKit 操作寬度為 320、360、390、430、768、820、1024、1366、1440、1920px。WebKit 用實際 Demo session 回應覆查後，能以鍵盤關閉原單並還原焦點。Admin 合成資料驗證了審核、批准收據、拒絕、金額不符轉人工處理及私人證明讀取權限。該項使用預先建立的證明，商戶 file input 和重試仍待驗。
+- 真機 iPhone、Android、iPad、Safari、真 SMTP、異地備份和 production deployment 未執行。發佈保持 NO-GO。
+
+## 歷史基準
+
 Git 基準 `569a959d52a712fad380953603f0a381567d44ab`。本機測試涵蓋程式提交 `407d2d3` 的工作樹。更新後 GitHub Actions 必須以相同 head SHA 的 push 結果核對。正式環境使用獨立的 [放行條件](V1_RELEASE_ACCEPTANCE.md)。
 
 ## GitHub 基準

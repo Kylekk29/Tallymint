@@ -40,6 +40,7 @@
 - `GUIDE.txt`: obsolete v0.9 quickstart (superseded by `README.md` and `docs/MERCHANT-GUIDE.md`).
 - `PRODUCT_REDESIGN.md` and `docs/COMMERCIAL_PRODUCT.md`: historical design/strategy snapshots superseded by `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md`.
 - `docs/V1_RELEASE_TRACKER.md`: superseded by `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md` (updated links in README/HANDOFF/CHANGELOG).
+- `docs/KEY_RECOVERY.md`: superseded database and key-envelope proposal retained in Git history. The current account recovery model is documented in [README](../README.md#security-and-limits) and [Cloud architecture](../CLOUD_ARCHITECTURE.md#recovery-security).
 
 ### Merged
 - `docs/MERCHANT_WORKFLOW_AUDIT.md` appended to `docs/UI_UX_AUDIT.md`.
