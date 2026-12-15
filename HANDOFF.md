@@ -18,7 +18,8 @@
 .\.venv\Scripts\python.exe main.py --host 0.0.0.0 --lan-ip 192.168.1.30 --plain-http
 ```
 - Open exactly `http://192.168.1.30:8000` (port **:8000** required; typing bare IP gave ERR_EMPTY_RESPONSE).
-- Admin: `http://192.168.1.30:8000/admin`, password `admin123!123`.
+- Admin: `http://192.168.1.30:8000/admin`. Use your locally configured admin password; never include credentials in a handoff, source file, or commit.
+- Security follow-up: a local development admin credential was exposed in an earlier revision of this document. Treat it as compromised; rotate it locally (see README password-reset procedure), revoke existing admin sessions, and do not reuse it. Removing it from the current file does not remove it from Git history. No production deployment or history rewrite is authorized.
 - Local DB: `.tallymint-local/tallymint.sqlite3` (preserved; shop display name `kk` was repaired to shop user `kk` → `/shop/kk`, email marked verified locally; password unchanged).
 - `--plain-http` is development-only: it sets `TALLY_DEV_INSECURE_HTTP=1`, uses dev cookie names without `Secure` (`tallymint-dev`, `tallymint-admin-dev`, `tallymint-demo-dev`), keeps HttpOnly/SameSite=Strict and exact Origin CSRF checks. Production startup rejects this env var. Default `python main.py` remains localhost HTTPS with Secure `__Host-` cookies; never use `--plain-http` on untrusted networks or production.
 - UI HTTP compatibility: `isHttp()` enables hosted app/API/demo over http(s); managed login works without Web Crypto `crypto.subtle` (image cache simply disabled when unavailable); action IDs use `newOpId()` fallback when `crypto.randomUUID` is unavailable.
