@@ -229,6 +229,33 @@ class BillingTests(unittest.TestCase):
             self.create_request(merchant, code="NOPE")["status"].split()[0], "409"
         )
 
+    def test_proof_rejects_invalid_request_ids_without_mutation(self):
+        merchant = self.register("proofpayer")
+        other = self.register("proofother")
+        created = self.create_request(merchant)
+        self.assertEqual(created["status"].split()[0], "201", created)
+        rid = created["json"]["request"]["request_id"]
+        path = "/api/billing/requests/" + rid
+        before = self.call(path, cookie=merchant)["json"]["request"]
+
+        for value in ([], {}, None, True, 1, "", "bad", "A" * 36):
+            with self.subTest(request_id=value):
+                result = self.upload(merchant, value)
+                self.assertEqual(result["status"].split()[0], "400", result)
+
+        for cookie, value in ((merchant, str(uuid.uuid4())), (other, rid)):
+            result = self.upload(cookie, value)
+            self.assertEqual(result["status"].split()[0], "404", result)
+
+        after = self.call(path, cookie=merchant)["json"]["request"]
+        self.assertEqual(after, before)
+        self.assertIsNone(after["proof"])
+        self.assertFalse(
+            (app.DATA / "billing_proofs" / "proofpayer" / (rid + ".bin")).exists()
+        )
+        result = self.upload(merchant, rid)
+        self.assertEqual(result["status"].split()[0], "200", result)
+
     def test_private_proof_review_atomic_approve_and_duplicate_rules(self):
         merchant = self.register("payer")
         other = self.register("payer2")

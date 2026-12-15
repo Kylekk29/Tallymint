@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## Continuous development — billing proof input guard (2026-12-15)
+
+- Starting exact main `2c42f8bd5bfb5be24a55b5426d57e4261945a72c`: [Tallymint CI 49563658374](https://github.com/Kylekk29/Tallymint/actions/runs/49563658374) and [Static Security 49563658503](https://github.com/Kylekk29/Tallymint/actions/runs/49563658503) completed successfully.
+- J12 / BIL-04: reject malformed/non-string payment request IDs before decoding proof or querying SQLite. Added WSGI regression for malformed JSON IDs, unknown/cross-shop IDs, unchanged proof/request and valid retry. Isolated Python/SQLite guard reproduction: 4 tests PASS; full WSGI and browser tests NOT RUN locally; exact new commit CI required. Both IDs remain TESTS PENDING. No frontend sources/assets changed.
+- Linux tool sandbox has no checkout, no access to the Windows F: drive, and direct GitHub DNS resolution fails. Existing local F03/app/demo changes remain untouched and must be inspected before merging local work. Next: J12 real image decoding/retention and merchant browser retry acceptance; resume F03 on the actual local checkout. No policy, database or production changes. Production NO-GO.
+
 ## Agent execution update (2026-12-15)
 
 - Repository-level [AGENTS.md](AGENTS.md) and expanded [DEEPSEEK_HANDOFF.md](DEEPSEEK_HANDOFF.md) define incremental execution of the existing plan (all 270 original P0–P2 and relevant technical/UI rows; P3 excluded). No duplicate tracker or product rewrite.

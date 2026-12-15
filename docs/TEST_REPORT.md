@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-15 — 付款證明 request ID guard
+
+- Exact parent `2c42f8bd5bfb5be24a55b5426d57e4261945a72c`: CI 49563658374 and Security 49563658503 both completed / success.
+- 隔離 Linux Python / in-memory SQLite：4 項 PASS（重現原查詢對 list/dict 綁定失敗、拒絕 8 種畸形 ID、合法 ID 查詢、未知 ID 查詢）。此為提取 guard／SQL 測試，並非完整 WSGI。新增 `test_proof_rejects_invalid_request_ids_without_mutation` 涵蓋 malformed / unknown / cross-tenant / no mutation / successful retry；本機 NOT RUN，待 exact-commit CI。
+- 無完整工作樹：直接 GitHub DNS 失敗、Windows F: 不可存取。無前端修改、無真資料或真付款；完整 validator、build、API、瀏覽器均未在本機執行。J12 / BIL-04 保持原狀態，production NO-GO。
+
 ## 2026-12-15 開單、訂單、教學與文件交接
 
 - Launcher 修正 `721f20c71e0c797c3762230b6b57839840ad9e3c` 在本機 Windows 驗證預設 HTTPS、HTTP upstream、開發 LAN HTTP、模擬 Codespaces 及正式模式拒絕不安全旗標。[Tallymint CI 49553673043](https://github.com/Kylekk29/Tallymint/actions/runs/49553673043) 和 [安全掃描 49553672961](https://github.com/Kylekk29/Tallymint/actions/runs/49553672961) PASS。

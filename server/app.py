@@ -1427,6 +1427,7 @@ def application(e,start):
      return send("200 OK",{"request":billing.request_for_shop(c,rid,r["user"])})
     if path=="/api/billing/requests/proof" and method=="POST":
      rid=p.get("request_id")
+     if not isinstance(rid,str) or not billing.ID.fullmatch(rid):return send("400 Bad Request",{"error":"付款要求識別碼不正確"})
      if not isinstance(p.get("data"),str):return send("400 Bad Request",{"error":"請選擇付款證明圖片"})
      data=p["data"]
      if len(data)>12_000_000:return send("400 Bad Request",{"error":"付款證明圖片太大"})
