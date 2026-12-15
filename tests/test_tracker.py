@@ -57,8 +57,9 @@ class TrackerValidationTests(unittest.TestCase):
             task_queue.main()
         selected = [line.split(" | ")[0] for line in output.getvalue().splitlines()
                     if " | P0 | " in line]
-        self.assertTrue(selected)
-        self.assertLessEqual(len(selected), 3)
+        eligible = [task_id for task_id, item in self.plan.items()
+                    if item == (3, "P0") and self.rows[task_id][-1] not in {"VERIFIED", "DEFERRED P3", "BLOCKED"}]
+        self.assertEqual(len(selected), min(3, len(eligible)))
         for task_id in selected:
             self.assertEqual(self.plan[task_id], (3, "P0"))
             self.assertNotIn(self.rows[task_id][-1], {"VERIFIED", "DEFERRED P3", "BLOCKED"})
