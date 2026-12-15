@@ -1,5 +1,5 @@
 const {chromium,request}=require('playwright'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process'),assert=require('node:assert/strict');
-const root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-browser-')),base='https://localhost:8765',artifacts=path.resolve('browser-artifacts');
+const port=process.env.TALLY_TEST_PORT||'8765',root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-browser-')),base='https://localhost:'+port,artifacts=path.resolve('browser-artifacts');
 fs.mkdirSync(artifacts,{recursive:true});
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',path.join(root,'key.pem'),'-out',path.join(root,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
 const server=spawn('python',['tests/browser_server.py',root],{stdio:['ignore','ignore','pipe']});
@@ -57,7 +57,7 @@ async function checkQr(page,selector,secret,issuer,user){
   console.log('PASS decoded '+issuer+' QR')
  }
 }
-async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){let mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(let m of mails.reverse()){let link=m.body.match(/https:\/\/localhost:8765\/app[?#][A-Za-z0-9_=&%-]+/);if(link&&link[0].includes(kind+'='))return link[0]}}await wait(100)}throw Error('Test email not captured: '+kind)}
+async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){let mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(let m of mails.reverse()){let link=m.body.match(new RegExp('https://localhost:'+port+'/app[?#][A-Za-z0-9_=&%-]+'));if(link&&link[0].includes(kind+'='))return link[0]}}await wait(100)}throw Error('Test email not captured: '+kind)}
 (async()=>{try{
  api=await request.newContext({ignoreHTTPSErrors:true});let ready=false;for(let i=0;i<50;i++){try{ready=(await api.get(base+'/api/health',{timeout:1000})).ok()}catch{}if(ready)break;await wait(150)}assert.ok(ready,'HTTPS test server not ready');
  browser=await chromium.launch({headless:true});
@@ -472,7 +472,12 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile stock list overflows');
  await m.screenshot({path:path.join(artifacts,'stock-list-320.png'),fullPage:true});
  await m.locator('.stock-row').getByRole('button',{name:'加入訂單'}).click();
- await m.locator('.cart-strip [data-do="basket"]').click();
+ const strip=m.locator('.cart-strip [data-do="basket"]');
+ await strip.waitFor();
+ assert.match(await strip.innerText(),/購物籃 · 1 件/);
+ assert.match(await strip.innerText(),/合計 HK\$128\b/);
+ assert.match(await strip.getAttribute('aria-label'),/查看購物籃，1 件，合計 HK\$128/);
+ await strip.click();
  await m.getByRole('button',{name:/輸入 .*數量，目前 1 件/}).click();
  const quantity=m.getByRole('spinbutton',{name:'數量'});
  await quantity.fill('2');

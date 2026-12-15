@@ -1,6 +1,6 @@
 // All P2 flags enabled in an independent loopback-only HTTPS fixture.
 const {chromium,request}=require('playwright'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process'),assert=require('node:assert/strict');
-const root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-p2-')),base='https://localhost:8765',artifacts=path.resolve('browser-artifacts');
+const port=process.env.TALLY_TEST_PORT||'8765',root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-p2-')),base='https://localhost:'+port,artifacts=path.resolve('browser-artifacts');
 fs.mkdirSync(artifacts,{recursive:true});
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',path.join(root,'key.pem'),'-out',path.join(root,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
 const server=spawn('python',['tests/browser_server.py',root,'--all-p2'],{stdio:['ignore','ignore','pipe']});
@@ -13,7 +13,7 @@ const action=(p,a)=>p.locator('dialog [data-do="'+a+'"]').click();
 const submit=p=>p.locator('dialog button[type=submit]').click();
 const close=p=>action(p,'close');
 const data=async p=>{const res=await p.request.get(base+'/api/shop');assert.equal(res.status(),200);return (await res.json()).file.data};
-async function mailLink(){for(let i=0;i<50;i++){const file=path.join(root,'mail.jsonl');if(fs.existsSync(file)){const lines=fs.readFileSync(file,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);const m=lines.at(-1)?.body.match(/https:\/\/localhost:8765\/app[?#][A-Za-z0-9_=&%-]+/);if(m)return m[0]}await wait(100)}throw Error('verification mail missing')}
+async function mailLink(){for(let i=0;i<50;i++){const file=path.join(root,'mail.jsonl');if(fs.existsSync(file)){const lines=fs.readFileSync(file,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);const m=lines.at(-1)?.body.match(new RegExp('https://localhost:'+port+'/app[?#][A-Za-z0-9_=&%-]+'));if(m)return m[0]}await wait(100)}throw Error('verification mail missing')}
 async function fit(p,label){
  for(const width of [320,360,390,430,768,1024,1366]){
   await p.setViewportSize({width,height:844});

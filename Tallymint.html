@@ -1715,7 +1715,7 @@ function catalog(){
   stock?btn('new',icon('plus')+'新增貨品','primary small')+btn('import','匯入 CSV','small')+btn('bulkListing','批量上下架','small')+btn('bulkPrices','批量改價','small'):'')+
   '<div class="catalogue '+(stock?'catalogue-viewer':'')+'"><div class="stack">'+tools+'<div id="tiles" class="'+(stockView==='list'?'stock-list':'tiles')+'"></div></div>'+
   (stock?'':'<div class="basket">'+panel(basket(),'stack')+'</div>')+'</div>'+
-  (!stock&&qty?'<div class="mobile cart-strip">'+btn('basket','<span>購物籃 · '+qty+' 件</span><strong>'+dollars(cartTotal())+'</strong>','cart-summary','aria-label="查看購物籃，'+qty+' 件，'+dollars(cartTotal())+'"')+
+  (!stock&&qty?'<div class="mobile cart-strip">'+btn('basket','<span>購物籃 · '+qty+' 件</span><strong>合計 '+dollars(cartTotal())+'</strong>','cart-summary','aria-label="查看購物籃，'+qty+' 件，合計 '+dollars(cartTotal())+'"')+
    btn('checkout:direct','直接開單','primary cart-checkout')+'</div>':'');
 }
 function bulkListing(){
