@@ -12,6 +12,9 @@ Use the current user's instructions for commit/push authority. If authorized, co
 4. Choose a coherent set of related IDs and inspect existing source/tests. Implement missing behavior or validate existing behavior. Do not spend a whole round merely mapping files or producing a new roadmap.
 5. Run targeted regression and browser paths, build canonical assets, update evidence for each affected ID, then continue the next executable batch within the available session. If a specific step is blocked, record why, continue an independent task, and keep truthful status.
 
+## Mandatory UI/UX standard (owner-approved direction, 2026-12-16)
+Read [docs/UI_UX_DESIGN_STANDARD.md](docs/UI_UX_DESIGN_STANDARD.md) before any merchant, admin, landing, onboarding, copy, accessibility or PWA UI work. Apply the human-centred, modern, readable, icon-first (not icon-only), natural zh-HK requirements incrementally. Keep existing brand and architecture, use real task-based acceptance and preserve all transaction/security invariants. Use the existing 64 UX + 28 PAGE-UX and related P0–P2 tracker rows; no duplicate register or status promotion based on design documents. In each affected batch include before/after flow evidence, responsive and keyboard tests, and explicit physical-device/user-testing gaps. P0 safety and merchant core workflows take precedence over cosmetic redesign.
+
 ## Compact task queries
 - `python task_queue.py --ids F01 F02 F03 F04 F25 F26 PAGE-UX-13 PAGE-UX-14 PAGE-UX-15`
 - `python task_queue.py --group original --priority P0 --limit 12`
