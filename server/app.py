@@ -858,7 +858,7 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      if modern and shop_name_taken(c,f["data"]["name"]):
-      c.rollback();return send("409 Conflict",{"error":"此店舖名稱已被使用，請選擇其他名稱"})
+      c.rollback();return send("409 Conflict",{"error":"此店舖名稱已被使用，請選擇其他名稱","code":"shop_name_taken"})
      promo=p.get("partner_code","")
      if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
       c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})
@@ -1181,7 +1181,10 @@ def application(e,start):
     force=p.get("force") is True and account_v2_enabled() and not managed(json.loads(r["document"]))
     if r["email_verified"] and not force:return send("200 OK",{"ok":True,"verified":True})
     if not r["email"] or not mail_ready():return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
-    if not rate(c,"verify:"+r["user"],3):return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試"})
+    if not rate(c,"verify:"+r["user"],3):
+     attempt=c.execute("SELECT window FROM attempts WHERE key=?",("verify:"+r["user"],)).fetchone()
+     wait=max(1,min(900,attempt[0]+900-now())) if attempt else 900
+     return send("429 Too Many Requests",{"error":"驗證郵件發送太頻繁，請稍後再試","retry_after":wait},[("Retry-After",str(wait))])
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     force=p.get("force") is True and account_v2_enabled() and not managed(json.loads(current["document"]))
