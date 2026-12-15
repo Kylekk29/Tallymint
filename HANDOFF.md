@@ -1,5 +1,7 @@
 # Tallymint — commercial development handoff
 
+> CI snapshot at handoff: `1599ec0` and `e02c8c1` both workflows succeeded; `aa20434` Tallymint CI failed because client merge validation still blocked terminal SKU edits (fixed in `f86e068`); `f86e068` Tallymint CI was still running and its Security check succeeded; `d17cac5` Security succeeded and Tallymint CI was still running. Next session must verify exact-commit CI for `f86e068`/latest main before promoting any row to VERIFIED.
+
 ## Continued merchant flexibility fixes (2026-12-15)
 
 - `ca0fcfd` relaxed product edit rules so name corrections stay possible while reserved and terminal-order SKU revisions keep old order snapshots; `aa20434` updated `tests/specs.cjs`; `f86e068` removed the client merge guard that still blocked SKU edits on terminal orders while keeping pending-order variant locks.
