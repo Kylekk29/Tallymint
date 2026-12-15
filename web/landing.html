@@ -195,7 +195,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 </section>
 <div id="pricing"><section class="wrap price">
 <div><div class="eyebrow">試用與收費</div><h2>先試用，再揀方案。</h2><p id="pilot-copy">用示範店試開單，毋須填寫個人資料。</p><a class="button" href="/demo">打開示範店 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
-<div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong>以申請頁為準</strong></div><div class="row"><b>正式訂閱</b><strong>尚未推出</strong></div></div><p><small>現階段沒有生效的公開收費方案。正式收費前會確認價錢、授權期及續期安排。</small></p></div>
+<div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong id="plan-trial">免費試用</strong></div><div class="row"><b>正式訂閱</b><strong id="plan-price">HK$68／月</strong></div></div><p><small id="plan-note">現階段沒有生效的公開收費方案。正式收費前會確認價錢、授權期及續期安排。</small></p></div>
 </section></div>
 <section class="wrap faq" id="faq">
 <h2>常見問題</h2>
@@ -218,11 +218,16 @@ steps.forEach((step,index)=>step.onclick=()=>{
 })
 fetch('/api/signup/options',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(x=>{
  if(!x)return
- const note=document.getElementById('signup-note')
+ const note=document.getElementById('signup-note'),pol=x.policy||{}
+ const trialDays=pol.trial_days||x.pilot_days||14
+ const price=pol.standard_price_minor===6800?'HK$68':pol.standard_price_minor?'HK$'+(pol.standard_price_minor/100):'待定'
+ document.getElementById('plan-trial').textContent=trialDays+' 日免費試用'
+ document.getElementById('plan-price').textContent=price+'／月'+(pol.pricing_approved?'':'（測試價）')
+ document.getElementById('plan-note').textContent=pol.pricing_approved?'正式收費前會確認授權期及續期安排。':'HK$68 為測試價，尚未對外正式公布或開放付款；正式收費前會確認價錢、授權期及續期安排。'
  if(x.managed_accounts&&x.email_ready&&x.open_signup){
-  note.textContent='60 日免費試用 · 毋須信用卡或邀請碼'
+  note.textContent=trialDays+' 日免費試用 · 毋須信用卡或邀請碼'
   document.querySelector('nav .signup').textContent='免費試用'
-  document.getElementById('pilot-copy').textContent='每個電郵信箱每 365 日可免費試用 60 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
+  document.getElementById('pilot-copy').textContent='每個電郵信箱每 365 日可免費試用 '+trialDays+' 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
  }else if(x.managed_accounts&&!x.email_ready){
   note.textContent='暫停新店註冊，歡迎先試玩示範店。'
   document.querySelectorAll('.signup').forEach(a=>a.hidden=true)

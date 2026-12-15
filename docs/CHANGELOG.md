@@ -33,3 +33,12 @@
 - P2-04：預訂批次與實際到貨／分配驗證（預設關閉）。
 
 - P2-04：預訂批次工作台、部分到貨及分配流程（預設關閉）。
+
+## 2026-12-15 — Commercial policy, coupon, redemption codes (unreleased increment)
+
+### Added
+- Versioned server commercial policy (14-day new trial policy, legacy trial preserved, HK$68 flagged as unapproved test price) with `/api/admin/policy` and policy-driven landing/registration.
+- Universal Coupon Code backend/admin/merchant quote UI (amount/percent/fixed price, validity, quotas, per-shop limit, plan eligibility, idempotent claim helpers, audit).
+- Independent Service Redemption Code system (digest-only codes shown once, atomic redeem + entitlement grant, unique operation IDs, service usage tracking, configurable cross-plan fail-closed rule, admin/merchant UI).
+- Full 488-ID engineering register at `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md`.
+- `server/test_commercial_codes.py` (8 integration/concurrency/idempotency tests).

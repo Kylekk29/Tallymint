@@ -1,12 +1,13 @@
 """Public managed trials on the single-node SQLite deployment."""
+
 import hashlib
 import hmac
 
 TRIAL_DAYS = 60
 
 
-def deadline(start):
-    return start + TRIAL_DAYS * 86400
+def deadline(start, days=TRIAL_DAYS):
+    return start + days * 86400
 
 
 def mailbox(email):
@@ -30,13 +31,21 @@ def confirm(c, user, now, secret):
     if not c.execute("DELETE FROM pending_trials WHERE user=?", (user,)).rowcount:
         return False
     email = c.execute("SELECT email FROM shops WHERE user=?", (user,)).fetchone()[0]
-    fingerprint = hmac.new(secret, b"tallymint-trial-v1:" + mailbox(email).encode(),
-                           hashlib.sha256).hexdigest()
+    fingerprint = hmac.new(
+        secret, b"tallymint-trial-v1:" + mailbox(email).encode(), hashlib.sha256
+    ).hexdigest()
     c.execute("DELETE FROM trial_claims WHERE expires<=?", (now,))
-    claimed = c.execute("INSERT OR IGNORE INTO trial_claims VALUES(?,?)",
-                        (fingerprint, now + 365 * 86400)).rowcount
+    claimed = c.execute(
+        "INSERT OR IGNORE INTO trial_claims VALUES(?,?)",
+        (fingerprint, now + 365 * 86400),
+    ).rowcount
     if claimed:
         return False
     # Keep paid subscriptions and manual grants made before verification.
-    return bool(c.execute("""UPDATE shops SET until=?,status='expired'
-        WHERE user=? AND plan='trial' AND status='trialing'""", (now, user)).rowcount)
+    return bool(
+        c.execute(
+            """UPDATE shops SET until=?,status='expired'
+        WHERE user=? AND plan='trial' AND status='trialing'""",
+            (now, user),
+        ).rowcount
+    )

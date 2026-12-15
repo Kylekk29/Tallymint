@@ -133,12 +133,12 @@ class ApiTests(unittest.TestCase):
   from unittest.mock import patch
   with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1"),patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email"):
    self.assertTrue(self.call("/api/signup/options")["json"]["open_signup"])
-   self.assertEqual(self.call("/api/signup/options")["json"]["pilot_days"],60)
+   self.assertEqual(self.call("/api/signup/options")["json"]["pilot_days"],14)
    code=app.invite(365)
    doc={"format":"Tallymint-2","user":"store","data":{"v":1,"id":"A"*16,"name":"Shop","serial":0,"items":[],"orders":[],"money":[],"methods":[],"pre":[],"moves":[]}}
    result=self.call("/api/register","POST",dict(user="store",password="CorrectHorseBattery1!",email="shop@example.com",file=doc,invite=code))
    self.assertTrue(result["status"].startswith("201"))
-   self.assertAlmostEqual(result["json"]["entitlement"]["until"]/1000,app.now()+60*86400,delta=5)
+   self.assertAlmostEqual(result["json"]["entitlement"]["until"]/1000,app.now()+14*86400,delta=5)
    with app.db() as c:self.assertIsNotNone(c.execute("SELECT 1 FROM invites WHERE hash=?",(app.digest(code),)).fetchone())
  def test_managed_account_password_reset_and_isolation(self):
   from unittest.mock import patch

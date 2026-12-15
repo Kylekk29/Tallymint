@@ -100,3 +100,16 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 ## P2 全套驗收接續
 - `4d659866cd2c35a5cbc150f87e5207d3dbb62609` [CI 49298333163](https://github.com/Kylekk29/Tallymint/actions/runs/49298333163) PASS（214 Python tests，1 skipped: PostgreSQL 不執行 SQLite-only migration；33 JS groups，商戶 UI／規格、Chromium、Windows/Linux launcher、Docker、Compose/Caddy、隔離備份驗證、dependency audit）。[Static Security 49298333074](https://github.com/Kylekk29/Tallymint/actions/runs/49298333074) PASS。
 - 新增 all-P2 獨立瀏覽器、公開查單及跨功能備份實際還原測試，尚待此提交 CI。真機、正式 SMTP、實際商戶未測。
+
+## Commercial Master Plan v2.1 increment (2026-12-15)
+
+- Spec read in full (1016 lines; 488 tracked IDs). Register generated at `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md` with all 270 P0–P2 original IDs, 7 P3, 119 technical IDs, 64 UX micro IDs and 28 page UX groups.
+- Commands run locally (Windows Python 3.12 venv, Node):
+  - `python -m unittest discover -s server -p 'test_*.py'` → Ran 241 tests, OK, skipped=60 (PostgreSQL disposable-service tests).
+  - `node test.cjs` → 39 groups PASS.
+  - `node tests/merchant_ui.cjs` → 5 groups PASS.
+  - `node tests/specs.cjs` → 1 group PASS.
+  - `node --check core.js` / `node --check ui.js` → PASS.
+  - `python build_frontend.py` → generated Tallymint.html, web/index.html, manifest/icons.
+- New tests in `server/test_commercial_codes.py` (8): policy 14-day new trial/legacy until preserved, admin policy activation + audit, coupon creation/quote/limits/roles/partner-code isolation, coupon reservation quota/release/idempotency, redemption atomic replay/quota/restart/tenant isolation, cross-plan conflict/service usage, two-shop last-slot race (1×200, 1×409, 1 event, 1 grant), bad input validation.
+- NOT RUN locally: Chromium/WebKit Playwright browser suites, Docker Compose/Caddy/image build, Windows/Linux launcher build, real SMTP/HTTPS/device tests, production capacity tests. Exact-commit GitHub Actions to be checked after push.

@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
@@ -112,6 +112,8 @@ def init():
   staff.migrate(c)
   trials.migrate(c)
   partner_promos.migrate(c)
+  commercial_policy.migrate(c)
+  commercial_codes.migrate(c)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -297,7 +299,7 @@ def entitlement(r):
  plan=r["plan"] if active else "free"
  modern_trial=plan=="trial" and managed(json.loads(r["document"]))
  limits={"items":500 if modern_trial else 30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":-1 if modern_trial else 30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled()}
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled(),"policy_version":commercial_policy.DEFAULT_VERSION}
 PREVIEW_MAIL=False
 EMAIL_PREFERENCES=("marketing_email","update_email")
 def save_email_preferences(c,user,choices):
@@ -631,7 +633,11 @@ def application(e,start):
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
- if path=="/api/signup/options" and method=="GET":return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":trials.TRIAL_DAYS if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled()})
+ if path=="/api/signup/options" and method=="GET":
+  try:
+   with db() as c:pol=commercial_policy.public(c)
+  except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","month_definition","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -748,10 +754,13 @@ def application(e,start):
      if auto_slug:
       u=available_shop_slug(c,u);f["user"]=u
       if file_size(f)>DOCUMENT_LIMITS["trial"]:c.rollback();return send("413 Content Too Large",{"error":"試用店舖資料容量超出上限"})
-     salt=secrets.token_bytes(16);pw_hash=derive(pw,salt);until=inv["until"] if inv else trials.deadline(now()) if modern else now()+14*86400
+     salt=secrets.token_bytes(16);pw_hash=derive(pw,salt)
+     policy=commercial_policy.active(c) if not postgres_runtime.configured() else {**commercial_policy.DEFAULT_POLICY,"version":commercial_policy.DEFAULT_VERSION}
+     started=now();until=inv["until"] if inv else trials.deadline(started,policy["trial_days"]) if modern else started+14*86400
      verified=0 if require_verify else 1
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
      if not postgres_runtime.configured():
+      commercial_policy.record_trial(c,u,started,until,policy["version"],"invite" if inv else "public_signup" if modern else "legacy_signup")
       if promo.strip():
        try:partner_promos.claim(c,u,promo,now())
        except ValueError:c.rollback();return send("400 Bad Request",{"error":"合作碼無效、已過期或名額已滿"})
@@ -835,6 +844,58 @@ def application(e,start):
       except ValueError:c.rollback();return send("400 Bad Request",{"error":"合作碼設定無效、已存在或轉化不符合條件"})
       audit(c,action,target,"by "+e.get("tally.admin","admin"));c.commit()
       return send("200 OK",{"ok":True})
+    if path=="/api/admin/policy" and method=="GET":
+     return send("200 OK",{"policy":commercial_policy.public(c)})
+    if path=="/api/admin/policy" and method=="POST":
+     policy=p.get("policy") if isinstance(p,dict) else None
+     version=p.get("version") if isinstance(p,dict) else None
+     if not isinstance(policy,dict) or not isinstance(version,str):return send("400 Bad Request",{"error":"政策設定不正確"})
+     candidate={**commercial_policy.DEFAULT_POLICY,**policy}
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:commercial_policy.activate(c,version,candidate,e.get("tally.admin","admin"),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"政策設定或版本不正確"})
+     audit(c,"policy.activate",version,"trial_days="+str(candidate.get("trial_days")));c.commit()
+     return send("200 OK",{"ok":True,"policy":commercial_policy.public(c)})
+    if path=="/api/admin/coupons" and method=="GET":
+     return send("200 OK",{**commercial_codes.list_coupons(c,now()),"claims":commercial_codes.list_claims(c)})
+    if path=="/api/admin/coupons" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:code=commercial_codes.create_coupon(c,p,e.get("tally.admin","admin"),commercial_policy.active(c),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"優惠碼設定不正確、重複或超出限制"})
+     audit(c,"coupon.create",code,"kind="+str(p.get("kind")));c.commit()
+     return send("201 Created",{"ok":True,"code":code})
+    if path=="/api/admin/coupons/status" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:code=commercial_codes.set_coupon_status(c,p.get("code"),p.get("status"),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"優惠碼狀態不正確"})
+     audit(c,"coupon.status",code,str(p.get("status")));c.commit()
+     return send("200 OK",{"ok":True})
+    if path=="/api/admin/redemptions" and method=="GET":
+     return send("200 OK",{**commercial_codes.list_redemptions(c),"grants":commercial_codes.list_grants(c)})
+    if path=="/api/admin/redemptions" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:created=commercial_codes.create_redemption(c,p,e.get("tally.admin","admin"),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"服務兌換碼設定不正確"})
+     audit(c,"redemption.create",str(created["id"]),"hint="+created["hint"]);c.commit()
+     return send("201 Created",{"ok":True,**created})
+    if path=="/api/admin/redemptions/status" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:code_id=commercial_codes.set_redemption_status(c,p.get("id"),p.get("status"),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"兌換碼狀態不正確"})
+     audit(c,"redemption.status",str(code_id),str(p.get("status")));c.commit()
+     return send("200 OK",{"ok":True})
+    if path=="/api/admin/service-usage" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:usage=commercial_codes.record_service_usage(c,p.get("grant_id"),p.get("units"),p.get("action"),p.get("case_id",""),e.get("tally.admin","admin"),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"服務使用紀錄不正確或超出額度"})
+     audit(c,"service.usage",str(p.get("grant_id")),str(p.get("units")));c.commit()
+     return send("200 OK",usage)
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000})
@@ -1156,6 +1217,44 @@ def application(e,start):
     audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
     return send("200 OK",{"entitlement":entitlement(updated)})
+   if path.startswith("/api/commercial/"):
+    if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
+    if e.get("tally.role","owner")!="owner":return send("403 Forbidden",{"error":"只有店主可管理訂閱、優惠碼及服務兌換"})
+    if not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if path in ("/api/commercial/coupon/quote","/api/commercial/redemption/preview","/api/commercial/redemption/redeem"):
+     if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
+     if not rate(c,"commercial:"+r["user"]+":"+path.rsplit("/",1)[-1],20):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
+    if path=="/api/commercial/coupon/quote":
+     if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
+     plan=p.get("plan","starter")
+     policy=commercial_policy.active(c)
+     try:base=commercial_policy.price_for(policy,plan);quote=commercial_codes.quote_coupon(c,p.get("code"),plan,base,r["user"],now(),policy)
+     except ValueError:return send("409 Conflict",{"error":"優惠碼無效、不適用、已額滿或已過期"})
+     return send("200 OK",{"quote":quote,"policy_version":policy["version"],"pricing_approved":policy["pricing_approved"]})
+    if path=="/api/commercial/redemption/preview":
+     if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
+     policy=commercial_policy.active(c)
+     try:preview=commercial_codes.preview_redemption(c,r,p.get("code"),now(),policy)
+     except ValueError as ex:return send("409 Conflict",{"error":"此方案與目前權益衝突，請聯絡支援" if str(ex)=="cross-plan conflict" else "兌換碼無效、不適用、已額滿或已過期"})
+     return send("200 OK",{"preview":preview})
+    if path=="/api/commercial/redemption/redeem":
+     if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
+     op=p.get("operation_id")
+     if not isinstance(op,str) or not commercial_codes.IDEMPOTENCY.fullmatch(op):return send("400 Bad Request",{"error":"操作識別碼不正確"})
+     c.execute("BEGIN IMMEDIATE")
+     current,_=auth(c,e)
+     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+     try:result=commercial_codes.redeem_redemption(c,current,p.get("code"),op,e.get("tally.actor",r["user"]),now(),commercial_policy.active(c))
+     except ValueError as ex:
+      c.rollback();return send("409 Conflict",{"error":"此方案與目前權益衝突，請聯絡支援" if str(ex)=="cross-plan conflict" else "操作識別碼已用於其他兌換" if str(ex)=="operation conflict" else "兌換碼無效、不適用、已額滿或已過期"})
+     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone()
+     c.commit()
+     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated)})
+    if path=="/api/commercial/account" and method=="GET":
+     events=commercial_codes.list_redemptions(c)["events"]
+     return send("200 OK",{"policy":commercial_policy.public(c),"entitlement":entitlement(r),"grants":commercial_codes.list_grants(c,r["user"]),"events":[x for x in events if x["shop_id"]==r["user"]]})
+    return send("404 Not Found",{"error":"not found"})
    if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
    if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
    if path=="/api/billing/checkout" and method=="POST":
