@@ -700,6 +700,13 @@ function pricingSnapshot(lines,fee,{mode,value,overrides,reason}){
  check(q.discount||q.lines.some(l=>l.originalPrice!==l.unitPrice),'未有價格調整');
  return {...q,version:1,reason,overrides:{...overrides}};
 }
+function setCustomerArchived(shop,id,archived){
+ const prior=(shop.customers||[]).find(c=>c.id===id);check(prior,'找不到客戶');
+ const pendingCount=shop.orders.filter(o=>o.customerId===id&&pending(o)).length;
+ check(!archived||!pendingCount,'此客戶仍有 '+pendingCount+' 張未完成訂單，請先完成或取消訂單再封存');
+ const row={...prior,archived:archived===true,updatedAt:Math.max(Date.now(),prior.updatedAt??0)};
+ shop.customers[shop.customers.indexOf(prior)]=row;return row;
+}
 function saveCustomer(shop,id,fields){
  const prior=id?(shop.customers||[]).find(c=>c.id===id):null;check(!id||prior,'找不到客戶');
  const str=(k,max,required=false)=>{const value=String(fields[k]??prior?.[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
@@ -1161,7 +1168,7 @@ if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
 const isStaff=()=>session?.role==='viewer'||session?.role==='editor'
 const ownerOnly=new Set(['emailPreferences','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','teamMember','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
-const writes=new Set(['batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmFromOrder','clearCustomer','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
+const writes=new Set(['batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmArchive','crmRestore','crmFromOrder','clearCustomer','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
  if(session?.staff&&['workspaces','switch'].includes(key))return false
@@ -1567,11 +1574,19 @@ function crmDialog(id,orderId){
 function crmDetail(key){
  const g=crmGroups(d).find(row=>row.key===key);check(g,'找不到客戶');
  const c=g.profile;
- let body=c?sub('客戶編號：'+esc(c.id)+(c.archived?' · 已封存':''))+panel(line('IG 帳號'+grow(esc(c.instagram||'未填寫')))+line('電話／WhatsApp'+grow(esc(c.phone||'未填寫')))+line('電郵'+grow(esc(c.email||'未填寫')))+line('常用收件人'+grow(esc(c.shippingName||'未填寫')))+line('常用寄件地址'+grow(esc(c.shippingAddress||'未填寫')))+line('備註'+grow(esc(c.note||'未填寫'))),'stack')+(crmEnabled()?btn('crmEdit:'+c.id,'修改資料','primary small')+btn('clearCustomer:'+c.id,'清除客戶檔案資料','small warn'):''):sub('未建立客戶檔案，只顯示這張訂單。')+(crmEnabled()?btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','primary small'):'');
+ let body=c?sub('客戶編號：'+esc(c.id)+(c.archived?' · 已封存':''))+panel(line('IG 帳號'+grow(esc(c.instagram||'未填寫')))+line('電話／WhatsApp'+grow(esc(c.phone||'未填寫')))+line('電郵'+grow(esc(c.email||'未填寫')))+line('常用收件人'+grow(esc(c.shippingName||'未填寫')))+line('常用寄件地址'+grow(esc(c.shippingAddress||'未填寫')))+line('備註'+grow(esc(c.note||'未填寫'))),'stack')+(crmEnabled()?btn('crmEdit:'+c.id,'修改資料','primary small')+(c.archived?btn('crmRestore:'+c.id,'恢復使用','small'):btn('crmArchive:'+c.id,'封存客戶','small warn'))+btn('clearCustomer:'+c.id,'清除客戶檔案資料','small warn'):''):sub('未建立客戶檔案，只顯示這張訂單。')+(crmEnabled()?btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','primary small'):'');
  body+=line('累計實收<b>'+dollars(g.received)+'</b>')+line('淨實收<b>'+dollars(g.net)+'</b>')+line('已交付淨消費<b>'+dollars(g.spent)+'</b>');
  body+=sub('待收款 '+g.waiting+' 張 · 待交付 '+g.delivery+' 張');
  body+=g.orders.map(o=>line(grow(esc(orderNo(o))+' · '+day(o.at)+'<br>'+sub(esc(orderStatus(o))))+dollars(o.total)+btn('order:'+o.id,'詳情','small'))).join('')||empty('未有訂單');
  modal(g.name,body);
+}
+function customerArchiveDialog(id,archived){
+ check(crmEnabled(),'目前未開放客戶修改');const c=(d.customers||[]).find(x=>x.id===id);check(c,'找不到客戶');
+ const pendingCount=d.orders.filter(o=>o.customerId===id&&pending(o)).length;
+ if(archived&&pendingCount)return modal('封存客戶',sub('此客戶仍有 '+pendingCount+' 張未完成訂單（留貨、待付款或待交付），請先完成或取消訂單再封存。')+btn('crmDetail:'+id,'返回客戶','wide'));
+ modal(archived?'封存客戶':'恢復客戶',sub(archived?'封存後不能用於新訂單；舊訂單、交易紀錄及送貨資料會保留，可日後恢復。':'恢復後可再次用於新訂單及查詢；歷史訂單不會改變。')+submit(archived?'確認封存':'確認恢復'),async()=>{
+  await update(n=>{check(mergeEqual((n.customers||[]).find(x=>x.id===id),c),'客戶檔案已更新，請重新核對');return setCustomerArchived(n,id,archived)},archived?'已封存客戶':'已恢復客戶',true,false);
+ });
 }
 function clearCustomerDialog(id){
  check(crmEnabled(),'目前未開放客戶修改');const c=(d.customers||[]).find(x=>x.id===id);check(c,'找不到客戶');
@@ -2835,6 +2850,8 @@ if(a==='more')return modal('更多店務功能', [2,3,4,6,7].map(j=>btn('tab:'+j
 if(a==='crmEdit')return crmDialog(k);
 if(a==='crmFromOrder')return crmDialog(null,k);
 if(a==='clearCustomer')return clearCustomerDialog(k);
+ if(a==='crmArchive')return customerArchiveDialog(k,true);
+ if(a==='crmRestore')return customerArchiveDialog(k,false);
 if(a==='crmDetail')return crmDetail(k);
 if(a==='customer'){let order=d.orders.find(x=>x.id===k),g=order&&customerSummary(d).find(x=>x.key===order.customer.trim().toLowerCase());if(g)return modal(g.name,sub('按稱呼或帳號分組，並不代表同一人。請核對原單。')+sub('此組已收款未退款訂單合計 '+dollars(g.received))+g.orders.map(o=>line(grow('<b>'+esc(orderNo(o))+'</b><br>'+sub(day(o.at)+' · '+orderStatus(o)))+dollars(o.total)+btn('order:'+o.id,'詳情','small'),'pad')).join(''))}
 if(a==='shipfilter'){const entering=tab!==7;closeBox();if(entering)shippingQuery='';shippingFilter=k;tab=7;render();if(entering){window.scrollTo(0,0);$('main').focus?.({preventScroll:true})}else $('[data-do="shipfilter:'+k+'"].small')?.focus();return}

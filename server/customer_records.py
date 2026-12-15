@@ -49,6 +49,12 @@ def valid_change(previous, data, now_ms, enabled):
         return False
     if not enabled and old != current:
         return False
+    pending_customers = {o.get("customerId") for o in data["orders"]
+                         if o.get("customerId") is not None and o.get("state") in ("hold", "unpaid", "paid")}
+    for key, row in current.items():
+        before = old.get(key)
+        if before and not before["archived"] and row["archived"] and key in pending_customers:
+            return False
     for key, row in current.items():
         before = old.get(key)
         if before == row:

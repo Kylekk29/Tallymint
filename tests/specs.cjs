@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const core=fs.readFileSync('core.js','utf8').replace('__PUBLIC__','{}')
 const context={crypto,TextEncoder,TextDecoder,structuredClone}
 vm.runInNewContext(core,context)
-const {blank,upsert,place,transition,validateMergedShop,merge3,csv,productCSV,loadCSV,specFields,orderAmendmentBlockReason}=context
+const {blank,upsert,place,transition,validateMergedShop,merge3,csv,productCSV,loadCSV,specFields,orderAmendmentBlockReason,saveCustomer,setCustomerArchived}=context
 const pair=(label,value)=>({label,value})
 const json=x=>JSON.parse(JSON.stringify(x))
 const legacy={id:'a',sku:'A',name:'茶',color:'紅',size:'M',price:2200,cost:430,stock:8,low:2,img:''}
@@ -82,6 +82,9 @@ assert.deepEqual(json(productCSV(listings.items)),json(listingRows));
 const onlyLegacy=blank('Legacy listings');loadCSV(onlyLegacy,csv(productCSV([archived])));
 assert.equal(onlyLegacy.items[0].archived,true);assert.equal(Object.hasOwn(onlyLegacy.items[0],'specs'),false);
 loadCSV(onlyLegacy,csv(productCSV([legacy])));assert.equal(onlyLegacy.items[0].archived,true);
+const crm=blank('CRM');const cProfile=saveCustomer(crm,null,{name:'May'});crm.orders.push({id:'CO',customerId:cProfile.id,customer:'May',state:'unpaid',lines:[]});
+assert.throws(()=>setCustomerArchived(crm,cProfile.id,true),/未完成訂單/);crm.orders[0].state='sent';setCustomerArchived(crm,cProfile.id,true);assert.equal(crm.customers[0].archived,true);setCustomerArchived(crm,cProfile.id,false);assert.equal(crm.customers[0].archived,false);
+console.log('PASS customer archive guard and restore');
 const reasoned=blank('Reasoned');upsert(reasoned,{id:'r',sku:'R',name:'Bag',specs:[],price:100,cost:0,stock:5,low:1,img:''});
 upsert(reasoned,{...structuredClone(reasoned.items[0]),stock:3},undefined,'盤點發現少兩件');
 assert.equal(reasoned.moves[0].reason,'盤點調整：盤點發現少兩件');assert.equal(reasoned.moves[0].delta,-2);assert.equal(reasoned.moves[0].after,3);

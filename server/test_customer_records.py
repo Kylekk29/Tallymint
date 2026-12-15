@@ -38,6 +38,18 @@ class CustomerRecordTests(unittest.TestCase):
         del data["orders"][0]["customerId"]
         self.assertTrue(valid_change(previous, data, 2000, True))
 
+    def test_archive_restore_and_pending_orders(self):
+        previous = dict(id="SHOP", customers=[customer("A")], orders=[dict(id="O", customer="Same", customerId="A", state="unpaid")])
+        data = deepcopy(previous)
+        data["customers"][0].update(archived=True, updatedAt=1500)
+        self.assertFalse(valid_change(previous, data, 2000, True))
+        previous["orders"][0]["state"] = "sent"
+        data["orders"][0]["state"] = "sent"
+        self.assertTrue(valid_change(previous, data, 2000, True))
+        restored = deepcopy(data)
+        restored["customers"][0].update(archived=False, updatedAt=2000)
+        self.assertTrue(valid_change(data, restored, 3000, True))
+
     def test_shipping_profile_legacy_and_history(self):
         previous = dict(id="SHOP", customers=[customer("A")], orders=[])
         data = deepcopy(previous)

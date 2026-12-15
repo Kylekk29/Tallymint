@@ -279,6 +279,13 @@ function pricingSnapshot(lines,fee,{mode,value,overrides,reason}){
  check(q.discount||q.lines.some(l=>l.originalPrice!==l.unitPrice),'未有價格調整');
  return {...q,version:1,reason,overrides:{...overrides}};
 }
+function setCustomerArchived(shop,id,archived){
+ const prior=(shop.customers||[]).find(c=>c.id===id);check(prior,'找不到客戶');
+ const pendingCount=shop.orders.filter(o=>o.customerId===id&&pending(o)).length;
+ check(!archived||!pendingCount,'此客戶仍有 '+pendingCount+' 張未完成訂單，請先完成或取消訂單再封存');
+ const row={...prior,archived:archived===true,updatedAt:Math.max(Date.now(),prior.updatedAt??0)};
+ shop.customers[shop.customers.indexOf(prior)]=row;return row;
+}
 function saveCustomer(shop,id,fields){
  const prior=id?(shop.customers||[]).find(c=>c.id===id):null;check(!id||prior,'找不到客戶');
  const str=(k,max,required=false)=>{const value=String(fields[k]??prior?.[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
