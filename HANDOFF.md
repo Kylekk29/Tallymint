@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Wave 0 quick-quantity verification batch (2026-12-15, latest)
+
+- External/user confirmation plus GitHub check: `11984e8`, `8697e3d`, `7c355de` exact-commit Tallymint CI + Static Security Checks all SUCCESS (runs 49587624748/49587624800, 49587689456/49587689538, 49587748057/49587748160).
+- Commit `6f69eee` — `test: assert negative and fractional cart quantities are rejected`: adds `tests/browser.cjs` assertions for `rangeUnderflow` (-1) and `stepMismatch` (1.5) in the 320px cart quantity dialog, alongside existing overstock/zero-removal assertions. Local Chromium `tests/browser.cjs` passed; `6f69eee` Static Security 49666064620 success and Tallymint CI 49666064671 was in progress at handoff.
+- Next immediate action: verify `6f69eee` Tallymint CI success; if green promote tracker `F02` to VERIFIED citing `6f69eee` + CI, then continue Wave 0 items (F01/F03/F04/F19/F22/F25–F28/C11–C14/J12/PAGE-UX-08,13–17) and Wave 1 gaps.
+
+
 ## Admin settings split and CRM verification batch (2026-12-15, latest)
 
 - Commit `c7588c9` — `test: cover customer archive and restore in browser flow; verify CRM-01`: `tests/p2_browser.cjs` now exercises CRM archive/restore dialogs; tracker `CRM-01` promoted to VERIFIED with exact-commit CI `1d9491a` (Tallymint CI 49585149354 success + Security 49585149365 success); tracker validator passes.
