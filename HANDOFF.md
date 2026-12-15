@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## Admin settings split and CRM verification batch (2026-12-15, latest)
+
+- Commit `c7588c9` — `test: cover customer archive and restore in browser flow; verify CRM-01`: `tests/p2_browser.cjs` now exercises CRM archive/restore dialogs; tracker `CRM-01` promoted to VERIFIED with exact-commit CI `1d9491a` (Tallymint CI 49585149354 success + Security 49585149365 success); tracker validator passes.
+- Commit `11984e8` — `feat: split admin policy, payment and retention settings with scoped saves`: `web/admin.html` adds separate 政策設定／收款設定／資料保留 views and nav; each save validates and posts only its own policy section (no hidden-field overwrite); `locked()` clears policy/payment inputs and QR state; review subagent findings addressed; `tests/p2_browser.cjs` verifies retention save (90→95), navigation and isolation of the payments page.
+- Local verification: `tests/p2_browser.cjs` Chromium pass (including CRM archive/restore and admin settings split); `tests/browser.cjs` earlier pass; JS `tests/specs.cjs` + `node test.cjs` 39 groups pass; Python full suite 268 OK (61 skipped); `validate_tracker.py` passes.
+- CI snapshot: `de2af85`, `4b49e95`, `1d9491a`, `1d620ec`, `c95fd6a`/`0d11614` relevant runs succeeded on code commits; verify latest `11984e8` exact-commit CI + Security before promoting admin-setting IDs.
+- Next executable work: check `11984e8` CI; continue remaining Wave 0 IDs and Wave 1 gaps (backup/restore admin UI, remaining policy/coupon versioning/quote gaps, terms/privacy Chinese localization needs approved wording), then Wave 2–4 from `task_queue.py`.
+
+
 ## Customer archive/restore batch (2026-12-15)
 
 - Commit `1d9491a` — `feat: add explicit customer archive and restore with pending-order guard`: `core.js` adds `setCustomerArchived()` blocking archive when customer has hold/unpaid/paid orders; `ui.js crmDetail()` exposes explicit 封存客戶／恢復使用 actions with pending-order warning and safe dialogs; `server/customer_records.py` rejects archiving a customer linked to pending orders while allowing restore and terminal-history archive; PWA cache v15.
