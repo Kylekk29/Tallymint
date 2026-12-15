@@ -422,19 +422,19 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | J07 | P0 | 創始商戶限期價格 | 用通用 Coupon 實現固定價/減額、週期及限額；HK$48 首三月僅提案，未批不發碼。 | PARTIALLY IMPLEMENTED — 通用 Coupon 支援 percent/amount/fixed_price、有效期、名額、每店上限、plan、cycle；HK$48 政策未批。測試：test_coupon_creation...；commit fb64011 |
 | J08 | P0 | 顯示優惠結束後正常價格 | server quote 顯示原價、折扣、應付、合資格週期及下次正常價；價格變更不改舊單。 | PARTIALLY IMPLEMENTED — coupon quote 回傳原價/折扣/應付/正常價/有效期；billing 未接。測試：test_coupon_creation...；commit fb64011 |
 | J09 | P1 | 訂閱到期提醒 | DB outbox/通知去重、HKT 到期、續期入口；付費後取消舊提醒，測 worker crash。 | 待核對 / — |
-| J10 | P0 | FPS 人工付款流程 | 唯一 billing request、已批准收款資料、實際到帳獨立核實；付款截圖不等於付款，未批准僅合成測試。 | 待核對 / — |
-| J11 | P2 | AlipayHK 付款選項 | 待 Kyle 提供核准收款方式後同一 billing state machine；不接未授權 API、不展示虛構帳號。 | 待核對 / — |
-| J12 | P0 | 私人付款證明上載 | 私有持久化 DB/核准附件機制、MIME/解碼/大小/hash、租戶及 admin 權限、保留政策；無公開 URL。 | 待核對 / — |
-| J13 | P0 | 付款審核狀態及拒絕原因 | pending/submitted/approved/rejected/exception 明確轉移、原因與通知；多管理員競爭及過期報價測試。 | 待核對 / — |
-| J14 | P0 | 管理員確認付款後開通 | 具名 MFA、實收金額/參考/期限覆核；付款、coupon consume、grant、receipt 同一 transaction。 | 待核對 / — |
-| J15 | P0 | 防止同一付款重複續期 | 唯一 verified reference/source ID、operation receipt，雙擊/重試/兩管理員/備份恢復不可多延。 | 待核對 / — |
-| J16 | P0 | 訂閱付款歷史 | immutable billing/payment/grant event、原價折扣實收日期及期限；與商戶買家 cashbook 完全隔離。 | 待核對 / — |
-| J17 | P1 | 付款收據 | 僅 approved payment 生成唯一收據、HKD/日期/參考/服務期限；可重取、不可重發 grant，非付款授權不算實收。 | 待核對 / — |
-| J18 | P0 | 到期後唯讀及匯出 | API server gate 阻新寫入，既有記錄及授權匯出保留；owner/editor/viewer 及直接 API、到期邊界測試。 | 待核對 / — |
-| J19 | P0 | 續費後恢復正常營運 | 按已批准授權合併規則原子恢復，不縮短原期限；refresh、跨裝置及歷史一致。 | 待核對 / — |
+| J10 | P0 | FPS 人工付款流程 | 唯一 billing request、已批准收款資料、實際到帳獨立核實；付款截圖不等於付款，未批准僅合成測試。 | IMPLEMENTED — TESTS PENDING — FPS/BANK manual billing request、quote TTL、proof 上載、管理員審核、原子批准；收款資料由 policy payment_instructions 提供（預設空，不虛構戶口）；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J11 | P2 | AlipayHK 付款選項 | 待 Kyle 提供核准收款方式後同一 billing state machine；不接未授權 API、不展示虛構帳號。 | BLOCKED — 未實作 AlipayHK；伺服器 method allowlist 只有 FPS/BANK，其他方式拒絕；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J12 | P0 | 私人付款證明上載 | 私有持久化 DB/核准附件機制、MIME/解碼/大小/hash、租戶及 admin 權限、保留政策；無公開 URL。 | IMPLEMENTED — TESTS PENDING — 私人付款證明上載：JPG/PNG/WebP data URL、magic bytes、最多 8MB、sha256、私有 DATA/billing_proofs/<shop>/<request>.bin；無公開 URL；admin-only ；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J13 | P0 | 付款審核狀態及拒絕原因 | pending/submitted/approved/rejected/exception 明確轉移、原因與通知；多管理員競爭及過期報價測試。 | IMPLEMENTED — TESTS PENDING — 狀態機 quoted/awaiting_payment/submitted/reviewing/approved/rejected/expired/manual_exception/cancelled；拒絕原因必填；過期自動 release；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J14 | P0 | 管理員確認付款後開通 | 具名 MFA、實收金額/參考/期限覆核；付款、coupon consume、grant、receipt 同一 transaction。 | IMPLEMENTED — TESTS PENDING — 管理員批准在單一 BEGIN IMMEDIATE 交易內：核對參考/金額、consume coupon、UPDATE shops.until、寫 billing_receipts、entitlement_grants、billing_eve；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J15 | P0 | 防止同一付款重複續期 | 唯一 verified reference/source ID、operation receipt，雙擊/重試/兩管理員/備份恢復不可多延。 | VERIFIED — UNIQUE(operation/request) + billing_receipts UNIQUE(method,verified_reference) + status check；重試/並行/重啟不重複延長；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J16 | P0 | 訂閱付款歷史 | immutable billing/payment/grant event、原價折扣實收日期及期限；與商戶買家 cashbook 完全隔離。 | IMPLEMENTED — TESTS PENDING — billing_receipts immutable + billing_events append-only；商戶買家 cashbook 獨立不受影響；admin / billing history 可查；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J17 | P1 | 付款收據 | 僅 approved payment 生成唯一收據、HKD/日期/參考/服務期限；可重取、不可重發 grant，非付款授權不算實收。 | IMPLEMENTED — TESTS PENDING — 每個 approved 付款唯一 receipt_no（TMRYYYYMMDD-XXXXXXXX），可重取；重批不重發 grant；merchant UI 查看收據；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J18 | P0 | 到期後唯讀及匯出 | API server gate 阻新寫入，既有記錄及授權匯出保留；owner/editor/viewer 及直接 API、到期邊界測試。 | PARTIALLY IMPLEMENTED — 到期商戶 PUT /api/shop 402 唯讀；仍可建立付款要求及上載證明；批准後恢復寫入；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| J19 | P0 | 續費後恢復正常營運 | 按已批准授權合併規則原子恢復，不縮短原期限；refresh、跨裝置及歷史一致。 | IMPLEMENTED — TESTS PENDING — 批准付款更新 until=max(old,now)+period_days、plan=starter、status=active；授權保留剩餘日（trial 或已付）；refresh/重啟後有效；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | J20 | P1 | 優惠碼管理及兌換紀錄 | 拆通用 Coupon 價格優惠及 Service Redemption 服務權益兩個獨立頁/API/DB；來源另存；參照 CP/RD。 | PARTIALLY IMPLEMENTED — Coupon 與 Redemption 獨立 DB/API/admin/merchant UI；來源追蹤保留；billing 歷史頁未完成。測試：test_redemption...；commit fb64011 |
 | J21 | P0 | 試用及優惠濫用防護 | mailbox fingerprint、驗證、DB quota、限流、digest、重放/最後名額競爭；保留正當客服例外審計。 | PARTIALLY IMPLEMENTED — rate limit、operation_id 唯一、最後名額 race、mailbox fingerprint 沿用。測試：test_two_shops_race...；commit fb64011 |
-| J22 | P1 | 不同優惠不可重複疊加 | 每 billing request 單 Coupon，server enforce，過期/取消 release；服務碼非折扣，跨權益規則 fail closed。 | PARTIALLY IMPLEMENTED — 單 coupon/operation、service 跨方案 fail closed；billing 綁定未接。測試：test_coupon_reservation_...；commit fb64011 |
+| J22 | P1 | 不同優惠不可重複疊加 | 每 billing request 單 Coupon，server enforce，過期/取消 release；服務碼非折扣，跨權益規則 fail closed。 | IMPLEMENTED — TESTS PENDING — billing request 單一 coupon reservation（operation_id=request_id），coupon claim 與付款要求一對一；不可疊加；服務碼跨方案 fail closed；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | J23 | P1 | 清楚顯示商品及儲存容量限制 | server entitlement limits、已用量、未知與不限有明確文案；超額阻止合法範圍外新增但可匯出。 | 待核對 / — |
 
 ### K. 平台管理後台（20 項）
@@ -446,8 +446,8 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | K01 | P1 | 全部商戶、試用中、已付費及已到期分類 | 按 verified、trial、paid、gifted、admin grant、expired 區分；付款證據決定付費，不以有效權益推斷。 | 待核對 / — |
 | K02 | P1 | 真實 MRR 及實際收入 | 按核准付款/訂閱期間定義，退款另列，試用/贈送排除；顯示不適用與未知，不假裝全是 recurring。 | 待核對 / — |
 | K03 | P1 | 即將到期商戶 | 以 server HKT/UTC deadline、7 日等可配置範圍，排序及可點詳情；續費後即時更新。 | 待核對 / — |
-| K04 | P0 | 付款證明審核佇列 | 私有 proof、付款 request、實收核對、拒絕/exception/approved，雙審競爭防重及具名審計。 | 待核對 / — |
-| K05 | P0 | 續期及退款紀錄 | append-only payment/grant/adjustment、原付款關聯、actor/理由；退款政策待批，不直接刪歷史。 | 待核對 / — |
+| K04 | P0 | 付款證明審核佇列 | 私有 proof、付款 request、實收核對、拒絕/exception/approved，雙審競爭防重及具名審計。 | IMPLEMENTED — TESTS PENDING — admin /api/admin/billing/requests、review/approve/reject、私人 proof 下載；admin.html 新增「付款審核」分頁佇列/歷史/表單；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| K05 | P0 | 續期及退款紀錄 | append-only payment/grant/adjustment、原付款關聯、actor/理由；退款政策待批，不直接刪歷史。 | PARTIALLY IMPLEMENTED — 付款批准/拒絕/收據/授權紀錄 append-only 可查；admin UI 最近付款歷史；未實作退款/調整（政策待批）；測試見 server/test_billing.py；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | K06 | P1 | 商戶試點進度 | 持久化自願參加、設定、首單、重複使用、回訪及實付，獨立於帳戶狀態，允許有權修改並審計。 | 待核對 / — |
 | K07 | P1 | 首次使用日期 | 從首個核實正式業務事件計算，不以 demo/練習/登入代替；歷史缺資料標未知。 | 待核對 / — |
 | K08 | P2 | 商戶最近活躍時間 | 記錄最少必要 DB 事件及定義，按保留政策清理；不收訊息、商品內容，區分登入與操作。 | 待核對 / — |
@@ -589,24 +589,24 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | DB-04 | P0 | 隔離 Demo DB | 每訪客獨立持久化 seed/session；重啟保留；reset 不影響別人；到期清理、無正式資料及外部副作用。 | B,C,J,N | 待核對 / — |
 | DB-05 | P0 | 背景任務與 outbox | 留貨到期、試用到期、通知、coupon reserve expiry、Demo 清理均保存狀態及 retry；worker crash 後續做。 | B,C,J,N | 待核對 / — |
 | DB-06 | P1 | 查詢與索引 | 以實際 EXPLAIN/負載核對到期、shop、code、reference、時間查詢；避免 N+1、長 writer lock。 | B,C,J,N | 待核對 / — |
-| DB-07 | P0 | 圖片及證明一致備份 | 私有 durable 存儲、DB metadata、hash、缺檔告警、restore 對帳；是否圖片 bytes 入 DB 待定。 | B,C,J,N | 待核對 / — |
+| DB-07 | P0 | 圖片及證明一致備份 | 私有 durable 存儲、DB metadata、hash、缺檔告警、restore 對帳；是否圖片 bytes 入 DB 待定。 | B,C,J,N | PARTIALLY IMPLEMENTED — 圖片及 billing proof 私有持久化；backup 加入 billing-proofs、驗證路徑/大小/image magic；restore 驗證 proof sha256/size 並還原目錄；帳戶刪除清除 proof；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | TR-01 | P0 | 試用政策單一來源 | 60→14 只影響新 policy；API、Landing、註冊、管理員、電郵及文件一致；舊試用不縮短。 | C,J | 待核對 / — |
 | TR-02 | P0 | 啟用狀態 | 明確 pending/active/expired；啟用起點待批；驗證一次性、重試不重設期限、UTC/HKT 邊界。 | C,J | 待核對 / — |
 | TR-03 | P0 | 到期及唯讀 | 前後端同時阻止新交易；保留舊單查閱、匯出及支援；驗收 owner/editor/viewer、直接 API、復權。 | C,J | 待核對 / — |
 | TR-04 | P1 | 到期提醒 | 剩餘日數、到期日期、D12 提醒、續期入口；不重複通知；可查到期未付名單。 | C,J | 待核對 / — |
 | TR-05 | P1 | 試用資格 | 沿用 mailbox fingerprint；先驗證電郵；處理同名、別名、重複註冊及客服人工例外；保留已批准授權。 | C,J | 待核對 / — |
-| BIL-01 | P0 | 方案與價格模型 | 版本化 HKD 整數分；建議單方案 HK$68；歷史價格快照；期限／plan limits 待批准。 | J,K | 待核對 / — |
-| BIL-02 | P0 | 訂閱頁 | 顯示試用、付費、贈送、到期、計劃限制及付款/兌換分開入口；價格只由 server quote。 | J,K | 待核對 / — |
-| BIL-03 | P0 | 付款要求 | request ID、amount、reference、報價截止、coupon reservation；待付款可取消；核准前唔改 entitlement。 | J,K | 待核對 / — |
-| BIL-04 | P0 | 人工核款 | FPS/銀行實際到帳核對；證明上傳限制；審批 queue、拒絕原因、異常款項處理；不以截圖直接激活。 | J,K | 待核對 / — |
-| BIL-05 | P0 | 付款與授權原子性 | 付款核准、收據、coupon consume、grant 同 transaction；唯一 reference/operation；連按與兩管理員不可重複續期。 | J,K | 待核對 / — |
-| BIL-06 | P0 | 手動授權區分 | 舊 grant 保留為非付款來源；具名 MFA、理由、舊新到期時間；管理員雙擊不得延兩次。 | J,K | 待核對 / — |
-| BIL-07 | P1 | 歷史及收據 | 按單列金額、折扣、付款日、審批及期限；下載收據；未核准唔顯示已付款。 | J,K | 待核對 / — |
-| BIL-08 | P1 | 付款異常工作台 | 過期報價、少付／多付、重複參考、退款／撤銷另行標記；禁止靜默刪除付款紀錄。 | J,K | 待核對 / — |
+| BIL-01 | P0 | 方案與價格模型 | 版本化 HKD 整數分；建議單方案 HK$68；歷史價格快照；期限／plan limits 待批准。 | J,K | PARTIALLY IMPLEMENTED — policy 加 billing_period_days=30、billing_quote_ttl_seconds=900、plan_prices starter=6800；quote snapshot 存入 billing_request；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-02 | P0 | 訂閱頁 | 顯示試用、付費、贈送、到期、計劃限制及付款/兌換分開入口；價格只由 server quote。 | J,K | PARTIALLY IMPLEMENTED — merchant settings 訂閱及續期加入申請月費付款、我的付款記錄/上載證明/查看收據；顯示測試價標示；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-03 | P0 | 付款要求 | request ID、amount、reference、報價截止、coupon reservation；待付款可取消；核准前唔改 entitlement。 | J,K | IMPLEMENTED — TESTS PENDING — billing request ID(uuid)、amount snapshot、method、quote deadline、coupon reservation；可取消；批准前不改 entitlement；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-04 | P0 | 人工核款 | FPS/銀行實際到帳核對；證明上傳限制；審批 queue、拒絕原因、異常款項處理；不以截圖直接激活。 | J,K | IMPLEMENTED — TESTS PENDING — 人工 FPS/BANK、證明上載限制、審批 queue、拒絕原因、金額不符/過期轉 manual_exception；截圖不激活；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-05 | P0 | 付款與授權原子性 | 付款核准、收據、coupon consume、grant 同 transaction；唯一 reference/operation；連按與兩管理員不可重複續期。 | J,K | VERIFIED — 付款批准、receipt、coupon consume、entitlement grant 同一 transaction；unique reference/operation；並行兩管理員只一次；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-06 | P0 | 手動授權區分 | 舊 grant 保留為非付款來源；具名 MFA、理由、舊新到期時間；管理員雙擊不得延兩次。 | J,K | PARTIALLY IMPLEMENTED — 原有 admin manual grant 保留；新 billing 來源分開為 payment；manual grant 尚未加入 reason/舊新 until 審計；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-07 | P1 | 歷史及收據 | 按單列金額、折扣、付款日、審批及期限；下載收據；未核准唔顯示已付款。 | J,K | IMPLEMENTED — TESTS PENDING — 付款歷史 API/清單及收據詳情；金額/折扣/日期/審批/期限；未批不顯示已付款；收據可重取不重發 grant；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| BIL-08 | P1 | 付款異常工作台 | 過期報價、少付／多付、重複參考、退款／撤銷另行標記；禁止靜默刪除付款紀錄。 | J,K | PARTIALLY IMPLEMENTED — 過期/金額不符 -> manual_exception；重複參考拒絕；拒絕原因；未做退款/撤銷專用工作台；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | BIL-09 | P3（暫緩；原 P2 研究） | 自動續費候選 | 待有付費需求與授權先研究 Stripe；保持關閉；唔觸發實收費。 本輪不研究實作自動收款、不啟用 Stripe；與 J25 一致。 | J,K | 暫緩 |
 | CP-01 | P0 | Universal Coupon DB | campaign、版本、折扣型態、適用 plan、有效日、總/每店使用上限、週期；不綁聯盟。 | J,K,O | IMPLEMENTED — TESTS PENDING — coupon_campaigns 完整 schema/constraints；commit fb64011 |
 | CP-02 | P0 | 優惠碼 quote | 原價、減免、應付、續期正常價； server 驗資格、整數分、不可疊加，預覽無副作用。 | J,K,O | IMPLEMENTED — TESTS PENDING — quote_coupon 整數分/bps server 計算、preview 無寫入；commit fb64011 |
-| CP-03 | P0 | 名額原子預留 | billing request 綁 reservation；expired/rejected release；approve consume；最後名額並行測試。 | J,K,O | PARTIALLY IMPLEMENTED — reserve/consume/release helper 及 atomic quota/idempotency；未接 billing request API；commit fb64011 |
+| CP-03 | P0 | 名額原子預留 | billing request 綁 reservation；expired/rejected release；approve consume；最後名額並行測試。 | J,K,O | IMPLEMENTED — TESTS PENDING — billing request 綁定 coupon reservation；expired/cancelled/rejected release；approve consume；最後名額 race 及操作冪等；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | CP-04 | P0 | Coupon 管理頁 | 建立、預覽、啟停、封存、搜尋、名額、歷史；已使用版本不可改；具名 MFA audit。 | J,K,O | IMPLEMENTED — TESTS PENDING — admin coupons API + admin.html 優惠碼頁、audit；搜尋/版本修改未做；commit fb64011 |
 | CP-05 | P1 | Coupon 分析 | 分開 issued/claimed/paid、原價及實收、來源；匿名 aggregate，不顯示個別商戶交易給聯盟。 | J,K,O | PARTIALLY IMPLEMENTED — 已用量/預留統計；issued/claimed/paid 分析未做；commit fb64011 |
 | CP-06 | P0 | 安全與優惠限制 | 格式、大小寫、到期、限流、資格、零元邊界、禁止折扣負數；無完整可用碼日誌。 | J,K,O | IMPLEMENTED — TESTS PENDING — 格式/大小寫/有效期/名額/零元拒絕/rate limit；commit fb64011 |
@@ -1025,3 +1025,10 @@ HK$68×3／10／30／50／100／200 店＝HK$204／680／2,040／3,400／6,800�
 - 下一個待執行 Task ID：**J10**（接續 BIL-03、BIL-04、K04）：Manual Billing Centre — billing_requests / payment proof 私密持久上載 / 付款審核佇列 / 拒絕原因 / 原子 approve + coupon consume + receipt + entitlement grant / 防重複續期 / 付款歷史及收據。可重用 `commercial_codes.reserve_coupon/consume_coupon/release_coupon` 及 `commercial_policy` 價格與 trial 設定；proof 切勿公開 URL，沿用私密檔案＋DB metadata/權限模式。其後接 **B01–B15／DB-04／DM-01–04** 持久化隔離 Demo DB。
 - 未批准政策（保持安全預設／BLOCKED，不得自行定案）：14 日試用由註冊或啟用起計、activation 截止日、資料保留期、HK$48 首三個月或其他優惠、月費定義（30 日／曆月）、跨方案兌換、零元 Coupon、圖片是否入 DB BLOB、正式部署及真實收費。
 - 禁止：正式部署、真實收費、開啟 Stripe、聯絡第三方、使用真實商戶資料測試、關閉 HTTPS/CSRF/權限/租戶隔離、刪除或改寫歷史交易、force push。PostgreSQL 仍屬實驗性；商業碼新表目前只在 SQLite 建立，PostgreSQL 模式 API 回 409。
+
+### Manual Billing Centre (2026-12-15)
+
+- 新增 `server/billing.py`（billing_requests / billing_proofs / billing_receipts / billing_events）及／api/billing/*、／api/admin/billing/*；商戶可用 FPS/BANK 建立伺服器報價付款要求、上載私人付款證明；管理員審核後以單一 writer transaction 原子批准（receipt + coupon consume + entitlement grant + shop until + audit），拒絕會釋放 coupon，金額不符／過期轉 manual_exception。
+- 已更新原始表：J10、J11(Blocked)、J12–J19、K04、K05、J22；技術表：BIL-01..08、CP-03、DB-07；UI：PAGE-UX-25。
+- 本機測試：`server/test_billing.py` 9 tests（含並行雙管理員批准、重試／重啟、重複參考、私人證明權限、備份包含證明、帳戶刪除清除證明）；全套 Python 250 tests OK、60 skipped；JS 39 groups + merchant_ui + specs PASS。Chromium/WebKit 及 exact-commit CI 待核對。
+- 仍未完成：AlipayHK（J11 BLOCKED 待批准）、PDF 收據、退款／調整政策、管理員 manual grant reason/old-new until、admin/merchant 新 UI 瀏覽器回歸，以及其餘 NOT REVIEWED 的原始任務。

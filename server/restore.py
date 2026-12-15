@@ -33,6 +33,12 @@ def main():
    tables={row[0] for row in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
    if not tables or check.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise SystemExit("Backup database is missing its schema or failed integrity check")
    if not image_references(check,bool(bucket))<=archived:raise ValueError("Missing managed image in backup")
+   if "billing_proofs" in tables:
+    import hashlib
+    for row in check.execute("SELECT request_id,shop_id,sha256,size FROM billing_proofs"):
+     proof=out/"billing-proofs"/row[1]/(row[0]+".bin")
+     if not proof.is_file() or proof.stat().st_size!=row[3] or hashlib.sha256(proof.read_bytes()).hexdigest()!=row[2]:
+      raise ValueError("Missing or corrupt billing proof in backup")
    if args.verify_only:
     print("Backup verified. The target database and image stores were not changed.")
     return
@@ -49,6 +55,8 @@ def main():
    # Never reinstate opt-ins withdrawn after the snapshot.
    if "email_preferences" in tables:check.execute("DELETE FROM email_preferences")
   images=out/"images";live=data/"images"
+  proofs=out/"billing-proofs";live_proofs=data/"billing_proofs"
+  if live_proofs.is_symlink() or live_proofs.resolve() in db.resolve().parents or (live_proofs.exists() and not live_proofs.is_dir()):raise ValueError("Unsafe live billing proof directory")
   if live.is_symlink() or live.resolve() in db.resolve().parents or (live.exists() and not live.is_dir()):raise ValueError("Unsafe live image directory")
   if remote.is_dir():
    import boto3
@@ -72,6 +80,17 @@ def main():
    except BaseException:
     if live.exists():live.rename(pending)
     if old.exists():old.rename(live)
+    raise
+   if old.exists():shutil.rmtree(old)
+  with tempfile.TemporaryDirectory(dir=data) as staging:
+   pending=Path(staging)/"proofs";old=data/(".previous-billing-proofs-"+secrets.token_hex(12))
+   if proofs.is_dir():shutil.copytree(proofs,pending)
+   if live_proofs.exists():live_proofs.rename(old)
+   try:
+    if pending.exists():pending.rename(live_proofs)
+   except BaseException:
+    if live_proofs.exists():live_proofs.rename(pending)
+    if old.exists():old.rename(live_proofs)
     raise
    if old.exists():shutil.rmtree(old)
  print("Restore completed. All sessions and verification links were invalidated. Restart the Tallymint app and verify the shop.")

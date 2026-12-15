@@ -1,5 +1,18 @@
 # Tallymint 變更紀錄
 
+## 2026-12-15 — Manual billing centre (unreleased increment)
+
+### Added
+- `server/billing.py`: manual billing request state machine, private payment proof storage/validation, append-only events, immutable receipts, atomic approval (receipt + coupon consume + entitlement grant + shop deadline update + audit), rejection releasing coupons, quote expiry/manual exception handling, duplicate reference and concurrent approval guards.
+- Merchant endpoints `/api/billing/requests`, `/api/billing/requests/confirm|cancel|proof`, `/api/billing/receipts`, `/api/billing/requests/<id>`; admin endpoints `/api/admin/billing/requests`, `/review|approve|reject`, `/api/admin/billing/proofs/<id>`.
+- Merchant Settings billing UI (申請月費付款 / 我的付款記錄及上載證明 / 查看收據); Admin `付款審核` queue and history tab.
+- Backup/restore includes `billing-proofs` with path/size/magic validation and sha256/size verification on restore; account deletion removes private proofs.
+- `server/test_billing.py` (9 tests incl. concurrency, restart persistence, duplicate references, private proof permissions, backup archive and deletion cleanup).
+
+### Changed
+- `commercial_policy.py` adds configurable `billing_period_days` (default 30, unapproved), `billing_quote_ttl_seconds` (900) and `payment_instructions` (empty by default).
+- Expiry worker now also expires overdue billing requests and releases coupon reservations.
+
 ## 2026-12-15 — Repository documentation cleanup
 
 ### Removed

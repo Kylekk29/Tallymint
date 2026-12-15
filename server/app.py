@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
@@ -114,6 +114,7 @@ def init():
   partner_promos.migrate(c)
   commercial_policy.migrate(c)
   commercial_codes.migrate(c)
+  billing.migrate(c)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -386,6 +387,7 @@ BODY_LIMITS={
  ("POST","/api/auth/password/change"):100_000_000,
  ("POST","/api/register"):5_000_000,
  ("POST","/api/images"):17_001_024,
+ ("POST","/api/billing/requests/proof"):12_000_000,
 }
 def payload(e):
  if e.get("CONTENT_TYPE","").split(";")[0]!="application/json":raise ValueError("JSON required")
@@ -523,6 +525,25 @@ def load_image(user,h):
  p=DATA/"images"/user/h
  if not p.is_file():return None,None
  b=p.read_bytes();m="image/jpeg" if b.startswith(b"\xff\xd8") else "image/png" if b.startswith(b"\x89PNG\r\n\x1a\n") else "image/webp";return b,m
+def billing_proof_path(user,request_id):
+ if not USER.fullmatch(user) or not billing.ID.fullmatch(request_id):raise ValueError("invalid proof path")
+ return DATA/"billing_proofs"/user/(request_id+".bin")
+def store_billing_proof(user,request_id,b):
+ p=billing_proof_path(user,request_id);p.parent.mkdir(parents=True,exist_ok=True)
+ temporary=None
+ try:
+  with tempfile.NamedTemporaryFile(dir=p.parent,prefix=".proof-",delete=False) as stream:
+   temporary=Path(stream.name);stream.write(b);stream.flush();os.fsync(stream.fileno())
+  os.replace(temporary,p)
+ finally:
+  if temporary is not None:temporary.unlink(missing_ok=True)
+def load_billing_proof(user,request_id):
+ p=billing_proof_path(user,request_id)
+ return p.read_bytes() if p.is_file() else None
+def delete_billing_proofs(user):
+ import shutil
+ folder=DATA/"billing_proofs"/user
+ if folder.exists():shutil.rmtree(folder)
 def stripe_webhook(e,start,send):
  raw=e["wsgi.input"].read(10_000_001);secret=os.environ.get("STRIPE_WEBHOOK_SECRET","")
  if len(raw)>10_000_000 or not secret:return send("503 Service Unavailable",{"error":"webhook not configured"})
@@ -896,6 +917,46 @@ def application(e,start):
      except ValueError:c.rollback();return send("400 Bad Request",{"error":"服務使用紀錄不正確或超出額度"})
      audit(c,"service.usage",str(p.get("grant_id")),str(p.get("units")));c.commit()
      return send("200 OK",usage)
+    if path.startswith("/api/admin/billing/") and postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
+    if path=="/api/admin/billing/requests" and method=="GET":
+     return send("200 OK",billing.list_for_admin(c))
+    if path=="/api/admin/billing/requests/review" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:req=billing.start_review(c,rid,e.get("tally.admin","admin"),now())
+     except billing.BillingError:c.rollback();return send("409 Conflict",{"error":"付款要求狀態不正確"})
+     audit(c,"billing.review",str(rid),e.get("tally.admin","admin"));c.commit()
+     return send("200 OK",{"ok":True,"request":billing.request_for_shop(c,rid,req["shop_id"])})
+    if path=="/api/admin/billing/requests/approve" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:result=billing.approve_request(c,rid,e.get("tally.admin","admin"),p.get("verified_reference"),p.get("verified_amount_minor"),now(),commercial_policy.active(c))
+     except billing.BillingError as ex:
+      if ex.persist:c.commit()
+      else:c.rollback()
+      message={"quote expired":"付款要求已過期，已轉人工處理","amount mismatch":"實收金額與應付不符，已轉人工處理","duplicate reference":"參考編號已用於其他付款，未有延長授權"}.get(str(ex),"付款要求已處理或狀態不正確")
+      return send("409 Conflict",{"error":message,"code":str(ex)})
+     audit(c,"billing.approve",str(rid),"receipt="+result["receipt"]["receipt_no"]+"; amount="+str(result["receipt"]["amount_minor"])+" by "+e.get("tally.admin","admin"));c.commit()
+     updated=c.execute("SELECT * FROM shops WHERE user=?",(result["request"]["shop_id"],)).fetchone()
+     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated)})
+    if path=="/api/admin/billing/requests/reject" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:req=billing.reject_request(c,rid,e.get("tally.admin","admin"),p.get("reason"),now())
+     except billing.BillingError:c.rollback();return send("409 Conflict",{"error":"拒絕原因或付款要求狀態不正確"})
+     audit(c,"billing.reject",str(rid),str(p.get("reason"))[:120]);c.commit()
+     return send("200 OK",{"ok":True,"request":billing.request_for_shop(c,rid,req["shop_id"])})
+    if re.fullmatch(r"/api/admin/billing/proofs/[0-9a-f-]{36}",path) and method=="GET":
+     rid=path.rsplit("/",1)[-1]
+     meta=billing.proof_meta(c,rid)
+     if not meta:return send("404 Not Found",{"error":"找不到付款證明"})
+     try:b=load_billing_proof(meta["shop_id"],rid)
+     except ValueError:return send("404 Not Found",{"error":"找不到付款證明"})
+     if b is None or hashlib.sha256(b).hexdigest()!=meta["sha256"]:return send("404 Not Found",{"error":"付款證明缺失或損壞"})
+     return send_file(start,"200 OK",b,meta["mime"],[("Cache-Control","private, no-store"),("Content-Disposition","inline")])
     if path=="/api/admin/shops" and method=="GET":
      rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
      return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000})
@@ -1076,11 +1137,12 @@ def application(e,start):
     if current["stripe_subscription"] and current["status"] in ("active","trialing","past_due","unpaid"):
      stripe_delete("subscriptions/"+urllib.parse.quote(current["stripe_subscription"],safe=""))
      c.execute("UPDATE shops SET status='canceled' WHERE user=?",(current["user"],));canceled=True
-    try:delete_images(current["user"])
+    try:delete_images(current["user"]);delete_billing_proofs(current["user"])
     except Exception:
      if canceled:c.commit()
      else:c.rollback()
      return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
+    if not postgres_runtime.configured():c.execute("DELETE FROM billing_proofs WHERE shop_id=?",(current["user"],))
     audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
@@ -1254,6 +1316,100 @@ def application(e,start):
     if path=="/api/commercial/account" and method=="GET":
      events=commercial_codes.list_redemptions(c)["events"]
      return send("200 OK",{"policy":commercial_policy.public(c),"entitlement":entitlement(r),"grants":commercial_codes.list_grants(c,r["user"]),"events":[x for x in events if x["shop_id"]==r["user"]]})
+    return send("404 Not Found",{"error":"not found"})
+   if path.startswith("/api/billing/") and path not in ("/api/billing/checkout","/api/billing/portal"):
+    if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
+    if e.get("tally.role","owner")!="owner" or e.get("tally.staff"):return send("403 Forbidden",{"error":"只有店主可管理訂閱付款"})
+    if not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if path=="/api/billing/requests" and method=="GET":
+     due=c.execute("SELECT 1 FROM billing_requests WHERE shop_id=? AND status IN ('quoted','awaiting_payment') AND quoted_until<? LIMIT 1",(r["user"],now())).fetchone()
+     if due:
+      c.execute("BEGIN IMMEDIATE")
+      if billing.expire_due(c,now(),shop_id=r["user"]):c.commit()
+      else:c.rollback()
+     policy=commercial_policy.public(c)
+     return send("200 OK",{"requests":billing.list_for_shop(c,r["user"]),"receipts":billing.receipts_for_shop(c,r["user"]),"policy":{k:policy[k] for k in ("version","trial_days","standard_price_minor","currency","pricing_approved","billing_period_days","billing_quote_ttl_seconds","payment_instructions")}})
+    if path=="/api/billing/requests" and method=="POST":
+     if not rate(c,"billing-create:"+r["user"],12):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
+     code=p.get("code","")
+     if code is not None and not isinstance(code,str):return send("400 Bad Request",{"error":"優惠碼格式不符"})
+     method=p.get("method","")
+     if method and not isinstance(method,str):return send("400 Bad Request",{"error":"付款方式不正確"})
+     c.execute("BEGIN IMMEDIATE")
+     current,_=auth(c,e)
+     if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("tally.staff"):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+     try:req=billing.create_request(c,current,p.get("plan","starter"),code,method,commercial_policy.active(c),now())
+     except billing.BillingError as ex:
+      c.rollback();return send("400 Bad Request" if str(ex)=="invalid method" else "409 Conflict",{"error":"付款方式不正確" if str(ex)=="invalid method" else "方案、優惠碼或有效期不正確，請重新核對"})
+     audit(c,"billing.request.create",req["request_id"],"plan="+req["plan"]+"; payable="+str(req["payable_minor"]));c.commit()
+     return send("201 Created",{"request":billing.request_for_shop(c,req["request_id"],r["user"])})
+    if path=="/api/billing/requests/confirm" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     current,_=auth(c,e)
+     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     try:req=billing.confirm_request(c,rid,r["user"],p.get("method"),now())
+     except billing.BillingError:
+      billing.expire_due(c,now(),shop_id=r["user"]);c.commit();return send("409 Conflict",{"error":"付款要求已過期或狀態不正確"})
+     c.commit()
+     return send("200 OK",{"request":billing.request_for_shop(c,rid,r["user"])})
+    if path=="/api/billing/requests/cancel" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     current,_=auth(c,e)
+     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     try:req=billing.cancel_request(c,rid,r["user"],now())
+     except billing.BillingError:c.rollback();return send("409 Conflict",{"error":"付款要求狀態不正確"})
+     audit(c,"billing.request.cancel",str(rid));c.commit()
+     return send("200 OK",{"request":billing.request_for_shop(c,rid,r["user"])})
+    if path=="/api/billing/requests/proof" and method=="POST":
+     rid=p.get("request_id")
+     if not isinstance(p.get("data"),str):return send("400 Bad Request",{"error":"請選擇付款證明圖片"})
+     data=p["data"]
+     if len(data)>12_000_000:return send("400 Bad Request",{"error":"付款證明圖片太大"})
+     m=re.fullmatch(r"data:(image/jpeg|image/png|image/webp);base64,([A-Za-z0-9+/=]+)",data)
+     if not m:return send("400 Bad Request",{"error":"只支援 JPG、PNG 或 WebP 付款證明"})
+     try:b=base64.b64decode(m.group(2),validate=True)
+     except Exception:return send("400 Bad Request",{"error":"付款證明格式不正確"})
+     mime=m.group(1)
+     valid=(mime=="image/jpeg" and b.startswith(b"\xff\xd8\xff")) or (mime=="image/png" and b.startswith(b"\x89PNG\r\n\x1a\n")) or (mime=="image/webp" and b.startswith(b"RIFF") and b[8:12]==b"WEBP")
+     if not valid or not 1<=len(b)<=8_000_000:return send("400 Bad Request",{"error":"付款證明內容不正確"})
+     filename=p.get("filename","")
+     if not isinstance(filename,str) or len(filename)>120 or any(ord(ch)<32 for ch in filename):filename=""
+     declared_ref=p.get("declared_reference","")
+     if declared_ref is None:declared_ref=""
+     if not isinstance(declared_ref,str) or len(declared_ref)>120 or any(ord(ch)<32 for ch in declared_ref):return send("400 Bad Request",{"error":"付款參考格式不符"})
+     declared_amount=p.get("declared_amount_minor")
+     if declared_amount is not None and (type(declared_amount) is not int or not 0<=declared_amount<=100_000_000):return send("400 Bad Request",{"error":"付款金額格式不符"})
+     if not rate(c,"billing-proof:"+r["user"],12):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
+     h=hashlib.sha256(b).hexdigest()
+     c.execute("BEGIN IMMEDIATE")
+     current,_=auth(c,e)
+     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+     row=c.execute("SELECT * FROM billing_requests WHERE request_id=? AND shop_id=?",(rid,r["user"])).fetchone()
+     if not row:c.rollback();return send("404 Not Found",{"error":"找不到付款要求"})
+     try:billing.proof_status_allowed(row,now())
+     except billing.BillingError:
+      billing.expire_due(c,now(),shop_id=r["user"]);c.commit();return send("409 Conflict",{"error":"付款要求已過期或目前狀態不可上載付款證明"})
+     try:
+      billing.record_proof(c,row,mime,len(b),h,filename,declared_ref.strip(),declared_amount,now())
+      store_billing_proof(r["user"],rid,b)
+     except Exception:c.rollback();return send("503 Service Unavailable",{"error":"付款證明暫未能儲存，請稍後重試"})
+     audit(c,"billing.proof.upload",str(rid),"size="+str(len(b))+"; sha256="+h[:16]);c.commit()
+     return send("200 OK",{"ok":True,"request":billing.request_for_shop(c,rid,r["user"])})
+    if path=="/api/billing/receipts" and method=="GET":
+     return send("200 OK",{"receipts":billing.receipts_for_shop(c,r["user"])})
+    if re.fullmatch(r"/api/billing/requests/[0-9a-f-]{36}",path) and method=="GET":
+     rid=path.rsplit("/",1)[-1]
+     due=c.execute("SELECT 1 FROM billing_requests WHERE request_id=? AND shop_id=? AND status IN ('quoted','awaiting_payment') AND quoted_until<?",(rid,r["user"],now())).fetchone()
+     if due:
+      c.execute("BEGIN IMMEDIATE")
+      if billing.expire_due(c,now(),shop_id=r["user"],request_id=rid):c.commit()
+      else:c.rollback()
+     item=billing.request_for_shop(c,rid,r["user"])
+     if not item:return send("404 Not Found",{"error":"找不到付款要求"})
+     return send("200 OK",{"request":item})
     return send("404 Not Found",{"error":"not found"})
    if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
    if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})

@@ -15,6 +15,12 @@ def run():
                 with app.db() as connection:
                     connection.execute("DELETE FROM trial_claims WHERE expires<=?", (app.now(),))
                 next_cleanup = time.monotonic() + 3600
+            if not app.postgres_runtime.configured():
+                with app.db() as connection:
+                    if connection.execute("SELECT 1 FROM billing_requests WHERE status IN ('quoted','awaiting_payment') AND quoted_until<? LIMIT 1",(app.now(),)).fetchone():
+                        connection.execute("BEGIN IMMEDIATE")
+                        try:app.billing.expire_due(connection,app.now());connection.commit()
+                        except Exception:connection.rollback();raise
             if count:logging.info("Expired %d reservations",count)
         except Exception:
             # A later sweep retries. Reads and writes still enforce the deadline.

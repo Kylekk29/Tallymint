@@ -59,8 +59,15 @@ def verify_archive(archive):
   if name.lower() in seen or not (member.isfile() or member.isdir()):raise ValueError("Unsafe backup member")
   seen.add(name.lower())
   if name=="tallymint.sqlite3" and member.isfile():continue
-  if parts[0] not in ("images","s3-images"):raise ValueError("Unexpected backup member")
+  if parts[0] not in ("images","s3-images","billing-proofs"):raise ValueError("Unexpected backup member")
   if member.isdir():continue
+  if parts[0]=="billing-proofs":
+   if len(parts)!=3 or not re.fullmatch(r"[a-z0-9_.-]{3,40}",parts[1]) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bin",parts[2]):
+    raise ValueError("Invalid billing proof path")
+   if member.size>8_000_000:raise ValueError("Oversized billing proof")
+   with archive.extractfile(member) as stream:raw=stream.read()
+   if not raw:raise ValueError("Empty billing proof")
+   image_mime(raw);images.add(name);continue
   cloud=parts[0]=="s3-images"
   if cloud:image_key(name.removeprefix("s3-images/"))
   elif len(parts)!=3:raise ValueError("Invalid local image path")
@@ -154,6 +161,8 @@ def main():
    archive.add(snapshot,arcname="tallymint.sqlite3")
    images=DATA/"images"
    if images.is_dir():archive.add(images,arcname="images",filter=lambda m:None if m.name.split("/")[-1].startswith(".upload-") else m)
+   proofs=DATA/"billing_proofs"
+   if proofs.is_dir():archive.add(proofs,arcname="billing-proofs",filter=lambda m:None if m.name.split("/")[-1].startswith(".proof-") else m)
    if s3_images and any(s3_images.rglob("*")):archive.add(s3_images,arcname="s3-images")
   with tarfile.open(archive_path,"r:gz") as archive:
    if not required<=verify_archive(archive):raise ValueError("Missing managed image in backup")

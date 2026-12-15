@@ -22,6 +22,9 @@ DEFAULT_POLICY = {
     "month_definition": "pending_approval",
     "allow_cross_plan_redeem": False,
     "plan_prices": {"starter": 6800},
+    "billing_period_days": 30,
+    "billing_quote_ttl_seconds": 900,
+    "payment_instructions": "",
 }
 DEFAULT_VERSION = "2026-12-15.1"
 DDL = """
@@ -73,6 +76,15 @@ def _validate(policy):
         for k, v in plans.items()
     ):
         raise ValueError("invalid plan prices")
+    period = policy.get("billing_period_days", 30)
+    if type(period) is not int or not 1 <= period <= 3660:
+        raise ValueError("invalid billing period")
+    ttl = policy.get("billing_quote_ttl_seconds", 900)
+    if type(ttl) is not int or not 60 <= ttl <= 86400:
+        raise ValueError("invalid quote ttl")
+    instructions = policy.get("payment_instructions", "")
+    if not isinstance(instructions, str) or len(instructions) > 500 or any(ord(ch) < 32 and ch not in "\n" for ch in instructions):
+        raise ValueError("invalid payment instructions")
     return policy
 
 
@@ -164,6 +176,9 @@ def public(c):
         "retention_days": policy["retention_days"],
         "month_definition": policy["month_definition"],
         "plan_prices": policy["plan_prices"],
+        "billing_period_days": policy.get("billing_period_days", 30),
+        "billing_quote_ttl_seconds": policy.get("billing_quote_ttl_seconds", 900),
+        "payment_instructions": policy.get("payment_instructions", ""),
         "version": policy["version"],
     }
 

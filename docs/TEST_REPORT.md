@@ -114,3 +114,10 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - New tests in `server/test_commercial_codes.py` (8): policy 14-day new trial/legacy until preserved, admin policy activation + audit, coupon creation/quote/limits/roles/partner-code isolation, coupon reservation quota/release/idempotency, redemption atomic replay/quota/restart/tenant isolation, cross-plan conflict/service usage, two-shop last-slot race (1×200, 1×409, 1 event, 1 grant), bad input validation.
 - Exact commit `fb64011` GitHub Actions: Tallymint CI [49540485679](https://github.com/Kylekk29/Tallymint/actions/runs/49540485679) success; Static Security Checks [49540485651](https://github.com/Kylekk29/Tallymint/actions/runs/49540485651) success (including Chromium, both launchers, Compose/Caddy/Docker, dependency audit).
 - NOT RUN locally: Chromium/WebKit Playwright browser suites, Docker Compose/Caddy/image build, Windows/Linux launcher build, real SMTP/HTTPS/device tests, production capacity tests. Exact-commit GitHub Actions to be checked after push.
+
+## Manual billing centre tests (2026-12-15)
+
+- New `server/test_billing.py` (9 tests): server-priced requests with coupon reservation/expiry/release, private proof validation/storage/admin-only access/tenant isolation, atomic approval with receipt/coupon consume/grant, duplicate reference and re-approval rejection, rejection releasing coupon, concurrent admin approval extending once, expired shop paying and restored write access across restart, quote-expired manual exception, role/staff/tenant/bad inputs, backup archive containing private proof, account deletion removing proof.
+- Local Windows venv: `python -m unittest discover -s server -p 'test_*.py'` → Ran 250 tests, OK, skipped=60 (PostgreSQL disposable tests).
+- JS: `node test.cjs` 39 groups PASS, `tests/merchant_ui.cjs` PASS, `tests/specs.cjs` PASS; `node --check ui.js/core.js` and admin inline script syntax PASS; `python build_frontend.py` regenerated assets.
+- NOT RUN locally: Chromium/WebKit browser suites, Docker/Compose/Caddy/launcher, real SMTP/HTTPS/device tests. Exact-commit GitHub Actions must be checked after push.
