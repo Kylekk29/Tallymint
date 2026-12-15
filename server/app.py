@@ -82,6 +82,7 @@ def init():
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_sessions(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS account_deletions(user TEXT PRIMARY KEY,requested INTEGER NOT NULL,purge_after INTEGER NOT NULL,backup_until INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS legal_consents(user TEXT NOT NULL REFERENCES shops(user) ON DELETE CASCADE,document TEXT NOT NULL CHECK(document IN ('terms','privacy')),version TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,document));
   CREATE TABLE IF NOT EXISTS admin_credentials(id INTEGER PRIMARY KEY CHECK(id=1),salt TEXT NOT NULL,pw TEXT NOT NULL,changed BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
@@ -316,7 +317,7 @@ def entitlement(r,c=None,policy=None):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
  modern=managed(json.loads(r["document"]))
- if policy is None and c is not None:
+ if policy is None and c is not None and not postgres_runtime.configured():
   try:policy=commercial_policy.active(c)
   except Exception:policy=commercial_policy.DEFAULT_POLICY
  if policy is None:policy=commercial_policy.DEFAULT_POLICY
@@ -878,6 +879,8 @@ def application(e,start):
       if modern:save_email_preferences(c,u,choices)
       if modern and open_signup:c.execute("INSERT INTO pending_trials VALUES(?)",(u,))
       commercial_policy.record_shop_limits(c,u,"trial",commercial_policy.plan_limits(policy,"trial",True),started)
+     for document in ("terms","privacy"):
+      c.execute("INSERT INTO legal_consents(user,document,version,accepted) VALUES(?,?,?,?) ON CONFLICT(user,document) DO UPDATE SET version=excluded.version,accepted=excluded.accepted",(u,document,policy["version"],started))
      if require_verify:verify_token,previous=prepare_email_link(c,u,"verify")
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
@@ -1031,6 +1034,14 @@ def application(e,start):
      audit(c,"billing.approve",str(rid),"receipt="+result["receipt"]["receipt_no"]+"; amount="+str(result["receipt"]["amount_minor"])+" by "+e.get("tally.admin","admin"));c.commit()
      updated=c.execute("SELECT * FROM shops WHERE user=?",(result["request"]["shop_id"],)).fetchone()
      return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated,c)})
+    if path=="/api/admin/billing/requests/adjust" and method=="POST":
+     rid=p.get("request_id")
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:item=billing.record_adjustment(c,rid,p.get("kind"),p.get("amount_minor"),p.get("reason"),e.get("tally.admin","admin"),now())
+     except billing.BillingError:c.rollback();return send("409 Conflict",{"error":"付款要求狀態、金額或原因不正確"})
+     audit(c,"billing."+str(p.get("kind")),str(rid),"amount="+str(p.get("amount_minor"))+" by "+e.get("tally.admin","admin"));c.commit()
+     return send("201 Created",{"ok":True,"adjustment":item})
     if path=="/api/admin/billing/requests/reject" and method=="POST":
      rid=p.get("request_id")
      c.execute("BEGIN IMMEDIATE")
@@ -1428,7 +1439,7 @@ def application(e,start):
       if billing.expire_due(c,now(),shop_id=r["user"]):c.commit()
       else:c.rollback()
      policy=commercial_policy.public(c)
-     return send("200 OK",{"requests":billing.list_for_shop(c,r["user"]),"receipts":billing.receipts_for_shop(c,r["user"]),"policy":{k:policy[k] for k in ("version","trial_days","standard_price_minor","currency","pricing_approved","billing_period_days","billing_quote_ttl_seconds","payment_instructions","payment_methods","plans","plan_prices","month_definition","backup_retention_days")}})
+     return send("200 OK",{"requests":billing.list_for_shop(c,r["user"]),"receipts":billing.receipts_for_shop(c,r["user"]),"adjustments":billing.adjustments_for_shop(c,r["user"]),"policy":{k:policy[k] for k in ("version","trial_days","standard_price_minor","currency","pricing_approved","billing_period_days","billing_quote_ttl_seconds","payment_instructions","payment_methods","plans","plan_prices","month_definition","backup_retention_days")}})
     if path=="/api/billing/requests" and method=="POST":
      if not rate(c,"billing-create:"+r["user"],12):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
      code=p.get("code","")

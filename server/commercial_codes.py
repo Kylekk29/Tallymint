@@ -135,6 +135,14 @@ def migrate(c):
             "ALTER TABLE coupon_campaigns ADD COLUMN max_shops INTEGER NOT NULL DEFAULT 0 CHECK(max_shops >= 0)"
         )
     c.execute("UPDATE coupon_campaigns SET max_shops=max_uses WHERE max_shops=0")
+    if not c.execute("SELECT 1 FROM coupon_campaigns WHERE code='IGSHOP50'").fetchone():
+        c.execute(
+            """INSERT INTO coupon_campaigns(name,code,status,kind,amount_minor,bps,fixed_price_minor,
+            currency,valid_from,valid_to,max_uses,max_shops,per_shop_limit,eligible_plan,eligible_first_payment,
+            cycle_limit,created_by,policy_version,created,updated)
+            VALUES('IG 小店開業 50% 優惠','IGSHOP50','active','percent',0,5000,0,'HKD',0,4102444800,50,50,3,'',0,3,'system-seed',?,0,0)""",
+            (commercial_policy.DEFAULT_VERSION,),
+        )
 
 
 def now_or(value, fallback):

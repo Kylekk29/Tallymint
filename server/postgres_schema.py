@@ -34,6 +34,20 @@ SCHEMA = (
         expires BIGINT NOT NULL, body TEXT NOT NULL)""",
     'CREATE INDEX public_orders_user ON public_orders("user")',
     'CREATE INDEX session_user_expiry ON sessions("user",expires)',
+    """CREATE TABLE shop_entitlement_snapshots(
+        "user" TEXT PRIMARY KEY, plan TEXT NOT NULL, items_limit INTEGER NOT NULL,
+        orders_limit INTEGER NOT NULL, updated BIGINT NOT NULL)""",
+    """CREATE TABLE legal_consents(
+        "user" TEXT NOT NULL REFERENCES shops("user") ON DELETE CASCADE,
+        document TEXT NOT NULL, version TEXT NOT NULL, accepted BIGINT NOT NULL,
+        PRIMARY KEY("user", document))""",
+    """CREATE TABLE account_deletions(
+        "user" TEXT PRIMARY KEY, requested BIGINT NOT NULL,
+        purge_after BIGINT NOT NULL, backup_until BIGINT NOT NULL)""",
+    """CREATE TABLE trial_records(
+        "user" TEXT PRIMARY KEY REFERENCES shops("user") ON DELETE CASCADE,
+        started INTEGER NOT NULL, until INTEGER NOT NULL,
+        policy_version TEXT NOT NULL, source TEXT NOT NULL, created INTEGER NOT NULL)""",
 )
 # Table, ordered columns, key columns. Only these tables are copied.
 TABLES = (

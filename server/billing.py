@@ -106,6 +106,19 @@ CREATE TABLE IF NOT EXISTS billing_events(
  created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS billing_events_request ON billing_events(request_id,id);
+CREATE TABLE IF NOT EXISTS billing_adjustments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ request_id TEXT NOT NULL,
+ shop_id TEXT NOT NULL,
+ receipt_no TEXT NOT NULL DEFAULT '',
+ kind TEXT NOT NULL CHECK(kind IN ('refund','adjustment')),
+ amount_minor INTEGER NOT NULL CHECK(amount_minor <> 0),
+ reason TEXT NOT NULL,
+ actor TEXT NOT NULL,
+ created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS billing_adjustments_shop ON billing_adjustments(shop_id,created);
+CREATE INDEX IF NOT EXISTS billing_adjustments_request ON billing_adjustments(request_id,id);
 """
 PREPARED_COLUMNS = (
     "plan",
@@ -698,7 +711,55 @@ def request_for_shop(c, request_id, shop_id):
         "SELECT * FROM billing_receipts WHERE request_id=?", (request_id,)
     ).fetchone()
     out["receipt"] = dict(receipt) if receipt else None
+    out["adjustments"] = adjustments_for_request(c, request_id)
     return out
+
+
+def adjustments_for_request(c, request_id):
+    rows = c.execute(
+        "SELECT id,request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created FROM billing_adjustments WHERE request_id=? ORDER BY id",
+        (request_id,),
+    ).fetchall()
+    return [dict(x) for x in rows]
+
+
+def adjustments_for_shop(c, shop_id):
+    rows = c.execute(
+        "SELECT id,request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created FROM billing_adjustments WHERE shop_id=? ORDER BY created DESC,id DESC LIMIT 201",
+        (shop_id,),
+    ).fetchall()
+    return [dict(x) for x in rows]
+
+
+def record_adjustment(c, request_id, kind, amount_minor, reason, admin, now):
+    """Append-only refund/adjustment history. Never rewrites receipts or grants."""
+    row = _row(c, request_id)
+    if not row:
+        raise BillingError("not found")
+    if row["status"] != "approved":
+        raise BillingError("invalid state")
+    if kind not in ("refund", "adjustment"):
+        raise BillingError("invalid kind")
+    if type(amount_minor) is not int or amount_minor == 0 or abs(amount_minor) > 100_000_000:
+        raise BillingError("invalid amount")
+    if kind == "refund" and amount_minor <= 0:
+        raise BillingError("invalid amount")
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 240 or any(ord(ch) < 32 for ch in reason):
+        raise BillingError("invalid reason")
+    receipt = c.execute("SELECT receipt_no FROM billing_receipts WHERE request_id=?", (request_id,)).fetchone()
+    receipt_no = receipt["receipt_no"] if receipt else ""
+    cur = c.execute(
+        """INSERT INTO billing_adjustments(request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created)
+        VALUES(?,?,?,?,?,?,?,?)""",
+        (request_id, row["shop_id"], receipt_no, kind, amount_minor, reason.strip(), str(admin)[:80], now),
+    )
+    _event(c, request_id, row["shop_id"], admin, "adjustment." + kind, f"amount={amount_minor}", now)
+    return dict(
+        c.execute(
+            "SELECT id,request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created FROM billing_adjustments WHERE id=?",
+            (cur.lastrowid,),
+        ).fetchone()
+    )
 
 
 def list_for_shop(c, shop_id):
@@ -737,6 +798,7 @@ def list_for_admin(c, status=""):
         ).fetchone()
         item["receipt"] = dict(receipt) if receipt else None
         item["events"] = events_for_request(c, row["request_id"])
+        item["adjustments"] = adjustments_for_request(c, row["request_id"])
         out.append(item)
     counts = {
         row["status"]: row["n"]

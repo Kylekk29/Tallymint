@@ -214,6 +214,24 @@ class PolicyV2Tests(unittest.TestCase):
         self.assertEqual(row["shops_used"], 1)
         self.assertEqual(row["cycle_limit"], 3)
 
+    def test_igshop50_launch_coupon_seeds_50_shops_and_50_uses(self):
+        cookie = self.register("igshopbuyer")
+        quote = self.call("/api/commercial/coupon/quote", "POST", {"code": "IGSHOP50", "plan": "pro"}, cookie)
+        self.assertEqual(quote["status"], "200 OK", quote)
+        q = quote["json"]["quote"]
+        self.assertEqual(q["discount_minor"], 1450)
+        self.assertEqual(q["payable_minor"], 1450)
+        self.assertEqual(q["max_shops"], 50)
+        self.assertEqual(q["remaining_shops"], 50)
+        self.assertEqual(q["cycle_limit"], 3)
+        listing = self.call("/api/admin/coupons", cookie=self.admin)["json"]["coupons"]
+        row = next(x for x in listing if x["code"] == "IGSHOP50")
+        self.assertEqual(row["max_uses"], 50)
+        self.assertEqual(row["max_shops"], 50)
+        self.assertEqual(row["per_shop_limit"], 3)
+        self.assertEqual(row["cycle_limit"], 3)
+        self.assertEqual(row["bps"], 5000)
+
     def test_admin_policy_version_and_payment_methods_validation(self):
         with app.db() as c:
             before = commercial_policy.active(c)
@@ -230,6 +248,48 @@ class PolicyV2Tests(unittest.TestCase):
         self.call("/api/admin/policy", "POST", {"version": "bad-ultra", "policy": {**candidate, "plans": {**candidate["plans"], "ultra": {"name": "Ultra", "products": 1, "price_minor": 9900, "contact_sales": False}}, "plan_prices": {"pro": 2900, "max": 5900, "ultra": 9900}}}, self.admin)
         bad_qr = self.call("/api/admin/policy", "POST", {"version": "bad-qr", "policy": {**candidate, "payment_methods": {"FPS": {"enabled": True, "label": "FPS", "ref": "", "qr": "javascript:alert(1)"}}}}, self.admin)
         self.assertEqual(bad_qr["status"], "400 Bad Request")
+
+    def test_registration_records_versioned_terms_and_privacy_consent(self):
+        self.register("consentshop")
+        with app.db() as c:
+            rows = c.execute("SELECT document,version,accepted FROM legal_consents WHERE user='consentshop' ORDER BY document").fetchall()
+            active = commercial_policy.active(c)["version"]
+        self.assertEqual([r["document"] for r in rows], ["privacy", "terms"])
+        self.assertTrue(all(r["version"] == active and r["accepted"] > 0 for r in rows))
+
+    def test_adjustments_are_append_only_and_preserve_receipts(self):
+        self.configure_methods(METHODS, version="adj-methods")
+        customer = self.register("adjshop")
+        created = self.call("/api/billing/requests", "POST", {"plan": "pro", "method": "FPS"}, customer)["json"]["request"]
+        self.call("/api/billing/requests/proof", "POST", {
+            "request_id": created["request_id"], "data": PNG, "filename": "receipt.png",
+            "declared_reference": "FPS-REF-ADJ", "declared_amount_minor": 2900}, customer)
+        approved = self.call("/api/admin/billing/requests/approve", "POST", {
+            "request_id": created["request_id"], "verified_reference": "BANK-REF-ADJ",
+            "verified_amount_minor": 2900}, self.admin)["json"]["result"]
+        receipt = approved["receipt"]
+        added = self.call("/api/admin/billing/requests/adjust", "POST", {
+            "request_id": created["request_id"], "kind": "refund", "amount_minor": 500,
+            "reason": "部分退款測試"}, self.admin)
+        self.assertEqual(added["status"], "201 Created", added)
+        second = self.call("/api/admin/billing/requests/adjust", "POST", {
+            "request_id": created["request_id"], "kind": "adjustment", "amount_minor": -100,
+            "reason": "手續費調整"}, self.admin)
+        self.assertEqual(second["status"], "201 Created", second)
+        bad = self.call("/api/admin/billing/requests/adjust", "POST", {
+            "request_id": created["request_id"], "kind": "refund", "amount_minor": -1,
+            "reason": "錯誤"}, self.admin)
+        self.assertEqual(bad["status"].split()[0], "409")
+        listed = self.call("/api/billing/requests", cookie=customer)["json"]
+        item = next(x for x in listed["requests"] if x["request_id"] == created["request_id"])
+        self.assertEqual([a["amount_minor"] for a in item["adjustments"]], [500, -100])
+        self.assertEqual(len(listed["adjustments"]), 2)
+        self.assertEqual(item["receipt"]["receipt_no"], receipt["receipt_no"])
+        self.assertEqual(item["receipt"]["amount_minor"], 2900)
+        self.assertEqual(item["status"], "approved")
+        grants = self.call("/api/commercial/account", cookie=customer)["json"]["grants"]
+        self.assertEqual(len(grants), 1)
+        self.assertEqual(grants[0]["snapshot"]["amount_minor"], 2900)
 
     def test_billing_alipayhk_fps_and_ultra_contact_sales(self):
         cookie = self.register("paymethods")

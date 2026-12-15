@@ -1620,7 +1620,7 @@ if(a==='newBilling'&&session){
  if(a==='viewReceipt'&&session){
   const x=await cloud('/api/billing/requests/'+k),r=x.request.receipt
   check(r,'未有收據')
-  return modal('付款收據',panel(line(grow('<b>'+esc(r.receipt_no)+'</b><br>'+sub(dt(r.created*1000)+' HKT'))+pill('已批准')),'stack')+line('方案 '+esc(r.plan.toUpperCase()))+line('原價 HK$'+(r.original_minor/100))+line('優惠 -HK$'+(r.discount_minor/100))+line('實收 <b>HK$'+(r.amount_minor/100)+'</b>')+line('方式 '+esc(r.method)+' · 參考 '+esc(r.verified_reference))+line('授權期 '+r.period_days+' 日 · 至 '+dt(r.grant_until*1000)+' HKT')+sub('此收據由已批准付款產生，不可重複開通。')+btn('billingRequests','返回付款記錄','ghost wide'))
+  return modal('付款收據',panel(line(grow('<b>'+esc(r.receipt_no)+'</b><br>'+sub(dt(r.created*1000)+' HKT'))+pill('已批准')),'stack')+line('方案 '+esc(r.plan.toUpperCase()))+line('原價 HK$'+(r.original_minor/100))+line('優惠 -HK$'+(r.discount_minor/100))+line('實收 <b>HK$'+(r.amount_minor/100)+'</b>')+line('方式 '+esc(r.method)+' · 參考 '+esc(r.verified_reference))+line('授權期 '+r.period_days+' 日 · 至 '+dt(r.grant_until*1000)+' HKT')+((x.request.adjustments||[]).map(a=>line((a.kind==='refund'?'退款':'調整')+' HK$'+(Math.abs(a.amount_minor)/100)+' · '+esc(a.reason)+' · '+dt(a.created*1000)+' HKT')).join(''))+sub('此收據由已批准付款產生，不可重複開通；退款及調整以獨立追加紀錄保存，不改寫原收據。')+btn('billingRequests','返回付款記錄','ghost wide'))
  }
  if(a==='couponQuote'&&session){
   const account=await cloud('/api/commercial/account'),plans=account.policy?.plans||{},priced=Object.keys(plans).filter(k=>!plans[k].contact_sales&&plans[k].price_minor>0)
