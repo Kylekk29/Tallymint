@@ -201,7 +201,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <h2>常見問題</h2>
 <details><summary>需要連接 Instagram 帳戶嗎？</summary><p>唔需要。照常喺 IG 接單，再喺 Tallymint 記低訂單。我哋唔會讀取你嘅私訊。</p></details>
 <details><summary>Tallymint 會幫我收款或退款嗎？</summary><p>款項由你同客人直接交收。先核對銀行入帳或完成退款，再喺訂單記低。Tallymint 唔會代收款、轉帳或退款。</p></details>
-<details><summary>示範店會影響真實訂單嗎？</summary><p>唔會。示範店只用虛構資料，重新整理就會重設。請勿輸入真實客戶資料。</p></details>
+<details><summary>示範店會影響真實訂單嗎？</summary><p>唔會。示範店只用虛構資料，並存於獨立示範資料庫（24 小時內有效），重新整理或伺服器重啟後仍會保留，可隨時在示範店按「重設示範資料」。請勿輸入真實客戶資料。</p></details>
 <details><summary>可以用手機同電腦管理同一間店嗎？</summary><p>可以。用同一個帳戶登入，就可以喺手機、平板同電腦查看已同步嘅店舖資料。</p></details>
 </section>
 </main>
@@ -227,7 +227,7 @@ fetch('/api/signup/options',{credentials:'same-origin'}).then(r=>r.ok?r.json():n
  if(x.managed_accounts&&x.email_ready&&x.open_signup){
   note.textContent=trialDays+' 日免費試用 · 毋須信用卡或邀請碼'
   document.querySelector('nav .signup').textContent='免費試用'
-  document.getElementById('pilot-copy').textContent='每個電郵信箱每 365 日可免費試用 '+trialDays+' 日，最多 500 個商品規格。開單數量不限，受儲存額度限制。'
+  document.getElementById('pilot-copy').textContent='14 日免費試用由電郵驗證起計；每個電郵信箱每 365 日可試用一次，最多 500 個商品規格。'
  }else if(x.managed_accounts&&!x.email_ready){
   note.textContent='暫停新店註冊，歡迎先試玩示範店。'
   document.querySelectorAll('.signup').forEach(a=>a.hidden=true)

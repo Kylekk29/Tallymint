@@ -244,7 +244,7 @@ function applyEntitlement(ent){if(!session)return;session.entitlement=ent;pro=en
 async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:false};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)showEmailVerification(meta.verification_mail_sent===false);if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!session.managed&&!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
 function showEmailVerification(deliveryFailed=false){
  const message=deliveryFailed?'帳戶已建立。驗證郵件暫時未能寄出，可以在這裡重試。':signupOptions.preview_mail
-  ?'請在本機測試日誌的 TEST MAIL 開啟驗證連結。'
+  ?'請在執行 python main.py 的終端機查看 [TEST MAIL] 驗證連結（開發模式不會寄出真郵件）。'
   :'請在登入電郵的收件箱開啟驗證連結。未收到時，可先查看垃圾郵件。'
  return modal('請先驗證店舖電郵',sub(message)+
   btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide')+
