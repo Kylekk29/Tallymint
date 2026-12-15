@@ -14,24 +14,24 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 195 | 46 | 12 | 17 | 0 | 0 | 270 |
+| 原始 P0–P2 | 193 | 48 | 12 | 17 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 89 | 10 | 11 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 361 | 71 | 23 | 24 | 0 | 9 | 488 |
+| 合計 | 359 | 73 | 23 | 24 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
-| P1 | 79 | 25 | 7 | 3 | 0 | 0 | 114 |
-| P2 | 84 | 6 | 0 | 1 | 0 | 0 | 91 |
+| P1 | 78 | 26 | 7 | 3 | 0 | 0 | 114 |
+| P2 | 83 | 7 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 120 | 30 | 8 | 4 | 0 | 0 | 162 |
-| P2 | 96 | 6 | 0 | 1 | 0 | 0 | 103 |
+| P1 | 119 | 31 | 8 | 4 | 0 | 0 | 162 |
+| P2 | 95 | 7 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
 | UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
 
@@ -121,7 +121,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E04 | P1 | 複製商品並建立新 SKU — 複製可選欄位，不複製庫存異動、舊成交或唯一 SKU；預設新現貨需確認，server 防重。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E05 | P2 | 商品規格批量生成 — 組合規格預覽、SKU 唯一、數量限制、價格/成本可分別調整；原子提交且可取消未確認預覽。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E06 | P2 | 批量修改售價及成本 — 核對已有批量改價；預覽原新值、所選範圍、權限、整數分，歷史成交/成本快照保持不變。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 下架商品的新單保存檢查已存在；新單折扣報價預覽補上 archived 拒絕，重新上架可再次報價。 | 批量上下架、角色、瀏覽器及庫存歷史端到端驗收仍未完成。 | — | server/order_pricing.py; server/test_quote_cart.py | — | 報價唯讀；不修改歷史訂單或庫存；既有角色及保存檢查不變 | python -m unittest -v test_quote_cart; python -m py_compile order_pricing.py test_quote_cart.py | 原碼新增兩例 FAIL；修正後 6/6 PASS，語法 PASS；本機測試 blob 與提交一致 | 61e65e8baa3388634aa353073aa9241ee8ac9104 | Exact-commit Actions pending | 完整批量上下架及實機驗收仍未執行 | PARTIALLY IMPLEMENTED |
 | E08 | P2 | 批量增加庫存及到貨 — 指定批次及原因、增量/覆蓋分開，writer lock 與每 SKU movement；重試不重複入庫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E09 | P2 | 獨立盤點模式 — DB 盤點 session、預期/實數、差異、草稿/確認；並行交易後需重新核對，允許 0。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E10 | P2 | 盤點差異及調整原因 — 原子記錄 before/after/delta、actor、reason、batch；不可將已預留量靜默降至非法，歷史可追查。 | upsert 支援盤點調整原因，UI 顯示 before→after、差額及預留影響，movement 記錄 delta/after/reason；server 只接受「盤點調整」或「盤點調整：原因(1-80字)」。 | movement 未記錄 actor 及 batch；未完成歷史截圖/實體裝置驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs; server/test_ledger.py | — | — | tests/specs.cjs stock adjustment reason; server/test_ledger.py test_stock_balances_and_optional_return | 本機 JS 39 groups、specs、Python full 268 OK (61 skipped)；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | actor/batch 未實作；E21 匯出／對帳一致性未驗 | PARTIALLY IMPLEMENTED |
@@ -147,7 +147,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F09 | P1 | 留貨轉正式訂單毋須重新輸入 — 保原 ID/明細/歷史，付款狀態按實際確認，分配不重扣；重試及到期競爭測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F10 | P1 | 訂單數量、規格及運費修改 — 核對已有未收款改單，顯示差額與庫存影響，原價歷史與 revision；已收款等未驗路線拒絕。 | 未收款普通訂單可改數量/規格/運費，原成交價及 itemChanges revision 保留；改單對話框顯示原合計→新合計、差額及本單預留/釋放影響；已收款、已結束、逾期、預訂等顯示具體不可改原因。 | 新改單預覽及不可改原因文字尚未加入 browser E2E 自動斷言；實體裝置未驗。 | — | core.js; ui.js; tests/specs.cjs; server/test_order_amendment.py | — | — | tests/specs.cjs orderAmendmentBlockReason; server/test_order_amendment.py; tests/browser.cjs regression | 本機 specs/test.cjs/Chromium pass；exact-commit CI de2af85 success | de2af856879c6dc7079725fbd8cc13f1859ce6d7 | CI 49584250040 success + Security 49584250001 success | 新預覽/原因 browser 自動斷言未加；實體裝置未驗 | IMPLEMENTED — TESTS PENDING |
 | F11 | P2 | 已付款訂單差額調整及對帳 — 以追加修訂及補款/退款 events 處理，不覆寫原帳；限額、原因、對帳與退貨獨立，待政策核准。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| F12 | P2 | 固定金額及百分比折扣 — 沿用整數分及 basis points、最大餘數分攤、server quote、快照及權限；測邊界、退款、舊單及 flag。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| F12 | P2 | 固定金額及百分比折扣 — 沿用整數分及 basis points、最大餘數分攤、server quote、快照及權限；測邊界、退款、舊單及 flag。 | 現有 gated server quote 採整數分、折扣分攤及目錄價；補上已下架商品報價拒絕。 | 尚欠完整折扣流程、退款、舊單、Feature Flag、角色及瀏覽器整合驗收。 | — | server/order_pricing.py; server/test_quote_cart.py | — | 保持 Feature Flag、權限、revision、付款及保存規則；報價非交易 | python -m unittest -v test_quote_cart; python -m py_compile order_pricing.py test_quote_cart.py | 原碼新增兩例 FAIL；修正後 6/6 PASS，語法 PASS；本機測試 blob 與提交一致 | 61e65e8baa3388634aa353073aa9241ee8ac9104 | Exact-commit Actions pending | 未完成正式折扣功能驗收；不開啟 flag | PARTIALLY IMPLEMENTED |
 | F13 | P2 | 訂金、尾數及分次付款 — 沿用 gated payment events，實收/欠款、reference 防重、禁止超收或未收清交付，跨月報表和還原。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F14 | P2 | 付款記錄沖銷及更正 — 新增補償 event 連原款、具名 actor/原因、原金額不改；拒重複沖銷、核對現金與權限。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F15 | P2 | 部分取消 — 按行/數量修訂、釋放未交付分配，已收款需獨立退款；預訂批次、已交付限制及重試測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

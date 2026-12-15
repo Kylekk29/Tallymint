@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## New-order quote catalogue guard (2026-12-16)
+
+- Code commit `61e65e8baa3388634aa353073aa9241ee8ac9104`: new-order gated quote preview rejects archived catalogue items, consistent with existing new-order save validation. Relisting restores quote eligibility; no changes to historical orders, stock, payments, permissions or feature flags.
+- Source and test blobs matched local Git hashes. Two new regression cases failed on original source; after the fix all six `test_quote_cart` cases and Python syntax checks passed. No full checkout, UI/browser, physical-device, or integration tests in this session: private Git clone unavailable in the isolated environment; remote files read via Connector. No frontend assets changed. Exact-commit CI must be checked.
+- E07/F12 remain PARTIALLY IMPLEMENTED; summary recomputed against all 488 master-plan IDs via structural check, canonical Python validator still pending CI. C14 remains unverified: prior zero-stock import CI 49669928793 and Security 49669928726 succeeded, but mapping/error/retry acceptance remains. Admin coupon search/filter/export commit ffc458c CI 49670354456 and Security 49670354739 succeeded; CP-04 versioning and other acceptance remain.
+- Next executable: F05/F08 unpaid reservation and expiry stock authority; then C12/C13 onboarding restart/first-order browser coverage. Continue P0 safety before cosmetics. No production deployment or real payments.
+
 ## Owner-approved UI/UX standard (2026-12-16)
 
 - Mandatory reference: [docs/UI_UX_DESIGN_STANDARD.md](docs/UI_UX_DESIGN_STANDARD.md), covering modern, readable icon-first (with labels), zh-HK, human-centred onboarding, all merchant/admin/public workflows and measurable acceptance. Linked from AGENTS, DeepSeek handoff and docs index. Apply incrementally to existing UX/PAGE-UX and P0–P2 rows; prioritize P0 safety and core workflows.
