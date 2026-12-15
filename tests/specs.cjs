@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const core=fs.readFileSync('core.js','utf8').replace('__PUBLIC__','{}')
 const context={crypto,TextEncoder,TextDecoder,structuredClone}
 vm.runInNewContext(core,context)
-const {blank,upsert,place,transition,validateMergedShop,merge3,csv,productCSV,loadCSV,specFields}=context
+const {blank,upsert,place,transition,validateMergedShop,merge3,csv,productCSV,loadCSV,specFields,orderAmendmentBlockReason}=context
 const pair=(label,value)=>({label,value})
 const json=x=>JSON.parse(JSON.stringify(x))
 const legacy={id:'a',sku:'A',name:'茶',color:'紅',size:'M',price:2200,cost:430,stock:8,low:2,img:''}
@@ -41,7 +41,7 @@ assert.throws(edit,/未完成/)
 transition(d,o.id,'send')
 edit()
 assert.deepEqual(json(o.lines[1].specs),named.specs)
-const oldSku=o.lines[1].sku;upsert(d,{...named,sku:'X'});assert.equal(d.items[1].sku,'X');assert.equal(o.lines[1].sku,oldSku)
+const oldSku=o.lines[1].sku;upsert(d,{...named,sku:'X'});assert.equal(d.items[1].sku,'X');assert.equal(o.lines[1].sku,oldSku);assert.match(orderAmendmentBlockReason(d,o),/已收款/);
 validateMergedShop(d)
 
 const local=structuredClone(d),remote=structuredClone(d)

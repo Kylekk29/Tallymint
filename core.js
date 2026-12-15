@@ -435,8 +435,19 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  return o;
 }
 const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨'];
+function orderAmendmentBlockReason(shop,o,now=Date.now()){
+ if(!o)return '找不到訂單'; 
+ if(o.kind==='preorder')return '預訂單不能修改貨品或運費；請取消後重新開單。';
+ if(o.state==='hold'&&o.until<=now)return '留貨已逾期，不能再修改；請取消此單後重新開單。';
+ if(!['hold','unpaid'].includes(o.state))return ['paid','sent'].includes(o.state)?'已收款訂單不可直接改單；請用付款／退款或退貨流程，或另開更正訂單。':'此訂單已結束，不可修改；請另開新訂單。';
+ if(o.customer==='已刪除')return '客戶資料已刪除，不能修改此訂單。';
+ if(o.pricing||Object.hasOwn(o,'paymentVersion')||!paymentCashClear(shop,o))return '此訂單已有優惠定價或付款紀錄；請用付款／退款流程，或另開更正訂單。';
+ if(o.lines.length>100)return '貨品款式超過 100 款，請分開訂單處理。';
+ if((o.itemChanges||[]).length>=50)return '修改紀錄已達 50 次上限，請另開新訂單。';
+ return '';
+}
 function canAmendOrder(shop,o,now=Date.now()){
- return !!(o&&['hold','unpaid'].includes(o.state)&&o.customer!=='已刪除'&&(o.state!=='hold'||o.until>now)&&o.kind!=='preorder'&&!o.pricing&&!Object.hasOwn(o,'paymentVersion')&&paymentCashClear(shop,o)&&o.lines.length<=100&&(o.itemChanges||[]).length<50);
+ return !!(o&&['hold','unpaid'].includes(o.state)&&!orderAmendmentBlockReason(shop,o,now));
 }
 function orderLineSnapshot(line){
  const {id,qty,sku,name,color,size,price,cost}=line;
