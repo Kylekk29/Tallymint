@@ -2,6 +2,8 @@
 
 ## 最新接續要求（先讀）
 
+- Kyle 已同意 [商戶體驗與現代介面設計規範](docs/UI_UX_DESIGN_STANDARD.md)。所有 UI/UX、Onboarding、文案、Admin、Landing、PWA 批次必讀，依人性化、現代易讀、圖示優先但保留清楚文字、香港繁體中文、實際任務驗收執行；保留既有 Tracker 及安全規則，不因換皮重寫功能。具體細節及量化驗收見該文件。
+
 - 先讀 [AGENTS.md](AGENTS.md)；以下詳細產品要求繼續有效。以當前 main、Tracker 每一列及實際測試為準。歷史基準 `7186b24dc279ef595595a668c9cad2163e8c3974` 的 CI 49558341872 及 Security 49558341669 均成功，唔代表後續提交自動通過。
 - 該基準原始 270 項：4 VERIFIED、12 IMPLEMENTED — TESTS PENDING、50 PARTIALLY IMPLEMENTED、203 NOT REVIEWED、1 BLOCKED。全部 488 列：8 VERIFIED、24 pending、75 partial、371 not reviewed、1 blocked、9 deferred（7 原始 P3 + 2 補充 P3）。以執行 `python validate_tracker.py` 及 `python task_queue.py` 的當前結果為準。
 - 上一次本機報告指出 ui.js 有未提交 F03 cart strip 文字修改，server/app.py 及 server/demo.py 有其他既有改動。這些未提交內容未必仍在；用 git status 和 git diff 核實，保留所有非本輪改動，不擅自 stage 或覆寫。先完成已開始的 F03，再做其他工作；如本機改動與 remote 衝突則分開處理。
