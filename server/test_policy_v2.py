@@ -172,7 +172,11 @@ class PolicyV2Tests(unittest.TestCase):
         old_receipt = approved["json"]["result"]["receipt"]
         self.assertEqual(old_receipt["amount_minor"], 2900)
         self.assertEqual(old_receipt["period_days"], 31)
-        self.configure_methods(METHODS, version="after-price-change", extra={
+        new_methods = {**METHODS, "FPS": {"enabled": True, "label": "FPS", "ref": "NEW-FPS", "qr": ""}}
+        self.configure_methods(new_methods, version="after-method-change")
+        old_request = self.call("/api/billing/requests/" + created["request_id"], cookie=customer)["json"]["request"]
+        self.assertEqual(old_request["payment_snapshot"]["config"]["ref"], "TEST-FPS")
+        self.configure_methods(new_methods, version="after-price-change", extra={
             "standard_price_minor": 9900,
             "plans": {**commercial_policy.DEFAULT_POLICY["plans"], "pro": {"name": "Pro", "products": 300, "price_minor": 9900, "contact_sales": False}},
             "plan_prices": {"pro": 9900, "max": 5900},
@@ -180,8 +184,10 @@ class PolicyV2Tests(unittest.TestCase):
         old_request = self.call("/api/billing/requests/" + created["request_id"], cookie=customer)["json"]["request"]
         self.assertEqual(old_request["base_minor"], 2900)
         self.assertEqual(old_request["receipt"]["amount_minor"], 2900)
+        self.assertEqual(old_request["payment_snapshot"]["config"]["ref"], "TEST-FPS")
         new_request = self.call("/api/billing/requests", "POST", {"plan": "pro", "method": "FPS"}, customer)["json"]["request"]
         self.assertEqual(new_request["base_minor"], 9900)
+        self.assertEqual(new_request["payment_snapshot"]["config"]["ref"], "NEW-FPS")
         grants = self.call("/api/commercial/account", cookie=customer)["json"]["grants"]
         self.assertEqual(grants[0]["snapshot"]["amount_minor"], 2900)
 

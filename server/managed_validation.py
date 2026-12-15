@@ -492,7 +492,7 @@ def _stock_changes(previous, data, old_orders, orders, items):
         for line in old["lines"]:
             item=line["id"]
             if item in old_items:
-                fields=VARIANT if old["state"] in ("hold","unpaid","paid") else ("sku",)
+                fields=("sku","color","size","specs") if old["state"] in ("hold","unpaid","paid") else ()
                 if any(items[item].get(k)!=old_items[item].get(k) for k in fields):return False
             if dispatch or returned:
                 if item in required or item not in old_items:return False

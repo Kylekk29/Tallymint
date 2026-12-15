@@ -252,7 +252,7 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <summary>Tallymint 政策及收款設定</summary>
   <div class="stack"><p class="muted">修改會建立新政策版本，舊有授權期限不會改變。收款資料會顯示於商戶付款頁。</p>
    <div class="formgrid">
-    <label>新試用日數<input id="policy-trial-days" type="number" min="1" max="365"></label>
+    <label>新試用日數<input id="policy-trial-days" type="number" min="1" max="365"></label><label>Trial 商品上限<input id="policy-trial-products" type="number" min="1" max="1000000"></label>
     <label>每期日數<input id="policy-period-days" type="number" min="1" max="3660"></label>
     <label>資料保留（日）<input id="policy-retention-days" type="number" min="0" max="3650"></label>
     <label>備份保留（日）<input id="policy-backup-days" type="number" min="0" max="3650"></label>
@@ -266,12 +266,12 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
    <label><input id="policy-pricing-approved" type="checkbox"> 已批准對外顯示正式價格</label>
    <label>收款補充說明<input id="payment-instructions" maxlength="500" autocomplete="off"></label>
    <div class="formgrid">
-    <label>FPS 顯示名稱<input id="fps-label" maxlength="60"></label>
+    <label><input id="fps-enabled" type="checkbox"> 啟用 FPS</label><label>FPS 顯示名稱<input id="fps-label" maxlength="60"></label>
     <label>FPS 號碼／收款連結<input id="fps-ref" maxlength="200"></label>
    </div>
    <label>FPS 收款二維碼圖片（選填，PNG/JPG/WebP，最多 250 KB）<input id="fps-qr" type="file" accept="image/png,image/jpeg,image/webp"></label>
    <div class="formgrid">
-    <label>AlipayHK 顯示名稱<input id="alipay-label" maxlength="60"></label>
+    <label><input id="alipay-enabled" type="checkbox"> 啟用 AlipayHK</label><label>AlipayHK 顯示名稱<input id="alipay-label" maxlength="60"></label>
     <label>AlipayHK 號碼／收款連結<input id="alipay-ref" maxlength="200"></label>
    </div>
    <label>AlipayHK 收款二維碼圖片（選填，PNG/JPG/WebP，最多 250 KB）<input id="alipay-qr" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -439,7 +439,7 @@ function readQrFile(input,key){const file=input.files&&input.files[0];if(!file){
 document.getElementById('fps-qr').onchange=e=>{try{readQrFile(e.target,'FPS')}catch(err){say(err.message)}};
 document.getElementById('alipay-qr').onchange=e=>{try{readQrFile(e.target,'ALIPAYHK')}catch(err){say(err.message)}};
 function fillPolicyForm(p){
- $('#policy-trial-days').value=p.trial_days;$('#policy-period-days').value=p.billing_period_days||31;
+ $('#policy-trial-days').value=p.trial_days;$('#policy-trial-products').value=(p.plans&&p.plans.trial&&p.plans.trial.products)||30;$('#policy-period-days').value=p.billing_period_days||31;
  $('#policy-retention-days').value=p.retention_days;$('#policy-backup-days').value=p.backup_retention_days||30;
  const plans=p.plans||{},pro=plans.pro||{},max=plans.max||{};
  $('#policy-pro-products').value=pro.products||300;$('#policy-pro-price').value=((pro.price_minor||2900)/100).toFixed(2);
@@ -447,6 +447,7 @@ function fillPolicyForm(p){
  $('#policy-pricing-approved').checked=!!p.pricing_approved;
  $('#payment-instructions').value=p.payment_instructions||'';
  const methods=p.payment_methods||{},fps=methods.FPS||{},alipay=methods.ALIPAYHK||{};
+ $('#fps-enabled').checked=!!fps.enabled;$('#alipay-enabled').checked=!!alipay.enabled;
  $('#fps-label').value=fps.label||'轉數快 FPS';$('#fps-ref').value=fps.ref||'';qrData.FPS=fps.qr||'';
  $('#alipay-label').value=alipay.label||'AlipayHK';$('#alipay-ref').value=alipay.ref||'';qrData.ALIPAYHK=alipay.qr||'';
 }
@@ -455,15 +456,15 @@ $('#save-payment-instructions').onclick=()=>run(async()=>{
  const x=await api('/api/admin/policy'),p=x.policy;
  const num=(id,min,max)=>{const v=Number($(id).value);if(!Number.isFinite(v)||v<min||v>max)throw Error('政策數值不正確');return v};
  const trialDays=num('#policy-trial-days',1,365),period=num('#policy-period-days',1,3660),retention=num('#policy-retention-days',0,3650),backup=num('#policy-backup-days',0,3650);
- const proProducts=num('#policy-pro-products',1,1000000),proPrice=Math.round(num('#policy-pro-price',0.01,100000)*100),maxProducts=num('#policy-max-products',1,1000000),maxPrice=Math.round(num('#policy-max-price',0.01,100000)*100);
+ const trialProducts=num('#policy-trial-products',1,1000000),proProducts=num('#policy-pro-products',1,1000000),proPrice=Math.round(num('#policy-pro-price',0.01,100000)*100),maxProducts=num('#policy-max-products',1,1000000),maxPrice=Math.round(num('#policy-max-price',0.01,100000)*100);
  const plans={...(p.plans||{})};
- plans.trial={...(plans.trial||{}),name:(plans.trial&&plans.trial.name)||'Trial',products:plans.trial&&plans.trial.products?plans.trial.products:30,price_minor:0,contact_sales:false};
+ plans.trial={...(plans.trial||{}),name:(plans.trial&&plans.trial.name)||'Trial',products:trialProducts,price_minor:0,contact_sales:false};
  plans.pro={name:(plans.pro&&plans.pro.name)||'Pro',products:proProducts,price_minor:proPrice,contact_sales:false};
  plans.max={name:(plans.max&&plans.max.name)||'Max',products:maxProducts,price_minor:maxPrice,contact_sales:false};
  plans.ultra={name:(plans.ultra&&plans.ultra.name)||'Ultra',products:null,price_minor:null,contact_sales:true};
  const methods={...(p.payment_methods||{})};
- methods.FPS={enabled:true,label:$('#fps-label').value.trim()||'轉數快 FPS',ref:$('#fps-ref').value.trim(),qr:qrData.FPS||''};
- methods.ALIPAYHK={enabled:true,label:$('#alipay-label').value.trim()||'AlipayHK',ref:$('#alipay-ref').value.trim(),qr:qrData.ALIPAYHK||''};
+ methods.FPS={enabled:$('#fps-enabled').checked,label:$('#fps-label').value.trim()||'轉數快 FPS',ref:$('#fps-ref').value.trim(),qr:qrData.FPS||''};
+ methods.ALIPAYHK={enabled:$('#alipay-enabled').checked,label:$('#alipay-label').value.trim()||'AlipayHK',ref:$('#alipay-ref').value.trim(),qr:qrData.ALIPAYHK||''};
  const policy={...p,trial_days:trialDays,billing_period_days:period,month_definition:period+'_days',retention_days:retention,backup_retention_days:backup,standard_price_minor:proPrice,plan_prices:{pro:proPrice,max:maxPrice},plans,pricing_approved:$('#policy-pricing-approved').checked,payment_instructions:$('#payment-instructions').value.trim(),payment_methods:methods};
  const version=(p.version+'-'+Date.now().toString(36)).slice(0,40);
  await api('/api/admin/policy','POST',{version,policy});say('已更新政策及收款設定');await loadPaymentInstructions();await loadPolicy();

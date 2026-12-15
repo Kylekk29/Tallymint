@@ -1095,7 +1095,7 @@ def application(e,start):
      granted=c.execute("SELECT document FROM shops WHERE user=?",(u,)).fetchone()
      try:modern=managed(json.loads(granted["document"]))
      except Exception:modern=True
-     commercial_policy.record_shop_limits(c,u,plan,commercial_policy.plan_limits(commercial_policy.active(c),plan,modern),now())
+     commercial_policy.record_shop_limits(c,u,plan,commercial_policy.plan_limits(commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c),plan,modern),now())
      audit(c,"shop.grant",u,f"plan={plan}; days={days}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("200 OK",{"ok":True})
     return send("404 Not Found",{"error":"not found"})
@@ -1247,7 +1247,7 @@ def application(e,start):
     if not current or current["user"]!=r["user"] or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if current["stripe_subscription"] and current["status"] in ("active","trialing","past_due","unpaid"):
      stripe_delete("subscriptions/"+urllib.parse.quote(current["stripe_subscription"],safe=""))
-    policy=commercial_policy.active(c);retention_days=policy.get("retention_days",90);backup_days=policy.get("backup_retention_days",30);requested=now()
+    policy=commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c);retention_days=policy.get("retention_days",90);backup_days=policy.get("backup_retention_days",30);requested=now()
     c.execute("UPDATE shops SET status='deletion_scheduled' WHERE user=?",(current["user"],))
     c.execute("INSERT INTO account_deletions(user,requested,purge_after,backup_until) VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET requested=excluded.requested,purge_after=excluded.purge_after,backup_until=excluded.backup_until",(current["user"],requested,requested+retention_days*86400,requested+backup_days*86400))
     c.execute("DELETE FROM sessions WHERE user=?",(current["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(current["user"],))
@@ -1386,7 +1386,7 @@ def application(e,start):
     c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
     try:modern=managed(json.loads(current["document"]))
     except Exception:modern=True
-    commercial_policy.record_shop_limits(c,r["user"],row["plan"],commercial_policy.plan_limits(commercial_policy.active(c),row["plan"],modern),now())
+    commercial_policy.record_shop_limits(c,r["user"],row["plan"],commercial_policy.plan_limits(commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c),row["plan"],modern),now())
     audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
     return send("200 OK",{"entitlement":entitlement(updated,c)})

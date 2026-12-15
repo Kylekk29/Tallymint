@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS billing_requests(
  receipt_no TEXT NOT NULL DEFAULT '',
  grant_id INTEGER,
  reject_reason TEXT NOT NULL DEFAULT '',
+ payment_snapshot TEXT NOT NULL DEFAULT '',
  reviewed_by TEXT NOT NULL DEFAULT '',
  reviewed_at INTEGER,
  created INTEGER NOT NULL,
@@ -145,6 +146,9 @@ def migrate(c):
     for statement in DDL.split(";"):
         if statement.strip():
             c.execute(statement)
+    cols = {x["name"] for x in c.execute("PRAGMA table_info(billing_requests)")}
+    if "payment_snapshot" not in cols:
+        c.execute("ALTER TABLE billing_requests ADD COLUMN payment_snapshot TEXT NOT NULL DEFAULT ''")
 
 
 def _event(c, request_id, shop_id, actor, action, detail, now):
@@ -166,6 +170,11 @@ def _request_dict(row):
     if not row:
         return None
     out = dict(row)
+    raw_snapshot = out.get("payment_snapshot") or ""
+    try:
+        out["payment_snapshot"] = json.loads(raw_snapshot) if raw_snapshot else None
+    except (TypeError, ValueError):
+        out["payment_snapshot"] = None
     for key in (
         "coupon_id",
         "grant_id",
@@ -293,10 +302,18 @@ def create_request(c, shop_row, plan, code, method, policy, now):
     if payable <= 0:
         raise BillingError("zero due policy pending")
     status = "awaiting_payment" if method else "quoted"
+    snapshot = ""
+    if method:
+        cfg = (raw.get("payment_methods") or {}).get(method) or {}
+        snapshot = json.dumps(
+            {"method": method, "config": cfg, "instructions": raw.get("payment_instructions", "")},
+            ensure_ascii=False,
+            sort_keys=True,
+        )
     c.execute(
         """INSERT INTO billing_requests(request_id,shop_id,plan,period_days,base_minor,discount_minor,payable_minor,
-        currency,policy_version,coupon_id,coupon_code,coupon_operation_id,method,status,quoted_until,created,updated)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        currency,policy_version,coupon_id,coupon_code,coupon_operation_id,method,status,quoted_until,created,updated,payment_snapshot)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             request_id,
             shop_row["user"],
@@ -315,6 +332,7 @@ def create_request(c, shop_row, plan, code, method, policy, now):
             quoted_until,
             now,
             now,
+            snapshot,
         ),
     )
     _event(
@@ -338,9 +356,16 @@ def confirm_request(c, request_id, shop_id, method, now, policy=None):
         raise BillingError("quote expired", persist=False)
     if row["status"] != "quoted":
         raise BillingError("invalid state")
+    raw = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
+    cfg = (raw.get("payment_methods") or {}).get(method) or {}
+    snapshot = json.dumps(
+        {"method": method, "config": cfg, "instructions": raw.get("payment_instructions", "")},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
     c.execute(
-        "UPDATE billing_requests SET method=?,status='awaiting_payment',updated=? WHERE request_id=?",
-        (method, now, request_id),
+        "UPDATE billing_requests SET method=?,status='awaiting_payment',payment_snapshot=?,updated=? WHERE request_id=?",
+        (method, snapshot, now, request_id),
     )
     _event(c, request_id, shop_id, shop_id, "confirmed", f"method={method}", now)
     return _request_dict(_row(c, request_id))

@@ -224,7 +224,7 @@ fetch('/api/signup/options',{credentials:'same-origin',cache:'no-store'}).then(r
  if(pol.pricing_approved===true&&pol.currency==='HKD'&&pol.plans&&typeof pol.plans==='object'){
   const plans=pol.plans,period=Number.isSafeInteger(pol.billing_period_days)?pol.billing_period_days:31,set=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};
   for(const key of ['pro','max']){
-   const row=plans[key];if(row&&Number.isSafeInteger(row.price_minor)&&row.price_minor>0)set('plan-'+key,'HK$'+(row.price_minor/100).toLocaleString('en-HK')+' / '+period+' 日');
+   const row=plans[key];if(row&&Number.isSafeInteger(row.price_minor)&&row.price_minor>0)set('plan-'+key,'HK$'+(row.price_minor/100).toLocaleString('en-HK')+' / '+period+' 日'+(Number.isSafeInteger(row.products)?' · '+row.products+' 商品':' · 商品不限'));
   }
   if(plans.ultra)set('plan-ultra','聯絡銷售');
   document.getElementById('plan-note').textContent='每期以 '+period+' 日計；付款經人工核對，服務期限及續期安排以商戶付款頁為準。';

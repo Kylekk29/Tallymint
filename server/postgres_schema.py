@@ -59,5 +59,9 @@ TABLES = (
     ("admin_audit", ("id","created","action","target","detail"), ("id",)),
     ("license_codes", ("hash","user","plan","days","expires","created","redeemed"), ("hash",)),
     ("public_orders", ("hash","user","expires","body"), ("hash",)),
+    ("shop_entitlement_snapshots", ("user","plan","items_limit","orders_limit","updated"), ("user",)),
+    ("legal_consents", ("user","document","version","accepted"), ("user","document")),
+    ("account_deletions", ("user","requested","purge_after","backup_until"), ("user",)),
+    ("trial_records", ("user","started","until","policy_version","source","created"), ("user",)),
 )
 EPHEMERAL = ("sessions", "email_tokens", "attempts", "admin_sessions", "admin_credentials")

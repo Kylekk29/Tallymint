@@ -623,7 +623,7 @@ return d.items.map(i=>{const hold=d.viewerInventory?held(d,i.id):reserved.get(i.
 if(filter==='archived'&&!i.archived)return false;
 if(i.archived&&(!inventoryMode()||['active','low','sold'].includes(filter)))return false;
 if(filter==='low'&&available>i.low||filter==='sold'&&available>0||filter==='held'&&!hold||filter==='noImage'&&(i.img||i.art))return false;
-const key=[i.name,i.sku,i.color,i.size,i.supplier,...attributeRows(i).flatMap(a=>[a.label,a.value])].join(' ').toLowerCase();return words.every(w=>key.includes(w))})}
+const key=[i.name,i.sku,...(Array.isArray(i.skuHistory)?i.skuHistory:[]),i.color,i.size,i.supplier,...attributeRows(i).flatMap(a=>[a.label,a.value])].join(' ').toLowerCase();return words.every(w=>key.includes(w))})}
 function stockList(rows){return rows.map(({i,hold,available})=>'<article class="stock-row">'+btn('detail:'+i.id,thumb(i)+'<span class="stock-name-text"><strong>'+esc(i.name)+(i.archived?' · 已下架':'')+'</strong>'+sub(esc([visibleCode(i),specText(i)].filter(Boolean).join(' · ')))+'<b class="amount">'+dollars(i.price)+'</b></span>','stock-name')+'<dl class="stock-counts"><div class="stock-available'+(available<=i.low?' stock-low':'')+'"><dt>可售</dt><dd>'+available+'</dd></div><div><dt>已預留</dt><dd>'+hold+'</dd></div><div><dt>現貨</dt><dd>'+i.stock+'</dd></div></dl><div class="stock-actions">'+(inventoryMode()?btn('edit:'+i.id,'補貨／修改','small'):btn('plus:'+i.id,icon('plus')+'加入訂單','primary small',(available<=(cart[i.id]||0)?'disabled ':'')+'aria-label="加入訂單"'))+'</div></article>').join('')}
 function variantChoice(x,current,rows){
  const label=esc((specText(x)||visibleCode(x)||'標準款')+(x.archived?' · 已下架':''))
@@ -682,7 +682,7 @@ function edit(i,variant=false){
  const existing=i&&!variant&&d.orders.some(o=>o.lines.some(l=>l.id===x.id))
  const locked=minimum>0,initial=attributeRows(x)
  const suggestions=new Set(d.items.slice(-100).flatMap(item=>attributeRows(item).map(a=>a.label)))
- const details=input('sku','貨號或條碼',x.sku,'text','maxlength="40" placeholder="留空自動產生"'+(existing?' readonly':''))+
+ const details=input('sku','貨號或條碼',x.sku,'text','maxlength="40" placeholder="留空自動產生"'+(locked?' readonly':''))+
  pair(price('cost','每件成本 HK$',x.cost/100)+input('low','低庫存提示線',x.low,'number','required min="0" max="999999"'))+
  input('supplier','供應商',x.supplier,'text','maxlength="80"')+
  pair(input('leadDays','補貨交期（日）',x.leadDays??7,'number','required min="1" max="180"')+input('bufferDays','安全庫存（日）',x.bufferDays??3,'number','required min="0" max="90"'))+
@@ -690,11 +690,11 @@ function edit(i,variant=false){
  const photo='<label class="photo-input"><span id="preview">'+img(x)+'</span><span>選擇商品相片</span><input type="file" id="photo" accept="image/jpeg,image/webp,image/png"></label>'
  modal(!i?'新增貨品':variant?'新增同款規格':'修改貨品及補貨',
   row(photo+btn('removeImage','移除相片','small ghost'))+
-  input('name','商品名稱',x.name,'text','required maxlength="60"'+(locked?' readonly':''))+
+  input('name','商品名稱',x.name,'text','required maxlength="60"')+
   pair(price('price','售價 HK$',x.price/100||'')+input('stock','現貨數量',x.stock,'number','required min="'+minimum+'" max="999999"'))+
   '<small id="availableStock" role="status"></small>'+select('listingStatus','上架狀態',['上架中','已下架'],x.archived?'已下架':'上架中')+sub('下架不會刪除庫存或歷史訂單，已開立的訂單仍可完成。')+
   '<div class="spec-editor"><div id="specRows"></div><datalist id="specLabels">'+[...suggestions].map(s=>'<option value="'+esc(s)+'"></option>').join('')+'</datalist>'+
-  (locked?sub('已預留或已加入本張訂單，暫時不能更改名稱及規格。'):'<button type="button" id="addSpec" class="small">'+icon('plus')+'新增規格</button>')+'</div>'+
+  (locked?sub('已預留或已加入本張訂單，暫時不能更改規格及貨號；名稱修正仍可儲存。'):'<button type="button" id="addSpec" class="small">'+icon('plus')+'新增規格</button>')+'</div>'+
   '<details class="product-details"><summary>貨號、成本及補貨設定</summary><div class="stack">'+details+'</div></details>'+
   submit('儲存款式'),async f=>{
    await promise
@@ -705,7 +705,9 @@ function edit(i,variant=false){
    const unchanged=!variant&&!x.specs&&JSON.stringify(pairs)===JSON.stringify(initial)
    const fields=unchanged?{}:specFields(pairs)
    const sku=f.sku.trim()||x.sku||'TM-'+x.id.slice(0,10)
-   await update(n=>upsert(n,{...x,...fields,archived,sku,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro),'貨品已儲存')
+   const skuHistory=Array.isArray(x.skuHistory)?[...x.skuHistory]:[]
+   if(i&&x.sku&&sku!==x.sku&&!skuHistory.includes(x.sku))skuHistory.push(x.sku)
+   await update(n=>upsert(n,{...x,...fields,archived,sku,skuHistory,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro),'貨品已儲存')
    q='';filter=archived?'archived':'all';selected[f.name.trim()]=x.id;if(tab===0)tab=8;render()
   })
  const list=$('#specRows'),add=$('#addSpec')
@@ -1468,9 +1470,10 @@ async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPe
 function billingStatusText(status){return {quoted:'待確認',awaiting_payment:'待付款',submitted:'已提交，等待審核',reviewing:'審核中',approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'需人工處理',cancelled:'已取消'}[status]||status}
 function billingPaymentPage(req,policy){
  const canUpload=['awaiting_payment','submitted'].includes(req.status)
- const instructions=((policy&&policy.payment_instructions)||'').trim()
+ const snap=req.payment_snapshot||null
+ const instructions=((snap&&snap.instructions)||(policy&&policy.payment_instructions)||'').trim()
  const methodName=req.method==='FPS'?'轉數快 FPS':req.method==='ALIPAYHK'?'AlipayHK':req.method==='BANK'?'銀行轉帳':req.method
- const configured=((policy&&policy.payment_methods)||{})[req.method]||{}
+ const configured=(snap&&snap.config)||((policy&&policy.payment_methods)||{})[req.method]||{}
  const payLabel=configured.label||methodName,payRef=(configured.ref||'').trim(),payQr=configured.qr||''
  const payInfo='<b>'+esc(payLabel)+'</b>'+(payRef?'<br><span class="pay-ref">'+esc(payRef)+'</span>':'')+(payQr?'<br><img alt="'+esc(payLabel)+' 收款二維碼" src="'+esc(payQr)+'" style="max-width:220px;width:100%">':'')+'<br>'+sub(instructions?esc(instructions).replace(/\n/g,'<br>'):(payRef||payQr?'請按以上資料付款，並在下方提交付款證明。':'收款資料尚未提供，請先確認收款方式。'))
  const detail=panel(line(grow('<b>'+esc(req.plan.toUpperCase())+' 訂閱</b><br>'+sub('付款要求 '+esc(req.request_id)))+pill(billingStatusText(req.status))),'stack')+
@@ -1582,7 +1585,8 @@ if(a==='newBilling'&&session){
  const planOptions=keys.map(k=>{const p=plans[k]||{},price=p.contact_sales?'聯絡銷售':dollars(p.price_minor||0);return '<option value="'+esc(k)+'">'+esc(p.name||k.toUpperCase())+' · '+price+' / '+pol.billing_period_days+' 日'+(p.products===null||p.products===undefined?' · 商品不限':' · '+p.products+' 商品')+'</option>'}).join('');
  const methodSelect=methodEntries.length?'<label>付款方式<select name="method">'+methodEntries.map(([key,m])=>'<option value="'+esc(key)+'">'+esc((m&&m.label)||key)+'</option>').join('')+'</select></label>':'<p class="info" role="status">收款方式尚未由管理員設定，暫未能提交付款。請聯絡 Tallymint 管理員。</p>';
  const initialKey=keys.find(k=>plans[k]&&!plans[k].contact_sales)||keys[0]||'pro';
- modal('付款／續期','<label>選擇方案<select name="plan">'+planOptions+'</select></label>'+(pol.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+methodSelect+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<p id="couponQuote" class="muted" role="status"></p>'+submit('前往付款'),async f=>{
+ let quoteTimer=0,quoteVersion=0;
+ modal('付款／續期','<label>選擇方案<select name="plan">'+planOptions+'</select></label>'+(pol.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+methodSelect+'<p id="ultraContact" class="info" hidden>Ultra 方案不設自助付款，請<a href="mailto:info@tallymint.store">電郵聯絡銷售</a>。</p>'+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<p id="couponQuote" class="muted" role="status"></p>'+submit('前往付款'),async f=>{
   const created=await cloud('/api/billing/requests','POST',{plan:f.plan,code:(f.code||'').trim(),method:f.method})
   if(session!==owner)return;
   return billingPaymentPage(created.request,pol)
@@ -1591,16 +1595,16 @@ if(a==='newBilling'&&session){
  if(planSelect)planSelect.value=initialKey;
  const selected=()=>{const key=planSelect?planSelect.value:initialKey;const p=plans[key]||{};return {key,p}}
  const summary=()=>{const {p}=selected();return p.contact_sales?'Ultra 方案請聯絡銷售人員開通，不設自助付款。':'應付 '+dollars(p.price_minor||0)+' · '+pol.billing_period_days+' 日'+(p.products===null||p.products===undefined?' · 商品不限':' · '+p.products+' 個商品名額')}
- const sync=()=>{const {p}=selected(),contact=!!p.contact_sales;if(submitBtn)submitBtn.disabled=contact||!methodEntries.length;if(msg)msg.textContent='目前：'+summary()}
- if(planSelect)planSelect.addEventListener('change',()=>{if(codeInput)codeInput.value='';sync()})
+ const sync=()=>{const {p}=selected(),contact=!!p.contact_sales;const ultra=document.getElementById('ultraContact');if(ultra)ultra.hidden=!contact;if(submitBtn)submitBtn.disabled=contact||!methodEntries.length;if(msg)msg.textContent='目前：'+summary()}
+ if(planSelect)planSelect.addEventListener('change',()=>{quoteVersion++;clearTimeout(quoteTimer);if(codeInput)codeInput.value='';sync()})
  sync()
- if(codeInput&&msg){let timer,version=0;codeInput.addEventListener('input',()=>{
-  clearTimeout(timer);
-  const code=codeInput.value.trim(),attempt=++version,{key,p}=selected(),contact=!!p.contact_sales;
+ if(codeInput&&msg){codeInput.addEventListener('input',()=>{
+  clearTimeout(quoteTimer);
+  const code=codeInput.value.trim(),attempt=++quoteVersion,{key,p}=selected(),contact=!!p.contact_sales;
   msg.textContent=!code?summary():contact?'此方案不設自助付款。':'正在核對優惠碼…';
   if(!code||contact)return;
   const current=()=>attempt===version&&codeInput.isConnected&&session===owner;
-  timer=setTimeout(async()=>{
+  quoteTimer=setTimeout(async()=>{
    try{const {quote}=await cloud('/api/commercial/coupon/quote','POST',{code,plan:key});if(current())msg.textContent='減免 '+dollars(quote.discount_minor)+' · 應付 '+dollars(quote.payable_minor)+' · 有效至 '+dt(quote.valid_until*1000)+' HKT · 之後正常價 '+dollars(quote.normal_price_minor)}
    catch(e){if(current())msg.textContent=(e.status===400||e.status===409?'優惠碼未能套用。':'暫時未能核對優惠碼，請再試。')+summary()}
   },350)
