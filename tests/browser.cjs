@@ -321,6 +321,12 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'確認套用'}).click();await p.locator('dialog').waitFor({state:'hidden'});
  assert.equal((await snapshot(p)).items.find(i=>i.sku==='BAG-001').stock,22);
  console.log('PASS CSV preview and confirmation can increase existing physical stock');
+ const zeroSection=p.locator('details.shop-details').filter({hasText:'匯入、匯出及備份'});
+ if(!await zeroSection.evaluate(el=>el.open))await zeroSection.locator('summary').click();
+ await p.locator('[data-do=import]').click();
+ await uploadImport([['ZERO-1','零庫存商品','10','0']]);
+ await p.getByRole('button',{name:'確認套用'}).click();await p.locator('dialog').waitFor({state:'hidden'});
+ const zeroItem=(await snapshot(p)).items.find(i=>i.sku==='ZERO-1');assert.ok(zeroItem);assert.equal(zeroItem.stock,0);
  await p.locator('nav [data-do="tab:0"]').click();
  console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
