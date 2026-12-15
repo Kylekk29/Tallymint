@@ -283,17 +283,12 @@ class DemoTests(unittest.TestCase):
             )
         mail.assert_not_called()
         with app.db() as c:
-            for table in (
-                "shops",
-                "operations",
-                "billing_requests",
-                "billing_receipts",
-                "public_orders",
-                "entitlement_grants",
-            ):
-                self.assertEqual(
-                    c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table
-                )
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM shops").fetchone()[0], 0)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM operations").fetchone()[0], 0)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM billing_requests").fetchone()[0], 0)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM billing_receipts").fetchone()[0], 0)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM public_orders").fetchone()[0], 0)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM entitlement_grants").fetchone()[0], 0)
 
     def test_concurrent_updates_and_last_unit_hold_stays_consistent(self):
         cookie, first = self.start()

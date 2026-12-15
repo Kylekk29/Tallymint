@@ -25,7 +25,7 @@ TTL_SECONDS = 24 * 3600
 MAX_SESSIONS = 200
 MAX_DATA_BYTES = 600_000
 MAX_OPERATIONS = 500
-MAX_ITEMS = 120
+MAX_ITEMS = 150
 MAX_ORDERS = 400
 COOKIE = "__Host-tallymint-demo"
 STEPS = ("start", "search_last", "hold_last", "copy_reply", "direct_order", "completed")
@@ -180,6 +180,31 @@ def seed(now_ms):
         "桌面收納盒",
         "毛絨掛飾",
         "手機掛繩",
+        "迷你卡片套",
+        "磨砂筆袋",
+        "間條長袖衫",
+        "百搭背心",
+        "闊腳長褲",
+        "針織外套",
+        "工裝短褲",
+        "輕便風褸",
+        "休閒襪",
+        "復古腰帶",
+        "旅行頸枕",
+        "手帳收納包",
+        "便攜鏡",
+        "木紋杯墊",
+        "玻璃飲管杯",
+        "摺疊購物袋",
+        "日系漁夫帽",
+        "香氛小袋",
+        "環保便當袋",
+        "撞色棒球外套",
+        "棉麻圍裙",
+        "刺繡布袋",
+        "手工皂禮盒",
+        "乾花小束",
+        "陶瓷香薰座",
     ]
     colors = [
         ("奶白", "#c8b9a4", "#f4eee5"),
