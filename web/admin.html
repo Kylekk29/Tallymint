@@ -124,6 +124,39 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 #view-title:focus,#admin-main:focus{outline:none}
 .status.bad:focus,#identity-error:focus{outline:2px solid var(--warn);outline-offset:3px}
 @media(max-width:700px){nav button{min-height:44px}.toolbar>*{min-width:0}.main .row{flex-wrap:wrap}}
+.main{max-width:1440px}
+.top{margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top .eyebrow{display:none}
+.title-wrap{margin:0;white-space:normal}
+.card,.metric{border-radius:10px;box-shadow:none}
+.metric{padding:12px 16px;margin-bottom:12px}
+.metric b{font-size:28px;margin-top:0}
+.metric .ico{width:34px;height:34px;padding:7px}
+.merchant-tools>*{min-width:0}
+.merchant-tools label:not(:first-child){flex:0 1 174px}
+.shop-pagination{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:14px}
+.shop-pagination button,.billing-record button{min-height:44px}
+.shop-pagination [aria-disabled="true"]{opacity:.5;cursor:default}
+.stats-panel>summary,#payment-settings>summary{padding:4px 0;min-height:44px;display:list-item;align-content:center;font-weight:700;cursor:pointer}
+.stats-panel .card{margin-top:12px;margin-bottom:0;background:#fafcf9}
+.billing-record{gap:12px;border:1px solid var(--line);border-radius:8px;padding:14px;overflow-wrap:anywhere}
+.billing-record-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.billing-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+.billing-facts dt{font-size:12px;color:var(--muted)}
+.billing-facts dd{margin:0;font-weight:650}
+.billing-proof{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}
+#payment-dialog{width:min(520px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#payment-dialog .warn-action{color:#762a20;border-color:#a45244}
+@media(max-width:700px){
+ .top{margin-bottom:12px;padding-bottom:10px}
+ .metric .ico{display:none}
+ .merchant-tools label,.merchant-tools label:not(:first-child){flex:1 1 136px}
+ .merchant-tools label:first-child{flex-basis:100%}
+ .shop-pagination{justify-content:center}
+ .billing-record-head{flex-wrap:wrap}
+ .billing-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style><script defer src="/qrcode.js"></script><script defer src="/totp.js"></script></head><body>
 <section id="login-panel" hidden><div class="welcome"><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><div class="headline"><div class="eyebrow">Tallymint Admin</div><h1>平台<em>管理中心<svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></em></h1><p>掌握商戶授權與試用進度，管理平台存取權限。</p></div>
 <svg class="scene" viewBox="0 0 620 520" aria-hidden="true">
@@ -178,63 +211,63 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 </g></svg></div><div class="loginarea"><form class="loginbox stack" id="login-form"><div class="eyebrow muted">管理員專用</div><h2>管理員登入</h2><label hidden>管理員帳號<input id="admin-name" maxlength="40" autocomplete="username" autocapitalize="none"></label><label>管理員密碼<input id="token" type="password" autocomplete="current-password" required maxlength="1024"></label><label hidden>六位數驗證碼<input id="admin-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"></label><button type="submit" id="load">登入管理後台</button><button type="button" class="secondary" id="join-admin">接受管理員邀請</button><p id="login-error" role="status" class="status bad"></p></form></div></section>
 <div id="workspace" class="shell" hidden><a class="skip-admin" href="#admin-main">跳至主要內容</a><aside><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><small class="eyebrow">平台管理 · ADMIN</small><nav aria-label="管理後台導覽"><button data-view="overview" aria-current="page"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>營運總覽</button><button data-view="billing"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>訂閱及授權</button><button data-view="payments"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M8 15h4"/></svg>付款審核</button><button data-view="coupons"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18v3a2 2 0 0 0 0 2v3H3v-3a2 2 0 0 0 0-2zM9 8v8M15 8v8"/></svg>優惠碼</button><button data-view="redemptions"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3 8 8 10 5-2 8-5 8-10V7zM9 12l2 2 4-4"/></svg>服務兌換碼</button><button data-view="invite"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M19 7v7M15.5 10.5h7"/></svg>試用邀請</button><button data-view="audit"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h6M12 7v5l4 2"/></svg>操作紀錄</button><button data-view="security"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 6v5c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V6zM8.5 12l2.5 2.5 5-5"/></svg>安全設定</button></nav><div class="navfoot"><small><span id="operator">平台管理員</span></small><a href="/" target="_blank" rel="noopener noreferrer">開啟商戶網站 ↗</a></div></aside>
 <main class="main" id="admin-main" tabindex="-1"><header class="top"><div><div class="eyebrow muted">平台管理中心</div><div class="title-wrap"><h1 id="view-title" tabindex="-1">營運總覽</h1><svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></div></div>
-<svg class="chapter" viewBox="0 0 172 104" aria-hidden="true">
- <ellipse cx="85" cy="94" rx="67" ry="5" fill="#143e30" opacity=".1"/>
- <ellipse cx="86" cy="50" rx="63" ry="44" fill="#cdf2df"/>
- <g fill="#f7c54e" stroke="#14463c" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
- <path d="M17 17q1 10 9 11-8 1-9 11-1-10-9-11 8-1 9-11zm133 24q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9Z" stroke-width="1.6"/>
- <path d="M12 94h144m-152 0h-2m162 0h3"/>
- <defs>
- <g id="chapter-overview">
-  <path fill="#fff8e9" d="M43 34h86v59H43z"/><path fill="#aadfcd" d="M51 51h39v31H51z"/>
-  <path d="M67 68v-5a5 5 0 1 1 10 0v5" fill="none"/><path d="M62 67h19l2 15H60Z" fill="#ff9369"/>
-  <path d="M98 51h23v42H98z" fill="#198465"/><path d="M102 57h15v21h-15z" fill="#cdf2df" stroke-width="1.7"/>
-  <path d="M43 17h86l10 17H33Z" fill="#fff8e9"/><path d="M43 17h17l-6 17H33zm34 0h18l1 17H76zm35 0h17l10 17h-21z" fill="#5cd6a4"/>
-  <path d="M33 34h106q-1 17-21 8-11 8-22 0-10 8-20 0-11 8-22 0-20 9-21-8Z" fill="#198465"/>
-  <rect x="108" y="76" width="32" height="17" rx="2" fill="#fac17a"/><path d="M119 76h8v7h-8Z" fill="#fff8e9" stroke-width="1.6"/>
- </g>
- <g id="chapter-billing">
-  <g transform="rotate(-10 79 49)"><rect x="35" y="22" width="89" height="60" rx="9" fill="#57d29f"/><path d="M35 34h89v12H35z" fill="#167a64"/><path d="M48 65h27m6 0h7" fill="none"/><rect x="98" y="56" width="15" height="11" rx="2" fill="#ffdc95"/></g>
-  <circle cx="117" cy="72" r="21"/><circle cx="117" cy="72" r="16" fill="#ffebbd" stroke-width="1.5"/>
-  <path fill="none" d="M123 65q-12-4-12 2 0 4 6 5 7 0 7 5 0 5-13 2m6-18v21"/>
- </g>
- <g id="chapter-invite">
-  <path d="M38 44l48-33 48 33v43H38z" fill="#e39458"/>
-  <rect x="52" y="23" width="68" height="63" rx="6" fill="#fff8e9"/>
-  <path d="M86 55C56 38 80 30 86 39c6-9 30-1 0 16Z" fill="#ff9369" stroke-width="2"/>
-  <path d="M38 44l48 27 48-27v42q0 6-6 6H44q-6 0-6-6Z" fill="#5cd6a4"/>
-  <path d="M40 90l38-26q8-6 16 0l38 26" fill="#a8f0ce"/>
- </g>
- <g id="chapter-audit">
-  <rect x="46" y="15" width="71" height="78" rx="6" fill="#49bc8f"/>
-  <path d="M54 23h55v62H54z" fill="#fff8e9"/>
-  <rect x="65" y="10" width="33" height="18" rx="5" fill="#ffce79"/>
-  <path d="M62 42h37M62 53h25M62 64h17M62 75h21" fill="none"/>
-  <path d="M115 70l20 16q4 7-5 7l-20-18" fill="#ff9369"/>
-  <circle cx="103" cy="61" r="19" fill="#d7f8f1"/><path d="M94 61l7 7 11-14" fill="none"/>
- </g>
- <g id="chapter-security">
-  <path d="M86 9q18 14 42 15-1 54-42 69-41-15-42-69Q68 23 86 9Z" fill="#5cd6a4"/>
-  <path d="M86 19q15 10 33 12-3 40-33 53-30-13-33-53Q71 29 86 19Z" fill="#defff0" stroke-width="1.6"/>
-  <path d="M74 47V40a12 12 0 0 1 24 0v7" fill="none" stroke-width="5"/>
-  <rect x="67" y="45" width="38" height="26" rx="5" fill="#f7c54e"/>
-  <circle cx="86" cy="55" r="3" fill="#14463c"/><path d="M86 55v8"/>
- </g>
- </defs>
- <use id="chapter-art" href="#chapter-overview"/>
- </g>
-</svg><div class="actions"><button class="secondary" id="refresh"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>重新整理</button><button class="secondary" id="logout"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/></svg>登出</button></div></header><p id="error" class="status" role="status"></p>
+<div class="actions"><button class="secondary" id="refresh"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>重新整理</button><button class="secondary" id="logout"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/></svg>登出</button></div></header><p id="error" class="status" role="status"></p>
 <div id="setup-notice" class="notice" hidden>尚未設定自訂管理員密碼。<button data-view="security" class="secondary">前往安全設定</button></div>
 <p id="mfa-setup-notice" class="notice" hidden></p>
 <section data-page="overview"><div id="summary" class="grid" aria-live="polite"></div>
-<p id="sample-warning" class="notice" hidden>商戶清單超過上限。下方圖表只統計已載入的 1,000 間商戶。</p>
+<p id="sample-warning" class="notice" hidden>目前只載入首 1,000 間商戶。搜尋、分頁及統計涵蓋已載入商戶。</p>
+<section class="card" aria-labelledby="merchant-list-title">
+ <div class="row"><h2 id="merchant-list-title">商戶管理</h2><button type="button" class="secondary" data-view="payments">前往付款審核</button></div>
+ <div class="toolbar merchant-tools">
+  <label>搜尋商戶<input id="search" type="search" placeholder="帳號或電郵"></label>
+  <label>狀態<select id="shopFilter"><option value="all">全部商戶</option><option value="trial">有效試用</option><option value="subscription">有效訂閱授權</option><option value="soon">7 日內到期</option><option value="expired">無有效授權</option><option value="unverified">未驗證電郵</option></select></label>
+  <label>排序<select id="shop-sort"><option value="account">帳號 A–Z</option><option value="expiry">最早到期</option><option value="latest">最遲到期</option></select></label>
+ </div>
+ <p id="shop-count" class="muted" role="status"></p>
+ <div class="tablewrap"><table><thead><tr><th scope="col">帳號／電郵</th><th scope="col">電郵驗證</th><th scope="col">方案</th><th scope="col">授權狀態</th><th scope="col">到期（香港時間）</th><th scope="col">操作</th></tr></thead><tbody id="shops"></tbody></table></div>
+ <div class="shop-pagination" id="shop-pagination" role="group" aria-label="商戶清單分頁" hidden>
+  <button type="button" class="secondary" id="shop-prev" aria-controls="shops">上一頁</button>
+  <span id="shop-page" aria-live="polite"></span>
+  <button type="button" class="secondary" id="shop-next" aria-controls="shops">下一頁</button>
+ </div>
+</section>
+<details class="card stats-panel"><summary>查看授權統計</summary>
 <div class="split charts">
 <section class="card"><h2>有效授權分佈</h2><p class="muted">按方案分類，包含試用</p>
 <div class="allocation"><div id="ring" aria-hidden="true"></div><ul id="legend" aria-label="各方案有效商戶數"></ul></div></section>
 <section class="card"><h2>授權到期時間</h2><p class="muted">按剩餘日數分類，僅計有效授權</p><ul id="horizon"></ul></section>
-</div><div class="card"><h2>商戶管理</h2><p class="muted">有效授權不代表已收到實際款項。</p><div class="toolbar"><label>搜尋商戶<input id="search" type="search" placeholder="帳號或電郵"></label><label>狀態<select id="shopFilter"><option value="all">全部商戶</option><option value="trial">有效試用</option><option value="paid">有效訂閱授權</option><option value="soon">7 日內到期</option><option value="expired">無有效授權</option><option value="unverified">未驗證電郵</option></select></label></div><p id="shop-count" class="muted"></p><div class="tablewrap"><table><thead><tr><th>帳號／電郵</th><th>電郵驗證</th><th>方案</th><th>授權狀態</th><th>到期（香港時間）</th><th>操作</th></tr></thead><tbody id="shops"></tbody></table></div></div></section>
+</div></details>
+</section>
 <section data-page="billing" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">MANUAL BILLING</div><h2>人工開通／續期</h2><p class="muted">先核實 FPS 或銀行轉帳，再更新指定商戶授權。此操作不會收取款項。</p><label>店舖帳號<input id="grantUser" maxlength="40" autocomplete="off"></label><div class="formgrid"><label>方案<select id="grantPlan"><option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option><option value="trial">Trial</option></select></label><label>延長日數<input id="grantDays" type="number" value="30" min="1" max="3660"></label></div><button id="grant">覆核授權設定</button></div><div class="card stack"><div class="eyebrow muted">SINGLE USE LICENSE</div><h2>通用一次性授權碼</h2><p class="muted">使用左側方案及延長日數；Trial 不適用。毋須綁定店舖，任何已驗證商戶可兌換一次。</p><label>有效期（日）<input id="licenseValid" type="number" value="7" min="1" max="30"></label><button id="license">產生通用授權碼</button><code class="codebox" id="licenseCode"></code><button id="copyLicense" class="secondary">複製授權碼</button><div id="license-list" class="stack"></div></div></div></section>
-<section data-page="payments" hidden><div class="card stack"><h2>收款資料設定</h2><p class="muted">顯示於商戶付款頁（最多 500 字）。只填已批准收款方式，切勿填密碼或未批准資料。</p><label>收款資料<input id="payment-instructions" maxlength="500" autocomplete="off"></label><button id="save-payment-instructions" class="secondary">儲存收款資料</button></div><div class="card stack"><div class="toolbar"><div><h2>付款審核佇列</h2><small>先核對實際到帳，再批准；付款截圖不等於到帳。批准後原子發出收據、核銷優惠碼及延長授權一次。</small></div><button id="billing-reload" class="secondary">重新載入</button></div><div id="billing-queue" class="stack"></div></div><div class="card stack"><h2>最近付款歷史</h2><div id="billing-history" class="stack"></div></div></section>
+<section data-page="payments" hidden>
+ <section class="card stack">
+  <div class="row"><h2>待審核付款</h2><button type="button" id="billing-reload" class="secondary">更新付款資料</button></div>
+  <p class="muted">請先核對銀行實際到帳。批准後會發出收據及延長訂閱。</p>
+  <p id="billing-count" class="muted" role="status"></p>
+  <div id="billing-queue" class="stack" aria-busy="false"></div>
+ </section>
+ <section class="card stack"><h2>付款異常</h2><div id="billing-exceptions" class="stack"></div></section>
+ <section class="card stack"><h2>最近付款紀錄</h2><div id="billing-history" class="stack"></div></section>
+ <details class="card" id="payment-settings">
+  <summary>Tallymint 收款資料設定</summary>
+  <div class="stack"><p class="muted">這些資料會顯示於商戶訂閱付款頁。請使用已批准的收款方式。</p>
+  <label>收款資料<input id="payment-instructions" maxlength="500" autocomplete="off"></label>
+  <button type="button" id="save-payment-instructions" class="secondary">儲存收款資料</button></div>
+ </details>
+</section>
+<dialog id="payment-dialog" aria-labelledby="payment-dialog-title">
+ <form id="payment-review-form" class="stack">
+  <h2 id="payment-dialog-title"></h2>
+  <p id="payment-context" class="muted"></p>
+  <div id="payment-approval" class="stack">
+   <label>銀行到帳參考編號<input name="reference" maxlength="120" autocomplete="off"></label>
+   <label>實際到帳金額（HK$）<input name="amount" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="例如 68.00"></label>
+  </div>
+  <label id="payment-rejection">拒絕原因（商戶可見）<input name="reason" maxlength="240" autocomplete="off"></label>
+  <p id="payment-dialog-error" class="status bad" role="alert"></p>
+  <div class="row"><button type="submit" id="payment-confirm"></button><button type="button" class="secondary" id="payment-cancel">取消</button></div>
+ </form>
+</dialog>
 <section data-page="coupons" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">COUPON</div><h2>建立優惠碼</h2><p class="muted">通用 Coupon 只改變 Tallymint 訂閱應付價格，不會自動開通服務；與商戶買家訂單折扣及來源追蹤分開。零元及未批准政策保持關閉。</p><form id="coupon-form" class="stack"><div class="formgrid"><label>優惠碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}" autocapitalize="characters"></label><label>名稱<input name="name" required maxlength="120"></label><label>類型<select name="kind"><option value="percent">百分比（basis points）</option><option value="amount">固定減額（分）</option><option value="fixed_price">固定優惠價（分）</option></select></label><label>數值（分或 bps；20% = 2000）<input name="value" type="number" required min="1" max="999999"></label><label>有效日數<input name="days" type="number" required min="1" max="3650" value="30"></label><label>總名額<input name="max_uses" type="number" required min="1" max="1000000" value="10"></label><label>每店上限<input name="per_shop_limit" type="number" required min="1" max="1000" value="1"></label><label>適用方案<select name="eligible_plan"><option value="">全部已定價方案</option><option value="starter">Starter</option></select></label></div><button>建立優惠碼</button></form><p id="policy-info" class="muted">讀取政策中…</p></div><div class="card stack"><h2>優惠碼清單</h2><p class="muted">已使用及預留名額由資料庫即時計算；已封存活動不可重新啟用。</p><div id="coupon-list" class="stack"></div><button id="coupon-reload" class="secondary">重新載入</button></div></div></section>
 <section data-page="redemptions" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">SERVICE REDEMPTION</div><h2>建立服務兌換碼</h2><p class="muted">直接授予方案日數或指定服務，不是折扣；明碼只在建立時顯示一次，資料庫只保存 digest。</p><form id="redemption-form" class="stack"><div class="formgrid"><label>權益類型<select name="benefit_type"><option value="plan_days">方案日數</option><option value="service">指定服務</option></select></label><label>方案<select name="plan"><option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option></select></label><label>日數<input name="duration_days" type="number" min="0" max="3660" value="30"></label><label>服務代號<input name="service_key" maxlength="60" placeholder="setup-import"></label><label>服務次數／單位<input name="units" type="number" min="0" max="1000" value="0"></label><label>總名額<input name="max_uses" type="number" min="1" max="100000" value="1"></label><label>每店上限<input name="per_shop_limit" type="number" min="1" max="1000" value="1"></label><label>指定店舖（選填）<input name="allowed_shop_id" maxlength="40"></label><label>有效日數<input name="days" type="number" min="1" max="3650" value="30"></label></div><button>產生兌換碼（只顯示一次）</button></form><code class="codebox" id="redemption-code"></code><p class="muted">兌換碼不可用作現金收入；已核銷歷史不可改寫。</p></div><div class="card stack"><h2>兌換碼及核銷紀錄</h2><div id="redemption-list" class="stack"></div><button id="redemption-reload" class="secondary">重新載入</button></div></div></section>
 <section data-page="invite" hidden><div class="card stack"><div class="eyebrow muted">ONBOARDING</div><h2>建立試用邀請</h2><p class="muted">關閉公開註冊時，新店須使用一次性邀請碼。試用期由產生邀請碼當日起計。</p><div class="formgrid"><label>試用日數<input id="days" type="number" value="14" min="1" max="3660"></label><label>邀請有效期（日）<input id="valid" type="number" value="7" min="1" max="30"></label></div><button id="invite">產生邀請碼</button><code id="code" class="codebox"></code><button id="copyInvite" class="secondary">複製邀請碼</button></div><div id="partner-panel" class="card stack" hidden><h2>合作推廣來源</h2><p>只記錄來源及轉化，不提供價格優惠或額外試用。名額於註冊時扣除；未驗證亦佔名額。</p><form id="partner-form" class="stack"><div class="formgrid"><label>合作碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}"></label><label>活動<input name="campaign" required maxlength="120"></label><label>來源<input name="source" required maxlength="120"></label><label>有效日數<input name="days" type="number" value="30" min="1" max="3650" required></label><label>註冊名額<input name="quota" type="number" value="100" min="1" max="1000000" required></label></div><button>建立合作碼（即時生效）</button></form><div id="partner-campaigns" class="stack"></div><h3>近期來源紀錄</h3><div id="partner-uses" class="stack"></div><button id="partner-reload" class="secondary">重新載入</button></div></section>
@@ -266,6 +299,8 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let shops=[],truncated=false,view='overview',generation=0,busy=false,grantDraft=null;
+const shopsPerPage=20;
+let shopPage=1,paymentDraft=null;
 const labels={overview:'營運總覽',billing:'訂閱及授權',payments:'付款審核',coupons:'優惠碼',redemptions:'服務兌換碼',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Starter',pro:'Pro',business:'Business'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
 function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.setAttribute('role',bad?'alert':'status');el.textContent=msg;el.classList.toggle('bad',bad);if(bad&&msg){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}}
 function namedLogin(enabled){
@@ -276,16 +311,31 @@ function namedLogin(enabled){
  }
  $('#join-admin').hidden=!enabled
 }
-function locked(){$('#partner-panel').hidden=true;$('#partner-campaigns').replaceChildren();$('#partner-uses').replaceChildren();$('#partner-form').reset();$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator','coupon-list','redemption-list','policy-info','billing-queue','billing-history','license-list'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error','redemption-code'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
-async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/security'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Error(x.error||r.status)}return x}
+function locked(){$('#partner-panel').hidden=true;$('#partner-campaigns').replaceChildren();$('#partner-uses').replaceChildren();$('#partner-form').reset();$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;shopPage=1;$('#shop-sort').value='account';$('#payment-settings').open=false;$('#payment-dialog').close();clearPaymentReview();$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator','coupon-list','redemption-list','policy-info','billing-queue','billing-exceptions','billing-history','license-list'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error','redemption-code','billing-count'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password','payment-instructions'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
+async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/security'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Object.assign(Error(x.error||r.status),{status:r.status})}return x}
 const active=(s,t=Date.now()/1000)=>s.until>t&&['active','trialing'].includes(s.status);
-const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='paid'&&active(s,t)&&['starter','pro','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
-function renderShops(){let t=Date.now()/1000,q=$('#search').value.trim().toLowerCase(),k=$('#shopFilter').value,rows=shops.filter(s=>match(s,k,t)&&[s.user,s.email].join(' ').toLowerCase().includes(q));$('#shops').innerHTML=rows.map(s=>'<tr><td><b>'+esc(s.user)+'</b><br><small>'+esc(s.email||'未設定電郵')+'</small></td><td><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td><td>'+esc(plans[s.plan]||s.plan)+'</td><td><span class="pill '+(active(s,t)?'good':'warn')+'">'+(active(s,t)?'有效':'無有效授權')+'</span></td><td>'+esc(fmt(s.until))+'</td><td><button class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">沒有符合條件的商戶</td></tr>';$('#shop-count').textContent='顯示 '+rows.length+' / '+shops.length+' 間已載入店舖'+(truncated?'（最多載入 1,000 間；不是全平台總數）':'');}
+const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='subscription'&&active(s,t)&&['starter','pro','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
+function renderShops(){
+ const now=Date.now()/1000,query=$('#search').value.trim().toLowerCase(),filter=$('#shopFilter').value,sort=$('#shop-sort').value;
+ const rows=shops.filter(shop=>match(shop,filter,now)&&[shop.user,shop.email].join(' ').toLowerCase().includes(query));
+ if(sort==='expiry')rows.sort((a,b)=>(a.until||Infinity)-(b.until||Infinity)||a.user.localeCompare(b.user));
+ if(sort==='latest')rows.sort((a,b)=>b.until-a.until||a.user.localeCompare(b.user));
+ const pages=Math.max(1,Math.ceil(rows.length/shopsPerPage));
+ shopPage=Math.min(shopPage,pages);
+ const start=(shopPage-1)*shopsPerPage;
+ const page=rows.slice(start,start+shopsPerPage);
+ $('#shops').innerHTML=page.map(s=>'<tr><td><b>'+esc(s.user)+'</b><br><small>'+esc(s.email||'未設定電郵')+'</small></td><td><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td><td>'+esc(plans[s.plan]||s.plan)+'</td><td><span class="pill '+(active(s,now)?'good':'warn')+'">'+(active(s,now)?'有效':'無有效授權')+'</span></td><td>'+esc(fmt(s.until))+'</td><td><button type="button" class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">沒有符合條件的商戶</td></tr>';
+ $('#shop-count').textContent=rows.length?'顯示第 '+(start+1)+'–'+(start+page.length)+' 間，共 '+rows.length+' 間':(shops.length?'沒有符合條件的商戶。':'未有已登記商戶。');
+ $('#shop-pagination').hidden=pages===1;
+ $('#shop-page').textContent='第 '+shopPage+' / '+pages+' 頁';
+ $('#shop-prev').setAttribute('aria-disabled',String(shopPage===1));
+ $('#shop-next').setAttribute('aria-disabled',String(shopPage===pages));
+}
 const metricIcons=['<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7Q19 15 15 11Q12 15 9 11Q5 15 3 10M5 14v7h14v-7M10 21v-5h4v5"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M12 13v2m0 3h.01"/></svg>'];
 function renderSummary(){
  const t=Date.now()/1000,valid=shops.filter(s=>active(s,t)),count=k=>shops.filter(s=>match(s,k,t)).length;
  $('#sample-warning').hidden=!truncated;
- $('#summary').innerHTML=[['已載入商戶',shops.length,'all'],['有效試用',count('trial'),'trial'],['有效訂閱授權',count('paid'),'paid'],['7 日內到期',count('soon'),'soon']].map(([label,n,k],i)=>
+ $('#summary').innerHTML=[['已載入商戶',shops.length,'all'],['有效試用',count('trial'),'trial'],['有效訂閱授權',count('subscription'),'subscription'],['7 日內到期',count('soon'),'soon']].map(([label,n,k],i)=>
   '<button class="metric" data-filter="'+k+'" aria-controls="shops"><span>'+label+'</span><b>'+n+'</b>'+metricIcons[i]+'</button>').join('');
  const series=[['trial','#53bb99'],['starter','#267b73'],['pro','#173e39'],['business','#dd9e50'],['free','#8393b6']];
  const other=valid.filter(s=>!series.some(([k])=>s.plan===k)).length;
@@ -298,7 +348,7 @@ function renderSummary(){
   return '<li><i style="background:'+color+'"></i>'+label+'<b>'+n+'</b></li>'
  }).join('');
  $('#ring').style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#edf2f0';
- $('#ring').innerHTML='<div><b>'+valid.length+'</b><small>有效商戶</small></div>';
+ $('#ring').innerHTML='<div><b>'+valid.length+'</b><small>有效授權</small></div>';
  const bins=[0,0,0,0];
  for(const s of valid){
   const d=(s.until-t)/86400;
@@ -312,7 +362,8 @@ $('#summary').onclick=e=>{
  const metric=e.target.closest('[data-filter]');
  if(!metric||busy)return;
  $('#search').value='';$('#shopFilter').value=metric.dataset.filter;
- renderShops();$('#shopFilter').focus();
+ $('#shop-sort').value=metric.dataset.filter==='soon'?'expiry':'account';
+ shopPage=1;renderShops();$('#shopFilter').focus();
 };
 async function loadShops(){let x=await api('/api/admin/shops');shops=x.shops;truncated=!!x.truncated;renderShops();renderSummary();}
 async function loadSecurity(){let x=await api('/api/admin/security');
@@ -333,7 +384,7 @@ async function loadSecurity(){let x=await api('/api/admin/security');
  return x;
 }
 async function loadAudit(){let x=await api('/api/admin/audit');$('#auditRows').innerHTML=x.events.map(a=>'<tr><td>'+esc(fmt(a.created))+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">未有操作紀錄</td></tr>';}
-function selectView(k,focus=false){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$('#chapter-art').setAttribute('href','#chapter-'+k);$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});if(focus){window.scrollTo(0,0);$('#view-title').focus({preventScroll:true})}}
+function selectView(k,focus=false){if(!labels[k])return;view=k;$('#view-title').textContent=labels[k];$$('[data-page]').forEach(el=>el.hidden=el.dataset.page!==k);$$('nav [data-view]').forEach(el=>{if(el.dataset.view===k)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});if(focus){window.scrollTo(0,0);$('#view-title').focus({preventScroll:true})}}
 async function run(fn){
  if(busy)return
  busy=true
@@ -342,7 +393,7 @@ async function run(fn){
  try{await fn()}catch(e){say(e.message,true)}
  finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
-async function enter(){let x=await loadSecurity();if(!x.setup_required){await loadShops();await loadLicenses()}$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
+async function enter(){let x=await loadSecurity();if(!x.setup_required)await loadShops();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
 async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請先產生代碼');await navigator.clipboard.writeText(code);say('已複製，請私下交給指定商戶')}
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
 function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{2,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
@@ -362,31 +413,180 @@ $('#partner-form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(ne
 $('#partner-reload').onclick=()=>run(loadPartners);
 async function loadPaymentInstructions(){const x=await api('/api/admin/policy');$('#payment-instructions').value=x.policy.payment_instructions||''}
 $('#save-payment-instructions').onclick=()=>run(async()=>{const x=await api('/api/admin/policy'),p=x.policy,value=$('#payment-instructions').value.trim();if(value.length>500)throw Error('收款資料最多 500 字');const version=(p.version+'-'+Date.now().toString(36)).slice(0,40);await api('/api/admin/policy','POST',{version,policy:{...p,payment_instructions:value}});say('已更新收款資料');await loadPaymentInstructions()});
-async function loadBillingQueue(){
- const data=await api('/api/admin/billing/requests'),q=$('#billing-queue'),hist=$('#billing-history');q.replaceChildren();hist.replaceChildren();
- const pending=data.requests.filter(r=>['submitted','reviewing'].includes(r.status)),history=data.requests.filter(r=>!['submitted','reviewing'].includes(r.status)).slice(0,40);
- function row(parent,r){
-  const div=document.createElement('div');div.className='stack';
-  const p=document.createElement('p');p.textContent=r.shop_id+' · '+r.plan+' · 原價 HK$'+(r.base_minor/100)+' · 優惠 -HK$'+(r.discount_minor/100)+' · 應付 HK$'+(r.payable_minor/100)+' · '+r.status+' · 方式 '+r.method+' · 建立 '+fmt(r.created)+(r.coupon_code?' · 優惠碼 '+r.coupon_code:'')+(r.declared_reference?' · 商戶參考 '+r.declared_reference:'')+(r.declared_amount_minor!=null?' · 申報金額 HK$'+(r.declared_amount_minor/100):'')+(r.reject_reason?' · 拒絕原因 '+r.reject_reason:'')+(r.verified_reference?' · 已核對參考 '+r.verified_reference+' · 實收 HK$'+(r.verified_amount_minor/100):'')+(r.receipt_no?' · 收據 '+r.receipt_no:'');div.append(p);
-  if(r.proof&&['submitted','reviewing'].includes(r.status)){
-   const a=document.createElement('a');a.href='/api/admin/billing/proofs/'+encodeURIComponent(r.request_id);a.target='_blank';a.rel='noopener noreferrer';a.textContent='查看付款證明（私人）';div.append(a);
-   if(r.status==='submitted'){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='開始審核';b.onclick=()=>run(async()=>{await api('/api/admin/billing/requests/review','POST',{request_id:r.request_id});await loadBillingQueue()});div.append(b)}
-   const grid=document.createElement('div');grid.className='formgrid';
-   const ref=document.createElement('input');ref.placeholder='已核對到帳參考';ref.value=r.verified_reference||r.declared_reference||'';ref.setAttribute('aria-label','已核對到帳參考');
-   const amt=document.createElement('input');amt.type='number';amt.placeholder='實際到帳（分）';amt.value=String(r.payable_minor);amt.setAttribute('aria-label','實際到帳金額（分）');
-   grid.append(ref,amt);div.append(grid);
-   const ok=document.createElement('button');ok.type='button';ok.textContent='批准並開通（原子）';ok.onclick=()=>run(async()=>{if(!confirm('已核對實際到帳？批准後會發出收據並延長授權一次，不可重複。'))return;await api('/api/admin/billing/requests/approve','POST',{request_id:r.request_id,verified_reference:ref.value.trim(),verified_amount_minor:Number(amt.value)});await loadBillingQueue();say('已批准付款並更新授權')});
-   const no=document.createElement('button');no.type='button';no.className='secondary';no.textContent='拒絕';no.onclick=()=>run(async()=>{const reason=prompt('拒絕原因（會顯示給商戶）');if(!reason||!reason.trim())return;await api('/api/admin/billing/requests/reject','POST',{request_id:r.request_id,reason:reason.trim()});await loadBillingQueue();say('已拒絕付款要求')});
-   div.append(ok,no);
-  }
-  parent.append(div);
+const billingLabels={
+ quoted:'報價中',awaiting_payment:'等待付款',submitted:'待審核',reviewing:'審核中',
+ approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'待人工處理',cancelled:'已取消'
+};
+const exceptionLabels={
+ 'quote expired before approval':'報價已過期',
+ 'coupon unavailable':'優惠碼無法核銷',
+ 'coupon snapshot mismatch':'優惠碼同原有報價不符'
+};
+const hkNumber=new Intl.NumberFormat('en-HK',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hkMoney=minor=>'HK$'+hkNumber.format(minor/100);
+const reviewable=request=>['submitted','reviewing'].includes(request.status);
+function billingRow(r){
+ const row=document.createElement('article');
+ row.className='billing-record stack';
+ const status=billingLabels[r.status]||r.status;
+ const tone=r.status==='approved'?'good':(r.status==='manual_exception'?'warn':'');
+ row.innerHTML='<div class="billing-record-head"><div><h3>'+esc(r.shop_id)+'</h3><small>'+
+  esc(r.request_id+' · '+(plans[r.plan]||r.plan)+' · '+r.period_days+' 日')+'</small></div>'+
+  '<span class="pill '+tone+'">'+esc(status)+'</span></div>';
+ const facts=[
+  ['應付',hkMoney(r.payable_minor)],
+  ['付款方式',r.method==='BANK'?'銀行轉帳':r.method],
+  ['建立時間（香港）',fmt(r.created)]
+ ];
+ if(r.discount_minor)facts.push(['原價',hkMoney(r.base_minor)],['優惠',hkMoney(r.discount_minor)+(r.coupon_code?' · '+r.coupon_code:'')]);
+ if(r.declared_reference)facts.push(['商戶申報參考',r.declared_reference]);
+ if(r.declared_amount_minor!=null)facts.push(['商戶申報金額',hkMoney(r.declared_amount_minor)]);
+ if(r.verified_amount_minor!=null)facts.push(['已核實實收',hkMoney(r.verified_amount_minor)]);
+ if(r.verified_reference)facts.push(['已核實到帳參考',r.verified_reference]);
+ if(r.receipt)facts.push(['收據',r.receipt.receipt_no],['授權有效至（香港）',fmt(r.receipt.grant_until)]);
+ if(r.reject_reason)facts.push(['拒絕原因',r.reject_reason]);
+ if(r.status==='manual_exception'){
+  const issue=r.events?.find(event=>event.action==='manual_exception');
+  const mismatch=issue?.detail.match(/^amount mismatch: expected=(\d+) got=(\d+)$/);
+  if(mismatch)facts.push(['異常原因','實收 '+hkMoney(Number(mismatch[2]))+'，應付 '+hkMoney(Number(mismatch[1]))]);
+  else if(issue?.detail)facts.push(['異常原因',exceptionLabels[issue.detail]||'核對失敗，請查看操作紀錄。']);
  }
- for(const r of pending)row(q,r);
- if(!pending.length)q.innerHTML='<p class="muted">未有等待審核的付款要求。</p>';
- for(const r of history)row(hist,r);
- if(!history.length)hist.innerHTML='<p class="muted">未有付款歷史。</p>';
- await loadPaymentInstructions();
+ row.insertAdjacentHTML('beforeend','<dl class="billing-facts">'+facts.map(([label,value])=>
+  '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>');
+ if(r.proof){
+  const a=document.createElement('a');
+  a.className='billing-proof';
+  a.href='/api/admin/billing/proofs/'+encodeURIComponent(r.request_id);
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  a.textContent='查看付款證明（新分頁）';
+  row.append(a);
+ }
+ if(reviewable(r)){
+  if(!r.proof)row.insertAdjacentHTML('beforeend','<p class="muted">未能讀取付款證明，請重新載入或拒絕此付款要求。</p>');
+  const actions=document.createElement('div');
+  actions.className='row';
+  if(r.status==='submitted'){
+   const start=document.createElement('button');
+   start.type='button';
+   start.className='secondary';
+   start.textContent='標記為審核中';
+   start.onclick=()=>run(async()=>{
+    await api('/api/admin/billing/requests/review','POST',{request_id:r.request_id});
+    await loadBillingQueue();
+   });
+   actions.append(start);
+  }
+  for(const [action,label] of [['approve','核對並批准'],['reject','拒絕付款']]){
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=label;
+   if(action==='reject')button.className='secondary';
+   if(action==='approve'&&!r.proof)button.disabled=true;
+   button.onclick=()=>openPaymentReview(r,action);
+   actions.append(button);
+  }
+  row.append(actions);
+ }
+ return row;
 }
+async function loadBillingQueue(){
+ const queue=$('#billing-queue'),count=$('#billing-count');
+ queue.setAttribute('aria-busy','true');
+ count.textContent='正在載入付款資料…';
+ try{
+  const data=await api('/api/admin/billing/requests');
+  const pending=data.requests.filter(reviewable).sort((a,b)=>(a.submitted_at||a.created)-(b.submitted_at||b.created));
+  const exceptions=data.requests.filter(r=>r.status==='manual_exception').slice(0,40);
+  const history=data.requests.filter(r=>!reviewable(r)&&r.status!=='manual_exception').slice(0,40);
+  const pendingTotal=(data.counts?.submitted||0)+(data.counts?.reviewing||0);
+  count.textContent='待審核 '+pendingTotal+' 筆 · 異常 '+(data.counts?.manual_exception||0)+' 筆'+
+   (data.truncated?'（清單僅載入 500 筆）':'');
+  for(const [out,rows,empty] of [[queue,pending,'未有等待審核的付款要求。'],[$('#billing-exceptions'),exceptions,'已載入的付款未有異常。'],[$('#billing-history'),history,'未有付款紀錄。']]){
+   out.replaceChildren(...rows.map(billingRow));
+   if(!rows.length)out.insertAdjacentHTML('beforeend','<p class="muted">'+empty+'</p>');
+  }
+ }catch(error){
+  count.textContent='付款資料更新失敗，請再試。';
+  throw error;
+ }finally{
+  queue.setAttribute('aria-busy','false');
+ }
+}
+function clearPaymentReview(){
+ paymentDraft=null;
+ $('#payment-review-form').reset();
+ $('#payment-context').textContent='';
+ $('#payment-dialog-error').textContent='';
+}
+function openPaymentReview(request,action){
+ if(busy)return;
+ clearPaymentReview();
+ paymentDraft={request,action};
+ const approve=action==='approve',form=$('#payment-review-form');
+ $('#payment-dialog-title').textContent=approve?'核對到帳並批准':'拒絕付款要求';
+ $('#payment-context').textContent=request.shop_id+' · '+request.request_id+' · 應付 '+hkMoney(request.payable_minor)+
+  (approve?'。批准後會發出收據及延長訂閱 '+request.period_days+' 日。':'。拒絕原因會顯示給商戶。');
+ $('#payment-approval').hidden=!approve;
+ $('#payment-rejection').hidden=approve;
+ form.elements.reference.required=approve;
+ form.elements.amount.required=approve;
+ form.elements.reason.required=!approve;
+ $('#payment-confirm').textContent=approve?'確認批准':'確認拒絕';
+ $('#payment-confirm').className=approve?'':'secondary warn-action';
+ $('#payment-dialog').showModal();
+ form.elements[approve?'reference':'reason'].focus();
+}
+$('#payment-review-form').onsubmit=event=>{
+ event.preventDefault();
+ if(!paymentDraft||busy)return;
+ const {request,action}=paymentDraft,fields=event.currentTarget.elements;
+ const payload={request_id:request.request_id};
+ const error=$('#payment-dialog-error');
+ error.textContent='';
+ if(action==='approve'){
+  const amount=fields.amount.value.trim(),reference=fields.reference.value.trim();
+  const minor=/^\d{1,7}(?:\.\d{1,2})?$/.test(amount)?Math.round(Number(amount)*100):NaN;
+  if(!reference||!Number.isInteger(minor)||minor>100000000){
+   error.textContent='請輸入已核對的到帳參考及 HK$ 金額（最多兩位小數）。';
+   return;
+  }
+  Object.assign(payload,{verified_reference:reference,verified_amount_minor:minor});
+ }else{
+  const reason=fields.reason.value.trim();
+  if(!reason){error.textContent='請輸入拒絕原因。';return}
+  payload.reason=reason;
+ }
+ run(async()=>{
+  try{
+   await api('/api/admin/billing/requests/'+action,'POST',payload);
+  }catch(failure){
+   if(failure.status===403)return;
+   if(failure.status===409){
+    $('#payment-dialog').close();
+    await loadBillingQueue();
+    say(failure.message,true);
+    return;
+   }
+   error.textContent=failure.status?failure.message:'暫時無法確認結果。請關閉視窗並更新付款資料，核對狀態後再操作。';
+   return;
+  }
+  $('#payment-dialog').close();
+  try{
+   await loadBillingQueue();
+   if(action==='approve')await loadShops();
+  }catch{
+   say('付款要求已處理。清單更新失敗，請重新載入。',true);
+   return;
+  }
+  say(action==='approve'?'已批准付款、發出收據及延長訂閱。':'已拒絕付款要求。');
+  $('#view-title').focus({preventScroll:true});
+ });
+};
+$('#payment-cancel').onclick=()=>$('#payment-dialog').close();
+$('#payment-dialog').onclose=clearPaymentReview;
+$('#payment-dialog').oncancel=event=>{if(busy)event.preventDefault()};
+$('#payment-settings').ontoggle=()=>{if($('#payment-settings').open)run(loadPaymentInstructions)};
 $('#billing-reload').onclick=()=>run(loadBillingQueue);
 async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy;$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；標準月費 '+(p.standard_price_minor/100)+' '+p.currency+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
 async function loadCoupons(){
@@ -425,7 +625,21 @@ $('#redemption-form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries
  const r=await api('/api/admin/redemptions','POST',body);$('#redemption-code').textContent=r.code;await loadRedemptions();say('已產生兌換碼；明碼只顯示一次，請即時複製')
 })};
 $('#redemption-reload').onclick=()=>run(loadRedemptions);
-$('#search').oninput=renderShops;$('#shopFilter').onchange=renderShops;
+function resetShopPage(){shopPage=1;renderShops()}
+$('#search').oninput=resetShopPage;
+$('#shop-sort').onchange=resetShopPage;
+$('#shopFilter').onchange=()=>{
+ if($('#shopFilter').value==='soon')$('#shop-sort').value='expiry';
+ resetShopPage();
+};
+for(const [id,delta] of [['shop-prev',-1],['shop-next',1]]){
+ const control=$('#'+id);
+ control.onclick=()=>{
+  if(control.getAttribute('aria-disabled')==='true')return;
+  shopPage+=delta;
+  renderShops();
+ };
+}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-view],[data-merchant]');if(!b||busy||$('#workspace').hidden)return;if(b.dataset.merchant){$('#grantUser').value=b.dataset.merchant;selectView('billing',true);return}selectView(b.dataset.view,true);if(view==='audit')run(loadAudit);if(view==='security')run(loadSecurity);if(view==='invite')run(loadPartners);if(view==='coupons')run(loadCoupons);if(view==='redemptions')run(loadRedemptions);if(view==='payments')run(loadBillingQueue);if(view==='billing')run(loadLicenses)});
 $('#login-form').onsubmit=e=>{e.preventDefault();run(async()=>{try{await api('/api/admin/login','POST',{name:$('#admin-name').value.trim(),code:$('#admin-code').value,password:$('#token').value});await enter()}finally{$('#admin-code').value=$('#token').value=''}})};
 function openIdentity(mode){
@@ -468,7 +682,13 @@ function teamAction(action,name){run(async()=>{
 $('#team-form').onsubmit=e=>{e.preventDefault();teamAction('invite-admin',$('#team-name').value.trim())};
 $('#team-list').onclick=e=>{if(e.target.dataset.remove)teamAction('remove-admin',e.target.dataset.remove)};
 $('#logout').onclick=()=>run(async()=>{await api('/api/admin/logout','POST',{});locked();say('已登出')});
-$('#refresh').onclick=()=>run(async()=>{let x=await loadSecurity();if(!x.setup_required)await loadShops();if(view==='audit')await loadAudit();say('已更新資料')});
+$('#refresh').onclick=()=>run(async()=>{
+ const security=await loadSecurity();
+ if(security.setup_required)return;
+ const refreshers={overview:loadShops,billing:loadLicenses,payments:loadBillingQueue,coupons:loadCoupons,redemptions:loadRedemptions,invite:loadPartners,audit:loadAudit};
+ if(refreshers[view])await refreshers[view]();
+ say('已更新資料');
+});
 $('#audit').onclick=()=>run(loadAudit);
 $('#grant').onclick=()=>run(async()=>{grantDraft=draft();$('#grant-detail').textContent=grantDraft.user+' · '+plans[grantDraft.plan]+' · 延長 '+grantDraft.days+' 日';$('#grant-confirm').showModal()});
 $('#cancel-grant').onclick=()=>{$('#grant-confirm').close();grantDraft=null};$('#grant-confirm').oncancel=()=>{grantDraft=null};

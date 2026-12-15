@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
@@ -116,6 +116,7 @@ def init():
   commercial_policy.migrate(c)
   commercial_codes.migrate(c)
   billing.migrate(c)
+  onboarding.migrate(c)
   demo.migrate(DATA)
   c.commit()
 def issue_invite(c,days,valid):
@@ -1086,6 +1087,8 @@ def application(e,start):
     try:result=order_pricing.quote_cart(document["data"],{k:v for k,v in p.items() if k!="revision"})
     except ValueError:return send("400 Bad Request",{"error":"請核對貨品、數量及折扣金額"})
     return send("200 OK",{"revision":r["revision"],"quote":result})
+   if path=="/api/onboarding":
+    return onboarding.route(sys.modules[__name__],c,e,p,r,send)
    if path=="/api/email/preferences":
     if postgres_runtime.configured() or not managed(json.loads(r["document"])):return send("409 Conflict",{"error":"此帳戶模式暫不支援選收電郵"})
     if e.get("tally.role")!="owner":return send("403 Forbidden",{"error":"只有店主可管理電郵偏好"})
