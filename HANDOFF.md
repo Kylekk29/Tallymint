@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## Wave 0 F25 verification + admin coupon tools (2026-12-15, latest)
+
+- `7b07410` CI 49669269393 + Security 49669269558 **SUCCESS**; tracker `F25` promoted to **VERIFIED** (copy order number success + clipboard-denied manual fallback browser assertions).
+- Commit `d0b9276` — zero-stock CSV import browser coverage; local `tests/browser.cjs` pass; Tallymint CI 49669928793 was in progress at check, Security 49669928726 success.
+- Commit `ffc458c` — `feat: add admin coupon search, status filter and CSV export`: admin coupon list now has search, status filter, result count, CSV export (formula-safe, UTF-8 BOM), and clears filter/search on logout; `tests/p2_browser.cjs` verifies IGSHOP50 search, count, CSV download and content. Local p2 Chromium pass; CI pending.
+- `9101039` docs commit Security 49670009631 success, Tallymint CI 49670009514 was in progress.
+- Next: verify CI for `d0b9276` and `ffc458c`; promote `C14` / update `CP-04` status when green; continue remaining Wave 0 and Wave 1 (coupon version revision, backup/restore, legal pages).
+
+
 ## Wave 0 copy/import verification batch (2026-12-15, latest)
 
 - `45eb120` CI 49668829518 + Security 49668829441 **SUCCESS**; tracker `F26` promoted to **VERIFIED** (dm reply preview/editing, custom templates, clipboard-denied manual copy fallback).
