@@ -689,7 +689,6 @@ function validateMergedShop(d){
   for(const l of o.lines){
    validateVariant(l)
    const item=items.get(l.id)
-   if(item)check(item.sku===l.sku,'已有訂單紀錄，無法更改貨號')
    if(pending(o))check(item&&sameVariant(item,l),'合併後未完成訂單的貨品或規格有變，請核對後重試')
   }
  }
