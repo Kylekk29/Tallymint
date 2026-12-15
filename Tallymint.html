@@ -2296,11 +2296,20 @@ function checkOrderTemplate(template){
  check(!/[{}]/.test(literal),'請用 {{變數名稱}} 的格式')
  return template
 }
+function recordedDeliveryTime(o){
+ if(o.state!=='sent'||!o.lines.length||d.orders.filter(row=>orderNo(row)===orderNo(o)).length!==1)return null;
+ const rows=o.lines.map(l=>{
+  const matches=(d.moves||[]).filter(m=>m.itemId===l.id&&m.reason==='交付 '+orderNo(o));
+  return matches.length===1&&matches[0].sku===l.sku&&matches[0].delta===-l.qty&&Number.isSafeInteger(matches[0].at)&&matches[0].at>=o.at&&matches[0].at<=Date.now()?matches[0].at:null;
+ });
+ return rows.every(at=>at!==null)?Math.max(...rows):null;
+}
 function orderMessage(o,type,useCustom=true){
  check(orderMessageOptions(o).includes(type),'此訂單狀態不適用該訊息');
  const s=paymentSummary(d,o),batch=(d.preorderBatches||[]).find(b=>b.id===o.preorderBatchId);
  const until=o.state==='hold'?dt(o.until)+'（香港時間）':''
  const tracking=o.state==='sent'&&o.ship!=='自取'?o.tracking||'':''
+ const deliveryAt=recordedDeliveryTime(o),deliveryNote=deliveryAt===null?'\n交付登記時間未能核實，請向店舖查詢。':'\n店舖登記交付時間：'+dt(deliveryAt)+'（香港時間）';
  const fields={shop:d.name,order:orderNo(o),items:o.lines.map(l=>itemText(l)+' × '+l.qty).join('\n'),
   customer:o.customer,total:dollars(o.total),deadline:until,payment_method:o.method,tracking,received:dollars(s.received),refunded:dollars(s.refunded),due:dollars(s.due),allocated:o.kind==='preorder'?o.preorderAllocated+' / '+o.lines[0].qty:'',expected:batch?dt(batch.expectedAt)+'（香港時間）':'',batch:batch?.name||''}
  const template=useCustom&&customOrderMessages()?d.orderMessageTemplates?.[orderTemplateIds[type]]:null
@@ -2316,12 +2325,12 @@ function orderMessage(o,type,useCustom=true){
   尾數提醒:'目前尚欠尾數 '+fields.due+'，請核對後聯絡店舖。',
   部分退款通知:'店舖已登記累計退款 '+fields.refunded+'，請核對到帳紀錄。',
   預訂確認:'已建立預訂 '+fields.batch+'。預計到貨 '+fields.expected+'；實際到貨以通知為準。',
-  到貨通知:'貨品已分配齊全（'+fields.allocated+'）。'+(s.due>0?'尚欠 '+fields.due+'，收清後安排交收。':'請回覆確認交收安排。'),
+  到貨通知:'貨品已分配齊全（'+fields.allocated+'）。'+(s.due>0?'尚欠 '+fields.due+'，收清後安排交收。':s.received===o.total&&s.refunded===0?'請回覆確認交收安排。':'請先與店舖核對付款狀態及交收安排。'),
   等待到貨通知:'目前分配 '+fields.allocated+'。預計到貨 '+fields.expected+'，有更新會再通知。',
   自取通知:'已確認收款。請回覆確認自取時間及地點。',
-  交收完成:'已完成交收。',
-  寄件通知:'包裹已寄出（'+o.ship+'）。'+(o.tracking?'\n運單號碼：'+o.tracking:'\n運單號碼暫未提供，請向店舖查詢。'),
-  運單號碼通知:o.ship+'運單號碼：'+tracking,
+  交收完成:'已完成交收。'+deliveryNote,
+  寄件通知:'包裹已寄出（'+o.ship+'）。'+(o.tracking?'\n運單號碼：'+o.tracking:'\n運單號碼暫未提供，請向店舖查詢。')+deliveryNote,
+  運單號碼通知:o.ship+'運單號碼：'+tracking+deliveryNote,
   留貨已到期:'留貨已到期。如仍想購買，請回覆查詢現貨。',
   取消訂單通知:'訂單已取消。如有疑問，請回覆查詢。',
   退款通知:'店舖已記錄退款。如需核對退款方式或到帳時間，請回覆查詢。'
