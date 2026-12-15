@@ -96,7 +96,11 @@ def route(app, connection, env, body, shop, send):
             or env.get("tally.role") != "owner" or env.get("tally.staff")):
         connection.rollback()
         return send("401 Unauthorized", {"error": "請重新登入"})
-    data = json.loads(current["document"])["data"]
+    document = json.loads(current["document"])
+    if not app.managed(document):
+        connection.rollback()
+        return send("409 Conflict", {"error": "請先升級帳戶以使用開店指引"})
+    data = document["data"]
     saved = progress(connection, current["user"])
     if body["version"] != VERSION or body["revision"] != saved[2]:
         connection.rollback()
