@@ -1353,6 +1353,28 @@ if(k==='allcsv'||k==='cashcsv')r=[['日期','訂單','金額 HKD','用途','方�
 if(k==='movecsv')r=[['日期 HKT','SKU','增減','結餘','原因'],...d.moves.map(m=>[dt(m.at),m.sku,m.delta,m.after,m.reason])]
 download(k+'-'+(k==='cashcsv'?periodFile():day())+'.csv',csv(r),'text/csv')}
 async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPending.clear();let user=session?.user;try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();auth()}
+function billingStatusText(status){return {quoted:'待確認',awaiting_payment:'待付款',submitted:'已提交，等待審核',reviewing:'審核中',approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'需人工處理',cancelled:'已取消'}[status]||status}
+function billingPaymentPage(req,policy){
+ const canUpload=['awaiting_payment','submitted'].includes(req.status)
+ const instructions=((policy&&policy.payment_instructions)||'').trim()
+ const methodName=req.method==='FPS'?'轉數快 FPS':req.method==='BANK'?'銀行轉帳':req.method
+ const detail=panel(line(grow('<b>'+esc(req.plan.toUpperCase())+' 訂閱</b><br>'+sub('付款要求 '+esc(req.request_id)))+pill(billingStatusText(req.status))),'stack')+
+  line('原價 '+dollars(req.base_minor))+(req.discount_minor?line('優惠（'+esc(req.coupon_code||'優惠碼')+'） −'+dollars(req.discount_minor)):'')+
+  line('<b>應付 <span class="amount">'+dollars(req.payable_minor)+'</span></b>')+
+  sub('金額由伺服器按方案及優惠碼自動計算。請於 '+dt(req.quoted_until*1000)+' HKT 前完成付款及提交證明；逾時報價會失效並釋放優惠名額。')+
+  panel('<b>付款方式：'+esc(methodName)+'</b><br>'+sub(instructions?esc(instructions).replace(/\n/g,'<br>'):'管理員尚未設定收款資料，請向 Tallymint 管理員確認收款方式。'),'stack')
+ if(!canUpload){
+  return modal('付款詳情',detail+(req.reject_reason?panel('<b>拒絕原因</b><br>'+esc(req.reject_reason),'stack'):'')+(req.receipt_no?btn('viewReceipt:'+req.request_id,'查看收據','primary wide'):'')+(req.status==='rejected'?btn('newBilling','重新申請付款','primary wide'):'')+btn('billingRequests','返回付款記錄','ghost wide'))
+ }
+ return modal('付款及上載證明',detail+'<label>付款證明圖片（JPG／PNG／WebP，最多 8 MB）<input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required></label>'+input('ref','付款參考（選填）','','text','maxlength="120" autocomplete="off"')+sub('應付金額已由系統自動填入：'+dollars(req.payable_minor)+'。付款截圖不等於已到帳；管理員核對實際收款後才會批准及自動開通。')+submit('上載並提交審核')+(req.status==='awaiting_payment'?btn('cancelBilling:'+req.request_id,'取消付款要求','ghost'):'')+btn('billingRequests','返回付款記錄','ghost wide'),async f=>{
+  const file=f.proof&&typeof File!=='undefined'&&f.proof instanceof File?f.proof:document.querySelector('dialog input[name=proof]')?.files?.[0]
+  check(file,'請選擇付款證明圖片');check(file.size<=8*1024*1024,'圖片不可超過 8 MB')
+  const data=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=()=>no(new Error('未能讀取付款證明'));fr.readAsDataURL(file)})
+  await cloud('/api/billing/requests/proof','POST',{request_id:req.request_id,data,filename:file.name,declared_reference:(f.ref||'').trim(),declared_amount_minor:req.payable_minor})
+  closeBox();render();toast('已提交付款證明，等待管理員核對實際到帳')
+  return modal('已提交，等待審核',panel(line(grow('<b>付款證明已提交</b><br>'+sub('應付 '+dollars(req.payable_minor)+' · 付款要求 '+esc(req.request_id)))+pill('待審核')),'stack')+sub('管理員核對實際到帳後會批准並自動開通訂閱，毋須重複提交。')+btn('billingRequests','我的付款記錄','primary wide')+btn('billing','返回訂閱','ghost wide'))
+ })
+}
 async function dispatch(id,b){
 let [a,k]=id.split(':'),i=d.items.find(x=>x.id===k),o=d.orders.find(x=>x.id===k),m=d.methods.find(x=>x.id===k)
 check(allowed(id),'目前權限無法使用此功能')
@@ -1434,27 +1456,23 @@ if(a==='recoverWrite'||a==='abandonWrite')return recoverIntent(a==='abandonWrite
 if(a==='refresh'&&session){check(!pendingMarker(),'請先核對上次提交');let latest=await cloud('/api/shop'),data=await openDocument(latest.file);d=data;session.iv=latest.file.iv;session.revision=latest.revision;await cacheUser(latest.file,latest.revision);await clearPending(session.user);closeBox();render();return toast('已載入最新雲端資料')}
 if(a==='imageUsage'&&session){let owner=session;let x=await cloud('/api/images/usage');if(session!==owner)return;let mib=n=>(n/1048576).toFixed(2);let pct=Math.min(100,Math.round(100*x.used_bytes/x.limit_bytes));return modal('雲端圖片用量','<p>已使用 <b>'+mib(x.used_bytes)+' / '+mib(x.limit_bytes)+' MiB</b>（'+pct+'%）</p><progress aria-label="圖片容量使用比例" value="'+pct+'" max="100" style="width:100%"></progress>'+sub('圖片數量 '+x.objects+' / '+x.limit_objects)+sub('相同圖片只計一次。已儲存的圖片即使超出新方案額度仍可查閱；新增圖片需有足夠容量。圖片用量獨立於店舖資料容量。')+btn('billing','查看授權及續期','wide ghost'))}
 if(a==='newBilling'&&session){
-  const x=await cloud('/api/commercial/account'),pol=x.policy,price=(pol.plan_prices&&pol.plan_prices.starter)||pol.standard_price_minor
-  return modal('申請月費付款',sub('方案 Starter · HK$'+(price/100)+'／'+pol.billing_period_days+' 日'+(pol.pricing_approved?'':'（測試價，未批准對外公布）'))+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+select('method','付款方式',['FPS','銀行轉帳'],'FPS')+sub(pol.payment_instructions||'請向 Tallymint 管理員取得已批准的收款資料；此處只建立付款要求，不會自動收費。')+submit('建立付款要求')+btn('billing','返回訂閱','ghost wide'),async f=>{
-   const created=await cloud('/api/billing/requests','POST',{plan:'starter',code:(f.code||'').trim(),method:f.method==='FPS'?'FPS':'BANK'}),r=created.request
-   modal('付款要求已建立',panel(line(grow('<b>應付 HK$'+(r.payable_minor/100)+'</b><br>'+sub('原價 HK$'+(r.base_minor/100)+' · 優惠 -HK$'+(r.discount_minor/100)))+pill(r.status)),'stack')+sub('請於 '+dt(r.quoted_until*1000)+' HKT 前完成付款並上載證明；逾時報價會失效並釋放優惠名額。')+sub('付款要求編號：'+esc(r.request_id))+btn('uploadProof:'+r.request_id,'上載付款證明','primary wide')+btn('billingRequests','我的付款記錄','wide')+btn('billing','返回訂閱','ghost wide'))
-  })
- }
+ const x=await cloud('/api/commercial/account'),pol=x.policy,price=(pol.plan_prices&&pol.plan_prices.starter)||pol.standard_price_minor
+ modal('訂閱付款',panel(line(grow('<b>Starter 月費方案</b><br>'+sub(pol.billing_period_days+' 日 · 原價 '+dollars(price)+(pol.pricing_approved?'':'（測試價，尚未對外正式公布）')))+pill('原價 '+dollars(price))),'stack')+input('code','優惠碼（選填，系統自動核對）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<p id="couponQuote" class="muted" role="status">未套用優惠：應付 '+dollars(price)+'。</p>'+select('method','付款方式',['FPS','銀行轉帳'],'FPS')+sub('下一步會由伺服器自動核對優惠、計算應付金額並顯示收款資料；你唔需要自己計或輸入金額。')+submit('自動核對優惠並前往付款')+btn('billing','返回訂閱','ghost wide'),async f=>{
+  const created=await cloud('/api/billing/requests','POST',{plan:'starter',code:(f.code||'').trim(),method:f.method==='FPS'?'FPS':'BANK'})
+  return billingPaymentPage(created.request,pol)
+ })
+ const codeInput=document.querySelector('dialog [name=code]'),msg=document.getElementById('couponQuote')
+ if(codeInput&&msg){let timer;codeInput.addEventListener('input',()=>{clearTimeout(timer);const code=codeInput.value.trim();if(!code){msg.textContent='未套用優惠：應付 '+dollars(price)+'。';return}timer=setTimeout(async()=>{try{const q=await cloud('/api/commercial/coupon/quote','POST',{code,plan:'starter'});msg.textContent='已套用 '+q.quote.code+'：原價 '+dollars(q.quote.original_minor)+'，減免 '+dollars(q.quote.discount_minor)+'，應付 '+dollars(q.quote.payable_minor)+'（優惠有效至 '+dt(q.quote.valid_until*1000)+' HKT）'}catch(e){msg.textContent='優惠碼無效、不適用、已額滿或已過期。'}},350)})}
+ return
+}
  if(a==='billingRequests'&&session){
   const x=await cloud('/api/billing/requests')
-  const rows=(x.requests||[]).map(r=>panel(line(grow('<b>'+esc(r.plan.toUpperCase())+' · '+esc(r.status)+' · HK$'+(r.payable_minor/100)+'</b><br>'+sub(dt(r.created*1000)+' · '+(r.coupon_code?'優惠碼 '+esc(r.coupon_code)+' · ':'')+(r.reject_reason?'拒絕原因：'+esc(r.reject_reason):r.receipt_no?'收據 '+esc(r.receipt_no):'至 '+dt(r.quoted_until*1000))))+pill(r.status))+(['awaiting_payment','submitted'].includes(r.status)?btn('uploadProof:'+r.request_id,'上載／更新付款證明','small primary'):'')+(['quoted','awaiting_payment'].includes(r.status)?btn('cancelBilling:'+r.request_id,'取消','small'):'')+(r.receipt_no?btn('viewReceipt:'+r.request_id,'查看收據','small'):''),'stack')).join('')
+  const rows=(x.requests||[]).map(r=>panel(line(grow('<b>'+esc(r.plan.toUpperCase())+' · '+esc(billingStatusText(r.status))+' · '+dollars(r.payable_minor)+'</b><br>'+sub(dt(r.created*1000)+' · '+(r.coupon_code?'優惠碼 '+esc(r.coupon_code)+' · ':'')+(r.reject_reason?'拒絕原因：'+esc(r.reject_reason):r.receipt_no?'收據 '+esc(r.receipt_no):'報價有效至 '+dt(r.quoted_until*1000))))+pill(billingStatusText(r.status)))+(r.status==='awaiting_payment'?btn('uploadProof:'+r.request_id,'前往付款／上載證明','small primary'):r.status==='submitted'||r.status==='reviewing'?btn('uploadProof:'+r.request_id,'查看付款詳情','small'):r.status==='rejected'?btn('uploadProof:'+r.request_id,'查看拒絕原因','small'):'')+(r.receipt_no?btn('viewReceipt:'+r.request_id,'查看收據','small'):''),'stack')).join('')
   return modal('我的付款記錄',(rows||sub('未有付款記錄。'))+sub('訂閱付款與商戶買家訂單款項完全分開。')+btn('newBilling','申請月費付款','primary wide')+btn('billing','返回訂閱','ghost wide'))
  }
  if(a==='uploadProof'&&session){
-  return modal('上載付款證明','<label>付款證明圖片（JPG／PNG／WebP，最多 8 MB）<input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required></label>'+input('ref','付款參考（選填）','','text','maxlength="120" autocomplete="off"')+input('amount','實際付款金額（HK$）','','number','min="0" step="0.01"')+sub('付款截圖不等於已到帳；管理員核對實際收款後才會開通。證明只限店主及管理員查看。')+submit('上載並提交審核')+btn('billingRequests','返回付款記錄','ghost wide'),async f=>{
-   const file=f.proof&&typeof File!=='undefined'&&f.proof instanceof File?f.proof:document.querySelector('dialog input[name=proof]')?.files?.[0]
-   check(file,'請選擇付款證明圖片');check(file.size<=8*1024*1024,'圖片不可超過 8 MB')
-   const data=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=()=>no(new Error('未能讀取付款證明'));fr.readAsDataURL(file)})
-   const amount=f.amount===''?null:Math.round(Number(f.amount)*100)
-   check(amount===null||(Number.isFinite(amount)&&amount>=0),'付款金額格式不正確')
-   await cloud('/api/billing/requests/proof','POST',{request_id:k,data,filename:file.name,declared_reference:(f.ref||'').trim(),declared_amount_minor:amount})
-   closeBox();render();toast('已提交付款證明，等待管理員核對實際到帳')
-  })
+  const [x,list]=await Promise.all([cloud('/api/billing/requests/'+k),cloud('/api/billing/requests')])
+  return billingPaymentPage(x.request,list.policy)
  }
  if(a==='cancelBilling'&&session){await cloud('/api/billing/requests/cancel','POST',{request_id:k});toast('已取消付款要求');return dispatch('billingRequests')}
  if(a==='viewReceipt'&&session){
