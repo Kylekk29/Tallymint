@@ -949,14 +949,14 @@ else if(action==='return')restockReturn(d,o,value)
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.customerId;delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
-function readCSV(s){
-let rows=[],r=[],v='',mode='start';s=s.replace(/^\uFEFF/,'')
+function readCSV(s,lineNumbers=null){
+let rows=[],r=[],v='',mode='start',line=1,startLine=1;s=s.replace(/^\uFEFF/,'')
 function field(){r.push(v);v='';mode='start'}
-function row(){field();if(r.some(x=>x.trim()))rows.push(r);r=[]}
+function row(){field();if(r.some(x=>x.trim())){rows.push(r);if(lineNumbers)lineNumbers.push(startLine)}r=[]}
 for(let j=0;j<s.length;j++){let ch=s[j]
-if(mode==='quoted'){if(ch==='"'){if(s[j+1]==='"'){v+='"';j++}else mode='closed'}else v+=ch;continue}
+if(mode==='quoted'){if(ch==='"'){if(s[j+1]==='"'){v+='"';j++}else mode='closed'}else{v+=ch;if(ch==='\r'||ch==='\n'&&s[j-1]!=='\r')line++}continue}
 if(ch===','){field();continue}
-if(ch==='\r'||ch==='\n'){row();if(ch==='\r'&&s[j+1]==='\n')j++;continue}
+if(ch==='\r'||ch==='\n'){row();if(ch==='\r'&&s[j+1]==='\n')j++;line++;startLine=line;continue}
 if(ch==='"'){check(mode==='start','CSV 引號位置不正確');mode='quoted';continue}
 check(mode!=='closed','CSV 引號後有不正確字元');mode='plain';v+=ch}
 check(mode!=='quoted','CSV 引號不完整');if(r.length||v||mode!=='start')row();return rows}
@@ -1015,9 +1015,14 @@ const importAliases=[
  ['低庫存','補貨線','reorder level','low stock','min stock']
 ];
 function parseImportCSV(text){
- const rows=readCSV(text),columns=rows.shift();
+ const lineNumbers=[],rows=readCSV(text,lineNumbers),columns=rows.shift();lineNumbers.shift();
  check(columns?.length&&columns.length<=100&&rows.length>0&&rows.length<=1000,'CSV 須有標題及 1–1000 筆資料，最多 100 欄');
- return {columns,rows};
+ return {columns,rows,lineNumbers};
+}
+function importErrorCSV(source,result){
+ const rejected=result.rows.filter(row=>row.status==='error'||row.status==='duplicate');
+ const width=Math.max(source.columns.length,...rejected.map(row=>source.rows[row.row-1].length));
+ return [['原 CSV 起始行','資料筆數','錯誤原因',...Array.from({length:width},(_,i)=>'原欄位 '+(i+1)+'：'+(source.columns[i]||'未命名'))],...rejected.map(row=>[source.lineNumbers?.[row.row-1]??'',row.row,row.error,...Array.from({length:width},(_,i)=>source.rows[row.row-1][i]??'')])];
 }
 function guessImportMapping(columns){
  const norm=s=>s.normalize('NFKC').trim().toLowerCase();
@@ -1142,7 +1147,7 @@ function allocate(n,id,pro){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const paths={gear:'M9 2h6l1 3 3 1 3 5-2 3 1 3-4 4-3-1-3 2-5-2v-3l-4-2V9l4-2V4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',more:'M4 12h.5M12 12h.5M20 12h.5',logo:'M4 7H20L22 22H2Z M8 10V6a4 4 0 0 1 8 0V10 M9 15l2 2 4-4',box:'M3 6 12 2 21 6V18L12 22 3 18Z M3 6 12 11 21 6 M12 11V22 M7 4 16 9',orders:'M5 3H19V22L15 20 12 22 8 20 5 22Z M9 8H15 M9 12H15 M9 16H12',cash:'M20 8V5H3V20H21V8H3 M21 12H15V16H21',chart:'M4 3V21H22 M9 17V12 M14 17V6 M19 17V10',shop:'M3 10 5 3H19L21 10Q19 15 15 10Q12 15 9 10Q6 15 3 10 M5 13V21H19V13 M10 21V16H14V21',settings:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6 M5 19Q12 9 19 19',plus:'M12 4V20M4 12H20',search:'M10 3A7 7 0 1 0 10 17A7 7 0 1 0 10 3 M15 15L21 21',clock:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6V12L16 14',van:'M2 17V5H15V17H8 M15 10H19L22 14V17H21 M17 17H15 M4 17A2 2 0 1 0 8 17A2 2 0 1 0 4 17 M17 17A2 2 0 1 0 21 17A2 2 0 1 0 17 17',warn:'M12 3 22 21H2Z M12 10V14M12 17V17.3',scan:'M3 8V3H8M16 3H21V8M3 16V21H8M21 16V21H16M7 8V16M12 8V16M16 8V16',edit:'M4 16 17 3 21 7 8 20 3 21Z M14 6 18 10',close:'M5 5 19 19 M5 19 19 5'}
+const paths={gear:'M9 2h6l1 3 3 1 3 5-2 3 1 3-4 4-3-1-3 2-5-2v-3l-4-2V9l4-2V4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',more:'M4 12h.5M12 12h.5M20 12h.5',logo:'M4 7H20L22 22H2Z M8 10V6a4 4 0 0 1 8 0V10 M9 15l2 2 4-4',box:'M3 6 12 2 21 6V18L12 22 3 18Z M3 6 12 11 21 6 M12 11V22 M7 4 16 9',orders:'M5 3H19V22L15 20 12 22 8 20 5 22Z M9 8H15 M9 12H15 M9 16H12',cash:'M20 8V5H3V20H21V8H3 M21 12H15V16H21',chart:'M4 3V21H22 M9 17V12 M14 17V6 M19 17V10',shop:'M3 10 5 3H19L21 10Q19 15 15 10Q12 15 9 10Q6 15 3 10 M5 13V21H19V13 M10 21V16H14V21',settings:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6 M5 19Q12 9 19 19',plus:'M12 4V20M4 12H20',search:'M10 3A7 7 0 1 0 10 17A7 7 0 1 0 10 3 M15 15L21 21',clock:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6V12L16 14',van:'M2 17V5H15V17H8 M15 10H19L22 14V17H21 M17 17H15 M4 17A2 2 0 1 0 8 17A2 2 0 1 0 4 17 M17 17A2 2 0 1 0 21 17A2 2 0 1 0 17 17',warn:'M12 3 22 21H2Z M12 10V14M12 17V17.3',scan:'M3 8V3H8M16 3H21V8M3 16V21H8M21 16V21H16M7 8V16M12 8V16M16 8V16',edit:'M4 16 17 3 21 7 8 20 3 21Z M14 6 18 10',copy:'M9 9H21V21H9Z M15 9V3H3V15H9',download:'M12 3V15 M7 10L12 15 17 10 M4 16V21H20V16',close:'M5 5 19 19 M5 19 19 5'}
 const icon=k=>'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 const brand='<div class="brand"><span>'+icon('logo')+'</span>Tallymint</div>'
 const art=(key,c,b)=>{if(!/^[#][a-fA-F0-9]{6}$/.test(c)||!/^[#][a-fA-F0-9]{6}$/.test(b))return '';let p={
@@ -1575,10 +1580,25 @@ function crmDetail(key){
  const g=crmGroups(d).find(row=>row.key===key);check(g,'找不到客戶');
  const c=g.profile;
  let body=c?sub('客戶編號：'+esc(c.id)+(c.archived?' · 已封存':''))+panel(line('IG 帳號'+grow(esc(c.instagram||'未填寫')))+line('電話／WhatsApp'+grow(esc(c.phone||'未填寫')))+line('電郵'+grow(esc(c.email||'未填寫')))+line('常用收件人'+grow(esc(c.shippingName||'未填寫')))+line('常用寄件地址'+grow(esc(c.shippingAddress||'未填寫')))+line('備註'+grow(esc(c.note||'未填寫'))),'stack')+(crmEnabled()?btn('crmEdit:'+c.id,'修改資料','primary small')+(c.archived?btn('crmRestore:'+c.id,'恢復使用','small'):btn('crmArchive:'+c.id,'封存客戶','small warn'))+btn('clearCustomer:'+c.id,'清除客戶檔案資料','small warn'):''):sub('未建立客戶檔案，只顯示這張訂單。')+(crmEnabled()?btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','primary small'):'');
+ if(c&&!c.archived&&crmEnabled()&&(c.shippingName||c.phone||c.shippingAddress))body+=btn('crmShippingCopy:'+c.id,icon('copy')+' 複製常用交收資料','small');
  body+=line('累計實收<b>'+dollars(g.received)+'</b>')+line('淨實收<b>'+dollars(g.net)+'</b>')+line('已交付淨消費<b>'+dollars(g.spent)+'</b>');
  body+=sub('待收款 '+g.waiting+' 張 · 待交付 '+g.delivery+' 張');
  body+=g.orders.map(o=>line(grow(esc(orderNo(o))+' · '+day(o.at)+'<br>'+sub(esc(orderStatus(o))))+dollars(o.total)+btn('order:'+o.id,'詳情','small'))).join('')||empty('未有訂單');
  modal(g.name,body);
+}
+function crmShippingCopy(id){
+ check(crmEnabled(),'目前未開放客戶資料複製');
+ const customer=(d.customers||[]).find(c=>c.id===id&&!c.archived);
+ check(customer,'找不到使用中的客戶');
+ check(customer.shippingName||customer.phone||customer.shippingAddress,'未有常用交收資料');
+ const owner=session,shopId=d.id;
+ const shippingText=c=>['收件人：'+(c.shippingName||c.name),c.phone?'電話：'+c.phone:'',c.shippingAddress?'地址／取件點：'+c.shippingAddress:''].filter(Boolean).join('\n');
+ const value=shippingText(customer);
+ modal('複製常用交收資料',sub('請先核對收件人、電話及地址。只複製至剪貼簿，不會自動發送。')+'<label>交收資料<textarea rows="5" readonly>'+esc(value)+'</textarea></label>'+submit('確認複製')+btn('crmDetail:'+id,'返回客戶','ghost wide'),async()=>{
+  const latest=(d.customers||[]).find(c=>c.id===id&&!c.archived);
+  check(session===owner&&d.id===shopId&&crmEnabled()&&latest&&shippingText(latest)===value,'客戶資料已更新，請重新核對');
+  await copy(value,false);
+ });
 }
 function customerArchiveDialog(id,archived){
  check(crmEnabled(),'目前未開放客戶修改');const c=(d.customers||[]).find(x=>x.id===id);check(c,'找不到客戶');
@@ -2599,11 +2619,12 @@ function importPreview(source,mapping,stockMode='replace'){
  const result=previewImport(d,source,mapping,pro,stockMode),t=result.totals,valid=!!result.data;
  const diff=(label,from,to,fmt=String)=>esc(label)+' '+(from===null?'新增':esc(fmt(from)))+' → '+esc(fmt(to));
  const stockLabel=x=>x.status==='new'?'起始現貨':stockMode==='add'?'現貨（增加 '+x.inputStock+' 件）':'現貨（覆蓋）';
- const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆 · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff(stockLabel(x),x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec),diff('上架狀態',x.beforeArchived,x.afterArchived,listingValue)].join('<br>'))),'stack')).join('');
+ const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆'+(source.lineNumbers?.[x.row-1]?'（CSV 第 '+source.lineNumbers[x.row-1]+' 行）':'')+' · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff(stockLabel(x),x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec),diff('上架狀態',x.beforeArchived,x.afterArchived,listingValue)].join('<br>'))),'stack')).join('');
  modal('預覽匯入',line(grow('<b>新增 '+t.new+' · 更新 '+t.update+' · 重複 '+t.duplicate+' · 錯誤 '+t.error+'</b>'))+
  (stockMode==='add'?sub('現有貨號會增加 CSV 數量。每次確認都會再增加庫存，請先核對這批貨是否已入庫。'):sub('現有貨號的現貨會覆蓋為 CSV 數量。'))+
  sub(valid?'確認後才會更新現貨及商品資料。原有相片保留。':'請更正重複貨號或錯誤資料，再預覽；不會套用任何一筆。')+
  '<div class="stack" style="max-height:45vh;overflow:auto">'+rows+'</div>'+
+ (!valid?'<button type="button" id="downloadImportErrors">'+icon('download')+' 下載錯誤資料 CSV</button>':'')+
  '<button type="button" id="changeImportMapping">返回欄位對應</button><button type="button" id="changeImportFile">重新選擇 CSV</button>'+
  '<button class="primary wide" type="submit" '+(valid?'':'disabled')+'>確認套用</button>',async()=>{
   check(valid,'請先修正所有錯誤');check(!Object.keys(cart).length,'請先處理本張訂單');
@@ -2613,6 +2634,8 @@ function importPreview(source,mapping,stockMode='replace'){
    n.items=fresh.data.items;n.moves=fresh.data.moves;
   },'已匯入 '+(t.new+t.update)+' 款',true,false);
  });
+ const errorButton=$('#downloadImportErrors');
+ if(errorButton)errorButton.onclick=()=>download('Tallymint-import-errors-'+day()+'.csv',csv(importErrorCSV(source,result)),'text/csv');
  $('#changeImportMapping').onclick=()=>importMapping(source,mapping,stockMode);
  $('#changeImportFile').onclick=importItems;
 }
@@ -2853,6 +2876,7 @@ if(a==='clearCustomer')return clearCustomerDialog(k);
  if(a==='crmArchive')return customerArchiveDialog(k,true);
  if(a==='crmRestore')return customerArchiveDialog(k,false);
 if(a==='crmDetail')return crmDetail(k);
+if(a==='crmShippingCopy')return crmShippingCopy(k);
 if(a==='customer'){let order=d.orders.find(x=>x.id===k),g=order&&customerSummary(d).find(x=>x.key===order.customer.trim().toLowerCase());if(g)return modal(g.name,sub('按稱呼或帳號分組，並不代表同一人。請核對原單。')+sub('此組已收款未退款訂單合計 '+dollars(g.received))+g.orders.map(o=>line(grow('<b>'+esc(orderNo(o))+'</b><br>'+sub(day(o.at)+' · '+orderStatus(o)))+dollars(o.total)+btn('order:'+o.id,'詳情','small'),'pad')).join(''))}
 if(a==='shipfilter'){const entering=tab!==7;closeBox();if(entering)shippingQuery='';shippingFilter=k;tab=7;render();if(entering){window.scrollTo(0,0);$('main').focus?.({preventScroll:true})}else $('[data-do="shipfilter:'+k+'"].small')?.focus();return}
 if(a==='tab'){if(!Number.isInteger(+k)||+k<0||+k>8)return;closeBox();if(+k===0&&['archived','active'].includes(filter))filter='all';tab=+k;render();window.scrollTo(0,0);$('main').focus?.({preventScroll:true});return}

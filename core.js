@@ -528,14 +528,14 @@ else if(action==='return')restockReturn(d,o,value)
 else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.customerId;delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
-function readCSV(s){
-let rows=[],r=[],v='',mode='start';s=s.replace(/^\uFEFF/,'')
+function readCSV(s,lineNumbers=null){
+let rows=[],r=[],v='',mode='start',line=1,startLine=1;s=s.replace(/^\uFEFF/,'')
 function field(){r.push(v);v='';mode='start'}
-function row(){field();if(r.some(x=>x.trim()))rows.push(r);r=[]}
+function row(){field();if(r.some(x=>x.trim())){rows.push(r);if(lineNumbers)lineNumbers.push(startLine)}r=[]}
 for(let j=0;j<s.length;j++){let ch=s[j]
-if(mode==='quoted'){if(ch==='"'){if(s[j+1]==='"'){v+='"';j++}else mode='closed'}else v+=ch;continue}
+if(mode==='quoted'){if(ch==='"'){if(s[j+1]==='"'){v+='"';j++}else mode='closed'}else{v+=ch;if(ch==='\r'||ch==='\n'&&s[j-1]!=='\r')line++}continue}
 if(ch===','){field();continue}
-if(ch==='\r'||ch==='\n'){row();if(ch==='\r'&&s[j+1]==='\n')j++;continue}
+if(ch==='\r'||ch==='\n'){row();if(ch==='\r'&&s[j+1]==='\n')j++;line++;startLine=line;continue}
 if(ch==='"'){check(mode==='start','CSV 引號位置不正確');mode='quoted';continue}
 check(mode!=='closed','CSV 引號後有不正確字元');mode='plain';v+=ch}
 check(mode!=='quoted','CSV 引號不完整');if(r.length||v||mode!=='start')row();return rows}
@@ -594,9 +594,14 @@ const importAliases=[
  ['低庫存','補貨線','reorder level','low stock','min stock']
 ];
 function parseImportCSV(text){
- const rows=readCSV(text),columns=rows.shift();
+ const lineNumbers=[],rows=readCSV(text,lineNumbers),columns=rows.shift();lineNumbers.shift();
  check(columns?.length&&columns.length<=100&&rows.length>0&&rows.length<=1000,'CSV 須有標題及 1–1000 筆資料，最多 100 欄');
- return {columns,rows};
+ return {columns,rows,lineNumbers};
+}
+function importErrorCSV(source,result){
+ const rejected=result.rows.filter(row=>row.status==='error'||row.status==='duplicate');
+ const width=Math.max(source.columns.length,...rejected.map(row=>source.rows[row.row-1].length));
+ return [['原 CSV 起始行','資料筆數','錯誤原因',...Array.from({length:width},(_,i)=>'原欄位 '+(i+1)+'：'+(source.columns[i]||'未命名'))],...rejected.map(row=>[source.lineNumbers?.[row.row-1]??'',row.row,row.error,...Array.from({length:width},(_,i)=>source.rows[row.row-1][i]??'')])];
 }
 function guessImportMapping(columns){
  const norm=s=>s.normalize('NFKC').trim().toLowerCase();
