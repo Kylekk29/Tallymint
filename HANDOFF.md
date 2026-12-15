@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## P1 onboarding reliability batch (2026-12-16)
+
+- Code commit `53176ca6e82d4342ac868db16e7d825f8b51125d`: revalidate managed account document after reauthentication under SQLite write lock; changed legacy-format document returns 409 with rollback rather than attempting to access managed data. Defensive synthetic scenario, not confirmed production incident.
+- New `server/test_onboarding_unit.py`: six isolated SQLite tests covering replay/reopen, revision conflict, owner and tenant guard, reauthentication format change, invalid action/revision, zero-stock and unpaid reservation checklist. Before fix 5 PASS / 1 ERROR; after fix 6/6 PASS; py_compile PASS. Local Git blob hashes matched committed source/test. HTTP app auth is stubbed in this suite; not a replacement for full WSGI/CI/browser tests.
+- C12/C13 remain IMPLEMENTED — TESTS PENDING; ON-02/ON-03 PARTIALLY IMPLEMENTED after source review. Full 488-ID structural summary recomputed; canonical Python tracker validation and exact-commit CI pending. No UI edits, frontend rebuild, real device tests, production deployment or payment. Isolated environment cannot resolve github.com for clone; Connector reads/writes used.
+- Owner scope: all 162 P1 IDs (114 original, 48 supplementary); 4 VERIFIED at start. Not completed in this batch. Continue P1 onboarding C11/C14, E12, F01/F03/F04/F10/F19/F22, G/H/I/L groups, then remaining P1 and corresponding UX; keep P0 safety invariants and unresolved dependency gates.
+
 ## New-order quote catalogue guard (2026-12-16)
 
 - Code commit `61e65e8baa3388634aa353073aa9241ee8ac9104`: new-order gated quote preview rejects archived catalogue items, consistent with existing new-order save validation. Relisting restores quote eligibility; no changes to historical orders, stock, payments, permissions or feature flags.
