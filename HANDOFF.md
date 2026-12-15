@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## Customer archive/restore batch (2026-12-15)
+
+- Commit `1d9491a` — `feat: add explicit customer archive and restore with pending-order guard`: `core.js` adds `setCustomerArchived()` blocking archive when customer has hold/unpaid/paid orders; `ui.js crmDetail()` exposes explicit 封存客戶／恢復使用 actions with pending-order warning and safe dialogs; `server/customer_records.py` rejects archiving a customer linked to pending orders while allowing restore and terminal-history archive; PWA cache v15.
+- Local verification: `node tests/specs.cjs` (customer archive/restore + stock reason + merge tests), `node test.cjs` 39 groups, `server` tests `test_customer_records test_app` 56 OK; `build_frontend.py` rebuilt.
+- CI at time of writing: `4b49e95` Tallymint CI + Static Security **success**; `de2af85` Security success and Tallymint CI in progress; `1d9491a` Security success and Tallymint CI in progress. Check exact-commit CI before promoting any row.
+- Next: verify `de2af85`/`1d9491a` CI; then either add order correction reason tests/UI evidence for F10/PAGE-UX-17, or pick next P0/P1 from `python task_queue.py`; remaining key gaps include admin policy/payment/retention split verification, backup/restore UI, terms/privacy Chinese localization, E10 actor/batch movement metadata, E21 order-linked movement/export detail.
+
+
 ## Latest autonomous batch (2026-12-15, continued)
 
 - New commits on `main`:
