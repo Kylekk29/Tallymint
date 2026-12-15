@@ -85,6 +85,13 @@ class DevelopmentTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as exc:
                 run_development_server(args, build_assets=builder)
             self.assertEqual(exc.exception.code, 2)
+        for args in (["--plain-http", "--origin", "https://test.example.com"],
+                     ["--plain-http", "--http", "--origin", "https://test.example.com"],
+                     ["--plain-http", "--reset-admin-password"],
+                     ["--plain-http", "--lan-ip", "192.168.1.20"]):
+            with self.assertRaises(SystemExit) as exc:
+                run_development_server(args, build_assets=builder)
+            self.assertEqual(exc.exception.code, 2, args)
         builder.assert_not_called()
 
     def test_help_and_invalid_port_do_not_build(self):

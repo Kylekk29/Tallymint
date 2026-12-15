@@ -16,6 +16,8 @@ let variants=[[color,size,c,b],['炭灰',size,'#505563','#e5e6eb'],['粉紅',siz
 variants.forEach(([co,sz,x,y],n)=>upsert(d,{id:uid(),sku:'SD-0'+(j+1)+'-'+(n+1),name,color:co,size:sz,price:p*100,cost:p*40,stock:n?5+j:[12,9,2,6,10,3][j],low:3,img:'',art:[key,x,y],supplier:'示範供應商'},true))})
 let o=place(d,{[d.items[0].id]:2},{ship:'自取',customer:'@sample.01',hours:24,method:'現金'},true);transition(d,o.id,'pay','現金')
 place(d,{[d.items[4].id]:1},{ship:'自取',customer:'@sample.02',hours:12,method:'待確認'},true);if(typeof location!=='undefined'&&location.pathname==='/demo'){d.methods=[{id:uid(),type:'FPS',label:'示範轉數快',ref:'DEMO-FPS'},{id:uid(),type:'銀行轉帳',label:'示範銀行',ref:'DEMO-BANK'},{id:uid(),type:'AlipayHK',label:'示範錢包',ref:'DEMO-ALIPAY'}];const names=['日系斜孭袋','純棉恤衫','格仔托特袋','復古冷帽','輕便銀包','帆布化妝袋','旅行收納袋','小花髮夾','簡約耳環','珍珠手鏈','不鏽鋼水樽','便攜餐具','桌面收納盒','毛絨掛飾','手機掛繩','迷你卡片套','磨砂筆袋','間條長袖衫','百搭背心','闊腳長褲','針織外套','工裝短褲','輕便風褸','休閒襪','復古腰帶','旅行頸枕','手帳收納包','便攜鏡','木紋杯墊','玻璃飲管杯','摺疊購物袋','日系漁夫帽','香氛小袋','環保便當袋'];const colors=['奶白','炭灰','霧綠'];for(let j=0;j<names.length;j++)for(let k=0;k<3;k++)upsert(d,{id:uid(),sku:'DEMO-'+j+'-'+k,name:names[j],color:colors[k],size:'均碼',price:(68+(j%9)*20)*100,cost:(25+(j%9)*8)*100,stock:45,low:5,img:'',art:[sample[j%6][1],['#c8b9a4','#505563','#388373'][k],['#f4eee5','#e5e6eb','#dfefea'][k]],supplier:'示範供應商'},true);for(let j=0;j<148;j++){let item=d.items[19+j%102];let o=place(d,{[item.id]:1},{ship:'自取',customer:'@demo.customer'+String(j%65+1).padStart(2,'0'),hours:24,method:'現金'},true);if(j%7===0){o.until=Date.now()-1000;expire(d)}else if(j%7===1){transition(d,o.id,'cancel')}else if(j%7!==2){transition(d,o.id,'pay','現金');if(j%7===3)transition(d,o.id,'refund');else if(j%7!==4)transition(d,o.id,'send','自取')}let at=Date.now()-(j%90)*86400000;if(o.state!=='hold'){o.at=at;for(let m of d.money.filter(m=>m.order===o.id)){m.date=day(at);m.at=at}}}upsert(d,{id:uid(),sku:'DEMO-LAST-1',name:'示範限定帆布袋',color:'奶油',size:'均碼',price:12800,cost:5000,stock:1,low:1,img:'',art:['bag','#d1a26e','#f9efdc'],supplier:'示範供應商'},true);place(d,{[d.items[5].id]:1},{mode:'direct',directState:'paid',ship:'順豐送貨',customer:'@demo.shipping',receiver:'示範收件人',tel:'00000000',where:'示範地址（不可寄件）',method:'FPS'},true)}return d}
+const isHttp=()=>location.protocol==='https:'||location.protocol==='http:'
+const newOpId=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&3|8);return v.toString(16)})
 let d=demoShop(),session=null,pro=null,demoMeta=null,tab=5,cart={},selected={},q='',filter='all',stage='all',stockView='grid',busy=false,dirty=false,toastTimer,period=day().slice(0,7),timer,videoStream,docTab=true
 let orderQuery='',customerQuery='',checkoutDraft={},modalOpener=null,submittingForm=null,reportRange=null;
 const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAFE_INTEGER,limits:{items:10000,orders:-1}}:null;
@@ -39,8 +41,8 @@ const registrationNotice='<p class="agreement" lang="en">By creating an account,
 const imageObjectUrls=new Map(),transparentPixel='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 const img=i=>/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?'<img loading="lazy" alt="'+esc(itemText(i))+'" src="'+esc(i.img)+'">':/^\/api\/images\/[a-z0-9_.-]+\/[a-f0-9]{64}$/.test(i.img)?'<img loading="lazy" data-cloud-image="'+esc(i.img)+'" alt="'+esc(itemText(i))+'" src="'+transparentPixel+'">':i.art?art(...i.art):'<div style="height:100%;display:grid;place-items:center;background:#e4f4e9;color:#26775d">'+icon('box')+'</div>',thumb=i=>'<div class="thumb">'+img(i)+'</div>'
 async function readImageCache(user,path){let db=await vault();return new Promise((ok,no)=>{let r=db.transaction('images').objectStore('images').get(user+'|'+path);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error);db.close()})}
-async function writeImageCache(user,path,blob){let iv=random(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(user+'|'+path)},session.key,await blob.arrayBuffer()),entry={iv:b64(iv),data:b64(new Uint8Array(cipher)),type:blob.type||'image/jpeg'};let db=await vault();return new Promise((ok,no)=>{let tx=db.transaction('images','readwrite');tx.objectStore('images').put(entry,user+'|'+path);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error);db.close()})}
-async function cachedImage(user,path){let entry=await readImageCache(user,path);if(!entry)return null;try{let raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(entry.iv),additionalData:enc.encode(user+'|'+path)},session.key,bin(entry.data));return new Blob([raw],{type:entry.type})}catch{return null}}
+async function writeImageCache(user,path,blob){if(!crypto.subtle||!session?.key)return;let iv=random(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(user+'|'+path)},session.key,await blob.arrayBuffer()),entry={iv:b64(iv),data:b64(new Uint8Array(cipher)),type:blob.type||'image/jpeg'};let db=await vault();return new Promise((ok,no)=>{let tx=db.transaction('images','readwrite');tx.objectStore('images').put(entry,user+'|'+path);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error);db.close()})}
+async function cachedImage(user,path){if(!crypto.subtle||!session?.key)return null;let entry=await readImageCache(user,path);if(!entry)return null;try{let raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(entry.iv),additionalData:enc.encode(user+'|'+path)},session.key,bin(entry.data));return new Blob([raw],{type:entry.type})}catch{return null}}
 async function localImageUrl(user,path){let current=session,key=user+'|'+path;if(imageObjectUrls.has(key))return imageObjectUrls.get(key);let blob=await cachedImage(user,path);if(!blob){let r=await fetch(path,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('圖片載入失敗');blob=await r.blob();if(current!==session)return;try{await writeImageCache(user,path,blob)}catch{}}if(current!==session)return;let url=URL.createObjectURL(blob);imageObjectUrls.set(key,url);return url}
 async function hydrateImages(root){if(!session||!root)return;let nodes=[];if(root.matches?.('img[data-cloud-image]'))nodes.push(root);root.querySelectorAll?.('img[data-cloud-image]').forEach(x=>nodes.push(x));for(let el of nodes){if(!session)break;if(!el.isConnected)continue;let user=session.user,path=el.dataset.cloudImage;if(el.dataset.loadedFor===user||el.dataset.loading==='1')continue;el.dataset.loading='1';try{let url=await localImageUrl(user,path);if(url&&session?.user===user&&el.isConnected){el.src=url;el.dataset.loadedFor=user}}catch{}finally{delete el.dataset.loading}}}
 async function clearImageCache(user){let prefix=user+'|';let db=await vault();await new Promise((ok,no)=>{let tx=db.transaction('images','readwrite'),store=tx.objectStore('images'),r=store.getAllKeys();r.onsuccess=()=>r.result.filter(k=>String(k).startsWith(prefix)).forEach(k=>store.delete(k));r.onerror=()=>no(r.error);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error)});db.close();for(let [k,url] of imageObjectUrls)if(k.startsWith(prefix)){URL.revokeObjectURL(url);imageObjectUrls.delete(k)}}
@@ -49,7 +51,7 @@ async function deleteLocalAccount(user){let prefix=user+'|',db=await vault();awa
 function toast(s){clearTimeout(toastTimer);$('.toast').textContent=s;toastTimer=setTimeout(()=>$('.toast').textContent='',3500)}
 function fail(e){let el=$('#error');let m=e.name==='QuotaExceededError'?'裝置空間不足。請先備份，再縮減圖片。':e.message||String(e);if(el&&$('dialog').open){el.textContent=m;if(pendingMarker())el.insertAdjacentHTML?.('beforeend',pendingControls());el.focus?.({preventScroll:true});el.scrollIntoView?.({block:'nearest'});}else{if(pendingMarker())render();toast(m)}}
 function modal(title,html,fn,{registration=false}={}){
- const box=$('dialog'),isAuth=location.protocol==='https:'&&!session&&location.pathname!=='/demo';
+ const box=$('dialog'),isAuth=isHttp()&&!session&&location.pathname!=='/demo';
  if(!box.open)modalOpener=document.activeElement;
  box.classList?.toggle('auth-screen',isAuth);box.classList?.toggle('registration',registration);stopScan();box.setAttribute?.('aria-labelledby','modal-title');
  box.innerHTML=(isAuth?loginBanner():'')+'<div class="head line"><h2 id="modal-title" tabindex="-1">'+esc(title)+'</h2>'+btn('close',icon('close'),'ghost small','aria-label="關閉"')+'</div><form class="content stack">'+html+'<div role="alert" id="error" tabindex="-1" class="error"></div></form>';
@@ -183,7 +185,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
   if(location.protocol==='file:')return localDemoUpdate(fn,msg,dismiss,allowRebase)
   check(!busy,'處理中，請稍候');busy=true
   try{
-   let n=structuredClone(d);expire(n);const result=fn(n);validateMergedShop(n);const op=crypto.randomUUID()
+   let n=structuredClone(d);expire(n);const result=fn(n);validateMergedShop(n);const op=newOpId()
    let x
    try{x=await cloud('/api/demo/session','PUT',{data:n,revision:demoMeta?.revision||1,operation_id:op})}
    catch(err){
@@ -208,7 +210,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
  try{
   const base=structuredClone(d);let n=structuredClone(d);if(!session.managed)expire(n);if(pro&&pro.until<=Date.now())pro=null;
   const result=fn(n);validateMergedShop(n);await uploadImages(n);
-  const op=crypto.randomUUID(),marker={op,at:Date.now(),order:n.orders.find(o=>!base.orders.some(old=>old.id===o.id))?.id||null};
+  const op=newOpId(),marker={op,at:Date.now(),order:n.orders.find(o=>!base.orders.some(old=>old.id===o.id))?.id||null};
   const intent={user:session.user,marker,form:submittingForm,data:n,result,msg,dismiss,body:{file:await pack(n),revision:session.revision,operation_id:op,public_orders:publicOrders(n)}};
   rememberIntent(intent);
   try{return await sendIntent(intent)}
@@ -252,8 +254,8 @@ function showEmailVerification(deliveryFailed=false){
 }
 function reset(){writeIntent=null;orderQuery=customerQuery='';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
 function auth(mode='login'){
-if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
-let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&location.protocol==='https:')return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。商品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
+if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
+let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&isHttp())return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。商品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
 check(crypto.subtle&&window.indexedDB&&location.protocol==='https:','請使用 HTTPS 網站或安全瀏覽器')
 let user=f.user.trim().toLowerCase();check(/^[a-z0-9_.-]{2,40}$/.test(user),'帳號格式不符')
 if(reg){check(f.pw.length>=10,'密碼至少 10 個字元');check(f.pw===f.again,'兩次密碼不相同')
@@ -261,7 +263,7 @@ let data=blank(clean(f.name)),salt=b64(random(16)),key=await keyFor(f.pw,salt),f
 let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(),invite:f.invite.trim(),file});await enter(file,key,data,r)
 }else{let r=await cloud('/api/login','POST',{user,password:f.pw});await enterLogin(r,f.pw)}
 })}
-async function enterLogin(r,pw){if(r.staff)check(r.actor&&['viewer','editor'].includes(r.role),'無法確認員工權限');if(isManaged(r.file)){let key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);return enter(r.file,key,r.file.data,r)}let opened=await decrypt(r.file,pw);return enter(r.file,opened.key,opened.data,r)}
+async function enterLogin(r,pw){if(r.staff)check(r.actor&&['viewer','editor'].includes(r.role),'無法確認員工權限');if(isManaged(r.file)){let key=crypto.subtle?await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']):null;return enter(r.file,key,r.file.data,r)}let opened=await decrypt(r.file,pw);return enter(r.file,opened.key,opened.data,r)}
 function storefront(){
  return '<svg class="storefront" viewBox="0 0 620 520" aria-hidden="true"><use href="#tm-store"/></svg>'
 }
@@ -353,7 +355,7 @@ function render(){
 const focused=document.activeElement,focusId=['find','orderFind','customerFind','shippingFind','period'].includes(focused?.id)?focused.id:null;
 const caret=focusId&&focused.type==='search'?[focused.selectionStart,focused.selectionEnd]:null;
 if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
-if(document.body?.classList)document.body.classList.toggle('auth-only',location.protocol==='https:'&&!session&&location.pathname!=='/demo');
+if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
 $('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,8,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van','box'][j])+(session?.role==='viewer'?(j===4?'我的帳號':j===0?'庫存':labels[j]):labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':isDemo()?'獨立示範資料 · 自動保存':'示範模式')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
 $('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.actor||session.user)+' · 雲端同步':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
 $('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+demoBanner()+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping,catalog][tab]()+(tab===4?legalLinks:'')
@@ -1371,7 +1373,7 @@ if(a==='workspaces'&&session?.managed)return workspaces()
 if(a==='switch'&&session?.managed)return switchShop(k)
 if(a==='teamMember'&&session?.managed)return teamMember(k)
 if(a==='mfa'&&session?.managed)return mfaSettings()
-if(a==='close'){if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){location.href='/';return}return closeBox()}
+if(a==='close'){if(isHttp()&&!session&&location.pathname!=='/demo'){location.href='/';return}return closeBox()}
 if(a==='dueDesk')return dueDesk(k||'all')
 if(a==='cashToday'&&['in','out','all'].includes(k))return todayCash(k)
 if(a==='todayOrders')return todayOrders()
@@ -1470,7 +1472,7 @@ if(a==='newBilling'&&session){
   return modal('兌換服務碼',input('code','服務兌換碼','','text','required maxlength="100" autocomplete="off" autocapitalize="characters"')+sub('此碼直接授予方案日數或服務權益，不是折扣，不會改變應付價格。')+submit('預覽權益')+btn('billing','返回訂閱','ghost wide'),async f=>{
    const code=f.code.trim(),r=await cloud('/api/commercial/redemption/preview','POST',{code}),v=r.preview,desc=v.benefit_type==='plan_days'?('方案 '+v.plan.toUpperCase()+' '+v.duration_days+' 日'):('服務 '+v.service_key+' × '+v.units)
    modal('確認兌換',panel(line(grow('<b>'+esc(desc)+'</b><br>'+sub('兌換碼結尾 '+esc(v.hint)))+pill(v.benefit_type==='plan_days'?'方案權益':'服務權益')),'stack')+(v.benefit_type==='plan_days'?sub('目前 '+esc(v.current_plan)+' 至 '+dt(v.current_until*1000)+' HKT；兌換後至 '+dt(v.new_until*1000)+' HKT。'):sub('此為服務權益，不更改現有訂閱到期日。'))+sub('確認後即時核銷，重試不會重複授予。')+submit('確認兌換')+btn('billing','返回訂閱','ghost wide'),async g=>{
-    const op=crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&3|8);return v.toString(16)})
+    const op=newOpId()
     const done=await cloud('/api/commercial/redemption/redeem','POST',{code,operation_id:op});applyEntitlement(done.entitlement);closeBox();render();toast('已兌換 '+(done.result.benefit_type==='plan_days'?'方案日數':'服務權益'))
    })
   })
@@ -1553,7 +1555,7 @@ if(a==='return')return returnDialog(o)
 if(['convert','pay','cancel','refund','send','erase'].includes(a))return action(o,a)}
 document.addEventListener('click',async e=>{let b=e.target.closest('[data-do]');if(!b||b.disabled||busy||submittingForm?.isConnected)return
 try{if(!['close','out','workspaces','switch'].includes(b.dataset.do.split(':')[0])&& !session?.managed&&!pendingMarker()&&session?.role!=='viewer'&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false);await dispatch(b.dataset.do,b)}catch(err){fail(err)}})
-$('dialog').onclose=()=>{if(!$('dialog').open)closeBox()};$('dialog').oncancel=e=>{if(busy||submittingForm?.isConnected){e.preventDefault();return}if(location.protocol==='https:'&&!session&&location.pathname!=='/demo'){e.preventDefault();location.href='/'}}
+$('dialog').onclose=()=>{if(!$('dialog').open)closeBox()};$('dialog').oncancel=e=>{if(busy||submittingForm?.isConnected){e.preventDefault();return}if(isHttp()&&!session&&location.pathname!=='/demo'){e.preventDefault();location.href='/'}}
 function activity(){clearTimeout(timer);if(session)timer=setTimeout(signout,900000)}
 for(let t of ['keydown','pointerdown','input'])document.addEventListener(t,activity)
 setInterval(async()=>{if(busy)return;const uncertain=pendingMarker();if(uncertain&&!isStaff())return;try{if(!uncertain&&!session?.managed&&!isStaff()&&session?.entitlement?.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除逾期留貨',false)
@@ -1651,7 +1653,7 @@ async function startHostedApp(initial=false){
   try{if(!await resumeSession()&&navigation===hostedNavigation)auth('login')}catch{if(navigation===hostedNavigation)auth('login')}
  }else await initDemo()
 }
-if(location.protocol==='https:'&&typeof fetch==='function'){
+if(isHttp()&&typeof fetch==='function'){
  window.addEventListener?.('hashchange',()=>startHostedApp())
  startHostedApp(true)
 }

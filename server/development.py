@@ -161,6 +161,7 @@ def run_development_server(argv=None, *, build_assets=None):
     transport = parser.add_mutually_exclusive_group()
     transport.add_argument("--http", dest="http", action="store_true", default=None, help="Override TALLY_DEV_HTTP with HTTP upstream")
     transport.add_argument("--https", dest="http", action="store_false", default=None, help="Override TALLY_DEV_HTTP with local HTTPS")
+    parser.add_argument("--plain-http", action="store_true", help="Local/LAN development directly over HTTP (no TLS; dev-only cookies, fictional data)")
     parser.add_argument("--origin", help="Exact external HTTPS origin (required with --http)")
     parser.add_argument("--lan-ip", help="Private IPv4 address used by the phone/browser for HTTPS and exact Origin checks")
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
@@ -176,11 +177,21 @@ def run_development_server(argv=None, *, build_assets=None):
         parser.error(str(exc))
     if not 1024 <= args.port <= 65535:
         parser.error("port must be between 1024 and 65535")
-    try:
-        origin = development_origin(os.environ, args.port)
-    except ValueError as exc:
-        raise SystemExit(str(exc))
-    local = origin.startswith("https://localhost:")
+    if args.plain_http:
+        if args.http is True or args.origin is not None:
+            parser.error("--plain-http cannot be combined with --http, --https or --origin")
+        if args.reset_admin_password:
+            parser.error("--plain-http cannot be combined with password recovery")
+        if os.environ.get("CODESPACES") == "true" or os.environ.get("CODESPACE_NAME") or os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"):
+            parser.error("--plain-http is only for local development")
+        origin = f"http://localhost:{args.port}"
+        local = True
+    else:
+        try:
+            origin = development_origin(os.environ, args.port)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
+        local = origin.startswith("https://localhost:")
     if args.http:
         if not local or args.lan_ip or args.reset_admin_password:
             parser.error("--http is for local reverse-proxy startup only; do not combine with --lan-ip or password recovery")
@@ -195,6 +206,8 @@ def run_development_server(argv=None, *, build_assets=None):
             parser.error("--lan-ip requires local --host 0.0.0.0 and normal startup")
         try:
             origin = lan_origin(args.lan_ip, args.port)
+            if args.plain_http:
+                origin = "http://" + origin.removeprefix("https://")
         except ValueError as exc:
             parser.error(str(exc))
     # Parse and validate the command before generating assets. Password recovery
@@ -222,6 +235,8 @@ def run_development_server(argv=None, *, build_assets=None):
                           TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1",
                           TALLY_REQUIRE_EMAIL_VERIFICATION="1", TALLY_CUSTOMERS="1",
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
+        if args.plain_http:
+            os.environ["TALLY_DEV_INSECURE_HTTP"] = "1"
         sys.path.insert(0, str(ROOT))
         from server import app
         app.PREVIEW_MAIL = True
@@ -248,7 +263,10 @@ def run_development_server(argv=None, *, build_assets=None):
         with app.db() as conn:
             configured = bool(app.admin_credential(conn))
         application = app.application if local else codespaces_application(app.application, origin, args.port)
-        context = local_tls(scratch, args.lan_ip) if local and not args.http else None
+        context = local_tls(scratch, args.lan_ip) if local and not args.http and not args.plain_http else None
+        if args.plain_http:
+            print("\nWARNING: direct HTTP development mode: no TLS and development cookies are not Secure.", flush=True)
+            print("Use a trusted local network and fictional data only. Production/Compose remain HTTPS with Secure cookies.", flush=True)
         if args.http:
             print(f"\nHTTP upstream: http://{args.host}:{args.port} — behind HTTPS Nginx only.", flush=True)
             print("Restrict upstream access to the trusted proxy. External HTTPS Origin and Secure cookies remain required.", flush=True)

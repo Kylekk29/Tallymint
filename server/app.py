@@ -14,11 +14,12 @@ try:
 except ImportError:
  import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
-USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
+USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
  # Only the web service receives production credentials. Offline workers and
  # local development also import this module, without TALLY_PRODUCTION.
  if os.environ.get("TALLY_PRODUCTION","0")=="0":return
+ if os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1":raise ValueError("Development HTTP mode cannot be used in production")
  if os.environ["TALLY_PRODUCTION"]!="1":raise ValueError("TALLY_PRODUCTION must be 0 or 1")
  label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
  origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",ORIGIN)
@@ -128,9 +129,9 @@ def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
  return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
-def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
+def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}"+("" if INSECURE_HTTP else "; Secure"))
 def demo_token(e):
- return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(demo.COOKIE+"=")),"")
+ return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(demo.cookie_name()+"=")),"")
 def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
  if not token or len(token)>200:return None,None
@@ -404,8 +405,8 @@ def payload(e):
  if not isinstance(p,dict):raise ValueError("invalid JSON")
  json_depth(p)
  return p
-ADMIN_COOKIE="__Host-tallymint-admin"
-def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
+ADMIN_COOKIE="tallymint-admin-dev" if INSECURE_HTTP else "__Host-tallymint-admin"
+def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}"+("" if INSECURE_HTTP else "; Secure"))
 def admin_session_token(e):
  return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(ADMIN_COOKIE+"=")),"")
 def admin_digest(token):

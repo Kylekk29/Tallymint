@@ -109,10 +109,18 @@ def new_token():
     return secrets.token_urlsafe(32)
 
 
+def cookie_name():
+    import os
+    return "tallymint-demo-dev" if os.environ.get("TALLY_DEV_INSECURE_HTTP") == "1" else COOKIE
+
+
 def cookie(token="", age=0):
+    import os
+    insecure = os.environ.get("TALLY_DEV_INSECURE_HTTP") == "1"
+    secure = "" if insecure else "; Secure"
     return (
         "Set-Cookie",
-        f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}",
+        f"{cookie_name()}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}",
     )
 
 
