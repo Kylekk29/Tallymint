@@ -120,7 +120,7 @@ def cookie(token="", age=0):
     secure = "" if insecure else "; Secure"
     return (
         "Set-Cookie",
-        f"{cookie_name()}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}",
+        f"{cookie_name()}={token}; Path=/; HttpOnly{secure}; SameSite=Strict; Max-Age={age}",
     )
 
 

@@ -20,7 +20,7 @@ except ImportError:
     import commercial_policy
 
 ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-METHODS = ("FPS", "BANK")
+METHODS = ("FPS", "ALIPAYHK", "BANK")
 STATUSES = (
     "quoted",
     "awaiting_payment",
@@ -166,9 +166,19 @@ def _request_dict(row):
     return out
 
 
-def validate_method(method):
+def method_configured(policy, method):
+    methods = (policy or {}).get("payment_methods", {})
+    cfg = methods.get(method) if isinstance(methods, dict) else None
+    if not isinstance(cfg, dict) or cfg.get("enabled") is not True:
+        return False
+    return bool(str(cfg.get("ref") or "").strip() or str(cfg.get("qr") or "").strip())
+
+
+def validate_method(method, policy=None):
     if method not in METHODS:
         raise BillingError("invalid method")
+    if policy is not None and not method_configured(policy, method):
+        raise BillingError("method unavailable")
     return method
 
 
@@ -217,13 +227,16 @@ def expire_due(c, now, shop_id=None, request_id=None):
 def create_request(c, shop_row, plan, code, method, policy, now):
     """Create a server-priced billing request and optionally reserve a coupon."""
     raw = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
+    plans = raw.get("plans", {})
+    if plan in plans and plans[plan].get("contact_sales"):
+        raise BillingError("contact sales")
     try:
         base = commercial_policy.price_for(raw, plan)
     except ValueError:
         raise BillingError("plan unavailable")
     if type(base) is not int or base <= 0:
         raise BillingError("plan unavailable")
-    period_days = raw.get("billing_period_days", 30)
+    period_days = raw.get("billing_period_days", 31)
     if type(period_days) is not int or not 1 <= period_days <= 3660:
         raise BillingError("invalid billing period")
     ttl = raw.get("billing_quote_ttl_seconds", 900)
@@ -231,7 +244,7 @@ def create_request(c, shop_row, plan, code, method, policy, now):
         ttl = 900
     method = method or ""
     if method:
-        validate_method(method)
+        validate_method(method, raw)
     request_id = str(uuid.uuid4())
     quoted_until = now + ttl
     coupon_id = None
@@ -303,8 +316,8 @@ def create_request(c, shop_row, plan, code, method, policy, now):
     return _request_dict(_row(c, request_id))
 
 
-def confirm_request(c, request_id, shop_id, method, now):
-    validate_method(method)
+def confirm_request(c, request_id, shop_id, method, now, policy=None):
+    validate_method(method, policy)
     row = _row(c, request_id)
     if not row or row["shop_id"] != shop_id:
         raise BillingError("not found")
@@ -512,6 +525,10 @@ def approve_request(
     c.execute(
         "UPDATE shops SET until=?,plan=?,status='active' WHERE user=?",
         (new_until, row["plan"], row["shop_id"]),
+    )
+    pol = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
+    commercial_policy.record_shop_limits(
+        c, row["shop_id"], row["plan"], commercial_policy.plan_limits(pol, row["plan"], True), now
     )
     receipt_no = _receipt_no(c, now)
     c.execute(

@@ -66,7 +66,7 @@ def login(app, c, e, u, pw, send):
     c.commit()
     return send("200 OK", {"staff": True, "actor": u, "role": current["role"], "user": shop["user"],
                            "file": app.shop_document(shop, current["role"]), "revision": shop["revision"],
-                           "entitlement": app.entitlement(shop)}, [app.cookie(token, 43200)])
+                           "entitlement": app.entitlement(shop, c)}, [app.cookie(token, 43200)])
 
 
 def select(app, c, e, token):

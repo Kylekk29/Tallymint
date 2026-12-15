@@ -85,7 +85,7 @@ class CommercialCodeTests(unittest.TestCase):
         self.assertEqual(confirmed["status"], "200 OK")
         return cookie
 
-    def grant_plan(self, user, plan="starter", days=10):
+    def grant_plan(self, user, plan="pro", days=10):
         result = self.call(
             "/api/admin/shops/" + user + "/grant",
             "POST",
@@ -116,7 +116,7 @@ class CommercialCodeTests(unittest.TestCase):
         now = app.now()
         body = {
             "benefit_type": "plan_days",
-            "plan": "starter",
+            "plan": "pro",
             "duration_days": 30,
             "max_uses": 1,
             "per_shop_limit": 1,
@@ -151,7 +151,7 @@ class CommercialCodeTests(unittest.TestCase):
         options = self.call("/api/signup/options")["json"]
         self.assertEqual(options["pilot_days"], 14)
         self.assertEqual(options["policy"]["trial_days"], 14)
-        self.assertFalse(options["policy"]["pricing_approved"])
+        self.assertTrue(options["policy"]["pricing_approved"])
         cookie = self.register("newshop")
         entitlement = self.call("/api/entitlement", cookie=cookie)["json"]
         self.assertAlmostEqual(
@@ -223,19 +223,19 @@ class CommercialCodeTests(unittest.TestCase):
         quote = self.call(
             "/api/commercial/coupon/quote",
             "POST",
-            {"code": "  launch20 ", "plan": "starter"},
+            {"code": "  launch20 ", "plan": "pro"},
             cookie,
         )
         self.assertEqual(quote["status"], "200 OK", quote)
-        self.assertEqual(quote["json"]["quote"]["original_minor"], 6800)
-        self.assertEqual(quote["json"]["quote"]["discount_minor"], 1360)
-        self.assertEqual(quote["json"]["quote"]["payable_minor"], 5440)
-        self.assertFalse(quote["json"]["pricing_approved"])
+        self.assertEqual(quote["json"]["quote"]["original_minor"], 2900)
+        self.assertEqual(quote["json"]["quote"]["discount_minor"], 580)
+        self.assertEqual(quote["json"]["quote"]["payable_minor"], 2320)
+        self.assertTrue(quote["json"]["pricing_approved"])
         self.assertEqual(
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "LAUNCH20", "plan": "starter"},
+                {"code": "LAUNCH20", "plan": "pro"},
             )["status"].split()[0],
             "401",
         )
@@ -243,7 +243,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "NOPE", "plan": "starter"},
+                {"code": "NOPE", "plan": "pro"},
                 cookie,
             )["status"].split()[0],
             "409",
@@ -252,7 +252,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "LAUNCH20", "plan": "pro"},
+                {"code": "LAUNCH20", "plan": "ultra"},
                 cookie,
             )["status"].split()[0],
             "409",
@@ -272,7 +272,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "LAUNCH20", "plan": "starter"},
+                {"code": "LAUNCH20", "plan": "pro"},
                 cookie,
             )["status"].split()[0],
             "409",
@@ -324,7 +324,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "PARTNER", "plan": "starter"},
+                {"code": "PARTNER", "plan": "pro"},
                 cookie,
             )["status"].split()[0],
             "409",
@@ -334,7 +334,7 @@ class CommercialCodeTests(unittest.TestCase):
         self.create_coupon(
             code="ONCE10",
             kind="fixed_price",
-            fixed_price_minor=5000,
+            fixed_price_minor=1500,
             max_uses=1,
             per_shop_limit=1,
         )
@@ -344,20 +344,20 @@ class CommercialCodeTests(unittest.TestCase):
         with app.db() as c:
             c.execute("BEGIN IMMEDIATE")
             reserved = commercial_codes.reserve_coupon(
-                c, "ONCE10", "starter", 6800, "one", op1, now + 600, now, policy
+                c, "ONCE10", "pro", 2900, "one", op1, now + 600, now, policy
             )
-            self.assertEqual(reserved["payable_minor"], 5000)
+            self.assertEqual(reserved["payable_minor"], 1500)
             again = commercial_codes.reserve_coupon(
-                c, "ONCE10", "starter", 6800, "one", op1, now + 600, now, policy
+                c, "ONCE10", "pro", 2900, "one", op1, now + 600, now, policy
             )
             self.assertTrue(again["duplicate"])
             with self.assertRaises(ValueError):
                 commercial_codes.reserve_coupon(
-                    c, "ONCE10", "starter", 6800, "two", op2, now + 600, now, policy
+                    c, "ONCE10", "pro", 2900, "two", op2, now + 600, now, policy
                 )
             commercial_codes.release_coupon(c, op1, now + 1, "rejected")
             second = commercial_codes.reserve_coupon(
-                c, "ONCE10", "starter", 6800, "two", op2, now + 600, now, policy
+                c, "ONCE10", "pro", 2900, "two", op2, now + 600, now, policy
             )
             self.assertFalse(second["duplicate"])
             consumed = commercial_codes.consume_coupon(c, op2, now + 2)
@@ -385,7 +385,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.call(
                 "/api/commercial/coupon/quote",
                 "POST",
-                {"code": "ONCE10", "plan": "starter"},
+                {"code": "ONCE10", "plan": "pro"},
                 cookie,
             )["status"].split()[0],
             "409",
@@ -403,7 +403,7 @@ class CommercialCodeTests(unittest.TestCase):
             .__str__(),
         )
         cookie = self.register("starshop")
-        self.grant_plan("starshop", "starter", 10)
+        self.grant_plan("starshop", "pro", 10)
         before = self.call("/api/entitlement", cookie=cookie)["json"]["until"]
         preview = self.call(
             "/api/commercial/redemption/preview", "POST", {"code": code}, cookie
@@ -475,7 +475,7 @@ class CommercialCodeTests(unittest.TestCase):
         self.assertEqual(len(account["events"]), 1)
         # Another shop cannot reuse the exhausted code and gains no access to this shop's grants.
         other_cookie = self.register("othershop")
-        self.grant_plan("othershop", "starter", 10)
+        self.grant_plan("othershop", "pro", 10)
         blocked = self.call(
             "/api/commercial/redemption/redeem",
             "POST",
@@ -529,7 +529,7 @@ class CommercialCodeTests(unittest.TestCase):
             self.admin,
         )
         starter = self.register("starter2")
-        self.grant_plan("starter2", "starter", 10)
+        self.grant_plan("starter2", "pro", 10)
         self.assertEqual(
             self.call(
                 "/api/commercial/redemption/preview", "POST", {"code": code}, starter
@@ -597,8 +597,8 @@ class CommercialCodeTests(unittest.TestCase):
         code = created["json"]["code"]
         first = self.register("racerone")
         second = self.register("racertwo")
-        self.grant_plan("racerone", "starter", 10)
-        self.grant_plan("racertwo", "starter", 10)
+        self.grant_plan("racerone", "pro", 10)
+        self.grant_plan("racertwo", "pro", 10)
         barrier = threading.Barrier(2)
         results = {}
         errors = []
@@ -640,19 +640,19 @@ class CommercialCodeTests(unittest.TestCase):
     def test_validation_and_alert_on_bad_inputs(self):
         for bad in (
             {"benefit_type": "plan_days", "plan": "free", "duration_days": 30},
-            {"benefit_type": "plan_days", "plan": "starter", "duration_days": 0},
+            {"benefit_type": "plan_days", "plan": "pro", "duration_days": 0},
             {"benefit_type": "service", "service_key": "Bad Key!", "units": 1},
             {"benefit_type": "service", "service_key": "import", "units": 0},
             {
                 "benefit_type": "plan_days",
-                "plan": "starter",
+                "plan": "pro",
                 "duration_days": 30,
                 "max_uses": 2,
                 "per_shop_limit": 3,
             },
             {
                 "benefit_type": "plan_days",
-                "plan": "starter",
+                "plan": "pro",
                 "duration_days": 30,
                 "redeem_to": app.now() - 1,
             },

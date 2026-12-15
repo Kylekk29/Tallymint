@@ -238,7 +238,7 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <section class="card"><h2>授權到期時間</h2><p class="muted">按剩餘日數分類，僅計有效授權</p><ul id="horizon"></ul></section>
 </div></details>
 </section>
-<section data-page="billing" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">MANUAL BILLING</div><h2>人工開通／續期</h2><p class="muted">先核實 FPS 或銀行轉帳，再更新指定商戶授權。此操作不會收取款項。</p><label>店舖帳號<input id="grantUser" maxlength="40" autocomplete="off"></label><div class="formgrid"><label>方案<select id="grantPlan"><option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option><option value="trial">Trial</option></select></label><label>延長日數<input id="grantDays" type="number" value="30" min="1" max="3660"></label></div><button id="grant">覆核授權設定</button></div><div class="card stack"><div class="eyebrow muted">SINGLE USE LICENSE</div><h2>通用一次性授權碼</h2><p class="muted">使用左側方案及延長日數；Trial 不適用。毋須綁定店舖，任何已驗證商戶可兌換一次。</p><label>有效期（日）<input id="licenseValid" type="number" value="7" min="1" max="30"></label><button id="license">產生通用授權碼</button><code class="codebox" id="licenseCode"></code><button id="copyLicense" class="secondary">複製授權碼</button><div id="license-list" class="stack"></div></div></div></section>
+<section data-page="billing" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">MANUAL BILLING</div><h2>人工開通／續期</h2><p class="muted">先核實 FPS 或銀行轉帳，再更新指定商戶授權。此操作不會收取款項。</p><label>店舖帳號<input id="grantUser" maxlength="40" autocomplete="off"></label><div class="formgrid"><label>方案<select id="grantPlan"><option value="pro">Pro</option><option value="max">Max</option><option value="ultra">Ultra</option><option value="trial">Trial</option></select></label><label>延長日數<input id="grantDays" type="number" value="30" min="1" max="3660"></label></div><button id="grant">覆核授權設定</button></div><div class="card stack"><div class="eyebrow muted">SINGLE USE LICENSE</div><h2>通用一次性授權碼</h2><p class="muted">使用左側方案及延長日數；Trial 不適用。毋須綁定店舖，任何已驗證商戶可兌換一次。</p><label>有效期（日）<input id="licenseValid" type="number" value="7" min="1" max="30"></label><button id="license">產生通用授權碼</button><code class="codebox" id="licenseCode"></code><button id="copyLicense" class="secondary">複製授權碼</button><div id="license-list" class="stack"></div></div></div></section>
 <section data-page="payments" hidden>
  <section class="card stack">
   <div class="row"><h2>待審核付款</h2><button type="button" id="billing-reload" class="secondary">更新付款資料</button></div>
@@ -249,10 +249,33 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
  <section class="card stack"><h2>付款異常</h2><div id="billing-exceptions" class="stack"></div></section>
  <section class="card stack"><h2>最近付款紀錄</h2><div id="billing-history" class="stack"></div></section>
  <details class="card" id="payment-settings">
-  <summary>Tallymint 收款資料設定</summary>
-  <div class="stack"><p class="muted">這些資料會顯示於商戶訂閱付款頁。請使用已批准的收款方式。</p>
-  <label>收款資料<input id="payment-instructions" maxlength="500" autocomplete="off"></label>
-  <button type="button" id="save-payment-instructions" class="secondary">儲存收款資料</button></div>
+  <summary>Tallymint 政策及收款設定</summary>
+  <div class="stack"><p class="muted">修改會建立新政策版本，舊有授權期限不會改變。收款資料會顯示於商戶付款頁。</p>
+   <div class="formgrid">
+    <label>新試用日數<input id="policy-trial-days" type="number" min="1" max="365"></label>
+    <label>每期日數<input id="policy-period-days" type="number" min="1" max="3660"></label>
+    <label>資料保留（日）<input id="policy-retention-days" type="number" min="0" max="3650"></label>
+    <label>備份保留（日）<input id="policy-backup-days" type="number" min="0" max="3650"></label>
+   </div>
+   <div class="formgrid">
+    <label>Pro 商品上限<input id="policy-pro-products" type="number" min="1" max="1000000"></label>
+    <label>Pro 月費 HK$<input id="policy-pro-price" type="number" min="1" step="0.01"></label>
+    <label>Max 商品上限<input id="policy-max-products" type="number" min="1" max="1000000"></label>
+    <label>Max 月費 HK$<input id="policy-max-price" type="number" min="1" step="0.01"></label>
+   </div>
+   <label><input id="policy-pricing-approved" type="checkbox"> 已批准對外顯示正式價格</label>
+   <label>收款補充說明<input id="payment-instructions" maxlength="500" autocomplete="off"></label>
+   <div class="formgrid">
+    <label>FPS 顯示名稱<input id="fps-label" maxlength="60"></label>
+    <label>FPS 號碼／收款連結<input id="fps-ref" maxlength="200"></label>
+   </div>
+   <label>FPS 收款二維碼圖片（選填，PNG/JPG/WebP，最多 250 KB）<input id="fps-qr" type="file" accept="image/png,image/jpeg,image/webp"></label>
+   <div class="formgrid">
+    <label>AlipayHK 顯示名稱<input id="alipay-label" maxlength="60"></label>
+    <label>AlipayHK 號碼／收款連結<input id="alipay-ref" maxlength="200"></label>
+   </div>
+   <label>AlipayHK 收款二維碼圖片（選填，PNG/JPG/WebP，最多 250 KB）<input id="alipay-qr" type="file" accept="image/png,image/jpeg,image/webp"></label>
+   <button type="button" id="save-payment-instructions" class="secondary">儲存政策及收款設定</button></div>
  </details>
 </section>
 <dialog id="payment-dialog" aria-labelledby="payment-dialog-title">
@@ -268,8 +291,8 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <div class="row"><button type="submit" id="payment-confirm"></button><button type="button" class="secondary" id="payment-cancel">取消</button></div>
  </form>
 </dialog>
-<section data-page="coupons" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">COUPON</div><h2>建立優惠碼</h2><p class="muted">通用 Coupon 只改變 Tallymint 訂閱應付價格，不會自動開通服務；與商戶買家訂單折扣及來源追蹤分開。零元及未批准政策保持關閉。</p><form id="coupon-form" class="stack"><div class="formgrid"><label>優惠碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}" autocapitalize="characters"></label><label>名稱<input name="name" required maxlength="120"></label><label>類型<select name="kind"><option value="percent">百分比（basis points）</option><option value="amount">固定減額（分）</option><option value="fixed_price">固定優惠價（分）</option></select></label><label>數值（分或 bps；20% = 2000）<input name="value" type="number" required min="1" max="999999"></label><label>有效日數<input name="days" type="number" required min="1" max="3650" value="30"></label><label>總名額<input name="max_uses" type="number" required min="1" max="1000000" value="10"></label><label>每店上限<input name="per_shop_limit" type="number" required min="1" max="1000" value="1"></label><label>適用方案<select name="eligible_plan"><option value="">全部已定價方案</option><option value="starter">Starter</option></select></label></div><button>建立優惠碼</button></form><p id="policy-info" class="muted">讀取政策中…</p></div><div class="card stack"><h2>優惠碼清單</h2><p class="muted">已使用及預留名額由資料庫即時計算；已封存活動不可重新啟用。</p><div id="coupon-list" class="stack"></div><button id="coupon-reload" class="secondary">重新載入</button></div></div></section>
-<section data-page="redemptions" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">SERVICE REDEMPTION</div><h2>建立服務兌換碼</h2><p class="muted">直接授予方案日數或指定服務，不是折扣；明碼只在建立時顯示一次，資料庫只保存 digest。</p><form id="redemption-form" class="stack"><div class="formgrid"><label>權益類型<select name="benefit_type"><option value="plan_days">方案日數</option><option value="service">指定服務</option></select></label><label>方案<select name="plan"><option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option></select></label><label>日數<input name="duration_days" type="number" min="0" max="3660" value="30"></label><label>服務代號<input name="service_key" maxlength="60" placeholder="setup-import"></label><label>服務次數／單位<input name="units" type="number" min="0" max="1000" value="0"></label><label>總名額<input name="max_uses" type="number" min="1" max="100000" value="1"></label><label>每店上限<input name="per_shop_limit" type="number" min="1" max="1000" value="1"></label><label>指定店舖（選填）<input name="allowed_shop_id" maxlength="40"></label><label>有效日數<input name="days" type="number" min="1" max="3650" value="30"></label></div><button>產生兌換碼（只顯示一次）</button></form><code class="codebox" id="redemption-code"></code><p class="muted">兌換碼不可用作現金收入；已核銷歷史不可改寫。</p></div><div class="card stack"><h2>兌換碼及核銷紀錄</h2><div id="redemption-list" class="stack"></div><button id="redemption-reload" class="secondary">重新載入</button></div></div></section>
+<section data-page="coupons" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">COUPON</div><h2>建立優惠碼</h2><p class="muted">通用 Coupon 只改變 Tallymint 訂閱應付價格，不會自動開通服務；與商戶買家訂單折扣及來源追蹤分開。零元及未批准政策保持關閉。</p><form id="coupon-form" class="stack"><div class="formgrid"><label>優惠碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}" autocapitalize="characters"></label><label>名稱<input name="name" required maxlength="120"></label><label>類型<select name="kind"><option value="percent">百分比（basis points）</option><option value="amount">固定減額（分）</option><option value="fixed_price">固定優惠價（分）</option></select></label><label>數值（分或 bps；20% = 2000）<input name="value" type="number" required min="1" max="999999"></label><label>有效日數<input name="days" type="number" required min="1" max="3650" value="30"></label><label>總名額<input name="max_uses" type="number" required min="1" max="1000000" value="10"></label><label>每店上限<input name="per_shop_limit" type="number" required min="1" max="1000" value="1"></label><label>獨立店舖名額<input name="max_shops" type="number" required min="1" max="1000000" value="50"></label><label>優惠週期（期）<input name="cycle_limit" type="number" required min="1" max="12" value="1"></label><label>適用方案<select name="eligible_plan"><option value="">全部已定價方案</option><option value="pro">Pro</option><option value="max">Max</option><option value="ultra">Ultra</option></select></label></div><button>建立優惠碼</button></form><p id="policy-info" class="muted">讀取政策中…</p></div><div class="card stack"><h2>優惠碼清單</h2><p class="muted">已使用及預留名額由資料庫即時計算；已封存活動不可重新啟用。</p><div id="coupon-list" class="stack"></div><button id="coupon-reload" class="secondary">重新載入</button></div></div></section>
+<section data-page="redemptions" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">SERVICE REDEMPTION</div><h2>建立服務兌換碼</h2><p class="muted">直接授予方案日數或指定服務，不是折扣；明碼只在建立時顯示一次，資料庫只保存 digest。</p><form id="redemption-form" class="stack"><div class="formgrid"><label>權益類型<select name="benefit_type"><option value="plan_days">方案日數</option><option value="service">指定服務</option></select></label><label>方案<select name="plan"><option value="pro">Pro</option><option value="max">Max</option><option value="ultra">Ultra</option></select></label><label>日數<input name="duration_days" type="number" min="0" max="3660" value="30"></label><label>服務代號<input name="service_key" maxlength="60" placeholder="setup-import"></label><label>服務次數／單位<input name="units" type="number" min="0" max="1000" value="0"></label><label>總名額<input name="max_uses" type="number" min="1" max="100000" value="1"></label><label>每店上限<input name="per_shop_limit" type="number" min="1" max="1000" value="1"></label><label>指定店舖（選填）<input name="allowed_shop_id" maxlength="40"></label><label>有效日數<input name="days" type="number" min="1" max="3650" value="30"></label></div><button>產生兌換碼（只顯示一次）</button></form><code class="codebox" id="redemption-code"></code><p class="muted">兌換碼不可用作現金收入；已核銷歷史不可改寫。</p></div><div class="card stack"><h2>兌換碼及核銷紀錄</h2><div id="redemption-list" class="stack"></div><button id="redemption-reload" class="secondary">重新載入</button></div></div></section>
 <section data-page="invite" hidden><div class="card stack"><div class="eyebrow muted">ONBOARDING</div><h2>建立試用邀請</h2><p class="muted">關閉公開註冊時，新店須使用一次性邀請碼。試用期由產生邀請碼當日起計。</p><div class="formgrid"><label>試用日數<input id="days" type="number" value="14" min="1" max="3660"></label><label>邀請有效期（日）<input id="valid" type="number" value="7" min="1" max="30"></label></div><button id="invite">產生邀請碼</button><code id="code" class="codebox"></code><button id="copyInvite" class="secondary">複製邀請碼</button></div><div id="partner-panel" class="card stack" hidden><h2>合作推廣來源</h2><p>只記錄來源及轉化，不提供價格優惠或額外試用。名額於註冊時扣除；未驗證亦佔名額。</p><form id="partner-form" class="stack"><div class="formgrid"><label>合作碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}"></label><label>活動<input name="campaign" required maxlength="120"></label><label>來源<input name="source" required maxlength="120"></label><label>有效日數<input name="days" type="number" value="30" min="1" max="3650" required></label><label>註冊名額<input name="quota" type="number" value="100" min="1" max="1000000" required></label></div><button>建立合作碼（即時生效）</button></form><div id="partner-campaigns" class="stack"></div><h3>近期來源紀錄</h3><div id="partner-uses" class="stack"></div><button id="partner-reload" class="secondary">重新載入</button></div></section>
 <section data-page="audit" hidden><div class="card"><div class="toolbar"><div><h2>管理操作紀錄</h2><small>最近 200 筆紀錄 · 香港時間</small></div><button id="audit" class="secondary">載入紀錄</button></div><div class="tablewrap"><table><thead><tr><th>時間</th><th>操作</th><th>對象</th><th>詳情</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section>
 <section data-page="security" hidden><div class="split"><div class="card stack"><h2>更改管理員密碼</h2><p id="security-state" class="security-state">讀取中</p><form id="password-form" class="stack"><label>目前密碼<input id="current-password" type="password" autocomplete="current-password" required maxlength="1024"></label><label>新密碼<input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><label>確認新密碼<input id="confirm-password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><small>使用至少 12 個字元的獨立密碼。更改後此帳號的所有登入將失效，請重新登入；不影響商戶帳戶。</small><button type="submit">儲存新密碼</button></form></div><div class="card stack"><h2>存取與安全</h2><p>登入一小時後，請重新登入。</p><p>設定新密碼後，初始密碼便會失效。</p><details><summary>忘記密碼或遺失驗證器？</summary><p class="muted">如需重設本機管理員，先停止伺服器，再執行 <code>python main.py --reset-admin-password</code>。此操作會清除所有平台管理員、邀請及雙重驗證設定。</p></details>
@@ -301,7 +324,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc
 let shops=[],truncated=false,view='overview',generation=0,busy=false,grantDraft=null;
 const shopsPerPage=20;
 let shopPage=1,paymentDraft=null;
-const labels={overview:'營運總覽',billing:'訂閱及授權',payments:'付款審核',coupons:'優惠碼',redemptions:'服務兌換碼',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Starter',pro:'Pro',business:'Business'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
+const labels={overview:'營運總覽',billing:'訂閱及授權',payments:'付款審核',coupons:'優惠碼',redemptions:'服務兌換碼',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Pro（舊）',pro:'Pro',max:'Max',business:'Max（舊）',ultra:'Ultra'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
 function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.setAttribute('role',bad?'alert':'status');el.textContent=msg;el.classList.toggle('bad',bad);if(bad&&msg){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}}
 function namedLogin(enabled){
  for(const id of ['admin-name','admin-code']){
@@ -314,7 +337,7 @@ function namedLogin(enabled){
 function locked(){$('#partner-panel').hidden=true;$('#partner-campaigns').replaceChildren();$('#partner-uses').replaceChildren();$('#partner-form').reset();$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;shops=[];grantDraft=null;shopPage=1;$('#shop-sort').value='account';$('#payment-settings').open=false;$('#payment-dialog').close();clearPaymentReview();$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator','coupon-list','redemption-list','policy-info','billing-queue','billing-exceptions','billing-history','license-list'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','error','login-error','redemption-code','billing-count'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password','payment-instructions'])$('#'+id).value='';$('#shopFilter').value='all';$('#setup-notice').hidden=true;}
 async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/security'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Object.assign(Error(x.error||r.status),{status:r.status})}return x}
 const active=(s,t=Date.now()/1000)=>s.until>t&&['active','trialing'].includes(s.status);
-const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='subscription'&&active(s,t)&&['starter','pro','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
+const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='subscription'&&active(s,t)&&['pro','max','ultra','starter','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
 function renderShops(){
  const now=Date.now()/1000,query=$('#search').value.trim().toLowerCase(),filter=$('#shopFilter').value,sort=$('#shop-sort').value;
  const rows=shops.filter(shop=>match(shop,filter,now)&&[shop.user,shop.email].join(' ').toLowerCase().includes(query));
@@ -337,7 +360,7 @@ function renderSummary(){
  $('#sample-warning').hidden=!truncated;
  $('#summary').innerHTML=[['已載入商戶',shops.length,'all'],['有效試用',count('trial'),'trial'],['有效訂閱授權',count('subscription'),'subscription'],['7 日內到期',count('soon'),'soon']].map(([label,n,k],i)=>
   '<button class="metric" data-filter="'+k+'" aria-controls="shops"><span>'+label+'</span><b>'+n+'</b>'+metricIcons[i]+'</button>').join('');
- const series=[['trial','#53bb99'],['starter','#267b73'],['pro','#173e39'],['business','#dd9e50'],['free','#8393b6']];
+ const series=[['trial','#53bb99'],['pro','#267b73'],['max','#173e39'],['ultra','#dd9e50'],['free','#8393b6']];
  const other=valid.filter(s=>!series.some(([k])=>s.plan===k)).length;
  const totals=series.map(([k,color])=>[plans[k],color,valid.filter(s=>s.plan===k).length]);
  if(other)totals.push(['其他','#83939a',other]);
@@ -411,8 +434,40 @@ async function loadPartners(){
 }
 $('#partner-form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));run(async()=>{const starts=Math.floor(Date.now()/1000);await api('/api/admin/partners','POST',{code:f.code,campaign:f.campaign,source:f.source,starts,expires:starts+Number(f.days)*86400,quota:Number(f.quota)});e.target.reset();await loadPartners()})};
 $('#partner-reload').onclick=()=>run(loadPartners);
-async function loadPaymentInstructions(){const x=await api('/api/admin/policy');$('#payment-instructions').value=x.policy.payment_instructions||''}
-$('#save-payment-instructions').onclick=()=>run(async()=>{const x=await api('/api/admin/policy'),p=x.policy,value=$('#payment-instructions').value.trim();if(value.length>500)throw Error('收款資料最多 500 字');const version=(p.version+'-'+Date.now().toString(36)).slice(0,40);await api('/api/admin/policy','POST',{version,policy:{...p,payment_instructions:value}});say('已更新收款資料');await loadPaymentInstructions()});
+let qrData={FPS:'',ALIPAYHK:''};
+function readQrFile(input,key){const file=input.files&&input.files[0];if(!file){return}if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>250*1024){input.value='';throw Error('二維碼只支援 250 KB 內的 PNG、JPG 或 WebP')}const fr=new FileReader();fr.onload=()=>{qrData[key]=fr.result;say(key==='FPS'?'FPS 二維碼已選擇，儲存後生效':'AlipayHK 二維碼已選擇，儲存後生效')};fr.onerror=()=>{input.value='';say('未能讀取二維碼圖片')};fr.readAsDataURL(file)}
+document.getElementById('fps-qr').onchange=e=>{try{readQrFile(e.target,'FPS')}catch(err){say(err.message)}};
+document.getElementById('alipay-qr').onchange=e=>{try{readQrFile(e.target,'ALIPAYHK')}catch(err){say(err.message)}};
+function fillPolicyForm(p){
+ $('#policy-trial-days').value=p.trial_days;$('#policy-period-days').value=p.billing_period_days||31;
+ $('#policy-retention-days').value=p.retention_days;$('#policy-backup-days').value=p.backup_retention_days||30;
+ const plans=p.plans||{},pro=plans.pro||{},max=plans.max||{};
+ $('#policy-pro-products').value=pro.products||300;$('#policy-pro-price').value=((pro.price_minor||2900)/100).toFixed(2);
+ $('#policy-max-products').value=max.products||500;$('#policy-max-price').value=((max.price_minor||5900)/100).toFixed(2);
+ $('#policy-pricing-approved').checked=!!p.pricing_approved;
+ $('#payment-instructions').value=p.payment_instructions||'';
+ const methods=p.payment_methods||{},fps=methods.FPS||{},alipay=methods.ALIPAYHK||{};
+ $('#fps-label').value=fps.label||'轉數快 FPS';$('#fps-ref').value=fps.ref||'';qrData.FPS=fps.qr||'';
+ $('#alipay-label').value=alipay.label||'AlipayHK';$('#alipay-ref').value=alipay.ref||'';qrData.ALIPAYHK=alipay.qr||'';
+}
+async function loadPaymentInstructions(){const x=await api('/api/admin/policy');fillPolicyForm(x.policy)}
+$('#save-payment-instructions').onclick=()=>run(async()=>{
+ const x=await api('/api/admin/policy'),p=x.policy;
+ const num=(id,min,max)=>{const v=Number($(id).value);if(!Number.isFinite(v)||v<min||v>max)throw Error('政策數值不正確');return v};
+ const trialDays=num('#policy-trial-days',1,365),period=num('#policy-period-days',1,3660),retention=num('#policy-retention-days',0,3650),backup=num('#policy-backup-days',0,3650);
+ const proProducts=num('#policy-pro-products',1,1000000),proPrice=Math.round(num('#policy-pro-price',0.01,100000)*100),maxProducts=num('#policy-max-products',1,1000000),maxPrice=Math.round(num('#policy-max-price',0.01,100000)*100);
+ const plans={...(p.plans||{})};
+ plans.trial={...(plans.trial||{}),name:(plans.trial&&plans.trial.name)||'Trial',products:plans.trial&&plans.trial.products?plans.trial.products:30,price_minor:0,contact_sales:false};
+ plans.pro={name:(plans.pro&&plans.pro.name)||'Pro',products:proProducts,price_minor:proPrice,contact_sales:false};
+ plans.max={name:(plans.max&&plans.max.name)||'Max',products:maxProducts,price_minor:maxPrice,contact_sales:false};
+ plans.ultra={name:(plans.ultra&&plans.ultra.name)||'Ultra',products:null,price_minor:null,contact_sales:true};
+ const methods={...(p.payment_methods||{})};
+ methods.FPS={enabled:true,label:$('#fps-label').value.trim()||'轉數快 FPS',ref:$('#fps-ref').value.trim(),qr:qrData.FPS||''};
+ methods.ALIPAYHK={enabled:true,label:$('#alipay-label').value.trim()||'AlipayHK',ref:$('#alipay-ref').value.trim(),qr:qrData.ALIPAYHK||''};
+ const policy={...p,trial_days:trialDays,billing_period_days:period,month_definition:period+'_days',retention_days:retention,backup_retention_days:backup,standard_price_minor:proPrice,plan_prices:{pro:proPrice,max:maxPrice},plans,pricing_approved:$('#policy-pricing-approved').checked,payment_instructions:$('#payment-instructions').value.trim(),payment_methods:methods};
+ const version=(p.version+'-'+Date.now().toString(36)).slice(0,40);
+ await api('/api/admin/policy','POST',{version,policy});say('已更新政策及收款設定');await loadPaymentInstructions();await loadPolicy();
+});
 const billingLabels={
  quoted:'報價中',awaiting_payment:'等待付款',submitted:'待審核',reviewing:'審核中',
  approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'待人工處理',cancelled:'已取消'
@@ -588,12 +643,12 @@ $('#payment-dialog').onclose=clearPaymentReview;
 $('#payment-dialog').oncancel=event=>{if(busy)event.preventDefault()};
 $('#payment-settings').ontoggle=()=>{if($('#payment-settings').open)run(loadPaymentInstructions)};
 $('#billing-reload').onclick=()=>run(loadBillingQueue);
-async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy;$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；標準月費 '+(p.standard_price_minor/100)+' '+p.currency+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
+async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy,pl=p.plans||{};const price=k=>pl[k]&&!pl[k].contact_sales?('HK$'+(pl[k].price_minor/100)):k==='ultra'?'聯絡銷售':'—';$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；每期 '+(p.billing_period_days||31)+' 日；Pro '+price('pro')+'／'+((pl.pro&&pl.pro.products)||'—')+' 商品；Max '+price('max')+'／'+((pl.max&&pl.max.products)||'—')+' 商品；Ultra 聯絡銷售'+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
 async function loadCoupons(){
  const data=await api('/api/admin/coupons'),out=$('#coupon-list');out.replaceChildren();
  for(const c of data.coupons){
   const div=document.createElement('div');div.className='stack';
-  const p=document.createElement('p');p.textContent=c.code+' · '+c.name+' · '+({percent:'百分比 '+c.bps+' bps',amount:'減 '+c.amount_minor+' 分',fixed_price:'固定價 '+c.fixed_price_minor+' 分'})[c.kind]+' · '+c.status+' · 已用 '+c.consumed+'／預留 '+c.reserved+'／總名額 '+c.max_uses+' · 每店 '+c.per_shop_limit+' · 有效至 '+fmt(c.valid_to);div.append(p);
+  const p=document.createElement('p');p.textContent=c.code+' · '+c.name+' · '+({percent:'百分比 '+c.bps+' bps',amount:'減 '+c.amount_minor+' 分',fixed_price:'固定價 '+c.fixed_price_minor+' 分'})[c.kind]+' · '+c.status+' · 已用 '+c.consumed+'／預留 '+c.reserved+'／總使用上限 '+c.max_uses+' · 店舖 '+c.shops_used+'／獨立店舖上限 '+c.max_shops+' · 每店 '+c.per_shop_limit+' · 週期 '+c.cycle_limit+' · 有效至 '+fmt(c.valid_to);div.append(p);
   for(const [label,status] of [['啟用','active'],['暫停','paused'],['封存','archived']]){if(c.status===status)continue;const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=()=>run(async()=>{await api('/api/admin/coupons/status','POST',{code:c.code,status});await loadCoupons()});div.append(b)}
   out.append(div);
  }
@@ -614,7 +669,7 @@ async function loadRedemptions(){
 }
 $('#coupon-form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));run(async()=>{
  const now=Math.floor(Date.now()/1000),val=Number(f.value),kind=f.kind;
- const body={code:f.code,name:f.name,kind,valid_from:now,valid_to:now+Number(f.days)*86400,max_uses:Number(f.max_uses),per_shop_limit:Number(f.per_shop_limit),eligible_plan:f.eligible_plan,cycle_limit:1};
+ const body={code:f.code,name:f.name,kind,valid_from:now,valid_to:now+Number(f.days)*86400,max_uses:Number(f.max_uses),max_shops:Number(f.max_shops),per_shop_limit:Number(f.per_shop_limit),eligible_plan:f.eligible_plan,cycle_limit:Number(f.cycle_limit)};
  if(kind==='percent')body.bps=val;else if(kind==='amount')body.amount_minor=val;else body.fixed_price_minor=val;
  await api('/api/admin/coupons','POST',body);e.target.reset();await loadCoupons();say('已建立優惠碼')
 })};

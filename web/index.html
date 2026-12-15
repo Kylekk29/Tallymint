@@ -576,7 +576,7 @@ check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同�
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
 if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有訂單紀錄，無法更改貨號');check(!held(d,i.id)||sameVariant(old,i),'未完成訂單的款式不可更名或修改規格');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
-else{let limit=pro&&typeof pro==='object'?(pro.limits?.items||500):pro?500:30;check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
+else{let rawLimit=pro&&typeof pro==='object'?pro.limits?.items:(pro?500:30);let limit=rawLimit===-1?Infinity:(rawLimit||(pro&&typeof pro==='object'?500:30));check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 const builtInSalesChannels=[
  {id:'instagram',name:'Instagram'},{id:'whatsapp',name:'WhatsApp'},{id:'market',name:'市集'},
@@ -2480,7 +2480,7 @@ function settings(){
    btn('method','新增','small')],
   ['subscription','Tallymint 訂閱及付款',
    pill(session?.entitlement?.active?session.entitlement.plan.toUpperCase()+' · '+dt(session.entitlement.until)+' 到期':session?'授權已到期 · 只讀':'示範版')+
-   sub('商品款式 '+d.items.length+' / '+(pro?.limits?.items||30)+' · 累計開單 '+d.serial+' / '+(pro?.limits?.orders===-1?'不限':pro?.limits?.orders||30))+
+   sub('商品款式 '+d.items.length+' / '+(pro?.limits?.items===-1?'不限':pro?.limits?.items||30)+' · 累計開單 '+d.serial+' / '+(pro?.limits?.orders===-1?'不限':pro?.limits?.orders||30))+
    (session?.entitlement?.document_storage?sub('資料容量 '+(session.entitlement.document_storage.encoded_bytes/1048576).toFixed(2)+' / '+(session.entitlement.document_storage.limit_bytes/1048576).toFixed(0)+' MiB'):'')+
    (session?row(btn('newBilling','付款／續期','primary')+btn('redeemCode','輸入兌換碼')+btn('billingRequests','付款記錄')):sub('請先建立店舖帳戶。'))],
   ['security','帳戶安全',session?row((session.managed?btn('mfa','雙重認證（MFA）','small'):'')+btn('password','更改店舖密碼','small')+
@@ -2594,12 +2594,15 @@ function billingStatusText(status){return {quoted:'待確認',awaiting_payment:'
 function billingPaymentPage(req,policy){
  const canUpload=['awaiting_payment','submitted'].includes(req.status)
  const instructions=((policy&&policy.payment_instructions)||'').trim()
- const methodName=req.method==='FPS'?'轉數快 FPS':req.method==='BANK'?'銀行轉帳':req.method
+ const methodName=req.method==='FPS'?'轉數快 FPS':req.method==='ALIPAYHK'?'AlipayHK':req.method==='BANK'?'銀行轉帳':req.method
+ const configured=((policy&&policy.payment_methods)||{})[req.method]||{}
+ const payLabel=configured.label||methodName,payRef=(configured.ref||'').trim(),payQr=configured.qr||''
+ const payInfo='<b>'+esc(payLabel)+'</b>'+(payRef?'<br><span class="pay-ref">'+esc(payRef)+'</span>':'')+(payQr?'<br><img alt="'+esc(payLabel)+' 收款二維碼" src="'+esc(payQr)+'" style="max-width:220px;width:100%">':'')+'<br>'+sub(instructions?esc(instructions).replace(/\n/g,'<br>'):(payRef||payQr?'請按以上資料付款，並在下方提交付款證明。':'收款資料尚未提供，請先確認收款方式。'))
  const detail=panel(line(grow('<b>'+esc(req.plan.toUpperCase())+' 訂閱</b><br>'+sub('付款要求 '+esc(req.request_id)))+pill(billingStatusText(req.status))),'stack')+
   line('原價 '+dollars(req.base_minor))+(req.discount_minor?line('優惠（'+esc(req.coupon_code||'優惠碼')+'） −'+dollars(req.discount_minor)):'')+
   line('<b>應付 <span class="amount">'+dollars(req.payable_minor)+'</span></b>')+
   (canUpload?sub('請於 '+dt(req.quoted_until*1000)+' HKT 前付款及提交證明。'):'')+
-  (canUpload?panel('<b>'+esc(methodName)+'</b><br>'+sub(instructions?esc(instructions).replace(/\n/g,'<br>'):'收款資料尚未提供，請先確認收款方式。'),'stack'):'')
+  (canUpload?panel(payInfo,'stack'):'')
  if(!canUpload){
   return modal('付款詳情',detail+(req.reject_reason?panel('<b>拒絕原因</b><br>'+esc(req.reject_reason),'stack'):'')+(req.receipt_no?btn('viewReceipt:'+req.request_id,'查看收據','primary wide'):'')+(req.status==='rejected'?btn('newBilling','重新申請付款','primary wide'):'')+btn('billingRequests','返回付款記錄','ghost wide'))
  }
@@ -2684,7 +2687,7 @@ if(a==='verifyEmail'&&session){
   }else toast(signupOptions.preview_mail?'已在本機產生新驗證連結':'驗證郵件已重新寄出')
  }finally{if(button)button.disabled=false}
 }
-if(a==='deleteAccount'&&session){return modal('永久刪除雲端店舖',sub('此操作不可復原：會取消仍有效的 Stripe 訂閱、刪除雲端店舖資料及商品圖片，並清除此裝置的加密快取。加密備份一般保留 14 日。防止重複試用的電郵識別碼會從驗證日起保留 365 日。請先下載備份。')+input('pw','目前登入密碼','','password','required autocomplete="current-password"')+input('confirm','輸入 DELETE 確認','','text','required autocomplete="off"')+submit('永久刪除店舖'),async f=>{check(f.confirm==='DELETE','請輸入 DELETE 確認');let user=session.user;await cloud('/api/account/delete','POST',{password:f.pw});await deleteLocalAccount(user);session=null;pro=null;d=demoShop();reset();auth();toast('店舖及本機資料已刪除')})}
+if(a==='deleteAccount'&&session){return modal('永久刪除雲端店舖',sub('此操作不可復原：會取消仍有效的 Stripe 訂閱、刪除雲端店舖資料及商品圖片，並清除此裝置的加密快取。加密備份一般保留 30 日；刪除帳戶資料會保留 90 日後不可逆清除。防止重複試用的電郵識別碼會從驗證日起保留 365 日。請先下載備份。')+input('pw','目前登入密碼','','password','required autocomplete="current-password"')+input('confirm','輸入 DELETE 確認','','text','required autocomplete="off"')+submit('永久刪除店舖'),async f=>{check(f.confirm==='DELETE','請輸入 DELETE 確認');let user=session.user;await cloud('/api/account/delete','POST',{password:f.pw});await deleteLocalAccount(user);session=null;pro=null;d=demoShop();reset();auth();toast('店舖及本機資料已刪除')})}
 if(a==='restore'){if(signupOptions.managed_accounts)return modal('資料匯入',sub('新版帳戶可以匯入商品 CSV。舊版店舖請登入原帳戶，在店舖設定使用安全升級功能。')+btn('import','匯入商品 CSV','wide'));return restore()}
 if(a==='backup'&&session){
  const owner=session,save=async()=>{let latest=await cloud('/api/shop');if(session!==owner)return;check(latest.file.user===owner.user,'店舖已切換，請重新登入');download('TM-'+d.id+'-'+day()+'.json',JSON.stringify(latest.file),'application/json');closeBox()}
@@ -2698,25 +2701,33 @@ if(a==='imageUsage'&&session){let owner=session;let x=await cloud('/api/images/u
 if(a==='newBilling'&&session){
  const owner=session,x=await cloud('/api/commercial/account');
  if(session!==owner)return;
- const pol=x.policy,price=(pol.plan_prices&&pol.plan_prices.starter)||pol.standard_price_minor;
- const quoteText='應付 '+dollars(price);
- modal('付款／續期',line(grow('<b>Starter · '+pol.billing_period_days+' 日</b>'+(pol.pricing_approved?'':'<br>'+sub('測試價，尚未正式收費'))) + '<b class="amount">'+dollars(price)+'</b>','billing-summary')+
- select('method','付款方式',['FPS','銀行轉帳'],'FPS')+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+
- '<p id="couponQuote" class="muted" role="status">'+quoteText+'</p>'+submit('前往付款'),async f=>{
-  const created=await cloud('/api/billing/requests','POST',{plan:'starter',code:(f.code||'').trim(),method:f.method==='FPS'?'FPS':'BANK'})
+ const pol=x.policy,plans=pol.plans||{},keys=Object.keys(plans).filter(k=>k!=='trial');
+ const enabled=Object.entries(pol.payment_methods||{}).filter(([,m])=>m&&m.enabled&&((String(m.ref||'')).trim()||(String(m.qr||'')).trim()));
+ const methodEntries=enabled;
+ const planOptions=keys.map(k=>{const p=plans[k]||{},price=p.contact_sales?'聯絡銷售':dollars(p.price_minor||0);return '<option value="'+esc(k)+'">'+esc(p.name||k.toUpperCase())+' · '+price+' / '+pol.billing_period_days+' 日'+(p.products===null||p.products===undefined?' · 商品不限':' · '+p.products+' 商品')+'</option>'}).join('');
+ const methodSelect=methodEntries.length?'<label>付款方式<select name="method">'+methodEntries.map(([key,m])=>'<option value="'+esc(key)+'">'+esc((m&&m.label)||key)+'</option>').join('')+'</select></label>':'<p class="info" role="status">收款方式尚未由管理員設定，暫未能提交付款。請聯絡 Tallymint 管理員。</p>';
+ const initialKey=keys.find(k=>plans[k]&&!plans[k].contact_sales)||keys[0]||'pro';
+ modal('付款／續期','<label>選擇方案<select name="plan">'+planOptions+'</select></label>'+(pol.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+methodSelect+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<p id="couponQuote" class="muted" role="status"></p>'+submit('前往付款'),async f=>{
+  const created=await cloud('/api/billing/requests','POST',{plan:f.plan,code:(f.code||'').trim(),method:f.method})
   if(session!==owner)return;
   return billingPaymentPage(created.request,pol)
  })
- const codeInput=document.querySelector('dialog [name=code]'),msg=document.getElementById('couponQuote')
+ const planSelect=document.querySelector('dialog [name=plan]'),codeInput=document.querySelector('dialog [name=code]'),msg=document.getElementById('couponQuote'),submitBtn=document.querySelector('dialog button[type=submit]')
+ if(planSelect)planSelect.value=initialKey;
+ const selected=()=>{const key=planSelect?planSelect.value:initialKey;const p=plans[key]||{};return {key,p}}
+ const summary=()=>{const {p}=selected();return p.contact_sales?'Ultra 方案請聯絡銷售人員開通，不設自助付款。':'應付 '+dollars(p.price_minor||0)+' · '+pol.billing_period_days+' 日'+(p.products===null||p.products===undefined?' · 商品不限':' · '+p.products+' 個商品名額')}
+ const sync=()=>{const {p}=selected(),contact=!!p.contact_sales;if(submitBtn)submitBtn.disabled=contact||!methodEntries.length;if(msg)msg.textContent='目前：'+summary()}
+ if(planSelect)planSelect.addEventListener('change',()=>{if(codeInput)codeInput.value='';sync()})
+ sync()
  if(codeInput&&msg){let timer,version=0;codeInput.addEventListener('input',()=>{
   clearTimeout(timer);
-  const code=codeInput.value.trim(),attempt=++version;
-  msg.textContent=code?'正在核對優惠碼…':quoteText;
-  if(!code)return;
+  const code=codeInput.value.trim(),attempt=++version,{key,p}=selected(),contact=!!p.contact_sales;
+  msg.textContent=!code?summary():contact?'此方案不設自助付款。':'正在核對優惠碼…';
+  if(!code||contact)return;
   const current=()=>attempt===version&&codeInput.isConnected&&session===owner;
   timer=setTimeout(async()=>{
-   try{const {quote}=await cloud('/api/commercial/coupon/quote','POST',{code,plan:'starter'});if(current())msg.textContent='減免 '+dollars(quote.discount_minor)+' · 應付 '+dollars(quote.payable_minor)+' · 有效至 '+dt(quote.valid_until*1000)+' HKT'}
-   catch(e){if(current())msg.textContent=e.status===400||e.status===409?'優惠碼未能套用。'+quoteText:'暫時未能核對優惠碼，請再試。'}
+   try{const {quote}=await cloud('/api/commercial/coupon/quote','POST',{code,plan:key});if(current())msg.textContent='減免 '+dollars(quote.discount_minor)+' · 應付 '+dollars(quote.payable_minor)+' · 有效至 '+dt(quote.valid_until*1000)+' HKT · 之後正常價 '+dollars(quote.normal_price_minor)}
+   catch(e){if(current())msg.textContent=(e.status===400||e.status===409?'優惠碼未能套用。':'暫時未能核對優惠碼，請再試。')+summary()}
   },350)
  })}
  return
@@ -2737,9 +2748,10 @@ if(a==='newBilling'&&session){
   return modal('付款收據',panel(line(grow('<b>'+esc(r.receipt_no)+'</b><br>'+sub(dt(r.created*1000)+' HKT'))+pill('已批准')),'stack')+line('方案 '+esc(r.plan.toUpperCase()))+line('原價 HK$'+(r.original_minor/100))+line('優惠 -HK$'+(r.discount_minor/100))+line('實收 <b>HK$'+(r.amount_minor/100)+'</b>')+line('方式 '+esc(r.method)+' · 參考 '+esc(r.verified_reference))+line('授權期 '+r.period_days+' 日 · 至 '+dt(r.grant_until*1000)+' HKT')+sub('此收據由已批准付款產生，不可重複開通。')+btn('billingRequests','返回付款記錄','ghost wide'))
  }
  if(a==='couponQuote'&&session){
-  return modal('套用優惠碼查價',input('code','優惠碼','','text','required maxlength="40" autocomplete="off" autocapitalize="characters"')+sub('優惠碼只改變 Tallymint 訂閱應付價格，不會自動開通服務；實際付款仍須人工核對。')+submit('計算優惠價')+btn('billing','返回訂閱','ghost wide'),async f=>{
-   const r=await cloud('/api/commercial/coupon/quote','POST',{code:f.code.trim(),plan:'starter'}),q=r.quote
-   modal('優惠報價',panel(line(grow('<b>'+esc(q.name)+'</b><br>'+sub('優惠碼 '+esc(q.code)))+dollars(q.payable_minor)),'stack')+line('原價 '+dollars(q.original_minor))+line('優惠減免 '+dollars(q.discount_minor))+line('應付 <b>'+dollars(q.payable_minor)+'</b>')+sub('優惠有效至 '+dt(q.valid_until*1000)+' HKT；優惠期後正常價 '+dollars(q.normal_price_minor)+'。')+(r.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+sub('此報價只供核對，未扣減名額、未開通服務。')+btn('billing','返回訂閱','ghost wide'))
+  const account=await cloud('/api/commercial/account'),plans=account.policy?.plans||{},priced=Object.keys(plans).filter(k=>!plans[k].contact_sales&&plans[k].price_minor>0)
+  return modal('套用優惠碼查價',input('code','優惠碼','','text','required maxlength="40" autocomplete="off" autocapitalize="characters"')+'<label>方案<select name="plan">'+priced.map(k=>'<option value="'+esc(k)+'">'+esc(plans[k].name||k.toUpperCase())+' · '+dollars(plans[k].price_minor)+'</option>').join('')+'</select></label>'+sub('優惠碼只改變 Tallymint 訂閱應付價格，不會自動開通服務；實際付款仍須人工核對。')+submit('計算優惠價')+btn('billing','返回訂閱','ghost wide'),async f=>{
+   const r=await cloud('/api/commercial/coupon/quote','POST',{code:f.code.trim(),plan:f.plan}),q=r.quote
+   modal('優惠報價',panel(line(grow('<b>'+esc(q.name)+'</b><br>'+sub('優惠碼 '+esc(q.code)))+dollars(q.payable_minor)),'stack')+line('原價 '+dollars(q.original_minor))+line('優惠減免 '+dollars(q.discount_minor))+line('應付 <b>'+dollars(q.payable_minor)+'</b>')+sub('優惠有效至 '+dt(q.valid_until*1000)+' HKT；優惠期後正常價 '+dollars(q.normal_price_minor)+'；此優惠最多 '+q.cycle_limit+' 期。')+(r.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+sub('此報價只供核對，未扣減名額、未開通服務。')+btn('billing','返回訂閱','ghost wide'))
   })
  }
  if(a==='redeemCode'&&session){
@@ -2759,7 +2771,7 @@ if(a==='newBilling'&&session){
   const x=await cloud('/api/commercial/account'),rows=(x.grants||[]).map(g=>line(grow('<b>'+esc(g.source_type==='redemption'?'服務兌換':g.source_type)+' · '+esc(g.plan||g.benefit)+'</b><br>'+sub(dt(g.created*1000)+' · '+(g.units?('已用 '+g.used_units+' / '+g.units):('至 '+dt((g.effective_end||g.created)*1000)))))+pill(g.state))).join('')
   return modal('我的兌換及權益',(rows||sub('未有兌換或權益紀錄。'))+sub('目前方案：'+esc(x.entitlement.plan)+'，到期 '+dt(x.entitlement.until)+' HKT')+btn('billing','返回訂閱','ghost wide'))
  }
- if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('訂閱與付款',pill(ent.active?ent.plan.toUpperCase()+' · '+dt(ent.until)+' 到期':'授權已到期 · 只讀')+sub('商品款式 '+d.items.length+' / '+(ent.limits?.items||30)+'　累計開單 '+d.serial+' / '+(ent.limits?.orders===-1?'不限':ent.limits?.orders||30))+btn('newBilling','付款／續期','primary wide')+btn('redeemCode','輸入兌換碼','wide')+btn('billingRequests','付款記錄','wide'))}
+ if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('訂閱與付款',pill(ent.active?ent.plan.toUpperCase()+' · '+dt(ent.until)+' 到期':'授權已到期 · 只讀')+sub('商品款式 '+d.items.length+' / '+(ent.limits?.items===-1?'不限':ent.limits?.items||30)+'　累計開單 '+d.serial+' / '+(ent.limits?.orders===-1?'不限':ent.limits?.orders||30))+btn('newBilling','付款／續期','primary wide')+btn('redeemCode','輸入兌換碼','wide')+btn('billingRequests','付款記錄','wide'))}
 if(a==='copyAccount'&&session)return copy(session.user)
 if(a==='reloadLicense'&&session){applyEntitlement(await cloud('/api/entitlement'));closeBox();render();return toast('授權已重新整理')}
 if(a==='shopResetPassword'&&session?.managed){const current=session;check(current.role==='owner','只有店主可重設店舖密碼');const meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&meta.account_email&&meta.email_verified,'請先確認店舖帳戶電郵');return modal('重設店舖密碼',sub('發送一次性重設連結至此店舖已驗證電郵：'+esc(meta.account_email))+submit('發送重設連結'),async()=>{check(session===current,'店舖已切換');await cloud('/api/auth/password/reset/request','POST',{email:meta.account_email});closeBox();toast('請查看店舖電郵；重設後雙重認證仍然有效')})}

@@ -49,4 +49,7 @@ with make_server(
     server.socket = ctx.wrap_socket(
         server.socket, server_side=True, do_handshake_on_connect=False
     )
+    ready=os.environ.get('TALLY_TEST_READY','')
+    if ready:
+        Path(ready).write_text(json.dumps({'port':port,'pid':os.getpid()}),encoding='utf-8')
     server.serve_forever()

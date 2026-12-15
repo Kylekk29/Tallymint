@@ -161,7 +161,7 @@ class BackupTests(unittest.TestCase):
    os.environ.pop("TALLY_S3_BUCKET",None)
 
 
- def test_remote_backup_bucket_prunes_archives_older_than_14_days(self):
+ def test_remote_backup_bucket_prunes_archives_older_than_30_days(self):
   import sys,types
   from datetime import datetime,timezone,timedelta
   from unittest.mock import patch
@@ -171,7 +171,7 @@ class BackupTests(unittest.TestCase):
    class FakeS3:
     deleted=[]
     def put_object(self,**kw):pass
-    def list_objects_v2(self,**kw):return {"Contents":[{"Key":"daily/old.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=15)},{"Key":"daily/new.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=2)}],"IsTruncated":False}
+    def list_objects_v2(self,**kw):return {"Contents":[{"Key":"daily/old.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=31)},{"Key":"daily/recent.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=29)},{"Key":"daily/new.enc","LastModified":datetime.now(timezone.utc)-timedelta(days=2)}],"IsTruncated":False}
     def delete_objects(self,**kw):self.deleted.extend(x["Key"] for x in kw["Delete"]["Objects"])
    fake=FakeS3();import backup
    backup.DB=Path(os.environ["TALLY_DB"]);backup.DATA=Path(tmp)

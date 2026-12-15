@@ -11,6 +11,8 @@ def run():
     while True:
         try:
             count=app.expire_due_shops()
+            purged=app.purge_due_accounts()
+            if purged:logging.info("Purged %d scheduled accounts",purged)
             if not app.postgres_runtime.configured() and time.monotonic() >= next_cleanup:
                 with app.db() as connection:
                     connection.execute("DELETE FROM trial_claims WHERE expires<=?", (app.now(),))

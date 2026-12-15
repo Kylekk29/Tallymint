@@ -176,7 +176,7 @@ def main():
   if sse:extra["ServerSideEncryption"]=sse
   with target.open("rb") as stream:s3.put_object(Bucket=bucket,Key="daily/"+target.name,Body=stream,ContentType="application/octet-stream",**extra)
   try:
-   cutoff_remote=datetime.now(timezone.utc)-timedelta(days=14);token=None
+   cutoff_remote=datetime.now(timezone.utc)-timedelta(days=30);token=None
    while True:
     args={"Bucket":bucket,"Prefix":"daily/"}
     if token:args["ContinuationToken"]=token
@@ -187,7 +187,7 @@ def main():
     token=page.get("NextContinuationToken")
   except Exception as exc:print("WARNING: off-site backup retention cleanup failed; configure an S3 lifecycle policy: "+type(exc).__name__,file=sys.stderr)
  # Never prune the previous recovery points after a failed upload.
- cutoff=time.time()-14*86400
+ cutoff=time.time()-30*86400
  for old in folder.glob("tallymint-*.tar.gz.enc"):
   if old.stat().st_mtime<cutoff:old.unlink()
  atomic_write(folder/".last-success",success_record(target,key))

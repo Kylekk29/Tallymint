@@ -194,7 +194,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 </section>
 <div id="pricing"><section class="wrap price">
 <div><h2>試用與收費</h2><p id="pilot-copy">用示範店試開單，毋須填寫個人資料。</p><a class="button light signup" href="/app#register">申請試用</a></div>
-<div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong id="plan-trial">視乎註冊安排</strong></div><div class="row"><b>正式訂閱</b><strong id="plan-price">待公布</strong></div></div><p><small id="plan-note">正式收費、服務期限及續期安排有待公布。</small></p></div>
+<div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong id="plan-trial">視乎註冊安排</strong></div><div class="row"><b>Pro</b><strong id="plan-pro">待公布</strong></div><div class="row"><b>Max</b><strong id="plan-max">待公布</strong></div><div class="row"><b>Ultra</b><strong id="plan-ultra">聯絡銷售</strong></div></div><p><small id="plan-note">正式收費、服務期限及續期安排有待公布。</small></p></div>
 </section></div>
 <section class="wrap faq" id="faq">
 <h2>常見問題</h2>
@@ -221,9 +221,13 @@ fetch('/api/signup/options',{credentials:'same-origin',cache:'no-store'}).then(r
  if(!x)return
  const note=document.getElementById('signup-note'),pol=x.policy||{},trial=document.getElementById('plan-trial')
  const trialDays=pol.trial_days||x.pilot_days
- if(pol.pricing_approved===true&&pol.currency==='HKD'&&Number.isSafeInteger(pol.standard_price_minor)&&pol.standard_price_minor>0){
-  document.getElementById('plan-price').textContent='HK$'+(pol.standard_price_minor/100).toLocaleString('en-HK')+'／月'
-  document.getElementById('plan-note').textContent='付款方式、授權期及續期安排以商戶付款頁為準。'
+ if(pol.pricing_approved===true&&pol.currency==='HKD'&&pol.plans&&typeof pol.plans==='object'){
+  const plans=pol.plans,period=Number.isSafeInteger(pol.billing_period_days)?pol.billing_period_days:31,set=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};
+  for(const key of ['pro','max']){
+   const row=plans[key];if(row&&Number.isSafeInteger(row.price_minor)&&row.price_minor>0)set('plan-'+key,'HK$'+(row.price_minor/100).toLocaleString('en-HK')+' / '+period+' 日');
+  }
+  if(plans.ultra)set('plan-ultra','聯絡銷售');
+  document.getElementById('plan-note').textContent='每期以 '+period+' 日計；付款經人工核對，服務期限及續期安排以商戶付款頁為準。';
  }
  if(x.managed_accounts&&!x.email_ready){
   note.textContent='新店註冊暫停，仍可免費試玩。'

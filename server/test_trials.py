@@ -99,6 +99,9 @@ class PublicTrialTests(unittest.TestCase):
         self.assertEqual(self.call("/api/shop", cookie=cookie)["json"]["revision"], 1)
         self.delete(owner)
         with app.db() as c:
+            self.assertIsNotNone(c.execute("SELECT 1 FROM email_preferences WHERE user='owner'").fetchone())
+        self.assertEqual(app.purge_due_accounts(app.now() + 91 * 86400), 1)
+        with app.db() as c:
             self.assertIsNone(c.execute("SELECT 1 FROM email_preferences WHERE user='owner'").fetchone())
 
     def test_consent_requires_boolean_values_and_complete_updates(self):

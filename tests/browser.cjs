@@ -1,9 +1,9 @@
 const {chromium,request}=require('playwright'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process'),assert=require('node:assert/strict');
-const port=process.env.TALLY_TEST_PORT||'8765',root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-browser-')),base='https://localhost:'+port,artifacts=path.resolve('browser-artifacts');
+const port=process.env.TALLY_TEST_PORT||'8765',root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-browser-')),readyFile=path.join(root,'ready.json'),base='https://localhost:'+port,artifacts=path.resolve('browser-artifacts');
 fs.mkdirSync(artifacts,{recursive:true});
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',path.join(root,'key.pem'),'-out',path.join(root,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
-const server=spawn('python',['tests/browser_server.py',root],{stdio:['ignore','ignore','pipe']});
-let output='';server.stderr.on('data',b=>{output+=b.toString()});
+const server=spawn('python',['tests/browser_server.py',root],{stdio:['ignore','ignore','pipe'],env:{...process.env,TALLY_TEST_READY:readyFile}});
+let output='',serverExit=null;server.stderr.on('data',b=>{output+=b.toString()});server.on('exit',(code,signal)=>{serverExit={code,signal}});
 let browser,api;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const heading=(p,s)=>p.getByRole('heading',{name:s,exact:true}).waitFor();
@@ -59,6 +59,11 @@ async function checkQr(page,selector,secret,issuer,user){
 }
 async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){let mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(let m of mails.reverse()){let link=m.body.match(new RegExp('https://localhost:'+port+'/app[?#][A-Za-z0-9_=&%-]+'));if(link&&link[0].includes(kind+'='))return link[0]}}await wait(100)}throw Error('Test email not captured: '+kind)}
 (async()=>{try{
+ for(let i=0;i<100&&!serverExit&&!fs.existsSync(readyFile);i++)await wait(100);
+ assert.ok(!serverExit,'Test server exited before ready: '+JSON.stringify(serverExit)+' '+output.slice(-500));
+ let readyInfo=null;try{readyInfo=JSON.parse(fs.readFileSync(readyFile,'utf8'))}catch{}
+ assert.ok(readyInfo,'Test server did not verify readiness on port '+port+'; another process may occupy the port');
+ assert.equal(String(readyInfo.port),String(port));
  api=await request.newContext({ignoreHTTPSErrors:true});let ready=false;for(let i=0;i<50;i++){try{ready=(await api.get(base+'/api/health',{timeout:1000})).ok()}catch{}if(ready)break;await wait(150)}assert.ok(ready,'HTTPS test server not ready');
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1366,height:900}}),p=await context.newPage(),errors=[];

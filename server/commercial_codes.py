@@ -11,11 +11,17 @@ import json
 import re
 import secrets
 
+try:
+    from . import commercial_policy
+except ImportError:
+    import commercial_policy
+
 COUPON = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,39}$")
 SHOP_ID = re.compile(r"^[a-z0-9_.-]{2,40}$")
 SERVICE_KEY = re.compile(r"^[a-z0-9_.-]{2,60}$")
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-PLAN_NAMES = ("starter", "pro", "business")
+PLAN_NAMES = ("pro", "max", "ultra")
+PRICED_PLANS = ("pro", "max")
 IDEMPOTENCY = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 )
@@ -33,6 +39,7 @@ CREATE TABLE IF NOT EXISTS coupon_campaigns(
  valid_from INTEGER NOT NULL,
  valid_to INTEGER NOT NULL CHECK(valid_to > valid_from),
  max_uses INTEGER NOT NULL CHECK(max_uses >= 1),
+ max_shops INTEGER NOT NULL DEFAULT 0 CHECK(max_shops >= 0),
  per_shop_limit INTEGER NOT NULL CHECK(per_shop_limit >= 1),
  eligible_plan TEXT NOT NULL DEFAULT '',
  eligible_first_payment INTEGER NOT NULL DEFAULT 0 CHECK(eligible_first_payment IN (0,1)),
@@ -122,6 +129,12 @@ def migrate(c):
     for statement in DDL.split(";"):
         if statement.strip():
             c.execute(statement)
+    cols = {x["name"] for x in c.execute("PRAGMA table_info(coupon_campaigns)")}
+    if "max_shops" not in cols:
+        c.execute(
+            "ALTER TABLE coupon_campaigns ADD COLUMN max_shops INTEGER NOT NULL DEFAULT 0 CHECK(max_shops >= 0)"
+        )
+    c.execute("UPDATE coupon_campaigns SET max_shops=max_uses WHERE max_shops=0")
 
 
 def now_or(value, fallback):
@@ -150,8 +163,8 @@ def _raw_policy(policy):
     policy = policy or {}
     return {
         "version": str(policy.get("version", "unknown"))[:40],
-        "standard_price_minor": policy.get("standard_price_minor", 6800),
-        "plan_prices": policy.get("plan_prices", {"starter": 6800}),
+        "standard_price_minor": policy.get("standard_price_minor", 2900),
+        "plan_prices": policy.get("plan_prices", {"pro": 2900, "max": 5900}),
         "allow_cross_plan_redeem": bool(policy.get("allow_cross_plan_redeem", False)),
     }
 
@@ -173,13 +186,23 @@ def _usage(c, coupon_id, shop_id, now):
         "SELECT COUNT(*) FROM coupon_claims WHERE coupon_id=? AND shop_id=? AND state='reserved' AND reserved_until>?",
         (coupon_id, shop_id, now),
     ).fetchone()[0]
-    return consumed_total, consumed_shop, reserved_total, reserved_shop
+    consumed_shops = c.execute(
+        "SELECT COUNT(DISTINCT shop_id) FROM coupon_claims WHERE coupon_id=? AND state='consumed'",
+        (coupon_id,),
+    ).fetchone()[0]
+    reserved_shops = c.execute(
+        """SELECT COUNT(DISTINCT shop_id) FROM coupon_claims
+        WHERE coupon_id=? AND state='reserved' AND reserved_until>?
+        AND shop_id NOT IN (SELECT shop_id FROM coupon_claims WHERE coupon_id=? AND state='consumed')""",
+        (coupon_id, now, coupon_id),
+    ).fetchone()[0]
+    return consumed_total, consumed_shop, reserved_total, reserved_shop, consumed_shops, reserved_shops
 
 
 def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
     """Validate a coupon against the server price. Preview only; no writes."""
     code = normalize_coupon(code)
-    if plan not in PLAN_NAMES or type(base_minor) is not int or base_minor <= 0:
+    if plan not in PRICED_PLANS or type(base_minor) is not int or base_minor <= 0:
         raise ValueError("invalid plan price")
     raw = _raw_policy(policy)
     if plan not in raw["plan_prices"] or raw["plan_prices"][plan] != base_minor:
@@ -202,12 +225,15 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
         ).fetchone()
         if prior_claims or prior_grants:
             raise ValueError("code unavailable")
-    consumed_total, consumed_shop, reserved_total, reserved_shop = _usage(
+    consumed_total, consumed_shop, reserved_total, reserved_shop, consumed_shops, reserved_shops = _usage(
         c, row["id"], shop_id, now
     )
     if consumed_total + reserved_total >= row["max_uses"]:
         raise ValueError("code unavailable")
     if consumed_shop + reserved_shop >= row["per_shop_limit"]:
+        raise ValueError("code unavailable")
+    shop_has_claim = (consumed_shop + reserved_shop) > 0
+    if row["max_shops"] and not shop_has_claim and consumed_shops + reserved_shops >= row["max_shops"]:
         raise ValueError("code unavailable")
     if row["kind"] == "amount":
         discount = min(row["amount_minor"], base_minor)
@@ -237,6 +263,8 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
         "cycle_limit": row["cycle_limit"],
         "policy_version": raw["version"],
         "remaining_total": row["max_uses"] - consumed_total - reserved_total,
+        "max_shops": row["max_shops"],
+        "remaining_shops": max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops) if not shop_has_claim else max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops),
         "remaining_shop": row["per_shop_limit"] - consumed_shop - reserved_shop,
     }
 
@@ -395,13 +423,16 @@ def create_coupon(c, p, actor, policy, now):
     cycle = p.get("cycle_limit", 1)
     if type(cycle) is not int or not 1 <= cycle <= 12:
         raise ValueError("invalid coupon")
+    max_shops = p.get("max_shops", max_uses)
+    if type(max_shops) is not int or not 1 <= max_shops <= 1_000_000:
+        raise ValueError("invalid coupon shops")
     if c.execute("SELECT 1 FROM coupon_campaigns WHERE code=?", (code,)).fetchone():
         raise ValueError("duplicate coupon code")
     c.execute(
         """INSERT INTO coupon_campaigns(name,code,status,kind,amount_minor,bps,fixed_price_minor,
-        currency,valid_from,valid_to,max_uses,per_shop_limit,eligible_plan,eligible_first_payment,
+        currency,valid_from,valid_to,max_uses,max_shops,per_shop_limit,eligible_plan,eligible_first_payment,
         cycle_limit,created_by,policy_version,created,updated)
-        VALUES(?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        VALUES(?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             name.strip(),
             code,
@@ -413,6 +444,7 @@ def create_coupon(c, p, actor, policy, now):
             valid_from,
             valid_to,
             max_uses,
+            max_shops,
             per_shop,
             eligible_plan,
             int(first),
@@ -448,12 +480,13 @@ def list_coupons(c, now):
     ).fetchall()
     out = []
     for row in rows[:500]:
-        consumed_total, consumed_shop_unused, reserved_total, _ = _usage(
+        consumed_total, consumed_shop_unused, reserved_total, _, consumed_shops, reserved_shops = _usage(
             c, row["id"], "", now
         )
         item = dict(row)
         item["consumed"] = consumed_total
         item["reserved"] = reserved_total
+        item["shops_used"] = consumed_shops + reserved_shops
         out.append(item)
     return {"coupons": out, "truncated": len(rows) > 500}
 
@@ -700,6 +733,10 @@ def redeem_redemption(c, shop_row, code, operation_id, actor, now, policy=None):
         c.execute(
             "UPDATE shops SET until=?,plan=?,status='active' WHERE user=?",
             (new_until, row["plan"], shop_row["user"]),
+        )
+        pol = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
+        commercial_policy.record_shop_limits(
+            c, shop_row["user"], row["plan"], commercial_policy.plan_limits(pol, row["plan"], True), now
         )
         result["new_until"] = new_until
         result["new_plan"] = row["plan"]

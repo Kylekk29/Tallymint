@@ -48,6 +48,19 @@ class BillingTests(unittest.TestCase):
         )
         self.assertEqual(login["status"].split()[0], "200")
         self.admin = login["headers"]["Set-Cookie"].split(";", 1)[0]
+        policy = self.call("/api/admin/policy", cookie=self.admin)["json"]["policy"]
+        methods = {
+            "FPS": {"enabled": True, "label": "FPS", "ref": "TEST-FPS", "qr": ""},
+            "ALIPAYHK": {"enabled": True, "label": "AlipayHK", "ref": "TEST-ALIPAY", "qr": ""},
+            "BANK": {"enabled": True, "label": "Bank", "ref": "TEST-BANK", "qr": ""},
+        }
+        configured = self.call(
+            "/api/admin/policy",
+            "POST",
+            {"version": "test-billing-methods", "policy": {**policy, "payment_methods": methods}},
+            self.admin,
+        )
+        self.assertEqual(configured["status"].split()[0], "200", configured)
 
     def register(self, user, email=None):
         email = email or (user + "@example.test")
@@ -113,7 +126,7 @@ class BillingTests(unittest.TestCase):
         return result
 
     def create_request(self, cookie, **body):
-        payload = {"plan": "starter", "method": "FPS", **body}
+        payload = {"plan": "pro", "method": "FPS", **body}
         return self.call("/api/billing/requests", "POST", payload, cookie)
 
     def upload(self, cookie, request_id, **extra):
@@ -122,7 +135,7 @@ class BillingTests(unittest.TestCase):
             "data": PNG,
             "filename": "receipt.png",
             "declared_reference": "FPS-REF-1",
-            "declared_amount_minor": 5440,
+            "declared_amount_minor": 2320,
             **extra,
         }
         return self.call("/api/billing/requests/proof", "POST", payload, cookie)
@@ -131,7 +144,7 @@ class BillingTests(unittest.TestCase):
         payload = {
             "request_id": request_id,
             "verified_reference": "BANK-REF-1",
-            "verified_amount_minor": 6800,
+            "verified_amount_minor": 2900,
             **body,
         }
         return self.call(
@@ -154,11 +167,11 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(created["status"].split()[0], "201", created)
         req = created["json"]["request"]
         self.assertEqual(req["status"], "awaiting_payment")
-        self.assertEqual(req["plan"], "starter")
-        self.assertEqual(req["base_minor"], 6800)
-        self.assertEqual(req["discount_minor"], 1360)
-        self.assertEqual(req["payable_minor"], 5440)
-        self.assertEqual(req["period_days"], 30)
+        self.assertEqual(req["plan"], "pro")
+        self.assertEqual(req["base_minor"], 2900)
+        self.assertEqual(req["discount_minor"], 580)
+        self.assertEqual(req["payable_minor"], 2320)
+        self.assertEqual(req["period_days"], 31)
         self.assertEqual(req["coupon_code"], "LAUNCH20")
         self.assertEqual(req["coupon_operation_id"], req["request_id"])
         self.assertTrue(req["quoted_until"] > app.now())
@@ -195,13 +208,13 @@ class BillingTests(unittest.TestCase):
         plain = self.create_request(merchant, method="")
         self.assertEqual(plain["status"].split()[0], "201")
         self.assertEqual(plain["json"]["request"]["status"], "quoted")
-        self.assertEqual(plain["json"]["request"]["payable_minor"], 6800)
+        self.assertEqual(plain["json"]["request"]["payable_minor"], 2900)
         rid = plain["json"]["request"]["request_id"]
         self.assertEqual(
             self.call(
                 "/api/billing/requests/confirm",
                 "POST",
-                {"request_id": rid, "method": "ALIPAYHK"},
+                {"request_id": rid, "method": "PAYPAL"},
                 merchant,
             )["status"].split()[0],
             "409",
@@ -220,14 +233,21 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(cancelled["status"].split()[0], "200")
         self.assertEqual(cancelled["json"]["request"]["status"], "cancelled")
         self.assertEqual(
-            self.create_request(merchant, plan="pro")["status"].split()[0], "409"
+            self.create_request(merchant, plan="enterprise")["status"].split()[0], "409"
         )
         self.assertEqual(
-            self.create_request(merchant, method="ALIPAYHK")["status"].split()[0], "400"
+            self.create_request(merchant, method="PAYPAL")["status"].split()[0], "400"
         )
         self.assertEqual(
             self.create_request(merchant, code="NOPE")["status"].split()[0], "409"
         )
+
+    def test_alipayhk_manual_method_uses_same_state_machine(self):
+        merchant = self.register("alipaypayer")
+        created = self.create_request(merchant, method="ALIPAYHK")
+        self.assertEqual(created["status"].split()[0], "201", created)
+        self.assertEqual(created["json"]["request"]["method"], "ALIPAYHK")
+        self.assertEqual(created["json"]["request"]["status"], "awaiting_payment")
 
     def test_proof_rejects_invalid_request_ids_without_mutation(self):
         merchant = self.register("proofpayer")
@@ -336,35 +356,35 @@ class BillingTests(unittest.TestCase):
         # New request and payment with a corrected amount; wrong coupon code check is server-side.
         second = self.create_request(merchant, code="LAUNCH20")["json"]["request"]
         self.assertEqual(
-            self.approve(second["request_id"], verified_amount_minor=5440)[
+            self.approve(second["request_id"], verified_amount_minor=2320)[
                 "status"
             ].split()[0],
             "409",
         )  # no proof/submitted yet
-        self.upload(merchant, second["request_id"], declared_amount_minor=5440)
+        self.upload(merchant, second["request_id"], declared_amount_minor=2320)
         self.assertEqual(
             self.approve(
-                second["request_id"], verified_reference="", verified_amount_minor=5440
+                second["request_id"], verified_reference="", verified_amount_minor=2320
             )["status"].split()[0],
             "409",
         )
         approved = self.approve(
             second["request_id"],
             verified_reference="FPS-REF-OK",
-            verified_amount_minor=5440,
+            verified_amount_minor=2320,
         )
         self.assertEqual(approved["status"].split()[0], "200", approved)
         result = approved["json"]["result"]
         receipt = result["receipt"]
         self.assertTrue(receipt["receipt_no"].startswith("TMR"))
-        self.assertEqual(receipt["amount_minor"], 5440)
-        self.assertEqual(receipt["discount_minor"], 1360)
+        self.assertEqual(receipt["amount_minor"], 2320)
+        self.assertEqual(receipt["discount_minor"], 580)
         self.assertEqual(receipt["coupon_code"], "LAUNCH20")
         self.assertAlmostEqual(
-            result["new_until"], before["until"] // 1000 + 30 * 86400, delta=3
+            result["new_until"], before["until"] // 1000 + 31 * 86400, delta=3
         )
         ent = approved["json"]["entitlement"]
-        self.assertEqual(ent["plan"], "starter")
+        self.assertEqual(ent["plan"], "pro")
         self.assertTrue(ent["active"])
         self.assertEqual(ent["until"], result["new_until"] * 1000)
         with app.db() as c:
@@ -392,7 +412,7 @@ class BillingTests(unittest.TestCase):
             self.approve(
                 second["request_id"],
                 verified_reference="FPS-REF-OK",
-                verified_amount_minor=5440,
+                verified_amount_minor=2320,
             )["status"].split()[0],
             "409",
         )
@@ -401,11 +421,11 @@ class BillingTests(unittest.TestCase):
             ent["until"],
         )
         third = self.create_request(other, code="LAUNCH20")["json"]["request"]
-        self.upload(other, third["request_id"], declared_amount_minor=5440)
+        self.upload(other, third["request_id"], declared_amount_minor=2320)
         dup = self.approve(
             third["request_id"],
             verified_reference="FPS-REF-OK",
-            verified_amount_minor=5440,
+            verified_amount_minor=2320,
         )
         self.assertEqual(dup["status"].split()[0], "409")
         self.assertEqual(dup["json"]["code"], "duplicate reference")
@@ -423,7 +443,7 @@ class BillingTests(unittest.TestCase):
         self.create_coupon(code="ONCE", max_uses=1, per_shop_limit=1)
         created = self.create_request(merchant, code="ONCE")["json"]["request"]
         rid = created["request_id"]
-        self.upload(merchant, rid, declared_amount_minor=5440)
+        self.upload(merchant, rid, declared_amount_minor=2320)
         self.assertEqual(self.reject(rid, reason="")["status"].split()[0], "409")
         rejected = self.reject(rid, reason="轉帳參考未能核對")
         self.assertEqual(rejected["status"].split()[0], "200", rejected)
@@ -455,7 +475,7 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(new["status"].split()[0], "201", new)
         self.assertEqual(self.upload(merchant, rid)["status"].split()[0], "409")
         self.assertEqual(
-            self.approve(rid, verified_amount_minor=5440)["status"].split()[0], "409"
+            self.approve(rid, verified_amount_minor=2320)["status"].split()[0], "409"
         )
         audit = self.call(
             "/api/admin/audit",
@@ -469,7 +489,7 @@ class BillingTests(unittest.TestCase):
         merchant = self.register("racer")
         before = self.call("/api/entitlement", cookie=merchant)["json"]["until"] // 1000
         req = self.create_request(merchant)["json"]["request"]
-        self.upload(merchant, req["request_id"], declared_amount_minor=6800)
+        self.upload(merchant, req["request_id"], declared_amount_minor=2900)
         barrier = threading.Barrier(2)
         results = []
         errors = []
@@ -481,7 +501,7 @@ class BillingTests(unittest.TestCase):
                     self.approve(
                         req["request_id"],
                         verified_reference=ref,
-                        verified_amount_minor=6800,
+                        verified_amount_minor=2900,
                     )
                 )
             except Exception as exc:
@@ -513,7 +533,7 @@ class BillingTests(unittest.TestCase):
             )
             self.assertEqual(
                 c.execute("SELECT until FROM shops WHERE user='racer'").fetchone()[0],
-                before + 30 * 86400,
+                before + 31 * 86400,
             )
 
     def test_expired_shop_can_pay_restore_access_and_state_survives_restart(self):
@@ -542,9 +562,9 @@ class BillingTests(unittest.TestCase):
         req = self.create_request(merchant)
         self.assertEqual(req["status"].split()[0], "201", req)
         rid = req["json"]["request"]["request_id"]
-        self.upload(merchant, rid, declared_amount_minor=6800)
+        self.upload(merchant, rid, declared_amount_minor=2900)
         approved = self.approve(
-            rid, verified_reference="EXPIRED-REF-1", verified_amount_minor=6800
+            rid, verified_reference="EXPIRED-REF-1", verified_amount_minor=2900
         )
         self.assertEqual(approved["status"].split()[0], "200", approved)
         after = self.call("/api/shop", cookie=merchant)
@@ -552,7 +572,7 @@ class BillingTests(unittest.TestCase):
         self.assertTrue(ent["active"])
         self.assertEqual(
             ent["until"],
-            (app.now() - 100) + 0 + 30 * 86400
+            (app.now() - 100) + 0 + 31 * 86400
             if False
             else approved["json"]["result"]["new_until"] * 1000,
         )
@@ -586,7 +606,7 @@ class BillingTests(unittest.TestCase):
         )
         self.assertEqual(
             self.approve(
-                rid, verified_reference="EXPIRED-REF-1", verified_amount_minor=6800
+                rid, verified_reference="EXPIRED-REF-1", verified_amount_minor=2900
             )["status"].split()[0],
             "409",
         )
@@ -609,14 +629,14 @@ class BillingTests(unittest.TestCase):
         self.create_coupon(code="LATE", max_uses=1, per_shop_limit=1)
         req = self.create_request(merchant, code="LATE")["json"]["request"]
         rid = req["request_id"]
-        self.upload(merchant, rid, declared_amount_minor=5440)
+        self.upload(merchant, rid, declared_amount_minor=2320)
         with app.db() as c:
             c.execute(
                 "UPDATE billing_requests SET quoted_until=? WHERE request_id=?",
                 (app.now() - 1, rid),
             )
         late = self.approve(
-            rid, verified_reference="LATE-REF", verified_amount_minor=5440
+            rid, verified_reference="LATE-REF", verified_amount_minor=2320
         )
         self.assertEqual(late["status"].split()[0], "409")
         self.assertEqual(late["json"]["code"], "quote expired")
@@ -643,7 +663,7 @@ class BillingTests(unittest.TestCase):
         owner = self.register("owner")
         other = self.register("other2")
         self.assertEqual(
-            self.call("/api/billing/requests", "POST", {"plan": "starter"})[
+            self.call("/api/billing/requests", "POST", {"plan": "pro"})[
                 "status"
             ].split()[0],
             "401",
@@ -700,7 +720,7 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(login["status"].split()[0], "200")
         staff = login["headers"]["Set-Cookie"].split(";", 1)[0]
         self.assertIn(
-            self.call("/api/billing/requests", "POST", {"plan": "starter"}, staff)[
+            self.call("/api/billing/requests", "POST", {"plan": "pro"}, staff)[
                 "status"
             ].split()[0],
             ("401", "403"),
@@ -738,7 +758,7 @@ class BillingTests(unittest.TestCase):
         merchant = self.register("backuppayer")
         req = self.create_request(merchant)["json"]["request"]
         rid = req["request_id"]
-        self.upload(merchant, rid, declared_amount_minor=6800)
+        self.upload(merchant, rid, declared_amount_minor=2900)
         key = os.urandom(32)
         env = {"TALLY_BACKUP_KEY": base64.b64encode(key).decode()}
         with (
@@ -758,17 +778,23 @@ class BillingTests(unittest.TestCase):
             self.assertEqual(tar.extractfile(member_name).read(), PNG_BYTES)
             backup.verify_archive(tar)
 
-    def test_account_deletion_removes_private_billing_proof(self):
+    def test_account_deletion_retains_then_purges_private_billing_proof(self):
         merchant = self.register("deleteme")
         req = self.create_request(merchant)["json"]["request"]
         rid = req["request_id"]
-        self.upload(merchant, rid, declared_amount_minor=6800)
+        self.upload(merchant, rid, declared_amount_minor=2900)
         proof = app.DATA / "billing_proofs" / "deleteme" / (rid + ".bin")
         self.assertTrue(proof.is_file())
         deleted = self.call(
             "/api/account/delete", "POST", {"password": self.password}, merchant
         )
         self.assertEqual(deleted["status"].split()[0], "200", deleted)
+        self.assertEqual(deleted["json"]["data_retention_days"], 90)
+        self.assertEqual(deleted["json"]["backup_retention_days"], 30)
+        self.assertTrue(proof.exists())
+        self.assertEqual(app.purge_due_accounts(app.now() + 89 * 86400), 0)
+        self.assertTrue(proof.exists())
+        self.assertEqual(app.purge_due_accounts(app.now() + 91 * 86400), 1)
         self.assertFalse(proof.exists())
         with app.db() as c:
             self.assertEqual(
@@ -777,6 +803,8 @@ class BillingTests(unittest.TestCase):
                 ).fetchone()[0],
                 0,
             )
+            self.assertIsNone(c.execute("SELECT 1 FROM shops WHERE user='deleteme'").fetchone())
+            self.assertIsNone(c.execute("SELECT 1 FROM account_deletions WHERE user='deleteme'").fetchone())
 
 
 if __name__ == "__main__":

@@ -155,7 +155,7 @@ class ApiTests(unittest.TestCase):
    replay=dict(signup,user="other-shop",email="other@example.com",file=dict(doc,user="other-shop"),invite=code)
    self.assertTrue(self.call("/api/register","POST",replay)["status"].startswith("409"))
    self.assertIn("/app#verify=",mail.call_args.args[2])
-   self.assertEqual(result["json"]["entitlement"]["limits"],{"items":500,"orders":-1})
+   self.assertEqual(result["json"]["entitlement"]["limits"],{"items":30,"orders":-1})
    self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
    import re
    verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
@@ -540,13 +540,13 @@ class ApiTests(unittest.TestCase):
   def write(size,rev):
    f=self.makefile("merchant");f["blob"]=base64.b64encode(b"x"*size).decode()
    return self.call("/api/shop","PUT",{"file":f,"revision":rev,"operation_id":str(uuid.uuid4())},self.cookie)
-  with patch.dict(app.DOCUMENT_LIMITS,{"trial":100,"free":100,"starter":200,"pro":400}):
+  with patch.dict(app.DOCUMENT_LIMITS,{"trial":100,"free":100,"pro":400,"max":200}):
    self.assertEqual(self.call("/api/entitlement",cookie=self.cookie)["json"]["document_storage"],{"encoded_bytes":88,"limit_bytes":100})
    self.assertEqual(write(100,1)["status"].split()[0],"413")
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],1)
    with app.db() as c:c.execute("UPDATE shops SET plan='pro' WHERE user='merchant'")
    self.assertEqual(write(200,1)["status"].split()[0],"200")
-   with app.db() as c:c.execute("UPDATE shops SET plan='starter' WHERE user='merchant'")
+   with app.db() as c:c.execute("UPDATE shops SET plan='max' WHERE user='merchant'")
    self.assertEqual(write(201,2)["status"].split()[0],"200") # same encoded size
    self.assertEqual(write(204,3)["status"].split()[0],"413")
    self.assertEqual(write(150,3)["status"].split()[0],"200") # shrink to limit
@@ -599,6 +599,12 @@ class ApiTests(unittest.TestCase):
   image_path=app.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
   deleted=self.call("/api/account/delete","POST",{"password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"401")
+  self.assertEqual(deleted["json"]["data_retention_days"],90)
+  self.assertEqual(deleted["json"]["backup_retention_days"],30)
+  self.assertTrue(image_path.exists())
+  self.assertEqual(app.purge_due_accounts(app.now()+89*86400),0)
+  self.assertTrue(image_path.exists())
+  self.assertEqual(app.purge_due_accounts(app.now()+91*86400),1)
   self.assertFalse(image_path.exists())
  def test_password_change_reencrypts_and_revokes_other_sessions(self):
   self.register()
@@ -781,9 +787,9 @@ class ApiTests(unittest.TestCase):
    os.environ["TALLY_ENABLE_STRIPE"]="1"
    self.assertEqual(self.call("/api/billing/checkout","POST",{"plan":"pro"},merchant)["status"].split()[0],"409")
    del os.environ["TALLY_ENABLE_STRIPE"]
-   grant=self.call("/api/admin/shops/merchant/grant","POST",{"plan":"business","days":30},headers=headers)
+   grant=self.call("/api/admin/shops/merchant/grant","POST",{"plan":"max","days":30},headers=headers)
    self.assertEqual(grant["status"].split()[0],"200")
-   self.assertEqual(self.call("/api/entitlement",cookie=merchant)["json"]["plan"],"business")
+   self.assertEqual(self.call("/api/entitlement",cookie=merchant)["json"]["plan"],"max")
    expired=self.call("/api/admin/licenses","POST",{"user":"merchant","plan":"pro","days":1,"valid":1},headers=headers)["json"]["code"]
    with app.db() as c:c.execute("UPDATE license_codes SET expires=? WHERE hash=?",(app.now()-1,app.digest(expired)))
    self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":expired},merchant)["status"].split()[0],"409")

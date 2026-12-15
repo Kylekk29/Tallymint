@@ -14,7 +14,7 @@ try:
 except ImportError:
  import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
-USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("starter","pro","business")
+USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
  # Only the web service receives production credentials. Offline workers and
  # local development also import this module, without TALLY_PRODUCTION.
@@ -81,6 +81,7 @@ def init():
   CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL,until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES shops(user),expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_sessions(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS account_deletions(user TEXT PRIMARY KEY,requested INTEGER NOT NULL,purge_after INTEGER NOT NULL,backup_until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_credentials(id INTEGER PRIMARY KEY CHECK(id=1),salt TEXT NOT NULL,pw TEXT NOT NULL,changed BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS operations(user TEXT NOT NULL,op_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,op_id));
@@ -117,6 +118,7 @@ def init():
   commercial_codes.migrate(c)
   billing.migrate(c)
   onboarding.migrate(c)
+  backfill_entitlement_snapshots(c)
   demo.migrate(DATA)
   c.commit()
 def issue_invite(c,days,valid):
@@ -130,7 +132,7 @@ def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
  return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
-def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}"+("" if INSECURE_HTTP else "; Secure"))
+def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly{'' if INSECURE_HTTP else '; Secure'}; SameSite=Strict; Max-Age={age}")
 def demo_token(e):
  return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(demo.cookie_name()+"=")),"")
 def auth(c,e):
@@ -276,7 +278,7 @@ def legacy_to_managed(f,pw,user):
  if not valid_managed(result,user):raise ValueError("Invalid legacy data")
  return result
 def email_accounts(c,email):
- return c.execute("SELECT * FROM shops WHERE lower(email)=? ORDER BY user LIMIT 2",(email.lower(),)).fetchall()
+ return c.execute("SELECT * FROM shops WHERE lower(email)=? AND status<>'deletion_scheduled' ORDER BY user LIMIT 2",(email.lower(),)).fetchall()
 def valid_file(f,user):
  if managed(f):return valid_managed(f,user)
  if not isinstance(f,dict) or set(f)!={"format","user","salt","iv","blob"} or f.get("format")!="Tallymint-1" or f.get("user")!=user:return False
@@ -286,26 +288,41 @@ def valid_file(f,user):
  except (ValueError,TypeError):return False
 def stripe_enabled():return os.environ.get("TALLY_ENABLE_STRIPE","0")=="1"
 # Limit the encoded encrypted document, not merchant contents or image objects.
-DOCUMENT_LIMITS={"free":4*1024*1024,"trial":4*1024*1024,"starter":16*1024*1024,"pro":32*1024*1024,"business":90*1024*1024}
+DOCUMENT_LIMITS={"free":4*1024*1024,"trial":4*1024*1024,"starter":16*1024*1024,"pro":32*1024*1024,"max":64*1024*1024,"business":90*1024*1024,"ultra":90*1024*1024}
 def document_limit(r):
  plan=r["plan"] if r["until"]>now() and r["status"] in ("active","trialing") else "free"
  return DOCUMENT_LIMITS.get(plan,DOCUMENT_LIMITS["free"])
 def document_usage(r):return file_size(json.loads(r["document"]))
-def document_allowed(r,f):
+def document_allowed(r,f,c=None):
  # Existing oversized documents can be preserved or reduced following a downgrade.
  if file_size(f)>max(document_limit(r),document_usage(r)):return False
  if managed(f) and managed(json.loads(r["document"])):
-  prior=json.loads(r["document"])["data"];limits=entitlement(r)["limits"]
+  prior=json.loads(r["document"])["data"];limits=entitlement(r,c)["limits"]
   if f["data"]["id"]!=prior["id"] or f["data"]["serial"]<prior["serial"]:return False
-  if len(f["data"]["items"])>max(limits["items"],len(prior["items"])):return False
+  if limits["items"]!=-1 and len(f["data"]["items"])>max(limits["items"],len(prior["items"])):return False
   if limits["orders"]!=-1 and f["data"]["serial"]>max(limits["orders"],prior["serial"]):return False
  return True
-def entitlement(r):
+def backfill_entitlement_snapshots(c):
+ for row in c.execute("SELECT user,plan,document FROM shops").fetchall():
+  if c.execute("SELECT 1 FROM shop_entitlement_snapshots WHERE user=?",(row["user"],)).fetchone():continue
+  try:modern=managed(json.loads(row["document"]))
+  except Exception:modern=False
+  plan=row["plan"]
+  items={"trial":500 if modern else 30,"starter":500,"pro":2000,"business":10000,"free":30}.get(plan,300)
+  orders=-1 if (plan=="trial" and modern) or plan in ("starter","pro","business") else 30
+  commercial_policy.record_shop_limits(c,row["user"],plan,{"items":items,"orders":orders},now())
+
+def entitlement(r,c=None,policy=None):
  active=r["until"]>now() and r["status"] in ("active","trialing")
  plan=r["plan"] if active else "free"
- modern_trial=plan=="trial" and managed(json.loads(r["document"]))
- limits={"items":500 if modern_trial else 30 if plan in ("trial","free") else 500 if plan=="starter" else 2000 if plan=="pro" else 10000,"orders":-1 if modern_trial else 30 if plan in ("trial","free") else -1}
- return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled(),"policy_version":commercial_policy.DEFAULT_VERSION}
+ modern=managed(json.loads(r["document"]))
+ if policy is None and c is not None:
+  try:policy=commercial_policy.active(c)
+  except Exception:policy=commercial_policy.DEFAULT_POLICY
+ if policy is None:policy=commercial_policy.DEFAULT_POLICY
+ snap=commercial_policy.shop_limits(c,r["user"],plan) if (c is not None and active) else None
+ limits=snap if snap else commercial_policy.plan_limits(policy,plan,modern)
+ return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled(),"policy_version":policy.get("version",commercial_policy.DEFAULT_VERSION)}
 PREVIEW_MAIL=False
 EMAIL_PREFERENCES=("marketing_email","update_email")
 def save_email_preferences(c,user,choices):
@@ -407,7 +424,7 @@ def payload(e):
  json_depth(p)
  return p
 ADMIN_COOKIE="tallymint-admin-dev" if INSECURE_HTTP else "__Host-tallymint-admin"
-def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}"+("" if INSECURE_HTTP else "; Secure"))
+def admin_cookie(token="",age=0):return ("Set-Cookie",f"{ADMIN_COOKIE}={token}; Path=/; HttpOnly{'' if INSECURE_HTTP else '; Secure'}; SameSite=Strict; Max-Age={age}")
 def admin_session_token(e):
  return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(ADMIN_COOKIE+"=")),"")
 def admin_digest(token):
@@ -461,7 +478,7 @@ def stripe_delete(path):
  req=urllib.request.Request("https://api.stripe.com/v1/"+path,headers={"Authorization":"Bearer "+key},method="DELETE")
  with urllib.request.urlopen(req,timeout=20) as r:return json.loads(r.read()) # nosec B310 - fixed HTTPS Stripe host and allowlisted relative API path
 # Provisional technical limits, not public pricing commitments.
-IMAGE_LIMITS={"free":(128*1024**2,1000),"trial":(128*1024**2,1000),"starter":(512*1024**2,3000),"pro":(2*1024**3,10000),"business":(5*1024**3,30000)}
+IMAGE_LIMITS={"free":(128*1024**2,1000),"trial":(128*1024**2,1000),"starter":(512*1024**2,3000),"pro":(2*1024**3,10000),"max":(3*1024**3,20000),"business":(5*1024**3,30000),"ultra":(5*1024**3,30000)}
 def image_limits(r):
  plan=r["plan"] if r["until"]>now() and r["status"] in ("active","trialing") else "free"
  return IMAGE_LIMITS.get(plan,IMAGE_LIMITS["free"])
@@ -550,6 +567,23 @@ def delete_billing_proofs(user):
  import shutil
  folder=DATA/"billing_proofs"/user
  if folder.exists():shutil.rmtree(folder)
+def purge_due_accounts(at=None):
+ at=now() if at is None else at;purged=0
+ with db() as c:
+  rows=c.execute("SELECT user FROM account_deletions WHERE purge_after<=? ORDER BY purge_after LIMIT 100",(at,)).fetchall()
+  for row in rows:
+   user=row["user"]
+   try:delete_images(user);delete_billing_proofs(user)
+   except Exception:
+    logging.getLogger(__name__).warning("Scheduled account purge file cleanup failed");continue
+   c.execute("BEGIN IMMEDIATE")
+   try:
+    if not postgres_runtime.configured():c.execute("DELETE FROM billing_proofs WHERE shop_id=?",(user,))
+    c.execute("DELETE FROM sessions WHERE user=?",(user,));c.execute("DELETE FROM operations WHERE user=?",(user,));c.execute("DELETE FROM email_tokens WHERE user=?",(user,));c.execute("DELETE FROM license_codes WHERE user=?",(user,));c.execute("DELETE FROM public_orders WHERE user=?",(user,));c.execute("DELETE FROM trial_records WHERE user=?",(user,));c.execute("DELETE FROM shop_entitlement_snapshots WHERE user=?",(user,));c.execute("DELETE FROM account_deletions WHERE user=?",(user,));c.execute("DELETE FROM shops WHERE user=?",(user,))
+    c.commit();purged+=1
+   except Exception:
+    c.rollback();logging.getLogger(__name__).warning("Scheduled account purge transaction failed")
+ return purged
 def stripe_webhook(e,start,send):
  raw=e["wsgi.input"].read(10_000_001);secret=os.environ.get("STRIPE_WEBHOOK_SECRET","")
  if len(raw)>10_000_000 or not secret:return send("503 Service Unavailable",{"error":"webhook not configured"})
@@ -659,12 +693,12 @@ def application(e,start):
   if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
-  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
+  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") or (INSECURE_HTTP and name.endswith(".html")) else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/signup/options" and method=="GET":
   try:
    with db() as c:pol=commercial_policy.public(c)
   except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
-  return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","month_definition","version")}})
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -843,17 +877,18 @@ def application(e,start):
       workspaces.provision(c,u)
       if modern:save_email_preferences(c,u,choices)
       if modern and open_signup:c.execute("INSERT INTO pending_trials VALUES(?)",(u,))
+      commercial_policy.record_shop_limits(c,u,"trial",commercial_policy.plan_limits(policy,"trial",True),started)
      if require_verify:verify_token,previous=prepare_email_link(c,u,"verify")
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
-     result={"file":f,"revision":1,"entitlement":entitlement(r)}
+     result={"file":f,"revision":1,"entitlement":entitlement(r,c)}
      if require_verify:
       result["verification_mail_sent"]=deliver_email_link(c,"verify",verify_token,previous,email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
      return send("201 Created",result,[h])
     r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not r and staff_login:return staff.login(sys.modules[__name__],c,e,u,pw,send)
     candidate=derive(pw,bytes.fromhex(r["salt"]) if r else bytes(16))
-    if not r or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
+    if not r or r["status"]=="deletion_scheduled" or not hmac.compare_digest(candidate,r["pw"]):return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
     # Recheck the verifier before issuing a session; password rotation may have raced.
     c.execute("BEGIN IMMEDIATE")
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
@@ -864,7 +899,7 @@ def application(e,start):
     revoke_token(c,prior_token)
     current,_=expire_locked(c,current,now()*1000)
     h=issue(c,u,e);c.commit()
-    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current)},[h])
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c)},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
     revoke_token(c,token)
@@ -995,7 +1030,7 @@ def application(e,start):
       return send("409 Conflict",{"error":message,"code":str(ex)})
      audit(c,"billing.approve",str(rid),"receipt="+result["receipt"]["receipt_no"]+"; amount="+str(result["receipt"]["amount_minor"])+" by "+e.get("tally.admin","admin"));c.commit()
      updated=c.execute("SELECT * FROM shops WHERE user=?",(result["request"]["shop_id"],)).fetchone()
-     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated)})
+     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated,c)})
     if path=="/api/admin/billing/requests/reject" and method=="POST":
      rid=p.get("request_id")
      c.execute("BEGIN IMMEDIATE")
@@ -1046,6 +1081,10 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     granted=c.execute("SELECT document FROM shops WHERE user=?",(u,)).fetchone()
+     try:modern=managed(json.loads(granted["document"]))
+     except Exception:modern=True
+     commercial_policy.record_shop_limits(c,u,plan,commercial_policy.plan_limits(commercial_policy.active(c),plan,modern),now())
      audit(c,"shop.grant",u,f"plan={plan}; days={days}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("200 OK",{"ok":True})
     return send("404 Not Found",{"error":"not found"})
@@ -1080,7 +1119,7 @@ def application(e,start):
     if e.get("tally.role","owner") not in ("owner","editor"):return send("403 Forbidden",{"error":"此帳戶沒有開單權限"})
     document=json.loads(r["document"])
     if not managed(document):return send("409 Conflict",{"error":"此店舖資料格式未支援折扣預覽"})
-    if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
+    if not entitlement(r,c)["active"]:return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not rate(c,"order-quote:"+r["user"],60):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if type(p.get("revision")) is not int or p["revision"]<1:return send("400 Bad Request",{"error":"資料版本不正確"})
     if p["revision"]!=r["revision"]:return send("409 Conflict",{"error":"貨品資料已更新，請重新載入核對"})
@@ -1109,7 +1148,7 @@ def application(e,start):
    if path=="/api/auth/session" and method=="GET":
     f=json.loads(r["document"])
     owner_email={"account_email":r["email"]} if e.get("tally.role","owner")=="owner" and not e.get("tally.staff") else {}
-    return send("200 OK",{**staff_info(e,r),**owner_email,"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r),"revision":r["revision"]})
+    return send("200 OK",{**staff_info(e,r),**owner_email,"user":r["user"],"managed":managed(f),"email_verified":bool(r["email_verified"]),"entitlement":entitlement(r,c),"revision":r["revision"]})
    if path=="/api/auth/sessions" and method=="GET":
     rows=c.execute("SELECT session_id,created,expires,device,hash FROM sessions WHERE user=? AND expires>? ORDER BY (hash=?) DESC,created DESC,session_id LIMIT 51",(r["user"],now(),digest(token))).fetchall()
     return send("200 OK",{"sessions":[{"id":x["session_id"],"created":x["created"],"expires":x["expires"],"device":x["device"] or "舊版登入","current":hmac.compare_digest(x["hash"],digest(token))} for x in rows[:50]],"truncated":len(rows)>50})
@@ -1158,7 +1197,7 @@ def application(e,start):
      c.rollback();return send("409 Conflict",{"error":"舊版資料含未驗證新版交易或客戶資料，原有資料未有改動"})
     if not sales_channels_enabled() and (f["data"].get("salesChannels") or any("salesChannel" in order for order in f["data"]["orders"])):
      c.rollback();return send("409 Conflict",{"error":"銷售渠道尚未開放，原有資料未有改動"})
-    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料超出方案上限，未有改動"})
+    if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"資料超出方案上限，未有改動"})
     c.execute("UPDATE shops SET document=?,iv='',revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));audit(c,"shop.migrate",r["user"]);c.commit()
     return send("200 OK",{"file":f,"revision":rev+1})
@@ -1182,7 +1221,7 @@ def application(e,start):
     if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"請使用新版應用程式更改密碼"})
     if current["revision"]!=rev:c.rollback();return send("409 Conflict",{"error":"店舖資料已在其他裝置更新，請先同步後再更改密碼"})
-    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
+    if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"加密資料容量超出方案上限；請保留原資料大小後再更改密碼"})
     salt=secrets.token_bytes(16);pw_hash=derive(new,salt)
     c.execute("UPDATE shops SET salt=?,pw=?,document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),r["user"],rev))
     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.commit()
@@ -1191,30 +1230,26 @@ def application(e,start):
     pw=p.get("password")
     if not isinstance(pw,str) or not 10<=len(pw)<=200 or not rate(c,"delete:"+r["user"],3):return send("400 Bad Request",{"error":"請核對密碼或稍後再試"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
-    # Serialize deletion and image writes with the existing writer lock.
-    # External Stripe/object storage effects are not database-transactional.
+    # Schedule deletion: access ends immediately, data is retained for the
+    # policy retention period, then purge_due_accounts removes it.
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not current or current["user"]!=r["user"] or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    canceled=False
     if current["stripe_subscription"] and current["status"] in ("active","trialing","past_due","unpaid"):
      stripe_delete("subscriptions/"+urllib.parse.quote(current["stripe_subscription"],safe=""))
-     c.execute("UPDATE shops SET status='canceled' WHERE user=?",(current["user"],));canceled=True
-    try:delete_images(current["user"]);delete_billing_proofs(current["user"])
-    except Exception:
-     if canceled:c.commit()
-     else:c.rollback()
-     return send("503 Service Unavailable",{"error":"圖片資料未能完整刪除，請稍後重試"})
-    if not postgres_runtime.configured():c.execute("DELETE FROM billing_proofs WHERE shop_id=?",(current["user"],))
-    audit(c,"shop.delete",digest(r["user"])[:16],"merchant-requested account deletion; encrypted backups expire within 14 days")
-    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));c.execute("DELETE FROM operations WHERE user=?",(r["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(r["user"],));c.execute("DELETE FROM license_codes WHERE user=?",(r["user"],));c.execute("DELETE FROM shops WHERE user=?",(r["user"],));c.commit()
-    return send("200 OK",{"ok":True,"backup_retention_days":14},[cookie()])
+    policy=commercial_policy.active(c);retention_days=policy.get("retention_days",90);backup_days=policy.get("backup_retention_days",30);requested=now()
+    c.execute("UPDATE shops SET status='deletion_scheduled' WHERE user=?",(current["user"],))
+    c.execute("INSERT INTO account_deletions(user,requested,purge_after,backup_until) VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET requested=excluded.requested,purge_after=excluded.purge_after,backup_until=excluded.backup_until",(current["user"],requested,requested+retention_days*86400,requested+backup_days*86400))
+    c.execute("DELETE FROM sessions WHERE user=?",(current["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(current["user"],))
+    audit(c,"shop.delete",digest(r["user"])[:16],f"merchant-requested account deletion scheduled; data retention {retention_days} days; backups expire within {backup_days} days")
+    c.commit()
+    return send("200 OK",{"ok":True,"backup_retention_days":backup_days,"data_retention_days":retention_days,"purge_after":requested+retention_days*86400},[cookie()])
    if path=="/api/shop" and method=="GET":
     if due_document(r,now()*1000)[1]:
      c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
      if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
      if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      r,_=expire_locked(c,current,now()*1000);c.commit()
-    return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+    return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r,c),"role":e.get("tally.role","owner"),**staff_info(e,r)})
    if path=="/api/shop/reconcile" and method=="POST":
     op=p.get("operation_id");abandon=p.get("abandon")
     if set(p)!={"operation_id","abandon"} or type(abandon) is not bool or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"操作識別碼不正確"})
@@ -1252,7 +1287,7 @@ def application(e,start):
      else:c.rollback()
      return send("409 Conflict",{"error":"另一部裝置或留貨到期已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
-    if not document_allowed(current,f):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
+    if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
     if managed(f):
      previous=json.loads(current["document"])["data"]
      data=f["data"]
@@ -1301,7 +1336,7 @@ def application(e,start):
     c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),rev+1,fingerprint));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":
-    if not entitlement(r)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
+    if not entitlement(r,c)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})
     data=p.get("data")
     if not isinstance(data,str) or len(data)>17_000_000:return send("400 Bad Request",{"error":"圖片太大"})
@@ -1338,9 +1373,12 @@ def application(e,start):
     if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
     if not c.execute("UPDATE license_codes SET redeemed=? WHERE hash=? AND redeemed IS NULL",(now(),row["hash"])).rowcount:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
     c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
+    try:modern=managed(json.loads(current["document"]))
+    except Exception:modern=True
+    commercial_policy.record_shop_limits(c,r["user"],row["plan"],commercial_policy.plan_limits(commercial_policy.active(c),row["plan"],modern),now())
     audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
-    return send("200 OK",{"entitlement":entitlement(updated)})
+    return send("200 OK",{"entitlement":entitlement(updated,c)})
    if path.startswith("/api/commercial/"):
     if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
     if e.get("tally.role","owner")!="owner":return send("403 Forbidden",{"error":"只有店主可管理訂閱、優惠碼及服務兌換"})
@@ -1350,7 +1388,7 @@ def application(e,start):
      if not rate(c,"commercial:"+r["user"]+":"+path.rsplit("/",1)[-1],20):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
     if path=="/api/commercial/coupon/quote":
      if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
-     plan=p.get("plan","starter")
+     plan=p.get("plan","pro")
      policy=commercial_policy.active(c)
      try:base=commercial_policy.price_for(policy,plan);quote=commercial_codes.quote_coupon(c,p.get("code"),plan,base,r["user"],now(),policy)
      except ValueError:return send("409 Conflict",{"error":"優惠碼無效、不適用、已額滿或已過期"})
@@ -1374,10 +1412,10 @@ def application(e,start):
       c.rollback();return send("409 Conflict",{"error":"此方案與目前權益衝突，請聯絡支援" if str(ex)=="cross-plan conflict" else "操作識別碼已用於其他兌換" if str(ex)=="operation conflict" else "兌換碼無效、不適用、已額滿或已過期"})
      updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone()
      c.commit()
-     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated)})
+     return send("200 OK",{"ok":True,"result":result,"entitlement":entitlement(updated,c)})
     if path=="/api/commercial/account" and method=="GET":
      events=commercial_codes.list_redemptions(c)["events"]
-     return send("200 OK",{"policy":commercial_policy.public(c),"entitlement":entitlement(r),"grants":commercial_codes.list_grants(c,r["user"]),"events":[x for x in events if x["shop_id"]==r["user"]]})
+     return send("200 OK",{"policy":commercial_policy.public(c),"entitlement":entitlement(r,c),"grants":commercial_codes.list_grants(c,r["user"]),"events":[x for x in events if x["shop_id"]==r["user"]]})
     return send("404 Not Found",{"error":"not found"})
    if path.startswith("/api/billing/") and path not in ("/api/billing/checkout","/api/billing/portal"):
     if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
@@ -1390,7 +1428,7 @@ def application(e,start):
       if billing.expire_due(c,now(),shop_id=r["user"]):c.commit()
       else:c.rollback()
      policy=commercial_policy.public(c)
-     return send("200 OK",{"requests":billing.list_for_shop(c,r["user"]),"receipts":billing.receipts_for_shop(c,r["user"]),"policy":{k:policy[k] for k in ("version","trial_days","standard_price_minor","currency","pricing_approved","billing_period_days","billing_quote_ttl_seconds","payment_instructions")}})
+     return send("200 OK",{"requests":billing.list_for_shop(c,r["user"]),"receipts":billing.receipts_for_shop(c,r["user"]),"policy":{k:policy[k] for k in ("version","trial_days","standard_price_minor","currency","pricing_approved","billing_period_days","billing_quote_ttl_seconds","payment_instructions","payment_methods","plans","plan_prices","month_definition","backup_retention_days")}})
     if path=="/api/billing/requests" and method=="POST":
      if not rate(c,"billing-create:"+r["user"],12):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
      code=p.get("code","")
@@ -1401,9 +1439,10 @@ def application(e,start):
      current,_=auth(c,e)
      if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("tally.staff"):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
      if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
-     try:req=billing.create_request(c,current,p.get("plan","starter"),code,method,commercial_policy.active(c),now())
+     try:req=billing.create_request(c,current,p.get("plan","pro"),code,method,commercial_policy.active(c),now())
      except billing.BillingError as ex:
-      c.rollback();return send("400 Bad Request" if str(ex)=="invalid method" else "409 Conflict",{"error":"付款方式不正確" if str(ex)=="invalid method" else "方案、優惠碼或有效期不正確，請重新核對"})
+      c.rollback();message={"invalid method":"付款方式不正確","method unavailable":"收款方式尚未設定，請先確認收款資料","contact sales":"Ultra 方案請聯絡銷售人員開通"}.get(str(ex),"方案、優惠碼或有效期不正確，請重新核對")
+      return send("400 Bad Request" if str(ex)=="invalid method" else "409 Conflict",{"error":message})
      audit(c,"billing.request.create",req["request_id"],"plan="+req["plan"]+"; payable="+str(req["payable_minor"]));c.commit()
      return send("201 Created",{"request":billing.request_for_shop(c,req["request_id"],r["user"])})
     if path=="/api/billing/requests/confirm" and method=="POST":
@@ -1411,7 +1450,7 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE")
      current,_=auth(c,e)
      if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-     try:req=billing.confirm_request(c,rid,r["user"],p.get("method"),now())
+     try:req=billing.confirm_request(c,rid,r["user"],p.get("method"),now(),commercial_policy.active(c))
      except billing.BillingError:
       billing.expire_due(c,now(),shop_id=r["user"]);c.commit();return send("409 Conflict",{"error":"付款要求已過期或狀態不正確"})
      c.commit()
@@ -1474,12 +1513,12 @@ def application(e,start):
      if not item:return send("404 Not Found",{"error":"找不到付款要求"})
      return send("200 OK",{"request":item})
     return send("404 Not Found",{"error":"not found"})
-   if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r))
+   if path=="/api/entitlement" and method=="GET":return send("200 OK",entitlement(r,c))
    if path.startswith("/api/billing/") and not stripe_enabled():return send("404 Not Found",{"error":"自動付款未啟用，請聯絡 Tallymint 管理員"})
    if path=="/api/billing/checkout" and method=="POST":
     if r["stripe_subscription"] and r["status"] in ("active","trialing","past_due","unpaid"):return send("409 Conflict",{"error":"已有有效或待處理訂閱，請使用訂閱管理頁更改方案，避免重複收費"})
     plan=p.get("plan")
-    if plan not in PLANS:return send("400 Bad Request",{"error":"方案不正確"})
+    if plan not in ("pro","max"):return send("400 Bad Request",{"error":"方案不正確"})
     price=os.environ.get("STRIPE_PRICE_"+plan.upper(),"")
     if not price:return send("503 Service Unavailable",{"error":"此訂閱方案尚未設定"})
     params={"mode":"subscription","success_url":ORIGIN+"/?billing=success","cancel_url":ORIGIN+"/?billing=cancel","client_reference_id":r["user"],"metadata[shop_user]":r["user"],"metadata[plan]":plan,"line_items[0][price]":price,"line_items[0][quantity]":"1","subscription_data[metadata][shop_user]":r["user"]}
