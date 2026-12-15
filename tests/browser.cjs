@@ -485,6 +485,8 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await strip.click();
  await m.getByRole('button',{name:/輸入 .*數量，目前 1 件/}).click();
  const quantity=m.getByRole('spinbutton',{name:'數量'});
+ await quantity.fill('-1');assert.equal(await quantity.evaluate(el=>el.validity.rangeUnderflow),true);
+ await quantity.fill('1.5');assert.equal(await quantity.evaluate(el=>el.validity.stepMismatch),true);
  await quantity.fill('2');
  await m.getByRole('button',{name:'確認數量'}).click();
  assert.equal(await quantity.evaluate(el=>el.validity.rangeOverflow),true);
