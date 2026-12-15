@@ -162,8 +162,9 @@ async function test(){
  assert.equal(run('pendingMarker()'),null);
  run(`d=blank('測試店舖');d.methods=[{type:'FPS',label:'測試',holder:'TEST HOLDER',ref:'TEST REF'}];
  const messageOrder={state:'hold',no:'TM-MSG',lines:[{name:'帆布袋',qty:2}],fee:0,total:400,method:'FPS · 測試',
-  customer:'PRIVATE CUSTOMER',address:{tel:'PRIVATE PHONE'},until:Date.parse('2026-12-14T15:30:00Z')};`)
- assert.match(run("orderMessage(messageOrder,'留貨確認')"),/2026-12-14 23:30/)
+  customer:'PRIVATE CUSTOMER',address:{tel:'PRIVATE PHONE'},until:Date.now()+86400000};`)
+ assert.ok(run("orderMessage(messageOrder,'留貨確認')").includes(run("dt(messageOrder.until)")))
+ assert.equal(run("orderMessageOptions({...messageOrder,until:Date.now()-1000}).length"),0)
  assert.doesNotMatch(run("orderMessage(messageOrder,'留貨確認')"),/付款|TEST REF|PRIVATE/)
  run("messageOrder.state='unpaid'")
  assert.doesNotMatch(run("orderMessage(messageOrder,'訂單確認')"),/TEST REF|PRIVATE/)
