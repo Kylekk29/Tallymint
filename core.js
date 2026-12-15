@@ -142,7 +142,7 @@ function validateVariant(i){
   check(mergeEqual(f.specs,i.specs)&&f.color===i.color&&f.size===i.size,'規格與顯示資料不一致，請核對後重試')
  }else{clean(i.color,40);clean(i.size,30)}
 }
-function sameVariant(a,b){return ['sku','name','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
+function sameVariant(a,b){return ['sku','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
 function upsert(d,i,pro){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
@@ -154,7 +154,7 @@ const key=variantKey(i)
 check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同名及相同規格的貨品已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
-if(old){check(!d.orders.some(o=>o.lines.some(l=>l.id===i.id))||old.sku===i.sku,'已有訂單紀錄，無法更改貨號');check(!held(d,i.id)||sameVariant(old,i),'未完成訂單的款式不可更名或修改規格');if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
+if(old){if(held(d,i.id)){check(sameVariant(old,i),'未完成訂單的貨號及規格不可修改；名稱修正仍可儲存')}if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
 else{let rawLimit=pro&&typeof pro==='object'?pro.limits?.items:(pro?500:30);let limit=rawLimit===-1?Infinity:(rawLimit||(pro&&typeof pro==='object'?500:30));check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 const builtInSalesChannels=[
