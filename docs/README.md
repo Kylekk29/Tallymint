@@ -15,6 +15,8 @@
 
 ## 開發與歷史紀錄
 
+- [商戶體驗與現代介面設計規範（UI/UX）](UI_UX_DESIGN_STANDARD.md)：產品負責人同意的長期設計方向，包括人性化新手引導、圖示優先、香港繁體中文、逐頁實作及驗收；所有後續介面工作必讀。
+
 - [商業開發追蹤](COMMERCIAL_DEVELOPMENT_TRACKER.md)逐項記錄任務狀態和證據。功能要求見[商業開發計劃](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)。
 - [開發交接](../HANDOFF.md)和[系統架構](../CLOUD_ARCHITECTURE.md)說明當前開發基準及實作。
 - [測試報告](TEST_REPORT.md)、[UI/UX 審查](UI_UX_AUDIT.md)及[變更紀錄](CHANGELOG.md)保留測試證據、審查結果及版本歷史。
