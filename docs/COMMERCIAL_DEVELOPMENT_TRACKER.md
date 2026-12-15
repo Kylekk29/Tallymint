@@ -14,23 +14,23 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 195 | 48 | 12 | 15 | 0 | 0 | 270 |
+| 原始 P0–P2 | 195 | 47 | 12 | 16 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 89 | 10 | 11 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 361 | 73 | 23 | 22 | 0 | 9 | 488 |
+| 合計 | 361 | 72 | 23 | 23 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
-| P1 | 79 | 27 | 7 | 1 | 0 | 0 | 114 |
+| P1 | 79 | 26 | 7 | 2 | 0 | 0 | 114 |
 | P2 | 84 | 6 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 120 | 32 | 8 | 2 | 0 | 0 | 162 |
+| P1 | 120 | 31 | 8 | 3 | 0 | 0 | 162 |
 | P2 | 96 | 6 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
 | UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
@@ -161,7 +161,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F23 | P1 | 批量操作及操作前預覽 — 明確範圍、數量及逐單合法性，敏感操作避免盲批；atomic 或明確逐筆結果、重試不重覆。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F24 | P2 | 訂單 PDF／打印收據 — 以保存快照輸出 HKD、訂單及付款狀態，區分收據/未付款單，私隱欄最少化；測 A4/手機列印。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F25 | P1 | 一鍵複製訂單編號 — 詳情/成功頁提供 clipboard、成功/失敗提示及手選備案；不複製未確認單號。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Order number copy is available from the original order and confirmation header. Clipboard failure and physical-device tests remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Order number copy is available from the original order and confirmation header. Clipboard failure and physical-device tests remain open. | PARTIALLY IMPLEMENTED |
-| F26 | P1 | 一鍵複製客戶回覆 — 沿用 dm() 覆核；保存成功後立即入口、狀態正確、可編輯、不得自動發訊息。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Confirmation links to editable reply preview. Field-by-field review of each order-state template remains open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Confirmation links to editable reply preview. Field-by-field review of each order-state template remains open. | PARTIALLY IMPLEMENTED |
+| F26 | P1 | 一鍵複製客戶回覆 — 沿用 dm() 覆核；保存成功後立即入口、狀態正確、可編輯、不得自動發訊息。 | 保存成功後顯示「預覽及複製回覆」入口；dm() 沿用訊息範本、狀態正確、可編輯，經覆核後複製，不會自動發送；店舖可自訂範本；剪貼板失敗時顯示「請手動複製」textarea 保留完整內容。 | 實體手機未獨立驗證。 | — | ui.js; core.js; tests/p2_browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | tests/p2_browser.cjs 尾數提醒 dm、自訂範本、clipboard denied fallback textarea 內容；tests/browser.cjs 複製入口 | 本機 Chromium tests/p2_browser.cjs pass；exact-commit CI 49668829518 success + Security 49668829441 success | 45eb120 | CI 49668829518 success + Security 49668829441 success | 實體手機複製體驗未驗 | VERIFIED |
 | F27 | P0 | 斷網及回應遺失後核對原提交 — DB operation receipt、payload fingerprint、fencing；同 operation 重試回原結果，重整/跨 worker/多裝置測試。 | Browser validated that a lost committed response (including reload) returns the original record; the ledger contains one income entry. | Cross-worker and separate-device fencing require dedicated verification. | — | server/app.py; ui.js; tests/browser.cjs | Existing operation receipts | Original operation ID and server receipt used for reconciliation | Chromium lost response and reload cases | Both cases passed with a single committed order | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Cross-worker and separate-device fencing require dedicated verification. | PARTIALLY IMPLEMENTED |
 | F28 | P0 | 同一貨品並行訂單防止超賣 — 兩獨立登入同 SKU 最後一件、直接單/留貨/批量衝突；只一張有效分配、失敗方無孤兒付款/異動。 | Two signed-in browser contexts prepared the final unit. The stale hold was refused after the direct order. A separate API test uses a barrier for simultaneous submit. | Batch conflicts and orphan ledger checks across every race combination remain open. | — | core.js; server/app.py; tests/browser.cjs | ? | Transaction/revision boundaries already enforced; race retested in-browser | tests/browser.cjs last-unit scenario; server/test_app.py::test_managed_simultaneous_direct_paid_and_hold_last_unit | Browser stale cart refused. Barrier-synchronized case previously passed in the API suite. | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Batch conflicts and orphan ledger checks across every race combination remain open. | PARTIALLY IMPLEMENTED |
 | G01 | P1 | 客戶檔案直接顯示所有歷史訂單 — 沿用穩定 customer ID，分頁、排序、封存及歷史狀態；不以同名自動關聯。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

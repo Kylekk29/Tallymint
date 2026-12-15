@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## Wave 0 copy/import verification batch (2026-12-15, latest)
+
+- `45eb120` CI 49668829518 + Security 49668829441 **SUCCESS**; tracker `F26` promoted to **VERIFIED** (dm reply preview/editing, custom templates, clipboard-denied manual copy fallback).
+- Commit `7b07410` — `test: cover copy order number success and manual fallback`: p2 browser verifies copyOrderNumber writes exact order number, then with clipboard rejected opens 「請手動複製」 containing order number; local p2 Chromium pass; CI 49669269393 in progress / Security 49669269558 success.
+- Commit `d0b9276` — `test: cover zero-stock product import for new merchants`: browser CSV import adds ZERO-1 with stock 0 and confirms stored stock=0; local full browser Chromium pass; CI pending.
+- `2f3267f` CI 49668876514 + Security 49668876148 success. `b0f096f` Tallymint CI was still in progress at check despite Security success.
+- Next: verify `7b07410`/`d0b9276` CI then promote `F25` and `C14` if fully accepted; continue Wave 0 remaining and Wave 1–4.
+
+
 ## Clipboard fallback E2E batch (2026-12-15, latest)
 
 - Commit `45eb120` — `test: cover clipboard-denied manual copy fallback for order replies`: `tests/p2_browser.cjs` stubs `navigator.clipboard.writeText` to reject, clicks the order reply copy CTA, verifies the 「請手動複製」 dialog and that the textarea contains the rendered P2 Batch reply; local Chromium p2 browser flow passes.
