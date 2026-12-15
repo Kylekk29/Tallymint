@@ -116,6 +116,7 @@ function allocatePreorder(shop,id,qty){
 function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;const orders=d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?(o.kind==='preorder'?o.preorderAllocated:l.qty):0),0):0),0);return orders+(d.preorderBatches||[]).filter(b=>b.itemId===id&&!b.completed).reduce((n,b)=>n+batchAvailable(d,b),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
+function stockAdjustmentReason(reason){const r=typeof reason==='string'?reason.trim():'';if(!r)return '盤點調整';check([...r].length<=80&&!/[\x00-\x1f\x7f-\x9f]/.test(r),'請填寫有效的庫存調整原因（最多 80 字）');return '盤點調整：'+r}
 function specFields(specs){
  check(Array.isArray(specs)&&specs.length<=6,'每款貨品最多可設定 6 項規格')
  const seen=new Set(),pairs=[],display=[]
@@ -143,7 +144,7 @@ function validateVariant(i){
  }else{clean(i.color,40);clean(i.size,30)}
 }
 function sameVariant(a,b){return ['sku','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
-function upsert(d,i,pro){
+function upsert(d,i,pro,stockReason){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
 i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60)
@@ -154,7 +155,7 @@ const key=variantKey(i)
 check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同名及相同規格的貨品已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
-if(old){if(held(d,i.id)){check(sameVariant(old,i),'未完成訂單的貨號及規格不可修改；名稱修正仍可儲存')}if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,'盤點調整');if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
+if(old){if(held(d,i.id)){check(sameVariant(old,i),'未完成訂單的貨號及規格不可修改；名稱修正仍可儲存')}if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,stockAdjustmentReason(stockReason));if(!Object.hasOwn(i,'specs'))delete old.specs;Object.assign(old,i)}
 else{let rawLimit=pro&&typeof pro==='object'?pro.limits?.items:(pro?500:30);let limit=rawLimit===-1?Infinity:(rawLimit||(pro&&typeof pro==='object'?500:30));check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 const builtInSalesChannels=[

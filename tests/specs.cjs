@@ -82,5 +82,11 @@ assert.deepEqual(json(productCSV(listings.items)),json(listingRows));
 const onlyLegacy=blank('Legacy listings');loadCSV(onlyLegacy,csv(productCSV([archived])));
 assert.equal(onlyLegacy.items[0].archived,true);assert.equal(Object.hasOwn(onlyLegacy.items[0],'specs'),false);
 loadCSV(onlyLegacy,csv(productCSV([legacy])));assert.equal(onlyLegacy.items[0].archived,true);
+const reasoned=blank('Reasoned');upsert(reasoned,{id:'r',sku:'R',name:'Bag',specs:[],price:100,cost:0,stock:5,low:1,img:''});
+upsert(reasoned,{...structuredClone(reasoned.items[0]),stock:3},undefined,'盤點發現少兩件');
+assert.equal(reasoned.moves[0].reason,'盤點調整：盤點發現少兩件');assert.equal(reasoned.moves[0].delta,-2);assert.equal(reasoned.moves[0].after,3);
+assert.throws(()=>upsert(reasoned,{...structuredClone(reasoned.items[0]),stock:4},undefined,'x'.repeat(81)),/原因/);
+assert.throws(()=>upsert(reasoned,{...structuredClone(reasoned.items[0]),stock:4},undefined,'bad\nreason'),/原因/);
+console.log('PASS stock adjustment reason and before/after movement log');
 console.log('PASS archived status CSV round trips and legacy compatibility');
 console.log('PASS custom specs, duplicate identities, history locks, merged snapshots and mixed CSV round trips')

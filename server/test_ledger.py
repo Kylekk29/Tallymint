@@ -181,6 +181,10 @@ class LedgerTests(unittest.TestCase):
         self.check(sent,dict(sent,items=paid["items"]))
         self.check(paid,dict(sent,items=paid["items"]))
         self.check(paid,dict(sent,moves=[dict(sent["moves"][0],reason="盤點調整")]))
+        self.check(paid,dict(sent,moves=[dict(sent["moves"][0],reason="盤點調整：盤點發現少兩件")]))
+        self.assertFalse(ledger.valid_transition(paid,dict(sent,moves=[dict(sent["moves"][0],reason="盤點調整：")]),1800000000000))
+        self.assertFalse(ledger.valid_transition(paid,dict(sent,moves=[dict(sent["moves"][0],reason="擅自改庫存")]),1800000000000))
+        self.assertFalse(ledger.valid_transition(paid,dict(sent,moves=[dict(sent["moves"][0],reason="盤點調整："+"長"*81)]),1800000000000))
         refund["moves"].insert(0,dict(itemId="A",at=1800,sku="A-1",delta=2,after=3,reason="退貨 O"))
         refund["items"][0]["stock"]=3
         self.check(sent,refund,True)

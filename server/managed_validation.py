@@ -467,6 +467,12 @@ def _batch_dispatch_stock_changes(previous,data,old_orders,orders,items,old_item
                for key,item in items.items())
 
 
+def valid_stock_adjustment_reason(reason):
+    if reason=="盤點調整":return True
+    if not isinstance(reason,str) or not reason.startswith("盤點調整："):return False
+    detail=reason[len("盤點調整："):]
+    return bool(detail) and detail==detail.strip() and len(detail)<=80 and all(not (ord(c)<32 or 127<=ord(c)<=159) for c in detail)
+
 def _stock_changes(previous, data, old_orders, orders, items):
     old_items={i["id"]:i for i in previous["items"]}
     if not old_items.keys()<=items.keys():return False
@@ -528,7 +534,10 @@ def _stock_changes(previous, data, old_orders, orders, items):
         if key in required:
             if events.get(key)!=required[key] or delta!=required[key][0]:return False
         elif prior:
-            if events.get(key)!=((delta,"盤點調整") if delta else None):return False
+            if delta:
+                event=events.get(key)
+                if not event or event[0]!=delta or not valid_stock_adjustment_reason(event[1]):return False
+            elif events.get(key) is not None:return False
         elif events.get(key)!=(delta,"初始庫存"):
             # Older clients can submit their opening inventory without a movement log.
             if old_items or previous["moves"] or key in events:return False
