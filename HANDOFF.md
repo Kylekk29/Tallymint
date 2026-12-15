@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Wave 0 F02 verification + CI flake fix (2026-12-15, latest)
+
+- `6f69eee` Tallymint CI rerun **SUCCESS** (49666064671) after transient Windows `tests/local_smoke.py` WinError 10053 in the first run; Security 49666064620 success; test job was green throughout. Tracker `F02` promoted to **VERIFIED** citing `6f69eee`.
+- Commit `b0f096f` — `test: retry transient launcher connection errors in smoke checks`: `tests/local_smoke.py` now retries transient connection/URLError for health/signup/demo GETs and admin login (HTTPError never retried); local `tests/local_smoke.py` all 6 checks pass. CI for `b0f096f` was in progress at handoff (CI 49667803909, Security 49667803950).
+- Latest tracker validation passes; next continue Wave 0 remaining IDs (F01/F03/F04/F19/F22/F25–F28/C11–C14/J12/PAGE-UX-08,13–17) and Wave 1–4.
+
+
 ## Wave 0 quick-quantity verification batch (2026-12-15, latest)
 
 - External/user confirmation plus GitHub check: `11984e8`, `8697e3d`, `7c355de` exact-commit Tallymint CI + Static Security Checks all SUCCESS (runs 49587624748/49587624800, 49587689456/49587689538, 49587748057/49587748160).

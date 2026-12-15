@@ -14,23 +14,23 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 196 | 48 | 12 | 14 | 0 | 0 | 270 |
+| 原始 P0–P2 | 195 | 48 | 12 | 15 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 89 | 10 | 11 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 362 | 73 | 23 | 21 | 0 | 9 | 488 |
+| 合計 | 361 | 73 | 23 | 22 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
-| P1 | 80 | 27 | 7 | 0 | 0 | 0 | 114 |
+| P1 | 79 | 27 | 7 | 1 | 0 | 0 | 114 |
 | P2 | 84 | 6 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 121 | 32 | 8 | 1 | 0 | 0 | 162 |
+| P1 | 120 | 32 | 8 | 2 | 0 | 0 | 162 |
 | P2 | 96 | 6 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
 | UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
@@ -137,7 +137,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E20 | P2 | 簡易補貨建議 — 依可售、低庫存及可驗證銷量，說明計算期及未知資料；不自動採購或虛構預測。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E21 | P1 | 商品庫存異動歷史 — 按 SKU 顯示 immutable movement、時間、原因、結餘、原單；對帳與匯出一致，成本受角色限制。 | 商品詳情顯示最近 10 筆庫存移動紀錄（時間、增減、結餘、原因），movement 保留 SKU；盤點調整要求原因。 | UI 未逐筆顯示 SKU；未完成對帳與匯出一致性、角色成本限制及原單連結詳細驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs | — | — | tests/specs.cjs stock adjustment reason; tests/browser.cjs stock list regression | 本機 JS 39 groups、specs、Chromium browser.cjs pass；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | SKU/原單欄位、對帳匯出一致性、角色成本限制未驗 | PARTIALLY IMPLEMENTED |
 | F01 | P1 | 快速開單所需步驟最少化 — 測搜尋→選規格→結帳→保存的點擊及時間；合併重複步驟，保留必要收款/風險確認。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open. | PARTIALLY IMPLEMENTED |
-| F02 | P1 | 商品數量直接輸入及快速增減 — 驗收已有 +/- 與數字鍵盤；可從超限逐步減回、0 移除需明確，非法小數/負數拒絕。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| F02 | P1 | 商品數量直接輸入及快速增減 — 驗收已有 +/- 與數字鍵盤；可從超限逐步減回、0 移除需明確，非法小數/負數拒絕。 | 購物籃提供 +/- 按鈕及數字鍵盤直接輸入數量；超額、負數、小數即時由 HTML 驗證及伺服器/核心整數檢查拒絕；可逐步減回或輸入 0 明確移除，0 件時停用結帳。 | 實體手機鍵盤及觸控體驗未獨立驗收。 | — | ui.js; core.js; tests/browser.cjs | — | — | tests/browser.cjs 320px manual quantity rejects overstock and zero removes item (includes negative rangeUnderflow and fractional stepMismatch); tests/browser.cjs 320px basket +/- flow | 本機 Chromium pass；exact-commit CI 49666064671 success（首次因 Windows local_smoke 連線中斷重跑；b0f096f 加入重試）+ Security 49666064620 success | 6f69eee | CI 49666064671 success + Security 49666064620 success | 實體 iPhone/Android 鍵盤未驗 | VERIFIED |
 | F03 | P1 | 購物籃持續顯示總金額及數量 — 跨頁顯示數量及整數分合計，運費/折扣明細；server quote 為準，失效 SKU 提示。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | PARTIALLY IMPLEMENTED |
 | F04 | P1 | 清楚分開直接開單及留貨 — 兩種 CTA 與說明一致；直接單無需先留貨，兩路使用同一庫存權威與保存回執。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Existing separate direct-order and hold routes continue. All role combinations and stock-authority parity remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Existing separate direct-order and hold routes continue. All role combinations and stock-authority parity remain open. | PARTIALLY IMPLEMENTED |
 | F05 | P0 | 留貨毋須付款 — 測未付款建立留貨，實物不減、可售減、金流不變；角色和直接 API 均守規則。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
