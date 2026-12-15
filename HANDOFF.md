@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## Agent execution update (2026-12-15)
+
+- Repository-level [AGENTS.md](AGENTS.md) and expanded [DEEPSEEK_HANDOFF.md](DEEPSEEK_HANDOFF.md) define incremental execution of the existing plan (all 270 original P0–P2 and relevant technical/UI rows; P3 excluded). No duplicate tracker or product rewrite.
+- `python task_queue.py --ids F03 F01 F02 F04 F19 F22 C12 J12` prints precise rows; `python task_queue.py --group original --priority P0 --limit 12` selects bounded work from the canonical register. Continue P1/P2 and technical/micro/page groups. The queue is read-only and does not infer dependencies or verify functionality.
+- Previous local agent report (not independently inspected): ui.js has a small uncommitted F03 change; server/app.py and server/demo.py have unrelated dirty edits. Check current local diff, preserve them, and do not stage unrelated work. Missing Chromium needs environment setup using the CI-pinned Playwright version, not abandonment of all tasks.
+- Checked remote baseline `7186b24dc279ef595595a668c9cad2163e8c3974`: CI 49558341872 and Security 49558341669 both succeeded. Tracker: 4/270 original VERIFIED, 12 pending, 50 partial, 203 not reviewed, 1 blocked. F27/F28 remain partial at that baseline despite successful individual scenarios.
+- New queue helper syntax and sample filtering were exercised locally using synthetic validator fixtures; repository-integrated tests added to tests/test_tracker.py await exact-commit CI. No merchant application code changed, no local Windows files accessed, and no task statuses promoted. Production NO-GO.
+
 ## Latest handoff — merchant checkout, orders and owner guide
 
 - Product baseline `d2a92722ce063cf8dbb5f0af09f4184593f1a26d` on `main`. Workbench opens original records directly; narrow checkout exposes both the basket and direct checkout; confirmed orders offer order number, reply preview and next sale. Order filters are inclusive Hong Kong dates with 25 rows per page.
