@@ -6,7 +6,7 @@
 
 - 基準 CI、安全檢查和前端生成結果有 GitHub 證據。本輪 exact-commit 結果見 [測試報告](TEST_REPORT.md)。
 - 基準覆蓋隔離、角色、最後一件貨、留貨到期及回應丟失。此輪額外核對全額退款實收及退貨上限、強制管理員 MFA、還原檔案驗證及手機數量輸入。
-- `4d65986` 已完成既有 CI 及跨功能 SQLite API 測試。新增 all-P2 Chromium 和新資料隔離還原尚待 exact-commit CI；付款沖銷、逐件退款分攤、預訂部分取消仍未完整實作。逐項見 [開發追蹤](V1_RELEASE_TRACKER.md)。
+- `4d65986` 已完成既有 CI 及跨功能 SQLite API 測試。新增 all-P2 Chromium 和新資料隔離還原尚待 exact-commit CI；付款沖銷、逐件退款分攤、預訂部分取消仍未完整實作。逐項見 [開發追蹤](COMMERCIAL_DEVELOPMENT_TRACKER.md)。
 
 ## Staging
 

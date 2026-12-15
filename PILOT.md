@@ -1,5 +1,7 @@
 # Tallymint · 香港 IG 小店試用及上線驗收
 
+> 2026-12-15 status note: new public signups now follow the server policy (14-day trial; version `2026-12-15.1`). Existing 60-day trials and granted entitlements are preserved. HK$68/month is an unapproved test price; no real charging or Stripe. Historical notes below may describe earlier defaults — verify current behaviour in code, `HANDOFF.md` and `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md`.
+
 更新：2026-12-14。此文件是首批商戶試點的操作指引，不是已獲商戶確認的需求或正式收費承諾。
 
 ## 目標及範圍

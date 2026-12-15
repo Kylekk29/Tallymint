@@ -1,5 +1,18 @@
 # Tallymint 變更紀錄
 
+## 2026-12-15 — Repository documentation cleanup
+
+### Removed
+- `GUIDE.txt`: obsolete v0.9 quickstart (superseded by `README.md` and `docs/MERCHANT-GUIDE.md`).
+- `PRODUCT_REDESIGN.md` and `docs/COMMERCIAL_PRODUCT.md`: historical design/strategy snapshots superseded by `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md`.
+- `docs/V1_RELEASE_TRACKER.md`: superseded by `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md` (updated links in README/HANDOFF/CHANGELOG).
+
+### Merged
+- `docs/MERCHANT_WORKFLOW_AUDIT.md` appended to `docs/UI_UX_AUDIT.md`.
+
+### Updated
+- README documentation table and trial-policy description; PILOT status note; HANDOFF references.
+
 ## V1.0 開發候選
 
 基準 `569a959` 之後的更新。程式變更及發佈提交以本分支的 `git log --oneline 569a959..HEAD` 為準。
@@ -14,7 +27,7 @@
 - 財務月報遇到未確認的歷史成交成本，顯示已知成本及相應件數，暫不顯示整月毛利。現貨成本亦標示未確認的數量。
 - 加入預設關閉的銷售渠道。提供七個預設渠道、自訂渠道、開單快照、訂單搜尋、月報及 CSV。舊單保留「未指定」，店主改名或封存渠道後，歷史訂單保留原名稱。
 
-完整功能狀態見 [V1 開發追蹤](V1_RELEASE_TRACKER.md)。
+完整功能狀態見 [商業開發追蹤](COMMERCIAL_DEVELOPMENT_TRACKER.md)。
 
 - P2-02：預設關閉的唯讀折扣報價 API；拒絕客戶端提供商品原價或合計，使用店舖現行價及 revision。尚未提供商戶折扣開單或保存折扣。
 

@@ -1,5 +1,27 @@
 # Tallymint — commercial development handoff
 
+## NEXT SESSION — START HERE (2026-12-15)
+
+**Repo / branch:** `https://github.com/Kylekk29/Tallymint`, canonical `main`.
+
+**Latest verified code commit:** `fb64011` — Tallymint CI [49540485679](https://github.com/Kylekk29/Tallymint/actions/runs/49540485679) success, Static Security [49540485651](https://github.com/Kylekk29/Tallymint/actions/runs/49540485651) success. Docs-only follow-up `c677706` had Static Security success; its CI was still in progress at handoff — check `gh run list --branch main` before relying on it.
+
+**Source of truth:** read `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md` in full (488 IDs; status/evidence now marked inline for touched IDs and in section 10). Per-ID register with required fields: `docs/COMMERCIAL_DEVELOPMENT_TRACKER.md`. Never mark an ID done without its own evidence.
+
+**Progress in original 270 P0–P2:** 14 touched — J02 VERIFIED; K12 IMPLEMENTED — TESTS PENDING; A06, C16, J01, J03–J08, J20–J22 PARTIALLY IMPLEMENTED; **256 NOT REVIEWED** (P0 remaining 54, P1 remaining 111, P2 all 91). Tech IDs: 12 of 119 touched (CP-01..06, RD-01..06); UI: PAGE-UX-23/24 partial; 7 P3 remain DEFERRED P3.
+
+**What is implemented in this increment:**
+- `server/commercial_policy.py`: versioned DB policy (`commercial_policy_versions`, `commercial_policy_state`, `trial_records`). Active version `2026-12-15.1`: new public signups 14 days; legacy shops' `until` untouched; HK$68 stored as 6800 minor with `pricing_approved=false`. `/api/signup/options` returns policy; landing/registration dynamic; admin `/api/admin/policy` GET/POST (audited).
+- `server/commercial_codes.py`: coupons (`coupon_campaigns`, `coupon_claims`; percent/amount/fixed_price, validity, max_uses, per_shop_limit, eligible_plan, eligible_first_payment, cycle_limit; quote + reserve/consume/release helpers with unique operation_id). Independent redemption (`redemption_codes` digest-only/plaintext shown once, `redemption_events` unique operation_id, `entitlement_grants`, `service_usage`; atomic redeem; same-plan extension from max(until, now); cross-plan fail closed unless `allow_cross_plan_redeem`; unit usage enforcement). Admin API/UI tabs 優惠碼 / 服務兌換碼; merchant Settings 套用優惠碼查價 / 兌換服務碼 / 我的兌換及權益.
+- Tests: `server/test_commercial_codes.py` (8 tests incl. last-slot two-shop race, replay/idempotency, restart persistence, legacy 60-day preserved, partner code non-conversion). Local: Python 241 OK / 60 skipped; JS `test.cjs` 39 groups, `merchant_ui.cjs`, `specs.cjs` PASS; frontend regenerated with `python build_frontend.py`.
+
+**Immediate next Task IDs (Batch 3 — Manual Billing):** J10, J11 (blocked pending approved payment method), J12–J19, BIL-01..BIL-08, K04–K05. Build billing request state machine (`quoted → awaiting_payment → submitted → reviewing → approved/rejected/expired/manual_exception`), server quote + coupon reserve bound to request, private payment proof storage (no public URL, MIME/size/hash, owner/admin only, retention), admin review queue with named MFA/audit and dual-review/idempotency, atomic approve = receipt + coupon consume + entitlement grant (unique verified reference/operation), reject reason, history/receipts, prevent double renewal. Reuse `commercial_policy.active()`, `commercial_codes.reserve_coupon/consume_coupon/release_coupon`, existing admin_ok/admin_audit and writer-lock patterns.
+**After billing:** Batch 1 persistent isolated Demo DB sessions (B01–B15, DB-04, DM-01–04), then onboarding (C/ON), then remaining P0–P2 verification.
+
+**Blocked/waiting for Kyle (safe defaults preserved):** trial activation timing/deadline, retention period, HK$48 first-three-months or other offers, month definition, cross-plan redemption policy, zero-due coupons, image BLOB policy, formal deployment and real charging. Do not deploy, charge, enable Stripe, contact third parties, use real merchant data in tests, or weaken HTTPS/CSRF/auth/tenant isolation. P3 IDs (E22, G11, H14, J24, J25, N30, O14, BIL-09, OPS-05) stay unimplemented. PostgreSQL is experimental; new commercial code tables exist only in SQLite migrations and APIs return 409 under PostgreSQL mode.
+
+**Local commands:** `.venv\Scripts\python.exe build_frontend.py`; `.venv\Scripts\python.exe -m unittest discover -s server -p "test_*.py"`; `node test.cjs`; `node tests/merchant_ui.cjs`; `node tests/specs.cjs`; update tracker/HANDOFF and check `gh run list --branch main` after every push.
+
 ## V1.0 商業候選開發
 
 - 手機操作：商戶工作台、首頁、管理後台及公開查單頁使用 CSS touch-action: manipulation，避免快速雙擊放大，保留雙指縮放及正常滑動。已更新生成 HTML 及 PWA 快取版本，JS 語法通過，新增 Chromium CSS 回歸；未做實體 iPhone／Android 驗收。
@@ -69,7 +91,7 @@
 
 - P2-02 接續（基準 `390268f07eed2efd831e690adf3b0d8a3bd6aec0`）：已核對基準 CI 49285884760、安全 49285884698 均成功。加入預設關閉的 `TALLY_ORDER_PRICING_PREVIEW` 及 `POST /api/shop/order-quote`，從當前登入店舖的商品原價重算，不接受客戶端原價或總額；核對資料版本、已驗證帳戶、角色及有效授權。預覽不寫訂單、庫存或帳簿，不保證庫存。新增 4 個獨立合成 Python 測試，本地以提取的定價函數及新 helper 通過；完整 API/CI 未在本地執行，待 exact-commit Actions 核對。市場研究 06、07、12 已讀取。下一步：鎖內成交快照、原因、JS BigInt 同規則及前端／公開查單／CSV／財務整合；其後部分付款。維持 NO-GO；不啟用新旗標、不改正式定價。
 
-- 先看 [30 項追蹤](docs/V1_RELEASE_TRACKER.md)、[測試證據](docs/TEST_REPORT.md) 及 [放行條件](docs/V1_RELEASE_ACCEPTANCE.md)。本輪從已核對 GitHub `main` 的 `569a959` 開始。固定 60 日試用範本、現行授權、人工續期、Stripe 關閉及 SQLite 架構。
+- 先看 [商業開發追蹤](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md)、[測試證據](docs/TEST_REPORT.md) 及 [放行條件](docs/V1_RELEASE_ACCEPTANCE.md)。本輪從已核對 GitHub `main` 的 `569a959` 開始。固定 60 日試用範本、現行授權、人工續期、Stripe 關閉及 SQLite 架構。
 - 本輪處理正式管理員具名 MFA 閘門、API 錯誤最少披露、受鎖定的全額退款實收核對、退貨入庫證據、隔離備份驗證、Compose 啟動檢查、手機購物籃數量及訊息預覽。歷史單保留，現有文件格式不變。詳見 [遷移](docs/MIGRATION.md) 及 [回退](docs/ROLLBACK.md)。
 - 第二批加入 CSV 庫存覆蓋／加貨、兩店權限回歸、成本未知提示及自訂訂單範本。自訂範本依 `TALLY_CUSTOM_ORDER_MESSAGES` 控制，預設關閉。合成測試可開啟，待營運驗收才可供正式商戶使用。
 - 渠道程式支援開單、歷史快照、搜尋、月報和 CSV，依 `TALLY_SALES_CHANNELS` 控制並預設關閉。啟用前核對不同角色及舊單；部分付款推出時重新核對渠道月報的營業額、實收及退款。
@@ -220,7 +242,7 @@ main.py builds the frontend then starts the full isolated development API. Local
 - page.html, core.js, ui.js, public.json, build_frontend.py: source and generator; Tallymint.html and web/index.html generated. Edit source then regenerate, do not independently edit generated bundles. web/landing.html, web/admin.html, web/sw.js: landing/admin/PWA.
 - server/app.py, server/managed_validation.py: WSGI API, account/session, schema validation, revision/idempotency, image privacy, license/admin and reset/migration.
 - server/postgres_schema.py, server/postgres_runtime.py, server/migrate_postgres.py, server/postgres_backup.py, server/backup.py, server/restore.py: database and backup/recovery. SQLite default, PostgreSQL experimental and requires staging verification.
-- PRODUCT_REDESIGN.md, PILOT.md, CLOUD_ARCHITECTURE.md, README.md, docs/POSTGRES_RECOVERY.md: history and operational context. Where legacy documentation conflicts, check actual code and approved product direction above.
+- PILOT.md, CLOUD_ARCHITECTURE.md, README.md, docs/POSTGRES_RECOVERY.md: history and operational context. Removed during 2026-12-15 cleanup (content superseded or merged): GUIDE.txt, PRODUCT_REDESIGN.md, docs/COMMERCIAL_PRODUCT.md, docs/MERCHANT_WORKFLOW_AUDIT.md (merged into docs/UI_UX_AUDIT.md), docs/V1_RELEASE_TRACKER.md (superseded by docs/COMMERCIAL_DEVELOPMENT_TRACKER.md). Current direction lives in the master plan, tracker and this handoff.
 
 ## Verified status at baseline
 
@@ -247,7 +269,7 @@ GitHub Actions run 49098512453: Windows and Ubuntu local HTTPS launcher/admin sm
 - Baseline 7335bdfd: CI 49099571451 and static security 49099571486 succeeded. Implemented per-tenant byte/object limits for local and S3 images, based on actual stored objects, including existing data. Duplicate content and non-growing repairs remain permitted after downgrade; storage errors fail closed. Atomic local writes preserve the previous file on a failed replacement. S3 deletion checks per-object errors and verifies the prefix is empty; local deletion no longer ignores failures.
 - Added authenticated image usage API and settings dialog, accessible dialog naming, provisional plan limits documented in README. Rebuilt both generated client bundles using the exact textual build.py transformation (baseline output compared byte-for-byte before change). Added four Python regression methods including mocked paginated S3 and local failure handling, plus Chromium settings regression. New commit CI still needs confirmation; no production calls.
 - Storage scans and global writer locks are interim; replace with a transactionally reserved quota ledger, bounded per-tenant locking and orphan reconciliation before scale. Full image decoding/pixel limits, S3 versioned deletion, safe backup consistency, merchant-controlled image reclamation and durable deletion workflow remain open. No actual cloud storage or real merchant pilot validated.
-- Commercial direction recorded in docs/COMMERCIAL_PRODUCT.md; hypotheses and pilot targets are not public promises. Prioritize everyday merchant outcomes over feature count. No actual pricing, marketing campaign, payment or production activation authorized.
+- Commercial direction recorded in Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md; hypotheses and pilot targets are not public promises. Prioritize everyday merchant outcomes over feature count. No actual pricing, marketing campaign, payment or production activation authorized.
 
 ## 2026-12-13 daily merchant value increment
 

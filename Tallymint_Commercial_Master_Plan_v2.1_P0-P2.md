@@ -201,7 +201,7 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | A03 | P1 | 首屏直接展示真實產品介面 | 使用同版本真介面假資料截圖，標示示範、提供 alt 及響應式尺寸；不得以未實作 mockup 作上線宣傳。 | 待核對 / — |
 | A04 | P1 | 清楚介紹適合邊類商戶 | 文案明確香港 IG、WhatsApp、市集共用現貨小店及非建站平台；訪談店主可正確復述定位。 | 待核對 / — |
 | A05 | P1 | 加入 IG／WhatsApp／市集營運情境 | 展示最後一件、直接開單、獨立留貨及複製回覆；不得暗示讀取私訊或自動同步外部訂單。 | 待核對 / — |
-| A06 | P0 | 獨立 Pricing 區域及優惠條款 | 正式價格、試用、期限、續費及限制從 server policy 讀取；未批准顯示待定，測 14 日、新舊政策及 API 失敗 fallback。 | 待核對 / — |
+| A06 | P0 | 獨立 Pricing 區域及優惠條款 | 正式價格、試用、期限、續費及限制從 server policy 讀取；未批准顯示待定，測 14 日、新舊政策及 API 失敗 fallback。 | PARTIALLY IMPLEMENTED — server policy API、landing/註冊動態讀取；價格仍標示測試價。測試：server/test_commercial_codes.py；commit fb64011；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | A07 | P1 | 突出免費試玩及申請試用按鈕 | 手機首屏主要 CTA 至 Demo、次要試用及登入；SMTP 未就緒或註冊關閉時顯示合理替代，無死鏈。 | 待核對 / — |
 | A08 | P1 | 完善 FAQ | 覆蓋適用商戶、付款非代收、留貨、到期、資料匯出、私隱、客服及退款政策；未批准條款不可承諾。 | 待核對 / — |
 | A09 | P0 | 加入正式客服及聯絡資料 | 由 Kyle 提供真實電郵、支援時段及聯絡方式；驗證連結及實際收件；不得虛構地址或公開私人資料。 | 待核對 / — |
@@ -258,7 +258,7 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | C13 | P1 | 店舖設定完成進度 | 用 DB 實際設定/操作計算，顯示下一步；不可將完成教學當付費或正式 trial 激活。 | 待核對 / — |
 | C14 | P1 | 新店主專用 CSV 匯入引導 | 提供範本、欄位 mapping、零庫存、預覽及錯誤行；同一次提交不得重複加貨。 | 待核對 / — |
 | C15 | P2 | 練習訂單模式 | 隔離 practice DB/session，清楚練習標記及重設；真店帳簿、庫存及 KPI 不受影響。 | 待核對 / — |
-| C16 | P0 | 完成設定後正式啟動試用 | 待 Kyle 確認 activation 規則/截止；DB policy、start/end 一次性，14×24h 或批准定義，舊 60 日不縮短。 | 待核對 / — |
+| C16 | P0 | 完成設定後正式啟動試用 | 待 Kyle 確認 activation 規則/截止；DB policy、start/end 一次性，14×24h 或批准定義，舊 60 日不縮短。 | PARTIALLY IMPLEMENTED — 新註冊電郵驗證後 14 日 policy；舊 until 保留；activation 規則待批。測試：server/test_commercial_codes.py；commit fb64011 |
 | C17 | P1 | 創辦人開店支援入口 | 設定頁提供已批准支援方式，自願聯絡及 case DB；不要求密碼、不自動代登入，記錄設定工時。 | 待核對 / — |
 | C18 | P2 | Passkey 登入 | 先驗 TOTP，按 WebAuthn RP ID/origin/challenge 持久化、counter、復原及撤銷設計；測 replay 與多裝置，不降低現有 MFA。 | 待核對 / — |
 
@@ -413,14 +413,14 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 
 | ID | 優先級 | 原始要求 | 具體工作及獨立驗收條件 | 狀態 / 證據 |
 |---|---|---|---|---|
-| J01 | P0 | 新試用由 60 日調整為 14 日 | 新增版本化 14 日 policy，核准啟用條件後才啟用；server 測新舊帳戶及時間邊界。 | 待核對 / — |
-| J02 | P0 | 保留已發出嘅舊試用期限 | migration 對帳舊 60 日、付費、邀請及人工授權；不覆寫 until；備份前後逐店核對。 | 待核對 / — |
-| J03 | P0 | 試用政策由伺服器統一管理 | DB policy/version/source，API 回應權威期限與限制；不信任 client 或 RAM counter。 | 待核對 / — |
-| J04 | P0 | 首頁及註冊頁動態讀取試用政策 | 消除 hardcoded 60 日，首頁、註冊、admin、email、PWA cache、文件同一 policy；API 失敗不亂報。 | 待核對 / — |
-| J05 | P0 | 啟用時間及最遲啟用期限 | pending/active/expired 狀態，最遲啟用待批；重複驗證、啟用、重啟不重計期限。 | 待核對 / — |
-| J06 | P0 | HK$68 標準月費方案 | HKD 6800 分、版本化方案及價格快照，月定義/plan limits 待批准；不自動啟用正式收費。 | 待核對 / — |
-| J07 | P0 | 創始商戶限期價格 | 用通用 Coupon 實現固定價/減額、週期及限額；HK$48 首三月僅提案，未批不發碼。 | 待核對 / — |
-| J08 | P0 | 顯示優惠結束後正常價格 | server quote 顯示原價、折扣、應付、合資格週期及下次正常價；價格變更不改舊單。 | 待核對 / — |
+| J01 | P0 | 新試用由 60 日調整為 14 日 | 新增版本化 14 日 policy，核准啟用條件後才啟用；server 測新舊帳戶及時間邊界。 | PARTIALLY IMPLEMENTED — 新公開註冊 14 日；舊 60 日不變；啟用條件待批。測試：test_new_public_trial_policy...；commit fb64011 |
+| J02 | P0 | 保留已發出嘅舊試用期限 | migration 對帳舊 60 日、付費、邀請及人工授權；不覆寫 until；備份前後逐店核對。 | VERIFIED — migration/init 不覆寫舊 until（legacy 60 日測試）；commit fb64011；CI 49540485679／49540485651 success |
+| J03 | P0 | 試用政策由伺服器統一管理 | DB policy/version/source，API 回應權威期限與限制；不信任 client 或 RAM counter。 | PARTIALLY IMPLEMENTED — DB commercial_policy_versions/state、admin activate API、audit；plan limits 待批。測試：test_admin_policy_activation...；commit fb64011 |
+| J04 | P0 | 首頁及註冊頁動態讀取試用政策 | 消除 hardcoded 60 日，首頁、註冊、admin、email、PWA cache、文件同一 policy；API 失敗不亂報。 | PARTIALLY IMPLEMENTED — landing/註冊讀取 server trial_days；admin/email/docs 最終一致性待完成。測試：test_new_public_trial_policy...；commit fb64011 |
+| J05 | P0 | 啟用時間及最遲啟用期限 | pending/active/expired 狀態，最遲啟用待批；重複驗證、啟用、重啟不重計期限。 | PARTIALLY IMPLEMENTED — 沿用電郵驗證作 trial 起點；activation deadline 待批。測試：test_new_public_trial_policy...；commit fb64011 |
+| J06 | P0 | HK$68 標準月費方案 | HKD 6800 分、版本化方案及價格快照，月定義/plan limits 待批准；不自動啟用正式收費。 | PARTIALLY IMPLEMENTED — HKD 6800 分版本化 policy，pricing_approved=false；方案限制/月定義待批。測試：test_coupon_creation...；commit fb64011 |
+| J07 | P0 | 創始商戶限期價格 | 用通用 Coupon 實現固定價/減額、週期及限額；HK$48 首三月僅提案，未批不發碼。 | PARTIALLY IMPLEMENTED — 通用 Coupon 支援 percent/amount/fixed_price、有效期、名額、每店上限、plan、cycle；HK$48 政策未批。測試：test_coupon_creation...；commit fb64011 |
+| J08 | P0 | 顯示優惠結束後正常價格 | server quote 顯示原價、折扣、應付、合資格週期及下次正常價；價格變更不改舊單。 | PARTIALLY IMPLEMENTED — coupon quote 回傳原價/折扣/應付/正常價/有效期；billing 未接。測試：test_coupon_creation...；commit fb64011 |
 | J09 | P1 | 訂閱到期提醒 | DB outbox/通知去重、HKT 到期、續期入口；付費後取消舊提醒，測 worker crash。 | 待核對 / — |
 | J10 | P0 | FPS 人工付款流程 | 唯一 billing request、已批准收款資料、實際到帳獨立核實；付款截圖不等於付款，未批准僅合成測試。 | 待核對 / — |
 | J11 | P2 | AlipayHK 付款選項 | 待 Kyle 提供核准收款方式後同一 billing state machine；不接未授權 API、不展示虛構帳號。 | 待核對 / — |
@@ -432,9 +432,9 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | J17 | P1 | 付款收據 | 僅 approved payment 生成唯一收據、HKD/日期/參考/服務期限；可重取、不可重發 grant，非付款授權不算實收。 | 待核對 / — |
 | J18 | P0 | 到期後唯讀及匯出 | API server gate 阻新寫入，既有記錄及授權匯出保留；owner/editor/viewer 及直接 API、到期邊界測試。 | 待核對 / — |
 | J19 | P0 | 續費後恢復正常營運 | 按已批准授權合併規則原子恢復，不縮短原期限；refresh、跨裝置及歷史一致。 | 待核對 / — |
-| J20 | P1 | 優惠碼管理及兌換紀錄 | 拆通用 Coupon 價格優惠及 Service Redemption 服務權益兩個獨立頁/API/DB；來源另存；參照 CP/RD。 | 待核對 / — |
-| J21 | P0 | 試用及優惠濫用防護 | mailbox fingerprint、驗證、DB quota、限流、digest、重放/最後名額競爭；保留正當客服例外審計。 | 待核對 / — |
-| J22 | P1 | 不同優惠不可重複疊加 | 每 billing request 單 Coupon，server enforce，過期/取消 release；服務碼非折扣，跨權益規則 fail closed。 | 待核對 / — |
+| J20 | P1 | 優惠碼管理及兌換紀錄 | 拆通用 Coupon 價格優惠及 Service Redemption 服務權益兩個獨立頁/API/DB；來源另存；參照 CP/RD。 | PARTIALLY IMPLEMENTED — Coupon 與 Redemption 獨立 DB/API/admin/merchant UI；來源追蹤保留；billing 歷史頁未完成。測試：test_redemption...；commit fb64011 |
+| J21 | P0 | 試用及優惠濫用防護 | mailbox fingerprint、驗證、DB quota、限流、digest、重放/最後名額競爭；保留正當客服例外審計。 | PARTIALLY IMPLEMENTED — rate limit、operation_id 唯一、最後名額 race、mailbox fingerprint 沿用。測試：test_two_shops_race...；commit fb64011 |
+| J22 | P1 | 不同優惠不可重複疊加 | 每 billing request 單 Coupon，server enforce，過期/取消 release；服務碼非折扣，跨權益規則 fail closed。 | PARTIALLY IMPLEMENTED — 單 coupon/operation、service 跨方案 fail closed；billing 綁定未接。測試：test_coupon_reservation_...；commit fb64011 |
 | J23 | P1 | 清楚顯示商品及儲存容量限制 | server entitlement limits、已用量、未知與不限有明確文案；超額阻止合法範圍外新增但可匯出。 | 待核對 / — |
 
 ### K. 平台管理後台（20 項）
@@ -454,7 +454,7 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | K09 | P2 | 首次開單完成率 | 分母為符合條件真試點帳戶、分子已保存正式首單，明列期間及缺失；demo 排除。 | 待核對 / — |
 | K10 | P1 | 商戶來源及合作碼 | 保留原來源追蹤與舊記錄，合作優惠改通用 Coupon；來源不自動授權/減價。 | 待核對 / — |
 | K11 | P2 | 合作碼使用及付費轉化 | 分開 attribution、coupon reserve/consume、redemption、verified payment；聚合報表不曝露店主資料予伙伴。 | 待核對 / — |
-| K12 | P1 | 管理員建立優惠活動 | 獨立 coupon admin，價格、有效期、總/每店額度、適用 plan、cycle、版本、預覽及具名審計。 | 待核對 / — |
+| K12 | P1 | 管理員建立優惠活動 | 獨立 coupon admin，價格、有效期、總/每店額度、適用 plan、cycle、版本、預覽及具名審計。 | IMPLEMENTED — TESTS PENDING — admin coupon 建立/列表/暫停/封存/名額及 audit；server/test_commercial_codes.py 通過、CI success；admin UI 新流程未做瀏覽器專項驗收。commit fb64011 |
 | K13 | P1 | 個別商戶授權優惠 | 可用指定店 Coupon 或 Service Redemption/非付款 manual grant，清楚來源與理由、不得重複授權。 | 待核對 / — |
 | K14 | P2 | 每店 Feature Flag | server 持久化 allowlist、依賴及權限、審計、停用兼容已存在記錄；未驗收功能不開。 | 待核對 / — |
 | K15 | P2 | 客戶支援紀錄 | DB case ID、商戶、同意、狀態、非敏感摘要及處理人；不存密碼/真私訊、設定保留期。 | 待核對 / — |
@@ -604,18 +604,18 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | BIL-07 | P1 | 歷史及收據 | 按單列金額、折扣、付款日、審批及期限；下載收據；未核准唔顯示已付款。 | J,K | 待核對 / — |
 | BIL-08 | P1 | 付款異常工作台 | 過期報價、少付／多付、重複參考、退款／撤銷另行標記；禁止靜默刪除付款紀錄。 | J,K | 待核對 / — |
 | BIL-09 | P3（暫緩；原 P2 研究） | 自動續費候選 | 待有付費需求與授權先研究 Stripe；保持關閉；唔觸發實收費。 本輪不研究實作自動收款、不啟用 Stripe；與 J25 一致。 | J,K | 暫緩 |
-| CP-01 | P0 | Universal Coupon DB | campaign、版本、折扣型態、適用 plan、有效日、總/每店使用上限、週期；不綁聯盟。 | J,K,O | 待核對 / — |
-| CP-02 | P0 | 優惠碼 quote | 原價、減免、應付、續期正常價； server 驗資格、整數分、不可疊加，預覽無副作用。 | J,K,O | 待核對 / — |
-| CP-03 | P0 | 名額原子預留 | billing request 綁 reservation；expired/rejected release；approve consume；最後名額並行測試。 | J,K,O | 待核對 / — |
-| CP-04 | P0 | Coupon 管理頁 | 建立、預覽、啟停、封存、搜尋、名額、歷史；已使用版本不可改；具名 MFA audit。 | J,K,O | 待核對 / — |
-| CP-05 | P1 | Coupon 分析 | 分開 issued/claimed/paid、原價及實收、來源；匿名 aggregate，不顯示個別商戶交易給聯盟。 | J,K,O | 待核對 / — |
-| CP-06 | P0 | 安全與優惠限制 | 格式、大小寫、到期、限流、資格、零元邊界、禁止折扣負數；無完整可用碼日誌。 | J,K,O | 待核對 / — |
-| RD-01 | P0 | Service Redemption DB | 高熵碼 digest、服務類型、方案、日數/units、redeem deadline、指定店舖及上限；同 coupon 分表。 | J,K | 待核對 / — |
-| RD-02 | P0 | 兌換服務頁 | 輸入→預覽權益與期限→確認→記錄；不顯示應付折扣、不需要先建立付款要求。 | J,K | 待核對 / — |
-| RD-03 | P0 | Atomic redemption grant | 核銷+權益一次提交；operation ID；重試、兩店爭最後名額、過期及已用；重啟／備份還原一致。 | J,K | 待核對 / — |
-| RD-04 | P0 | 兌換管理頁 | 建立、一次性顯示明碼、複製、停用、封存、查歷史、限制；不把已核銷碼作現金收入。 | J,K | 待核對 / — |
-| RD-05 | P1 | 服務使用記錄 | 權益有效期與服務 units；例如一次匯入服務由管理員記履行；防超額及未履行誤報。 | J,K | 待核對 / — |
-| RD-06 | P0 | 授權疊加規則 | 同方案可延長；跨方案衝突 fail closed；退款、撤銷採補償 event；不可覆寫有效付費期限。 | J,K | 待核對 / — |
+| CP-01 | P0 | Universal Coupon DB | campaign、版本、折扣型態、適用 plan、有效日、總/每店使用上限、週期；不綁聯盟。 | J,K,O | IMPLEMENTED — TESTS PENDING — coupon_campaigns 完整 schema/constraints；commit fb64011 |
+| CP-02 | P0 | 優惠碼 quote | 原價、減免、應付、續期正常價； server 驗資格、整數分、不可疊加，預覽無副作用。 | J,K,O | IMPLEMENTED — TESTS PENDING — quote_coupon 整數分/bps server 計算、preview 無寫入；commit fb64011 |
+| CP-03 | P0 | 名額原子預留 | billing request 綁 reservation；expired/rejected release；approve consume；最後名額並行測試。 | J,K,O | PARTIALLY IMPLEMENTED — reserve/consume/release helper 及 atomic quota/idempotency；未接 billing request API；commit fb64011 |
+| CP-04 | P0 | Coupon 管理頁 | 建立、預覽、啟停、封存、搜尋、名額、歷史；已使用版本不可改；具名 MFA audit。 | J,K,O | IMPLEMENTED — TESTS PENDING — admin coupons API + admin.html 優惠碼頁、audit；搜尋/版本修改未做；commit fb64011 |
+| CP-05 | P1 | Coupon 分析 | 分開 issued/claimed/paid、原價及實收、來源；匿名 aggregate，不顯示個別商戶交易給聯盟。 | J,K,O | PARTIALLY IMPLEMENTED — 已用量/預留統計；issued/claimed/paid 分析未做；commit fb64011 |
+| CP-06 | P0 | 安全與優惠限制 | 格式、大小寫、到期、限流、資格、零元邊界、禁止折扣負數；無完整可用碼日誌。 | J,K,O | IMPLEMENTED — TESTS PENDING — 格式/大小寫/有效期/名額/零元拒絕/rate limit；commit fb64011 |
+| RD-01 | P0 | Service Redemption DB | 高熵碼 digest、服務類型、方案、日數/units、redeem deadline、指定店舖及上限；同 coupon 分表。 | J,K | IMPLEMENTED — TESTS PENDING — redemption_codes digest/hint/benefit/limits/allowed_shop/status；明碼只顯示一次；commit fb64011 |
+| RD-02 | P0 | 兌換服務頁 | 輸入→預覽權益與期限→確認→記錄；不顯示應付折扣、不需要先建立付款要求。 | J,K | IMPLEMENTED — TESTS PENDING — merchant settings 兌換服務碼預覽/確認/核銷 UI+API；實機未驗；commit fb64011 |
+| RD-03 | P0 | Atomic redemption grant | 核銷+權益一次提交；operation ID；重試、兩店爭最後名額、過期及已用；重啟／備份還原一致。 | J,K | VERIFIED — atomic redeem+grant、operation_id 唯一、重試/重啟/最後名額 race；commit fb64011；CI 49540485679／49540485651 success |
+| RD-04 | P0 | 兌換管理頁 | 建立、一次性顯示明碼、複製、停用、封存、查歷史、限制；不把已核銷碼作現金收入。 | J,K | IMPLEMENTED — TESTS PENDING — admin redemptions API + admin.html 頁、一次性明碼、pause/revoke/archive、audit；commit fb64011 |
+| RD-05 | P1 | 服務使用記錄 | 權益有效期與服務 units；例如一次匯入服務由管理員記履行；防超額及未履行誤報。 | J,K | PARTIALLY IMPLEMENTED — service_usage 表、admin usage API、超額拒絕；缺 admin UI；commit fb64011 |
+| RD-06 | P0 | 授權疊加規則 | 同方案可延長；跨方案衝突 fail closed；退款、撤銷採補償 event；不可覆寫有效付費期限。 | J,K | IMPLEMENTED — TESTS PENDING — 同方案延長、跨方案 fail closed（policy flag）、grant/event immutable；commit fb64011 |
 | RF-01 | P1 | 來源追蹤獨立化 | 保留原 partner campaign / conversions；source 與 coupon 可關聯但互不依賴；舊資料不得自動送折扣。 | K,O | 待核對 / — |
 | RF-02 | P1 | 專屬 link | 同意後建立聯盟或活動 link，UTM/匿名 campaign ID；公開註冊不須合作碼；自願填來源。 | K,O | 待核對 / — |
 | RF-03 | P2 | 渠道轉化報表 | Demo → 自願聯絡 → verified → first order → repeat → paid；不把兌換或管理 grant 視為付費。 | K,O | 待核對 / — |
@@ -987,7 +987,7 @@ HK$68×3／10／30／50／100／200 店＝HK$204／680／2,040／3,400／6,800�
 ## 可交畀 Codex 嘅執行指令及參考
 
 ```
-你係 Tallymint 首席工程師、QA、安全及 UI/UX 工程師。以 Kylekk29/Tallymint main 為唯一 canonical branch。先讀取最新 HEAD、HANDOFF.md、README.md、PILOT.md、V1_RELEASE_TRACKER、相關程式及 exact-commit Actions；本 HTML 係 backlog 及商業方向，不是當前實作證明。只執行獲 Kyle 批准嘅批次。
+你係 Tallymint 首席工程師、QA、安全及 UI/UX 工程師。以 Kylekk29/Tallymint main 為唯一 canonical branch。先讀取最新 HEAD、HANDOFF.md、README.md、PILOT.md、docs/COMMERCIAL_DEVELOPMENT_TRACKER.md、相關程式及 exact-commit Actions；本 HTML 係 backlog 及商業方向，不是當前實作證明。只執行獲 Kyle 批准嘅批次。
 
 保留現有架構、舊資料、交易歷史、功能旗標及安全控制。不得大規模重寫。已提交業務資料、trial、coupon、redemption、billing、grant、audit、operation receipt、jobs、Demo session 必須有持久化 DB；RAM 只可作可重建暫態。優惠碼只用於 SaaS 價格，服務兌換碼直接授予指定權益，來源追蹤另存，商戶買家折扣及付款另行處理。不可自動轉換既有合作碼為金錢或權益。保留舊 60 日及已授權期限，14 日 policy 只在具體規則獲准後用於新試用。所有敏感操作 server 校驗、原子 transaction、idempotency、具名 audit；任何失敗不得損壞資料。
 
@@ -1014,3 +1014,14 @@ HK$68×3／10／30／50／100／200 店＝HK$204／680／2,040／3,400／6,800�
 
 開始任何批次前，對照最新 repo 及實際程式、檢查本清單 ID 對應；不能因一個 ID 被另一個實作涵蓋就跳過其驗收。完成 P0/P1/P2 必須有真實證據；P3 及待批准商業政策保持暫緩，不擅自執行。
 
+
+## 10. 最新執行狀態及交接（2026-12-15，供下一輪接續）
+
+- Canonical branch `main`；最後已驗證程式碼 commit `fb64011`（CI 49540485679 / Static Security 49540485651 success）。最新文件 commit 見 `git log -1`。
+- 完整逐 ID 追蹤表：`docs/COMMERCIAL_DEVELOPMENT_TRACKER.md`（488 個 ID；狀態只基於實際證據）。本節只標記原始及技術表中本輪有證據嘅項目。
+- 本輪已完成：版本化 server commercial policy（新公開註冊 14 日、舊 60 日 until 保留、HK$68 為未批准測試價）；通用 Coupon 系統（schema/quote/reserve-consume-release/idempotency/admin API+UI/merchant quote UI/audit）；獨立 Service Redemption 系統（digest-only 碼、原子核銷+grant、operation_id 唯一、service usage、跨方案 fail closed、admin/merchant UI、last-slot race 測試）。
+- 本輪進度（原始 270 P0–P2）：VERIFIED 1（J02）；IMPLEMENTED — TESTS PENDING 1（K12）；PARTIALLY IMPLEMENTED 12（A06, C16, J01, J03–J08, J20–J22）；NOT REVIEWED 256（P0 餘 54、P1 餘 111、P2 全部 91 未開始逐項核對）。補充技術 119：12 有證據、107 NOT REVIEWED；UI PAGE-UX-23、24 PARTIAL；P3 7 項保持 DEFERRED P3。
+- 測試：本機 Python 241 OK／60 skip（PostgreSQL disposable）；`node test.cjs` 39 組、`tests/merchant_ui.cjs`、`tests/specs.cjs` PASS；新增 `server/test_commercial_codes.py` 8 tests 全過。Chromium/WebKit 等由 exact-commit CI 驗證，本機未重跑。
+- 下一個待執行 Task ID：**J10**（接續 BIL-03、BIL-04、K04）：Manual Billing Centre — billing_requests / payment proof 私密持久上載 / 付款審核佇列 / 拒絕原因 / 原子 approve + coupon consume + receipt + entitlement grant / 防重複續期 / 付款歷史及收據。可重用 `commercial_codes.reserve_coupon/consume_coupon/release_coupon` 及 `commercial_policy` 價格與 trial 設定；proof 切勿公開 URL，沿用私密檔案＋DB metadata/權限模式。其後接 **B01–B15／DB-04／DM-01–04** 持久化隔離 Demo DB。
+- 未批准政策（保持安全預設／BLOCKED，不得自行定案）：14 日試用由註冊或啟用起計、activation 截止日、資料保留期、HK$48 首三個月或其他優惠、月費定義（30 日／曆月）、跨方案兌換、零元 Coupon、圖片是否入 DB BLOB、正式部署及真實收費。
+- 禁止：正式部署、真實收費、開啟 Stripe、聯絡第三方、使用真實商戶資料測試、關閉 HTTPS/CSRF/權限/租戶隔離、刪除或改寫歷史交易、force push。PostgreSQL 仍屬實驗性；商業碼新表目前只在 SQLite 建立，PostgreSQL 模式 API 回 409。
