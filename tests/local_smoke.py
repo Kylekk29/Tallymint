@@ -1,4 +1,5 @@
-"""Exercise the real launcher over local TLS and HTTP behind a proxy."""
+"""Exercise the real launcher, cookie attributes and exact Origin checks."""
+from http.cookies import SimpleCookie
 import json
 import os
 from pathlib import Path
@@ -15,25 +16,51 @@ import urllib.error
 
 ROOT=Path(__file__).resolve().parents[1]
 
-def main(host="127.0.0.1", proxy=False):
+def check_cookie(headers, name, secure):
+    cookies = SimpleCookie()
+    for header in headers.get_all("Set-Cookie", []):
+        cookies.load(header)
+    assert set(cookies) == {name}, "Unexpected cookie name"
+    cookie = cookies[name]
+    assert cookie.value and int(cookie["max-age"]) > 0
+    assert cookie["path"] == "/" and not cookie["domain"]
+    assert cookie["httponly"] and cookie["samesite"].lower() == "strict"
+    assert bool(cookie["secure"]) == secure
+    assert name.startswith("__Host-") == secure
+
+
+def main(mode="localhost", host="127.0.0.1"):
     with socket.socket() as s:
         s.bind(("127.0.0.1",0))
         port=s.getsockname()[1]
     env=dict(os.environ)
-    for k in ("CODESPACE_NAME","CODESPACES","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"):
-        env.pop(k,None)
+    for k in list(env):
+        if k.startswith(("TALLY_", "STRIPE_")) or k in (
+            "CODESPACE_NAME", "CODESPACES", "GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"
+        ):
+            env.pop(k)
+    env.update(PYTHONUTF8="1", TALLY_DEV_HTTP="0")
     launch_dir=tempfile.TemporaryDirectory(prefix="tallymint-launch-cwd-")
-    external="https://test.example.com"
+    origin=f"https://localhost:{port}"
+    endpoint=origin
+    tls=mode=="localhost"
     args=[sys.executable,str(ROOT/"main.py"),"--temporary","--port",str(port),"--host",host]
-    for key in ("TALLY_DEV_HOST","TALLY_DEV_PORT","TALLY_DEV_HTTP","TALLY_DEV_ORIGIN"):
-        env.pop(key,None)
-    if proxy:
-        env.update(TALLY_DEV_HOST=host,TALLY_DEV_PORT=str(port),TALLY_DEV_HTTP="1",TALLY_DEV_ORIGIN=external)
+    if mode=="proxy":
+        origin="https://test.example.com"
+        env.update(TALLY_DEV_HOST=host,TALLY_DEV_PORT=str(port),TALLY_DEV_HTTP="1",TALLY_DEV_ORIGIN=origin)
         args=[sys.executable,str(ROOT/"main.py"),"--temporary"]
-    else:
-        args.append("--https")
+    elif mode=="lan":
+        origin=f"http://192.168.20.5:{port}"
+        args.extend(("--plain-http","--lan-ip","192.168.20.5"))
+    elif mode=="codespaces":
+        origin=f"https://tally-test-{port}.app.github.dev"
+        env.update(CODESPACES="true",CODESPACE_NAME="tally-test",
+                   GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN="app.github.dev")
+    if not tls:
+        endpoint=f"http://127.0.0.1:{port}"
     proc=subprocess.Popen(args,
-        cwd=launch_dir.name,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        cwd=launch_dir.name,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+        text=True,encoding="utf-8")
     lines=queue.Queue()
     def reader():
         for line in proc.stdout:
@@ -52,30 +79,43 @@ def main(host="127.0.0.1", proxy=False):
             if line.startswith("Temporary admin password: "):password=line.split(": ",1)[1]
             if line=="Tallymint ready.":break
         else:raise RuntimeError("Launcher did not become ready")
-        assert password and (cert is None if proxy else cert)
-        origin=external if proxy else f"https://localhost:{port}"
-        endpoint=f"http://127.0.0.1:{port}" if proxy else origin
-        context=None if proxy else ssl.create_default_context(cafile=cert)
+        assert password and bool(cert)==tls
+        context=ssl.create_default_context(cafile=cert) if tls else None
         with urllib.request.urlopen(endpoint+"/api/health",context=context,timeout=10) as response:
             assert json.load(response)["status"]=="ok"
         with urllib.request.urlopen(endpoint+"/api/signup/options",context=context,timeout=10) as response:
             assert json.load(response)["customers"] is True
-        req=urllib.request.Request(endpoint+"/api/admin/login",data=json.dumps({"password":password}).encode(),
-            headers={"Content-Type":"application/json","Origin":origin})
-        with urllib.request.urlopen(req,context=context,timeout=10) as response:
-            assert json.load(response)["ok"] is True
-            cookie=response.headers["Set-Cookie"]
-            assert "__Host-tallymint-admin=" in cookie and "; Secure;" in cookie
-        if proxy:
-            req=urllib.request.Request(endpoint+"/api/admin/login",data=json.dumps({"password":password}).encode(),
-                headers={"Content-Type":"application/json","Origin":"https://other.example.com"})
+        secure=mode!="lan"
+        with urllib.request.urlopen(endpoint+"/api/demo/session",context=context,timeout=10) as response:
+            check_cookie(response.headers,"__Host-tallymint-demo" if secure else "tallymint-demo-dev",secure)
+
+        def login(request_origin, fetch_site=None):
+            headers={"Content-Type":"application/json"}
+            if request_origin is not None:
+                headers["Origin"]=request_origin
+            if fetch_site:
+                headers["Sec-Fetch-Site"]=fetch_site
+            request=urllib.request.Request(endpoint+"/api/admin/login",
+                data=json.dumps({"password":password}).encode(),headers=headers)
+            return urllib.request.urlopen(request,context=context,timeout=10)
+
+        rejected=[(None,None), (origin + ".invalid",None)]
+        if mode=="codespaces":
+            tunnel_origin=f"http://localhost:{port}"
+            rejected.extend(((tunnel_origin,None), (tunnel_origin,"cross-site")))
+            with login(tunnel_origin,"same-origin") as response:
+                check_cookie(response.headers,"__Host-tallymint-admin",True)
+        for bad_origin,fetch_site in rejected:
             try:
-                urllib.request.urlopen(req,timeout=10)
+                with login(bad_origin,fetch_site):
+                    raise AssertionError("Unexpected Origin accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==403
                 exc.close()
-            else:raise AssertionError("Cross-origin proxy request accepted")
-        print("PASS HTTP upstream, exact HTTPS origin and Secure cookies" if proxy else "PASS local HTTPS launcher and admin authentication")
+        with login(origin) as response:
+            assert json.load(response)["ok"] is True
+            check_cookie(response.headers,"__Host-tallymint-admin" if secure else "tallymint-admin-dev",secure)
+        print(f"PASS {mode} launcher, cookie attributes and exact Origin ({host})")
     finally:
         proc.terminate()
         try:proc.wait(timeout=10)
@@ -84,7 +124,20 @@ def main(host="127.0.0.1", proxy=False):
         proc.stdout.close()
         launch_dir.cleanup()
 
+def check_production_rejection():
+    env={key:value for key,value in os.environ.items() if not key.startswith(("TALLY_", "STRIPE_"))}
+    env.update(TALLY_PRODUCTION="1",TALLY_DEV_INSECURE_HTTP="1")
+    result=subprocess.run([sys.executable,"-c","from server import app"],
+        cwd=ROOT,env=env,capture_output=True,text=True,timeout=10)
+    assert result.returncode != 0
+    assert "Development HTTP mode cannot be used in production" in result.stderr
+    print("PASS production rejects TALLY_DEV_INSECURE_HTTP")
+
+
 if __name__=="__main__":
     main()
-    main("0.0.0.0")  # nosec B104 — disposable CI launcher on an isolated runner
-    main(proxy=True)
+    main(host="0.0.0.0")  # nosec B104 — disposable CI launcher on an isolated runner
+    main("proxy")
+    main("lan","0.0.0.0")  # nosec B104 — disposable CI launcher on an isolated runner
+    main("codespaces")
+    check_production_rejection()

@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Continuous development — Batch A (2026-12-15)
+
+- Starting remote main `3b3816435269d49dde54177ae40cac284661e762`: Tallymint CI [49551752346](https://github.com/Kylekk29/Tallymint/actions/runs/49551752346) failed on the Linux cookie assertion and a missing Settings action. Windows launcher was cancelled by the matrix.
+- Launcher smoke now parses attributes and checks local TLS, HTTP upstream with an external HTTPS Origin, explicit plain LAN HTTP, simulated private Codespaces forwarding, and production refusal of development HTTP. These cases passed on the local Windows checkout. No live Nginx staging or live Codespace was used.
+- Restored the Settings entry for cloud image usage. The prior browser run reached that missing entry after passing sign-up, verification and email preferences.
+- Development continues with `D01` and `PAGE-UX-09` (merchant workbench). Production release remains NO-GO.
+
 ## NEXT SESSION — START HERE (2026-12-15, HANDOFF)
 
 **Repo / branch:** `https://github.com/Kylekk29/Tallymint`, canonical `main`; HEAD at handoff `c6b2e60` (docs follow-up on top; verify with `git rev-parse HEAD` / `gh run list --branch main`).
