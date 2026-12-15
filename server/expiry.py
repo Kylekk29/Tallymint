@@ -21,6 +21,11 @@ def run():
                         connection.execute("BEGIN IMMEDIATE")
                         try:app.billing.expire_due(connection,app.now());connection.commit()
                         except Exception:connection.rollback();raise
+            if not app.postgres_runtime.configured():
+                with app.demo.connect(app.DATA) as demo_db:
+                    demo_db.execute("BEGIN IMMEDIATE")
+                    try:app.demo.cleanup(demo_db,app.now());demo_db.commit()
+                    except Exception:demo_db.rollback();raise
             if count:logging.info("Expired %d reservations",count)
         except Exception:
             # A later sweep retries. Reads and writes still enforce the deadline.

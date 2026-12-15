@@ -10,11 +10,11 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
-USER=re.compile(r"^[a-z0-9_.-]{3,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
+USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");COOKIE="__Host-tallymint";PLANS=("starter","pro","business")
 def validate_production_config():
  # Only the web service receives production credentials. Offline workers and
  # local development also import this module, without TALLY_PRODUCTION.
@@ -115,6 +115,7 @@ def init():
   commercial_policy.migrate(c)
   commercial_codes.migrate(c)
   billing.migrate(c)
+  demo.migrate(DATA)
   c.commit()
 def issue_invite(c,days,valid):
  if type(days) is not int or type(valid) is not int or not 1<=days<=3660 or not 1<=valid<=30:raise ValueError("invalid duration")
@@ -128,6 +129,8 @@ def rate(c,key,limit=12):
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
  return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
 def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={age}")
+def demo_token(e):
+ return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(demo.COOKIE+"=")),"")
 def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
  if not token or len(token)>200:return None,None
@@ -220,7 +223,7 @@ def reserved_shop_user(user):
 def shop_slug_base(name):
  letters="".join(ch for ch in unicodedata.normalize("NFKD",name.lower()) if not unicodedata.combining(ch))
  base=re.sub(r"[^a-z0-9]+","-",letters).strip("-")[:40].rstrip("-")
- if len(base)<3 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
+ if len(base)<2 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
  return base
 
 def shop_name_key(name):
@@ -388,6 +391,7 @@ BODY_LIMITS={
  ("POST","/api/register"):5_000_000,
  ("POST","/api/images"):17_001_024,
  ("POST","/api/billing/requests/proof"):12_000_000,
+ ("PUT","/api/demo/session"):700_000,
 }
 def payload(e):
  if e.get("CONTENT_TYPE","").split(";")[0]!="application/json":raise ValueError("JSON required")
@@ -648,7 +652,7 @@ def application(e,start):
  def send(code,data,headers=()):return response(start,code,data,headers)
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
-  name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{3,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{2,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
   if path in ("/privacy","/terms"):name=path[1:]+".html"
   if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
@@ -674,6 +678,55 @@ def application(e,start):
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:
+   if path.startswith("/api/demo/"):
+    if path=="/api/demo/session" and method=="GET":
+     token=demo_token(e);now_s=now()
+     try:
+      with demo.connect(DATA) as dc:
+       row=demo.get_session(dc,token,now_s)
+       if row and row["expires"]>now_s:
+        dc.execute("BEGIN IMMEDIATE");demo.touch(dc,row["session_hash"],now_s);dc.commit()
+        session_data=demo.session_payload(dc,demo.get_session(dc,token,now_s),now_s)
+        return send("200 OK",session_data,[demo.cookie(token,max(1,row["expires"]-now_s))])
+       if not rate(c,"demo-new:"+client_ip(e),20):return send("429 Too Many Requests",{"error":"示範店開啟太頻繁，請稍後再試"})
+       token=demo.new_token()
+       session_data=demo.create_session(dc,token,now_s)
+       return send("200 OK",session_data,[demo.cookie(token,demo.TTL_SECONDS)])
+     except demo.DemoError as ex:return send(ex.status,{"error":"示範店暫時未能開啟，請稍後再試","code":ex.code})
+    if path=="/api/demo/session" and method=="PUT":
+     token=demo_token(e)
+     if not token:return send("404 Not Found",{"error":"示範工作階段已過期，請重新載入","expired":True})
+     if not rate(c,"demo-write:"+client_ip(e),240):return send("429 Too Many Requests",{"error":"示範操作太頻繁，請稍後再試"})
+     try:
+      with demo.connect(DATA) as dc:
+       result=demo.update_session(dc,token,p.get("data"),p.get("revision"),p.get("operation_id"),now())
+      return send("200 OK",{"ok":True,**result})
+     except demo.DemoError as ex:
+      if ex.status=="409 Conflict" and ex.code=="demo revision conflict":message="示範資料已由其他視窗更新，已載入最新版本"
+      elif ex.code=="operation conflict":message="示範操作識別碼已用於其他修改"
+      elif ex.status in ("400 Bad Request","413 Content Too Large"):message="示範資料格式不正確或超出限額"
+      elif ex.status.startswith("429"):message="示範操作太頻繁，請稍後再試"
+      else:message="示範工作階段已過期，請重新載入"
+      return send(ex.status,{"error":message,"code":ex.code,"expired":ex.status=="404 Not Found",**ex.data})
+    if path=="/api/demo/session/reset" and method=="POST":
+     token=demo_token(e)
+     if not token:return send("404 Not Found",{"error":"示範工作階段已過期，請重新載入","expired":True})
+     if not rate(c,"demo-reset:"+client_ip(e),30):return send("429 Too Many Requests",{"error":"重設太頻繁，請稍後再試"})
+     try:
+      with demo.connect(DATA) as dc:
+       result=demo.reset_session(dc,token,now())
+      return send("200 OK",{"ok":True,**result})
+     except demo.DemoError as ex:return send(ex.status,{"error":"示範工作階段已過期，請重新載入","expired":ex.status=="404 Not Found"})
+    if path=="/api/demo/events" and method=="POST":
+     token=demo_token(e)
+     if not token:return send("404 Not Found",{"error":"示範工作階段已過期，請重新載入","expired":True})
+     if not rate(c,"demo-event:"+client_ip(e),120):return send("429 Too Many Requests",{"error":"請稍後再試"})
+     try:
+      with demo.connect(DATA) as dc:
+       result=demo.record_event(dc,token,p.get("step"),now())
+      return send("200 OK",{"ok":True,**result})
+     except demo.DemoError as ex:return send(ex.status,{"error":"示範事件不正確或工作階段已過期","expired":ex.status=="404 Not Found"})
+    return send("404 Not Found",{"error":"not found"})
    if path=="/api/public/order" and method=="POST":
     token=p.get("token")
     if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
@@ -980,7 +1033,7 @@ def application(e,start):
      c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
      audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
-    if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{3,40}/grant",path) and method=="POST":
+    if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{2,40}/grant",path) and method=="POST":
      u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro")
      if not USER.fullmatch(u) or type(days) is not int or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
      c.execute("BEGIN IMMEDIATE")

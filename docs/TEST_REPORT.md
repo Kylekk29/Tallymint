@@ -121,3 +121,9 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - Local Windows venv: `python -m unittest discover -s server -p 'test_*.py'` → Ran 250 tests, OK, skipped=60 (PostgreSQL disposable tests).
 - JS: `node test.cjs` 39 groups PASS, `tests/merchant_ui.cjs` PASS, `tests/specs.cjs` PASS; `node --check ui.js/core.js` and admin inline script syntax PASS; `python build_frontend.py` regenerated assets.
 - NOT RUN locally: Chromium/WebKit browser suites, Docker/Compose/Caddy/launcher, real SMTP/HTTPS/device tests. Exact-commit GitHub Actions must be checked after push.
+
+## Persistent demo tests (2026-12-15)
+
+- New `server/test_demo.py` (4 tests): persisted session reload/restart, demo cookie rejected by merchant/admin APIs, cross-session isolation, stale revision/idempotency, invalid data/image reference rejection, reset only current session, anonymous event dedupe/validation, TTL replacement/cleanup, item/operation/session quotas, no email/main-DB/external side effects, concurrent revision conflict, last-unit hold availability zero.
+- New shop slug checks: `kk` → `kk`; `kk!` → `kk-2`; duplicate display names still rejected; existing URL behaviour preserved.
+- Local: Python 254 tests OK (skipped=60 PostgreSQL); JS 39 groups + merchant_ui + specs PASS; frontend regenerated. Chromium/WebKit and exact-commit CI to be checked after push.

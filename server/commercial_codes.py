@@ -12,7 +12,7 @@ import re
 import secrets
 
 COUPON = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,39}$")
-SHOP_ID = re.compile(r"^[a-z0-9_.-]{3,40}$")
+SHOP_ID = re.compile(r"^[a-z0-9_.-]{2,40}$")
 SERVICE_KEY = re.compile(r"^[a-z0-9_.-]{2,60}$")
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PLAN_NAMES = ("starter", "pro", "business")

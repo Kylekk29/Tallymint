@@ -62,7 +62,7 @@ def verify_archive(archive):
   if parts[0] not in ("images","s3-images","billing-proofs"):raise ValueError("Unexpected backup member")
   if member.isdir():continue
   if parts[0]=="billing-proofs":
-   if len(parts)!=3 or not re.fullmatch(r"[a-z0-9_.-]{3,40}",parts[1]) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bin",parts[2]):
+   if len(parts)!=3 or not re.fullmatch(r"[a-z0-9_.-]{2,40}",parts[1]) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bin",parts[2]):
     raise ValueError("Invalid billing proof path")
    if member.size>8_000_000:raise ValueError("Oversized billing proof")
    with archive.extractfile(member) as stream:raw=stream.read()

@@ -1,5 +1,14 @@
 # Tallymint 變更紀錄
 
+## 2026-12-15 — Persistent public demo and two-character shop URLs
+
+### Added
+- `server/demo.py`: isolated SQLite demo database (`DATA/demo/demo.sqlite3`) with session/operation/event tables, versioned seed `demo-v1`, revision/idempotency, TTL 24h, session/operation/data quotas, reset and expiry cleanup.
+- Demo endpoints `/api/demo/session` (GET/PUT/reset) and `/api/demo/events`; demo cookie separate from merchant/admin auth; no email/payment/shipping/tracking side effects.
+- Frontend `/demo` now loads and saves via the server with banner/reset/apply/exit controls; `file://` preview keeps local fallback.
+- Two-character Latin shop names now generate clean URLs (e.g. `kk` → `/shop/kk`) with duplicate-name rejection; existing URLs remain stable.
+- `server/test_demo.py` (4 tests) and `kk` shop slug coverage.
+
 ## 2026-12-15 — Manual billing centre (unreleased increment)
 
 ### Added

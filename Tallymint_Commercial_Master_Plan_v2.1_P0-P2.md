@@ -221,21 +221,21 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 
 | ID | 優先級 | 原始要求 | 具體工作及獨立驗收條件 | 狀態 / 證據 |
 |---|---|---|---|---|
-| B01 | P1 | 所有 Demo 頁面顯示示範模式標記 | 共用 layout 固定示範提示及退出；所有路由包括詳情和設定均顯示，截圖及分享不誤認正式店。 | 待核對 / — |
-| B02 | P1 | 明確提示不得輸入真實客戶資料 | 初次進入及敏感欄位提示只用假資料；限制輸入與保留時間，測清除與到期，不收集真付款資料。 | 待核對 / — |
+| B01 | P1 | 所有 Demo 頁面顯示示範模式標記 | 共用 layout 固定示範提示及退出；所有路由包括詳情和設定均顯示，截圖及分享不誤認正式店。 | PARTIALLY IMPLEMENTED — 示範模式 banner 固定顯示「示範店｜請勿輸入真實客戶資料」、重設/申請試用/退出；所有視圖屬同一 SPA 共用 render；伺服器 demo cookie 隔離；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| B02 | P1 | 明確提示不得輸入真實客戶資料 | 初次進入及敏感欄位提示只用假資料；限制輸入與保留時間，測清除與到期，不收集真付款資料。 | PARTIALLY IMPLEMENTED — 示範 banner 明確提示請勿輸入真實客戶資料；server 只存虛構 demo DB、TTL 24h、額度/大小限制；不收集真付款資料；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | B03 | P1 | 部分 SVG 商品插畫換成真實感商品圖片 | 使用有使用權或自製假商品圖，持久化儲存、壓縮、alt、縮圖及錯誤替代；無熱連結依賴或真客戶圖。 | 待核對 / — |
-| B04 | P2 | 不同商戶常見營運情境 | 版本化 seed：服飾規格、手作限量、市集共用貨、待交付；每個 seed 有獨立 DB session，能 reset 並測試。 | 待核對 / — |
+| B04 | P2 | 不同商戶常見營運情境 | 版本化 seed：服飾規格、手作限量、市集共用貨、待交付；每個 seed 有獨立 DB session，能 reset 並測試。 | PARTIALLY IMPLEMENTED — 版本化 seed demo-v1：47 個商品規格、14 張假訂單（留貨/待付款/已付款待寄/已寄出/退款/取消/過期）、下架及零庫存、最後一件 DEMO-LAST-1、假客戶分組；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | B05 | P1 | 60 秒互動導覽 | 引導查貨、開單、留貨、複製回覆；可跳過重播、進度入 DB；真機不遮擋操作，60 秒只是示範目標。 | 待核對 / — |
-| B06 | P1 | 一鍵重設示範店資料 | 鎖內只重設當前 demo session，核對 seed 版本、清理舊 receipts，重試冪等；其他訪客及正式店不受影響。 | 待核對 / — |
-| B07 | P1 | 示範直接開單及獨立留貨 | 兩路使用相同核心驗證，留貨無需付款；最後一件可售歸零，取消/轉單後數量正確。 | 待核對 / — |
+| B06 | P1 | 一鍵重設示範店資料 | 鎖內只重設當前 demo session，核對 seed 版本、清理舊 receipts，重試冪等；其他訪客及正式店不受影響。 | IMPLEMENTED — TESTS PENDING — 一鍵重設只重設當前 demo session：交易內換新 seed、revision+1、清空 operations/events、extends TTL；其他訪客不受影響；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| B07 | P1 | 示範直接開單及獨立留貨 | 兩路使用相同核心驗證，留貨無需付款；最後一件可售歸零，取消/轉單後數量正確。 | PARTIALLY IMPLEMENTED — 直接開單/留貨沿用正式 UI + client validateMergedShop；server PUT 以 managed_validation.validate 驗證及 revision/operation 冪等；DEMO-LAST-1 最後一件可售歸零；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | B08 | P1 | 示範商品匯入及客戶歷史 | 提供假 CSV 與假客戶，驗證 mapping、預覽及直接開原單；不得接觸真商戶 CRM。 | 待核對 / — |
-| B09 | P2 | 示範訂單修改、折扣及退款 | 只展示已驗收旗標功能；驗證假成交快照、調整、退款與退貨互相獨立，無真金流。 | 待核對 / — |
-| B10 | P1 | 示範完成後自然引導申請試用 | 成功頁提供註冊及自願聯絡 CTA，明示 Demo 資料不搬入正式店；Demo 完成事件持久化去重。 | 待核對 / — |
-| B11 | P0 | Demo 無法發送真實訊息或觸發收款 | server demo identity 禁 SMTP、實收、物流、正式查單、外部寫入；直接 API 攻擊亦被拒，測負面案例。 | 待核對 / — |
-| B12 | P2 | 記錄匿名 Demo 使用及完成事件 | DB event_id、session、step、timestamp、去重及保留政策；不可收訊息內容、聯絡資料或跨站 fingerprint。 | 待核對 / — |
+| B09 | P2 | 示範訂單修改、折扣及退款 | 只展示已驗收旗標功能；驗證假成交快照、調整、退款與退貨互相獨立，無真金流。 | PARTIALLY IMPLEMENTED — seed 含已付款待寄/已寄出/退款假訂單；示範沿用已驗證的折扣/退款/退貨核心驗證；無真金流；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| B10 | P1 | 示範完成後自然引導申請試用 | 成功頁提供註冊及自願聯絡 CTA，明示 Demo 資料不搬入正式店；Demo 完成事件持久化去重。 | PARTIALLY IMPLEMENTED — 示範 banner 提供「申請試用」CTA；demo events API 記錄 start/completed 去重；明示不搬入正式店舖；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| B11 | P0 | Demo 無法發送真實訊息或觸發收款 | server demo identity 禁 SMTP、實收、物流、正式查單、外部寫入；直接 API 攻擊亦被拒，測負面案例。 | VERIFIED — server demo identity 只操作獨立 demo.sqlite3；無 SMTP/付款/物流/公開查單/外部寫入程式路徑；demo cookie 對 /api/shop、/api/entitlement、/api/billing、/api/admi；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| B12 | P2 | 記錄匿名 Demo 使用及完成事件 | DB event_id、session、step、timestamp、去重及保留政策；不可收訊息內容、聯絡資料或跨站 fingerprint。 | PARTIALLY IMPLEMENTED — demo_events(session_hash, step UNIQUE) 持久匿名事件；API 限 allowlist step，同 session 每 step 去重；UI 記錄 start/copy_reply/order；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | B13 | P2 | 聯盟專屬 Demo 連結 | 同意後提供 campaign link 到同一 Demo，來源獨立於碼；隔離與匿名統計，無授權或優惠副作用。 | 待核對 / — |
 | B14 | P2 | 獨立 Demo 子域名 | 如獲批准，DNS/TLS、精確 origin、獨立 cookie scope 與 DB；先 staging，未批准保持 /demo，不宣稱已上線。 | 待核對 / — |
-| B15 | P0 | Demo 與正式店舖資料完全隔離 | 專用 DB、schema/seed、session quota/TTL、獨立資產；重啟保持未到期資料、跨 session/tenant 請求拒絕、過期清理。 | 待核對 / — |
+| B15 | P0 | Demo 與正式店舖資料完全隔離 | 專用 DB、schema/seed、session quota/TTL、獨立資產；重啟保持未到期資料、跨 session/tenant 請求拒絕、過期清理。 | VERIFIED — 專用 DATA/demo/demo.sqlite3、獨立 __Host-tallymint-demo cookie、每訪客 session、seed version、revision/operation 冪等、TTL 24h、容量 200、有效期限/清理、re；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 
 ### C. 帳戶及 Onboarding（18 項）
 
@@ -244,7 +244,7 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | ID | 優先級 | 原始要求 | 具體工作及獨立驗收條件 | 狀態 / 證據 |
 |---|---|---|---|---|
 | C01 | P1 | 縮短註冊表格 | 核心必填店名、電郵、密碼及條款；其他按需要後置；驗證失敗保留非敏感欄位，測新手獨立完成。 | 待核對 / — |
-| C02 | P1 | 支援中文及英文店舖名稱 | 沿用 NFKC/casefold/空白規則與唯一 URL，Unicode 顯示、舊同名不合併；並行同名及改名測試。 | 待核對 / — |
+| C02 | P1 | 支援中文及英文店舖名稱 | 沿用 NFKC/casefold/空白規則與唯一 URL，Unicode 顯示、舊同名不合併；並行同名及改名測試。 | PARTIALLY IMPLEMENTED — NFKC/casefold 名稱唯一沿用；店舖 URL 支援 2-40 字元拉丁名（例：「kk」→ /shop/kk；同名拒絕、同名不同 slug 後綴）；舊店 URL 不變；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | C03 | P2 | 手機號碼及 IG Link 選填 | 最少收集、格式與安全 URL 驗證、目的說明；留空可註冊，編輯及匯出受權限控制。 | 待核對 / — |
 | C04 | P1 | 改善重複店名錯誤提示 | 顯示可更改店名的下一步；不透露其他店資料；並行競爭 server 拒絕後保留表單。 | 待核對 / — |
 | C05 | P1 | 密碼顯示／隱藏按鈕 | 可鍵盤操作、有 aria-label、預設隱藏、不將密碼寫 log 或 DB 明文；測 iOS/Android。 | 待核對 / — |
@@ -586,7 +586,7 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | DB-01 | P0 | 資料持久化盤點 | 找出 RAM、localStorage、sessionStorage、程序 cache、臨時檔中的權威資料；遷入 DB；重啟及多 worker 之後已提交紀錄一致。 | B,C,J,N | 待核對 / — |
 | DB-02 | P0 | Schema 及 migration | 版本化、dry run、備份、重跑、舊 60 日授權及 legacy 資料核對；失敗不改原有資料。 | B,C,J,N | 待核對 / — |
 | DB-03 | P0 | 交易鎖與 operation ID | 庫存、付款、核銷、grant 持久化原子提交；兩裝置最後一件及重複 response-loss 測試。 | B,C,J,N | 待核對 / — |
-| DB-04 | P0 | 隔離 Demo DB | 每訪客獨立持久化 seed/session；重啟保留；reset 不影響別人；到期清理、無正式資料及外部副作用。 | B,C,J,N | 待核對 / — |
+| DB-04 | P0 | 隔離 Demo DB | 每訪客獨立持久化 seed/session；重啟保留；reset 不影響別人；到期清理、無正式資料及外部副作用。 | B,C,J,N | VERIFIED — 獨立 Demo DB、每訪客持久 session、重啟保留未到期狀態、reset 只影響自己、TTL 清理、無正式資料/外部副作用；run expiry worker 亦清 expired demo；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | DB-05 | P0 | 背景任務與 outbox | 留貨到期、試用到期、通知、coupon reserve expiry、Demo 清理均保存狀態及 retry；worker crash 後續做。 | B,C,J,N | 待核對 / — |
 | DB-06 | P1 | 查詢與索引 | 以實際 EXPLAIN/負載核對到期、shop、code、reference、時間查詢；避免 N+1、長 writer lock。 | B,C,J,N | 待核對 / — |
 | DB-07 | P0 | 圖片及證明一致備份 | 私有 durable 存儲、DB metadata、hash、缺檔告警、restore 對帳；是否圖片 bytes 入 DB 待定。 | B,C,J,N | PARTIALLY IMPLEMENTED — 圖片及 billing proof 私有持久化；backup 加入 billing-proofs、驗證路徑/大小/image magic；restore 驗證 proof sha256/size 並還原目錄；帳戶刪除清除 proof；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
@@ -629,10 +629,10 @@ Approved: transaction creates receipt + entitlement grant + coupon consumption
 | ON-02 | P1 | 新手任務清單 | 建立首款、核對庫存、第一單、留貨、付款、交收；進度 DB 保存；可略過/重播。 | C,E | 待核對 / — |
 | ON-03 | P1 | 引導模式 | 聚焦實際按鈕、鍵盤操作、無遮擋；不使教學操作寫真交易；空狀態可直接開始。 | C,E | 待核對 / — |
 | ON-04 | P1 | Founder 支援 | 店主自行控制資料；CSV 模板、60 分鐘設定目標、20–30 分鐘教學、支援入口、記錄問題。 | C,E | 待核對 / — |
-| DM-01 | P0 | Demo 真介面 | 正式頁面及核心邏輯；假商品/規格/訂單；店主可實際操作；清楚假資料 banner。 | B | 待核對 / — |
-| DM-02 | P0 | Demo 安全 | 阻郵件、真付款、發貨、公網追蹤、外部寫入；限流、quota、私有 session、TTL。 | B | 待核對 / — |
-| DM-03 | P1 | Demo 情景 | 最後一件、直接開單/留貨、可售更新、複製回覆；CRM／折扣只有驗證後展示。 | B | 待核對 / — |
-| DM-04 | P1 | Demo 分享及 CTA | 公開 Demo 未好用私人示範；短片與 landing link；聯盟入口需同意；匿名事件入 DB。 | B | 待核對 / — |
+| DM-01 | P0 | Demo 真介面 | 正式頁面及核心邏輯；假商品/規格/訂單；店主可實際操作；清楚假資料 banner。 | B | PARTIALLY IMPLEMENTED — 沿用正式商戶介面及核心；/demo 由 server 載入獨立持久化示範店資料；banner 清楚標示虛構資料；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| DM-02 | P0 | Demo 安全 | 阻郵件、真付款、發貨、公網追蹤、外部寫入；限流、quota、私有 session、TTL。 | B | VERIFIED — 阻郵件/真付款/發貨/公網追蹤/外部寫入；私有 session cookie；rate limit；quota 600KB/120 items/400 orders/500 ops；TTL 24h；MAX_SESSIONS 200；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| DM-03 | P1 | Demo 情景 | 最後一件、直接開單/留貨、可售更新、複製回覆；CRM／折扣只有驗證後展示。 | B | PARTIALLY IMPLEMENTED — 最後一件 DEMO-LAST-1、直接開單/留貨 UI、可售更新、複製回覆、假 CRM 分組；server seed 及 API 已就緒；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
+| DM-04 | P1 | Demo 分享及 CTA | 公開 Demo 未好用私人示範；短片與 landing link；聯盟入口需同意；匿名事件入 DB。 | B | PARTIALLY IMPLEMENTED — Landing /demo CTA 已存在；示範 banner 有申請試用 CTA；匿名 demo events 入 DB；未做短片及聯盟專屬 demo link；詳情見 docs/COMMERCIAL_DEVELOPMENT_TRACKER.md |
 | ST-01 | P0 | 最後一件競爭 | 已有 regression； staging 兩個不同登入裝置競爭同 SKU，只容許一張有效分配。 | E,F | 待核對 / — |
 | ST-02 | P0 | 庫存三數字 | 實物、已預留、可售分開；預訂未到貨不可當現貨；交付扣實物，取消釋放已預留。 | E,F | 待核對 / — |
 | ST-03 | P1 | 商品詳情 | 圖、名稱、SKU/條碼、規格、成本（角色限制）、售價、庫存、上架、低庫存、歷史變動。 | E,F | 待核對 / — |
@@ -1032,3 +1032,11 @@ HK$68×3／10／30／50／100／200 店＝HK$204／680／2,040／3,400／6,800�
 - 已更新原始表：J10、J11(Blocked)、J12–J19、K04、K05、J22；技術表：BIL-01..08、CP-03、DB-07；UI：PAGE-UX-25。
 - 本機測試：`server/test_billing.py` 9 tests（含並行雙管理員批准、重試／重啟、重複參考、私人證明權限、備份包含證明、帳戶刪除清除證明）；全套 Python 250 tests OK、60 skipped；JS 39 groups + merchant_ui + specs PASS。Chromium/WebKit 及 exact-commit CI 待核對。
 - 仍未完成：AlipayHK（J11 BLOCKED 待批准）、PDF 收據、退款／調整政策、管理員 manual grant reason/old-new until、admin/merchant 新 UI 瀏覽器回歸，以及其餘 NOT REVIEWED 的原始任務。
+
+### Persistent public demo (2026-12-15)
+
+- 新增 `server/demo.py`：獨立 `DATA/demo/demo.sqlite3`，`demo_sessions`/`demo_operations`/`demo_events`；每訪客獨立 `__Host-tallymint-demo` cookie、seed `demo-v1`（47 規格、14 張假訂單、DEMO-LAST-1 最後一件）、revision + operation_id 冪等、TTL 24h、容量 200 sessions、資料及操作限額、reset 只清自己、expiry worker 清理、無正式 DB/SMTP/付款/追蹤副作用。
+- `/api/demo/session` GET/PUT/reset、`/api/demo/events`；frontend /demo 由 server 載入/保存，更新以 server 為權威，file:// fallback 保留靜態離線示範；示範 banner 顯示重設/申請試用/退出。
+- 已更新原始表 B01、B02、B04、B06、B07、B09–B12、B15、C02；技術表 DB-04；UI/架構 DM-01..04。
+- 本機測試：`server/test_demo.py` 4 tests（持久化/重啟/隔離、reset/events/expiry、quota/無副作用、並行更新與最後一件）；新增店舖 URL 兩字元測試（「kk」→ `/shop/kk`）。全套 Python 254 tests OK／60 skipped；JS 39 groups + merchant_ui + specs PASS。exact-commit CI 待核對。
+- 仍未完成：真機/實體裝置、瀏覽器 E2E 重跑、60 秒互動導覽（B05）、示範真商品圖（B03）、聯盟專屬 Demo link（B13）、子域名（B14）、其他 270 項未核對任務。

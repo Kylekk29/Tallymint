@@ -345,7 +345,7 @@ async function run(fn){
 async function enter(){let x=await loadSecurity();if(!x.setup_required)await loadShops();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
 async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請先產生代碼');await navigator.clipboard.writeText(code);say('已複製，請私下交給指定商戶')}
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
-function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{3,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
+function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{2,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
 async function loadPartners(){
  const options=await fetch('/api/signup/options',{cache:'no-store'}).then(r=>r.json());
  $('#partner-panel').hidden=!options.partner_promos;
