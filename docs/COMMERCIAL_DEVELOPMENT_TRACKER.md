@@ -14,23 +14,23 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 188 | 50 | 15 | 17 | 0 | 0 | 270 |
+| 原始 P0–P2 | 174 | 50 | 29 | 17 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 86 | 13 | 11 | 7 | 0 | 2 | 119 |
+| 補充技術 | 85 | 13 | 12 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 351 | 78 | 26 | 24 | 0 | 9 | 488 |
+| 合計 | 336 | 78 | 41 | 24 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
-| P1 | 73 | 28 | 10 | 3 | 0 | 0 | 114 |
+| P1 | 59 | 28 | 24 | 3 | 0 | 0 | 114 |
 | P2 | 83 | 7 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 111 | 36 | 11 | 4 | 0 | 0 | 162 |
+| P1 | 96 | 36 | 26 | 4 | 0 | 0 | 162 |
 | P2 | 95 | 7 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
 | UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
@@ -86,11 +86,11 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | C01 | P1 | 縮短註冊表格 — 核心必填店名、電郵、密碼及條款；其他按需要後置；驗證失敗保留非敏感欄位，測新手獨立完成。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | C02 | P1 | 支援中文及英文店舖名稱 — 沿用 NFKC/casefold/空白規則與唯一 URL，Unicode 顯示、舊同名不合併；並行同名及改名測試。 | NFKC/casefold 名稱唯一沿用；店舖 URL 支援 2-40 字元拉丁名（例：「kk」→ /shop/kk；同名拒絕、同名不同 slug 後綴）；舊店 URL 不變 | 本機通過；中文店名仍用隨機識別碼（規格允許） | — | server/app.py; server/test_shop_slug.py; server/backup.py; server/commercial_codes.py; ui.js; web/admin.html | — | 名稱正規化唯一；保留舊 URL | test_shop_slug.py 全部；新增 kk/kk! 測試 | 本機通過；中文店名仍用隨機識別碼（規格允許） | 8128b40 / 73396b1 | 77396b1 前一次 8128b40 CI 失敗已由 73396b1 修正；73396b1 CI 49548065280 + Security 49548063639 success | 本機通過；中文店名仍用隨機識別碼（規格允許） | PARTIALLY IMPLEMENTED |
 | C03 | P2 | 手機號碼及 IG Link 選填 — 最少收集、格式與安全 URL 驗證、目的說明；留空可註冊，編輯及匯出受權限控制。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| C04 | P1 | 改善重複店名錯誤提示 — 顯示可更改店名的下一步；不透露其他店資料；並行競爭 server 拒絕後保留表單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| C05 | P1 | 密碼顯示／隱藏按鈕 — 可鍵盤操作、有 aria-label、預設隱藏、不將密碼寫 log 或 DB 明文；測 iOS/Android。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| C06 | P1 | 密碼管理器及 Autofill 相容性 — 設正確 autocomplete、input type、標籤及 Enter 行為；註冊/登入/重設均測，不妨礙貼上。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| C04 | P1 | 改善重複店名錯誤提示 — 顯示可更改店名的下一步；不透露其他店資料；並行競爭 server 拒絕後保留表單。 | 註冊重複店名由 server 409 提供穩定錯誤 code；畫面標記店名欄位、提示更名重試並保留原表單。 | 待測同名並行、Unicode、重試及真機表單。 | — | server/app.py; ui.js | — | 不披露其他店資料；沿用 server 唯一性檢查。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待測同名並行、Unicode、重試及真機表單。 | IMPLEMENTED — TESTS PENDING |
+| C05 | P1 | 密碼顯示／隱藏按鈕 — 可鍵盤操作、有 aria-label、預設隱藏、不將密碼寫 log 或 DB 明文；測 iOS/Android。 | 登入、註冊及重設密碼主欄及確認欄可獨立顯示／隱藏；按鈕使用原生鍵盤操作及 aria-pressed／label，預設隱藏。 | 待驗收 iOS/Android、鍵盤、舊版帳戶流程及密碼管理器。 | — | ui.js | — | 不新增密碼儲存、輸出或 log。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收 iOS/Android、鍵盤、舊版帳戶流程及密碼管理器。 | IMPLEMENTED — TESTS PENDING |
+| C06 | P1 | 密碼管理器及 Autofill 相容性 — 設正確 autocomplete、input type、標籤及 Enter 行為；註冊/登入/重設均測，不妨礙貼上。 | 現行 managed 註冊補充 name、username、organization autocomplete；登入已有 username/current-password，忘記密碼補 email，重設及註冊使用 new-password，保留原生表單提交及貼上。 | 待驗收瀏覽器、密碼管理器、iOS/Android autofill、Enter 及舊版相容。 | — | ui.js | — | 未新增任何密碼持久化。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收瀏覽器、密碼管理器、iOS/Android autofill、Enter 及舊版相容。 | IMPLEMENTED — TESTS PENDING |
 | C07 | P1 | 電郵打錯後安全更正 — 未驗證帳戶經授權更正，撤銷舊 token、重新送信、重新核對 trial claim；已驗證更改需重驗身分及新信箱。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| C08 | P1 | 驗證電郵重寄倒數及狀態 — server 限流、過期和失敗提示，SMTP 失敗不使舊有效 link 作廢；倒數 UI 不作權威。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| C08 | P1 | 驗證電郵重寄倒數及狀態 — server 限流、過期和失敗提示，SMTP 失敗不使舊有效 link 作廢；倒數 UI 不作權威。 | 驗證畫面加入 24 小時有效提示、發送狀態、60 秒本機冷卻；server 429 根據 attempts.window 回傳 Retry-After，UI 顯示實際限流倒數；既有 SMTP 失敗保留舊 token 機制。 | 待驗收 429、SMTP 失敗、過期連結、切換頁面及多裝置。 | — | server/app.py; ui.js | — | 保留 server 限流權威；UI 倒數非安全邊界。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收 429、SMTP 失敗、過期連結、切換頁面及多裝置。 | IMPLEMENTED — TESTS PENDING |
 | C09 | P0 | 登記條款自然香港繁中 — 本地化 Terms/Privacy 同意，DB 記錄版本/時間；同意服務條款不等於推廣同意，測兩者獨立。 | 註冊時於 legal_consents 記錄 terms／privacy 版本及時間，與推廣 opt-in 分開；DB FK cascade。 | Terms／Privacy 文字未全面本地化為自然香港繁中；CI pending。 | — | server/app.py; server/test_policy_v2.py | legal_consents | 版本化同意紀錄；與 marketing consent 分開。 | server/test_policy_v2.py::test_registration_records_versioned_terms_and_privacy_consent | 本機 pass；CI pending | 1599ec02cb488e5f533889b4b9d5921a74063a23 | CI pending for 1599ec02cb488e5f533889b4b9d5921a74063a23 | 中文條款本地化 | PARTIALLY IMPLEMENTED |
 | C10 | P0 | 推廣電郵同必要帳戶通知分開 — 沿用獨立 opt-in，預設 off，可撤回，必要驗證及重設不受影響；DB preference、測取消與還原。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | C11 | P1 | 初次使用 Spotlight Tutorial — 聚焦真按鈕，遮罩不阻鍵盤、縮放、手機 safe area；練習不寫正式帳簿，測每一步。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -129,10 +129,10 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E12 | P1 | 商品 CSV 錯誤行下載 — 列原行號、欄位、原因及可修正值；CSV formula injection 防護，不含其他店資料，錯誤不套用。 | CSV 匯入錯誤報告可下載；保留來源實際起始行號（含空行及引號內換行）、錯誤原因和原始欄位值；重複 SKU 亦列入。 | 待執行 CSV 特殊字元、公式注入、欄數錯誤、瀏覽器下載及原子匯入驗收。 | — | core.js; ui.js; generated HTML; web/sw.js | — | 沿用 formula-safe CSV exporter；只使用當前匯入檔，錯誤資料不套用。 | 待執行：相關 JS、browser E2E 及角色/裝置驗收 | 本輪按使用者要求沒有手動執行測試；僅核對生成規則及提交內容 | b0fa9bf1b8a50012962223a0d0e6df00d914a6cd | Exact-commit Actions pending | 待執行 CSV 特殊字元、公式注入、欄數錯誤、瀏覽器下載及原子匯入驗收。 | IMPLEMENTED — TESTS PENDING |
 | E13 | P2 | Excel .xlsx 直接匯入 — 安全解析大小、列欄、壓縮比、公式快取及資料類型；不執行巨集，沿用 CSV mapping/preview 及原子提交。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E14 | P1 | 常用商品及最近使用商品 — 按店/使用者持久化偏好及已確認操作，去除下架；不根據 RAM-only 歷史，權限及跨裝置驗收。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E15 | P1 | SKU、條碼、規格及名稱綜合搜尋 — 核對已有搜尋，多詞、中文、大小寫及精確 SKU；清除、結果數、空狀態與大量資料效能。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| E15 | P1 | SKU、條碼、規格及名稱綜合搜尋 — 核對已有搜尋，多詞、中文、大小寫及精確 SKU；清除、結果數、空狀態與大量資料效能。 | 商品搜尋現有名稱、SKU／舊 SKU、條碼（SKU 欄）、規格及供應商加入 NFKC 正規化；多詞匹配、精確貨號優先，沿用搜尋重設及空狀態。 | 待驗收中英文、多詞、精確條碼、5,000 SKU 效能。 | — | ui.js | — | 沿用現有商品與角色可見範圍，不改 SKU 或歷史資料。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收中英文、多詞、精確條碼、5,000 SKU 效能。 | IMPLEMENTED — TESTS PENDING |
 | E16 | P2 | 掃描條碼兼容 iPhone Safari — 能力偵測、相機授權與停止、可用的安全解碼 fallback 或手輸；真機測拒絕/無相機。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E17 | P2 | 商品排序：庫存、售價、更新日期 — 穩定排序、缺值明確、篩選相容，按 DB/持久文件真值；手機保留排序狀態。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E18 | P1 | 缺貨商品快速篩選 — 以可售零明確定義，區分下架及實物零；顯示結果數與重設，不容許缺貨開新單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| E18 | P1 | 缺貨商品快速篩選 — 以可售零明確定義，區分下架及實物零；顯示結果數與重設，不容許缺貨開新單。 | 既有可售不足篩選加入現貨為零和仍有現貨但無可售的分項結果數；下架另列，開單仍受庫存及上架守衛。 | 待驗收零現貨、預留耗盡、下架與並行庫存改變。 | — | ui.js | — | 不更改庫存計算、保存或交易驗證。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收零現貨、預留耗盡、下架與並行庫存改變。 | IMPLEMENTED — TESTS PENDING |
 | E19 | P2 | 供應商資料管理 — 店舖隔離供應商 ID、聯絡與貨品關聯、封存、CSV 權限；不將舊歷史重寫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E20 | P2 | 簡易補貨建議 — 依可售、低庫存及可驗證銷量，說明計算期及未知資料；不自動採購或虛構預測。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E21 | P1 | 商品庫存異動歷史 — 按 SKU 顯示 immutable movement、時間、原因、結餘、原單；對帳與匯出一致，成本受角色限制。 | 商品詳情顯示最近 10 筆庫存移動紀錄（時間、增減、結餘、原因），movement 保留 SKU；盤點調整要求原因。 | UI 未逐筆顯示 SKU；未完成對帳與匯出一致性、角色成本限制及原單連結詳細驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs | — | — | tests/specs.cjs stock adjustment reason; tests/browser.cjs stock list regression | 本機 JS 39 groups、specs、Chromium browser.cjs pass；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | SKU/原單欄位、對帳匯出一致性、角色成本限制未驗 | PARTIALLY IMPLEMENTED |
@@ -184,7 +184,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | H03 | P2 | 香港郵政及其他自訂物流 — DB 保存渠道名稱快照及運單，停用不改歷史；外部查件 URL 需 allowlist。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H04 | P1 | 自訂面交地點 — 可選用店舖常用地點，原單快照及權限；公開查單不曝露非必要地址。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H05 | P1 | 面交日期及時間 — HKT 選擇、UTC 保存、改期理由及今日待辦，過期未交收清楚提示。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| H06 | P1 | 運單號碼快速複製 — 詳情及寄件清單一鍵複製，失敗 fallback、空運單禁用；核對正確訂單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| H06 | P1 | 運單號碼快速複製 — 詳情及寄件清單一鍵複製，失敗 fallback、空運單禁用；核對正確訂單。 | 已寄出非自取訂單的詳情及寄件清單增加複製運單入口；按穩定訂單 ID 取現時運單，空值不提供操作，沿用手動複製備案。 | 待驗收寄件清單、歷史單、空運單、viewer、clipboard 及真機。 | — | ui.js | — | 使用原有角色可見範圍；不自動發送。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收寄件清單、歷史單、空運單、viewer、clipboard 及真機。 | IMPLEMENTED — TESTS PENDING |
 | H07 | P2 | 根據物流商提供正確查件連結 — 使用已核實官方 HTTPS 規則，encode 運單、未知物流手動複製，不把地址或姓名放 URL。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H08 | P1 | 批量標記已寄件 — 驗收已有最多 100 張，選取範圍、逐筆運單及同 SKU movement 結餘；失敗不重複扣貨。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H09 | P2 | 執貨清單按 SKU 合併 — 對有效待交付分配聚合，原單可追溯，部分交付及下架歷史 SKU 正確；不含私隱。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -192,14 +192,14 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | H11 | P2 | 打印寄件及執貨資料 — 分開私有寄件單與無私隱執貨單，列印樣式、頁碼及選取範圍；權限/審計。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H12 | P1 | 更正收件地址後顯示操作紀錄 — 沿用既有更正原因/時間/actor，避免保存不必要舊地址；不改付款、貨品及 CRM。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | H13 | P1 | 買家公開查單頁改善 — token 限流/撤銷、最少披露、付款與交收正確、手機可讀；測無 token、過期、跨店、預訂。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I01 | P1 | 成功開單後直接提供複製回覆 — 只於 server receipt 確認後顯示覆核入口，選正確情境，不重開單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I02 | P1 | 預設選擇適合當前狀態嘅範本 — 由已保存訂單狀態、付款/交收事件選擇；無合法模板明確提示，不推已收款語句。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I03 | P1 | 明確顯示複製成功或失敗 — 等待 clipboard promise 回傳、aria-live，不預先顯示成功；真機 Safari/Android 測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I04 | P1 | 複製失敗提供手動選取備案 — 保留可選取純文字、提示長按/全選，不清空客戶已編輯內容。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| I01 | P1 | 成功開單後直接提供複製回覆 — 只於 server receipt 確認後顯示覆核入口，選正確情境，不重開單。 | 既有已保存訂單成功頁提供訊息覆核入口，今輪加入 copy icon 並加強按狀態與收款證據選擇模板；無需重開單。 | 待驗收直接開單、留貨、receipt 未知結果及不重覆開單。 | — | ui.js | — | 維持 createOrder/update 的已提交資料及收據路徑。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收直接開單、留貨、receipt 未知結果及不重覆開單。 | IMPLEMENTED — TESTS PENDING |
+| I02 | P1 | 預設選擇適合當前狀態嘅範本 — 由已保存訂單狀態、付款/交收事件選擇；無合法模板明確提示，不推已收款語句。 | 現有狀態模板增加過期 hold 排除、已收款證據核對及無適用模板提示；複製前核對現時訂單與模板資格。 | 待驗收各狀態、舊帳、預訂、部分款項、逾期及並行更新。 | — | ui.js | — | 不將缺乏帳簿證據的 paid 狀態當作收款通知。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | 81cab0bee1ebe17917a27c34bb9f53d101a6c3fe | Exact-commit Actions pending | 待驗收各狀態、舊帳、預訂、部分款項、逾期及並行更新。 | IMPLEMENTED — TESTS PENDING |
+| I03 | P1 | 明確顯示複製成功或失敗 — 等待 clipboard promise 回傳、aria-live，不預先顯示成功；真機 Safari/Android 測試。 | 剪貼簿 promise 成功後才顯示已複製，失敗明確提示並提供手動備案；沿用 role=status toast。 | 待驗收 permission denied、API 不可用、Safari/Android 及讀屏。 | — | ui.js | — | 不自動傳送訊息；不新增資料紀錄。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收 permission denied、API 不可用、Safari/Android 及讀屏。 | IMPLEMENTED — TESTS PENDING |
+| I04 | P1 | 複製失敗提供手動選取備案 — 保留可選取純文字、提示長按/全選，不清空客戶已編輯內容。 | 複製失敗以 readonly textarea 保留原已編輯文字，提供可讀標籤、長按／全選提示、focus 及選取。 | 待驗收特殊字元、手動全選及真機。 | — | ui.js | — | 逃逸文字，避免 XSS；不更改或送出訊息。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收特殊字元、手動全選及真機。 | IMPLEMENTED — TESTS PENDING |
 | I05 | P2 | 留貨到期提醒 — 期限、時間區域及未付款狀態取自 server，已到期改合適文案，僅供覆核複製。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | I06 | P2 | 未付款及尾數提醒 — 按真應收餘額、折扣、訂金、退款，已收清不提供催款模板；不自動發送。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I07 | P1 | 已收款確認訊息 — 只由店主實際登記已收款事件生成，預訂未到齊不誤稱可交付；可覆核修改。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I08 | P1 | 寄件及面交通知 — 運單、方法、時間及已確認交收資料正確，缺值清楚；避免預設完整地址。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| I07 | P1 | 已收款確認訊息 — 只由店主實際登記已收款事件生成，預訂未到齊不誤稱可交付；可覆核修改。 | 已收款與自取通知需核對已存帳簿實收等於應收且無退款；預訂未分配齊全保持等貨文案，貨到亦先核對款項；允許店主覆核修改。 | 待驗收部分付款、舊帳不一致、退款、預訂配貨與自訂範本。 | — | ui.js | — | 付款通知只依現有已記錄帳簿，不代表銀行核實或代收。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | 81cab0bee1ebe17917a27c34bb9f53d101a6c3fe | Exact-commit Actions pending | 待驗收部分付款、舊帳不一致、退款、預訂配貨與自訂範本。 | IMPLEMENTED — TESTS PENDING |
+| I08 | P1 | 寄件及面交通知 — 運單、方法、時間及已確認交收資料正確，缺值清楚；避免預設完整地址。 | 寄件及交收完成訊息列已保存方式及運單；只有原單全部貨品的唯一匹配交付 movement 可核對時才顯示 HKT 登記時間，缺資料明示未能核實；不預設完整地址。 | 待驗收直接自取、批量寄件、舊 SKU／歷史、部分退款及缺 movement。 | — | ui.js | — | 顯示系統登記時間而非推測實際寄件時間；不披露完整地址。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | 81cab0bee1ebe17917a27c34bb9f53d101a6c3fe | Exact-commit Actions pending | 待驗收直接自取、批量寄件、舊 SKU／歷史、部分退款及缺 movement。 | IMPLEMENTED — TESTS PENDING |
 | I09 | P2 | 店舖自訂語氣及簽名 — 沿用純文字模板 DB、變數 allowlist、長度、預覽/重設、角色限制；不允許 HTML 或執行碼。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | I10 | P2 | 繁體中文及英文範本 — 以同一真實狀態和欄位產生兩語，HKT/HKD 一致；店主可選，未翻譯有安全 fallback。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | I11 | P0 | 訊息預設不包含完整地址及內部備註 — 逐模板驗證私隱欄位 allowlist，避免電話、付款證明及內部成本；測自訂變數拒絕。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -248,7 +248,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | K19 | P0 | 管理員權限及 MFA — 驗收首次配置、恢復、撤銷、敏感操作重驗、具名登入與限流；不可降級成共享 token。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | K20 | P2 | 商戶搜尋、分頁及排序 — server 分頁、查詢及穩定排序，明確總數/截斷、角色與最少欄位；測超過現有 1000 筆限制。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | L01 | P1 | 自訂銷售渠道 — 驗收既有 gated channels，IG/WhatsApp/市集初始建議、改名停用保快照、舊單未指定不猜測。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| L02 | P1 | 最近使用渠道快速選擇 — 按店/使用者 DB 已保存訂單或偏好，停用不新選；不和付款方式混淆。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| L02 | P1 | 最近使用渠道快速選擇 — 按店/使用者 DB 已保存訂單或偏好，停用不新選；不和付款方式混淆。 | 銷售渠道選單從已存訂單依時間取最近 3 個獨立仍有效渠道，置於最近使用 optgroup，其餘列另一組；仍預設未指定。 | 待驗收已封存、改名、跨裝置、gated channels 和無歷史店舖。 | — | ui.js | — | 不另存偏好或混合付款方式；保留 Feature Flag 與 server channel guard。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收已封存、改名、跨裝置、gated channels 和無歷史店舖。 | IMPLEMENTED — TESTS PENDING |
 | L03 | P2 | 各渠道訂單及營業額 — 按成交快照、期間及有效單定義聚合；區分營業額與實收，CSV/原單核對。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | L04 | P2 | 各渠道實收及退款 — 以 payment event 日期、渠道快照及淨收計算，跨月與部分退款測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | L05 | P2 | 各渠道毛利 — 按實際成本與已分攤折扣/退款，未知成本不報假毛利；對帳及分攤不足提示。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -409,7 +409,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | FUL-02 | P1 | 批量交付 — 已有最多 100 張；多單同 SKU、逐單預覽、不可混入未付款/未分配；一次提交結果。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | FUL-03 | P1 | 待執貨清單 — 以 SKU 聚合及原單連結、列印/CSV；不含多餘客人資料，清楚未交付數量。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | FUL-04 | P2 | 物流整合 — 先測人工運單；未批准不連接順豐／第三方物流、不自動落寄件單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| MSG-01 | P1 | 一鍵複製回覆 — 既有 dm() 覆核 modal；成功後提供情境按鈕、已保存資料生成、剪貼板失敗可手選複製。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| MSG-01 | P1 | 一鍵複製回覆 — 既有 dm() 覆核 modal；成功後提供情境按鈕、已保存資料生成、剪貼板失敗可手選複製。 | 沿用已保存訂單的 dm() 覆核 modal，增加收款/過期狀態守衛、複製前重新核對、剪貼簿失敗手動選取及成功頁圖示入口。 | 待驗收情境模板、手動複製、並行變更、真機及所有角色。 | — | ui.js | — | 不自動傳訊，不寫入外部服務；保留原有自訂範本 gate。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | 81cab0bee1ebe17917a27c34bb9f53d101a6c3fe | Exact-commit Actions pending | 待驗收情境模板、手動複製、並行變更、真機及所有角色。 | IMPLEMENTED — TESTS PENDING |
 | MSG-02 | P0 | 訊息真實性 — 留貨未付款、截止日期、付款狀態、數量、金額、交收；不預先宣稱已到帳；避免全地址及內部備註。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | MSG-03 | P1 | 範本管理 — 已有 gated 自訂純文字；可預覽、重設、變數提示、狀態守衛；拒 HTML/惡意輸入。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | MSG-04 | P2 | 分享查單 — 現有公開查單 token、撤銷、最少披露；不洩露店戶或成本；不自動發 DM。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

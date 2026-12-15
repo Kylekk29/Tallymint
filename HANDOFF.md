@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## P1 implementation milestone: 30/162 (2026-12-16)
+
+- Owner requested coding first, no manual tests; preserve automatic CI. Two code commits: `bf407d571ddcd0d5b2552349f796347ec6a13e05` and `81cab0bee1ebe17917a27c34bb9f53d101a6c3fe`.
+- C04/C05/C06/C08: duplicate-name error code and form guidance; managed registration/login/reset password visibility, autocomplete; verification email status, client cooldown, server Retry-After based on existing limiter. Existing delivery failure token handling preserved.
+- E15/E18: NFKC multi-token search, exact current/historical SKU priority, distinguish zero on-hand and zero available in sold-out filter. H06: tracking copy in shipping list/order detail with stable ID/state guard. L02: three recent active sales channels from saved order history; no automatic assignment.
+- I01/I02/I03/I04/I07/I08/MSG-01: receipt-confirmed reply entry, state and cash evidence guards, explicit no-template/clipboard-failure feedback, preserve edited text for manual copy; shipment/self-pickup replies use verified order-linked movement evidence for recorded delivery time, HKT, or explicitly unknown. Existing flags and transaction rules retained; no new schema or live payments.
+- Updated 15 P1 rows to IMPLEMENTED — TESTS PENDING after implementation/source review, not VERIFIED. P1 now 4 verified + 26 pending tests = 30/162 implementation milestone; 36 partial, 96 not reviewed. Some rows share a common implementation; this is a requirement count, not 15 independent features. Full browser/security/role/physical device acceptance remains open, particularly legacy auth, real autofill, simultaneous registrations and clipboard. Earlier approved commercial gates remain unchanged.
+- Rebuilt HTML bundles using the canonical HTML substitutions via Connector, baseline regeneration matched tracked assets; cache v20. No manual unit, browser, syntax, canonical Python build/validator or load tests in this batch. The 488-row summary was recomputed structurally. Exact-head CI must be checked; previous code commit security success does not establish new-head CI success. No production deployment. Next implementation: F09/G06, inventory recent products, order timeline, dashboard and other remaining P1 rows; fix any CI regression before release acceptance.
+
 ## P1 CSV and CRM implementation batch (2026-12-16)
 
 - Owner requested coding only, no manual tests in this batch. Existing GitHub Actions retained and will run on pushes; no new VERIFIED status. No deployment.
