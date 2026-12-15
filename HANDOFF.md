@@ -1,5 +1,10 @@
 # Tallymint — commercial development handoff
 
+## Owner-approved UI/UX standard (2026-12-16)
+
+- Mandatory reference: [docs/UI_UX_DESIGN_STANDARD.md](docs/UI_UX_DESIGN_STANDARD.md), covering modern, readable icon-first (with labels), zh-HK, human-centred onboarding, all merchant/admin/public workflows and measurable acceptance. Linked from AGENTS, DeepSeek handoff and docs index. Apply incrementally to existing UX/PAGE-UX and P0–P2 rows; prioritize P0 safety and core workflows.
+- Documentation only; no product code, generated assets, database, commercial policy, tracker status or production changes. No new local functional tests or physical-device verification. Exact-commit CI to be checked; existing functional handoff below remains current for implementation priorities.
+
 ## Wave 0 F25 verification + admin coupon tools (2026-12-15, latest)
 
 - `7b07410` CI 49669269393 + Security 49669269558 **SUCCESS**; tracker `F25` promoted to **VERIFIED** (copy order number success + clipboard-denied manual fallback browser assertions).
