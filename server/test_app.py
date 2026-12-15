@@ -787,6 +787,28 @@ class ApiTests(unittest.TestCase):
    expired=self.call("/api/admin/licenses","POST",{"user":"merchant","plan":"pro","days":1,"valid":1},headers=headers)["json"]["code"]
    with app.db() as c:c.execute("UPDATE license_codes SET expires=? WHERE hash=?",(app.now()-1,app.digest(expired)))
    self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":expired},merchant)["status"].split()[0],"409")
+ def test_generic_single_use_license_any_verified_shop(self):
+  from unittest.mock import patch
+  self.register();merchant=self.cookie
+  self.register("other");other=self.cookie
+  with patch.dict(os.environ,{"TALLY_ADMIN_TOKEN":"secret","TALLY_ENABLE_STRIPE":"0"}):
+   headers={"HTTP_AUTHORIZATION":"Bearer secret"}
+   initial=self.call("/api/entitlement",cookie=other)["json"]
+   issued=self.call("/api/admin/licenses","POST",{"plan":"pro","days":30,"valid":7},headers=headers)
+   self.assertEqual(issued["status"].split()[0],"201",issued)
+   self.assertEqual(issued["json"]["user"],"");code=issued["json"]["code"]
+   listing=self.call("/api/admin/licenses",headers=headers)
+   self.assertEqual(listing["status"].split()[0],"200")
+   self.assertEqual(listing["json"]["licenses"][0]["bound_user"],"")
+   self.assertEqual(listing["json"]["licenses"][0]["status"],"有效")
+   result=self.call("/api/licenses/redeem","POST",{"code":code},other)
+   self.assertEqual(result["status"].split()[0],"200",result)
+   self.assertEqual(result["json"]["entitlement"]["plan"],"pro")
+   self.assertEqual(result["json"]["entitlement"]["until"],initial["until"]+30*86400*1000)
+   self.assertEqual(self.call("/api/licenses/redeem","POST",{"code":code},merchant)["status"].split()[0],"409")
+   listing=self.call("/api/admin/licenses",headers=headers)
+   self.assertEqual(listing["json"]["licenses"][0]["status"],"已兌換")
+  self.assertNotIn(code.upper(),str(listing["json"]).upper())
  def test_stripe_webhook_entitlement_and_idempotency(self):
   self.register();os.environ["TALLY_ENABLE_STRIPE"]="1";os.environ["STRIPE_WEBHOOK_SECRET"]="whsec_test";os.environ["STRIPE_PRICE_PRO"]="price_pro"
   event={"id":"evt_test_001","type":"customer.subscription.updated","data":{"object":{"id":"sub_test","customer":"cus_test","metadata":{"shop_user":"merchant"},"status":"active","current_period_end":app.now()+86400*30,"items":{"data":[{"price":{"id":"price_pro"}}]}}}}

@@ -1024,15 +1024,20 @@ def application(e,start):
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
      code=issue_invite(c,days,valid);audit(c,"invite.create","-",f"trial_days={days}; valid_days={valid}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"invite":code,"valid_days":valid,"trial_days":days})
+    if path=="/api/admin/licenses" and method=="GET":
+     rows=c.execute("SELECT hash,user,plan,days,expires,created,redeemed FROM license_codes ORDER BY created DESC,hash LIMIT 201").fetchall()
+     items=[{"id":x["hash"][:12],"bound_user":x["user"],"plan":x["plan"],"days":x["days"],"expires":x["expires"],"created":x["created"],"redeemed":x["redeemed"],"status":"已兌換" if x["redeemed"] else "有效" if x["expires"]>now() else "已過期"} for x in rows[:200]]
+     return send("200 OK",{"licenses":items,"truncated":len(rows)>200})
     if path=="/api/admin/licenses" and method=="POST":
-     u,plan,days,valid=p.get("user"),p.get("plan"),p.get("days"),p.get("valid",7)
-     if not isinstance(u,str) or not USER.fullmatch(u) or plan not in PLANS or type(days) is not int or not 1<=days<=3660 or type(valid) is not int or not 1<=valid<=30:return send("400 Bad Request",{"error":"授權設定不正確"})
+     u,plan,days,valid=p.get("user",""),p.get("plan"),p.get("days"),p.get("valid",7)
+     if u is None:u=""
+     if not isinstance(u,str) or len(u)>40 or (u and not USER.fullmatch(u)) or plan not in PLANS or type(days) is not int or not 1<=days<=3660 or type(valid) is not int or not 1<=valid<=30:return send("400 Bad Request",{"error":"授權設定不正確"})
      code="TM-"+secrets.token_urlsafe(24);created=now()
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
-     if not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     if u and not c.execute("SELECT 1 FROM shops WHERE user=?",(u,)).fetchone():c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
      c.execute("INSERT INTO license_codes VALUES(?,?,?,?,?,?,NULL)",(digest(code),u,plan,days,created+valid*86400,created))
-     audit(c,"license.create",u,f"plan={plan}; days={days}; valid_days={valid}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
+     audit(c,"license.create",u or "通用",f"plan={plan}; days={days}; valid_days={valid}; scope={'shop:'+u if u else 'any-shop'}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
     if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{2,40}/grant",path) and method=="POST":
      u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro")
@@ -1326,10 +1331,10 @@ def application(e,start):
     current,_=auth(c,e)
     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
-    row=c.execute("SELECT * FROM license_codes WHERE hash=? AND user=? AND expires>? AND redeemed IS NULL",(digest(code.strip()),r["user"],now())).fetchone()
-    if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不屬於此店舖"})
+    row=c.execute("SELECT * FROM license_codes WHERE hash=? AND expires>? AND redeemed IS NULL AND (user='' OR user=?)",(digest(code.strip()),now(),r["user"])).fetchone()
+    if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
+    if not c.execute("UPDATE license_codes SET redeemed=? WHERE hash=? AND redeemed IS NULL",(now(),row["hash"])).rowcount:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
     c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
-    c.execute("UPDATE license_codes SET redeemed=? WHERE hash=?",(now(),row["hash"]))
     audit(c,"license.redeem",r["user"],f"plan={row['plan']}; days={row['days']}")
     updated=c.execute("SELECT * FROM shops WHERE user=?",(r["user"],)).fetchone();c.commit()
     return send("200 OK",{"entitlement":entitlement(updated)})
