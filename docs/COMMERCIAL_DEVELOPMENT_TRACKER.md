@@ -14,26 +14,26 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 199 | 46 | 11 | 14 | 0 | 0 | 270 |
+| 原始 P0–P2 | 196 | 48 | 12 | 14 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 90 | 10 | 11 | 6 | 0 | 2 | 119 |
+| 補充技術 | 89 | 10 | 12 | 6 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
-| 逐頁 UI/UX | 16 | 12 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 367 | 70 | 22 | 20 | 0 | 9 | 488 |
+| 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
+| 合計 | 362 | 73 | 24 | 20 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
-| P1 | 82 | 26 | 6 | 0 | 0 | 0 | 114 |
-| P2 | 85 | 5 | 0 | 1 | 0 | 0 | 91 |
+| P1 | 80 | 27 | 7 | 0 | 0 | 0 | 114 |
+| P2 | 84 | 6 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
 | P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
-| P1 | 124 | 31 | 7 | 0 | 0 | 0 | 162 |
-| P2 | 97 | 5 | 0 | 1 | 0 | 0 | 103 |
+| P1 | 121 | 32 | 9 | 0 | 0 | 0 | 162 |
+| P2 | 96 | 6 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 78 | 14 | 0 | 0 | 0 | 0 | 92 |
+| UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -124,7 +124,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E08 | P2 | 批量增加庫存及到貨 — 指定批次及原因、增量/覆蓋分開，writer lock 與每 SKU movement；重試不重複入庫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E09 | P2 | 獨立盤點模式 — DB 盤點 session、預期/實數、差異、草稿/確認；並行交易後需重新核對，允許 0。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E10 | P2 | 盤點差異及調整原因 — 原子記錄 before/after/delta、actor、reason、batch；不可將已預留量靜默降至非法，歷史可追查。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| E10 | P2 | 盤點差異及調整原因 — 原子記錄 before/after/delta、actor、reason、batch；不可將已預留量靜默降至非法，歷史可追查。 | upsert 支援盤點調整原因，UI 顯示 before→after、差額及預留影響，movement 記錄 delta/after/reason；server 只接受「盤點調整」或「盤點調整：原因(1-80字)」。 | movement 未記錄 actor 及 batch；未完成歷史截圖/實體裝置驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs; server/test_ledger.py | — | — | tests/specs.cjs stock adjustment reason; server/test_ledger.py test_stock_balances_and_optional_return | 本機 JS 39 groups、specs、Python full 268 OK (61 skipped)；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | actor/batch 未實作；E21 匯出／對帳一致性未驗 | PARTIALLY IMPLEMENTED |
 | E11 | P0 | 防止 CSV 批次誤重複入庫 — 同 operation 冪等，跨裝置相同 hash/批次發警告並要求確認真正新批次；並行、response loss、再次上載測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E12 | P1 | 商品 CSV 錯誤行下載 — 列原行號、欄位、原因及可修正值；CSV formula injection 防護，不含其他店資料，錯誤不套用。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E13 | P2 | Excel .xlsx 直接匯入 — 安全解析大小、列欄、壓縮比、公式快取及資料類型；不執行巨集，沿用 CSV mapping/preview 及原子提交。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -135,7 +135,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E18 | P1 | 缺貨商品快速篩選 — 以可售零明確定義，區分下架及實物零；顯示結果數與重設，不容許缺貨開新單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E19 | P2 | 供應商資料管理 — 店舖隔離供應商 ID、聯絡與貨品關聯、封存、CSV 權限；不將舊歷史重寫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E20 | P2 | 簡易補貨建議 — 依可售、低庫存及可驗證銷量，說明計算期及未知資料；不自動採購或虛構預測。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E21 | P1 | 商品庫存異動歷史 — 按 SKU 顯示 immutable movement、時間、原因、結餘、原單；對帳與匯出一致，成本受角色限制。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| E21 | P1 | 商品庫存異動歷史 — 按 SKU 顯示 immutable movement、時間、原因、結餘、原單；對帳與匯出一致，成本受角色限制。 | 商品詳情顯示最近 10 筆庫存移動紀錄（時間、增減、結餘、原因），movement 保留 SKU；盤點調整要求原因。 | UI 未逐筆顯示 SKU；未完成對帳與匯出一致性、角色成本限制及原單連結詳細驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs | — | — | tests/specs.cjs stock adjustment reason; tests/browser.cjs stock list regression | 本機 JS 39 groups、specs、Chromium browser.cjs pass；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | SKU/原單欄位、對帳匯出一致性、角色成本限制未驗 | PARTIALLY IMPLEMENTED |
 | F01 | P1 | 快速開單所需步驟最少化 — 測搜尋→選規格→結帳→保存的點擊及時間；合併重複步驟，保留必要收款/風險確認。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open. | PARTIALLY IMPLEMENTED |
 | F02 | P1 | 商品數量直接輸入及快速增減 — 驗收已有 +/- 與數字鍵盤；可從超限逐步減回、0 移除需明確，非法小數/負數拒絕。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F03 | P1 | 購物籃持續顯示總金額及數量 — 跨頁顯示數量及整數分合計，運費/折扣明細；server quote 為準，失效 SKU 提示。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | PARTIALLY IMPLEMENTED |
@@ -145,7 +145,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F07 | P2 | 延長留貨期限 — 僅合法未到期狀態、理由與新期限、權限、原子 revision；與 expiry/取消競爭測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F08 | P0 | 留貨到期後重新確認有貨 — 到期原子釋放；重新留貨須按最新可售建立，不能復活已售 SKU，並行拒超賣。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F09 | P1 | 留貨轉正式訂單毋須重新輸入 — 保原 ID/明細/歷史，付款狀態按實際確認，分配不重扣；重試及到期競爭測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| F10 | P1 | 訂單數量、規格及運費修改 — 核對已有未收款改單，顯示差額與庫存影響，原價歷史與 revision；已收款等未驗路線拒絕。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| F10 | P1 | 訂單數量、規格及運費修改 — 核對已有未收款改單，顯示差額與庫存影響，原價歷史與 revision；已收款等未驗路線拒絕。 | 未收款普通訂單可改數量/規格/運費，原成交價及 itemChanges revision 保留；改單對話框顯示原合計→新合計、差額及本單預留/釋放影響；已收款、已結束、逾期、預訂等顯示具體不可改原因。 | 新改單預覽及不可改原因文字尚未加入 browser E2E 自動斷言；實體裝置未驗。 | — | core.js; ui.js; tests/specs.cjs; server/test_order_amendment.py | — | — | tests/specs.cjs orderAmendmentBlockReason; server/test_order_amendment.py; tests/browser.cjs regression | 本機 specs/test.cjs/Chromium pass；exact-commit CI de2af85 success | de2af856879c6dc7079725fbd8cc13f1859ce6d7 | CI 49584250040 success + Security 49584250001 success | 新預覽/原因 browser 自動斷言未加；實體裝置未驗 | IMPLEMENTED — TESTS PENDING |
 | F11 | P2 | 已付款訂單差額調整及對帳 — 以追加修訂及補款/退款 events 處理，不覆寫原帳；限額、原因、對帳與退貨獨立，待政策核准。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F12 | P2 | 固定金額及百分比折扣 — 沿用整數分及 basis points、最大餘數分攤、server quote、快照及權限；測邊界、退款、舊單及 flag。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F13 | P2 | 訂金、尾數及分次付款 — 沿用 gated payment events，實收/欠款、reference 防重、禁止超收或未收清交付，跨月報表和還原。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -397,7 +397,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | OR-08 | P1 | 訂單搜尋 — 客人暱稱、訂單號、SKU、渠道、付款/交收狀態、日期；保留 filter、空狀態及快速清除。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-09 | P1 | 單筆折扣 — 沿用 gated pricing，固定/百分比/自訂單價、原因、整數分、server quote；歷史價不重寫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-10 | P2 | 預訂批次 — 沿用 gated preorder；部分到貨、分配、延期、減量取消、退款、報表/查單；與現貨留貨區分。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| CRM-01 | P1 | 客戶檔案 — 沿用既有 ID、搜尋、修改、封存、歷史；直接打開原單；不自動合併同名/舊單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| CRM-01 | P1 | 客戶檔案 — 沿用既有 ID、搜尋、修改、封存、歷史；直接打開原單；不自動合併同名/舊單。 | 既有客戶 ID、搜尋、修改、歷史及原單連結保留；新增明確封存／恢復按鈕，有待處理訂單（留貨/待付款/待交付）時阻止封存並提示先完成或取消；伺服器同步拒絕此類封存。 | 封存/恢復新 UI 未加入 browser E2E 自動斷言；實體裝置未驗。 | — | core.js; ui.js; server/customer_records.py; tests/specs.cjs; server/test_customer_records.py | — | — | tests/specs.cjs customer archive guard/restore; server/test_customer_records.py test_archive_restore_and_pending_orders; server/test_app.py | 本機 JS 39 groups/specs、Python test_customer_records+test_app 56 OK、full 268 OK (61 skipped)；exact-commit CI 待核 | 1d9491a | Security 49585149365 success；Tallymint CI in progress | browser E2E 新 UI 斷言及 exact-commit CI 待完成 | IMPLEMENTED — TESTS PENDING |
 | CRM-02 | P1 | 快速選客/建立 — 搜尋暱稱、電話（具權限）、IG；防殘留地址；散客/新客切換正確。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | CRM-03 | P0 | 私隱與清理 — 資料最少化、去識別、未完成單保護、匯出/刪除政策；保留必要交易記錄。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | CRM-04 | P2 | 回購分析 — 穩定 customer ID、未確認身份不計；按期間及來源分析，不向合作方共享個人資料。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -526,7 +526,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | PAGE-UX-14 | UI | Checkout：直接開單與留貨兩個清楚選項，預設不強逼先付款；顯示商品數、金額、運費、付款、交收；選客切換時清理舊客資料。 — 返回籃不丟失必要欄位；付款重新確認；留貨不要求已付款。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
 | PAGE-UX-15 | UI | 訂單成功頁：成功標題、訂單號、可售更新、查看訂單、一鍵覆核複製、繼續開單；失敗與未知結果分離。 — 只在 server receipt 確認後顯示成功；複製無自動發送。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
 | PAGE-UX-16 | UI | 訂單清單：狀態標籤文字+顏色；搜尋、日期及渠道；快速清 filter；數目、排序、分頁；保留 scroll、可點整列但避免誤觸。 — 未付款、留貨、待交付、已完成、取消等易辨識；空狀態合理。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
-| PAGE-UX-17 | UI | 訂單詳情：訂單摘要、商品、金流、交收、歷史時間線；按狀態顯示合法改單、延期、取消、付款、退款、退貨；危險按鈕放次要區。 — 不合法操作由 server 拒絕；更改前顯示影響，修改後刷新實際狀態。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| PAGE-UX-17 | UI | 訂單詳情：訂單摘要、商品、金流、交收、歷史時間線；按狀態顯示合法改單、延期、取消、付款、退款、退貨；危險按鈕放次要區。 — 不合法操作由 server 拒絕；更改前顯示影響，修改後刷新實際狀態。 | 訂單詳情保留摘要、商品、金流、交收及修改歷史；按訂單狀態顯示合法操作，不可改時顯示具體原因及下一步；改單前顯示合計差額及庫存預留/釋放影響。 | 尚未完成完整時間線、危險按鈕分區與所有狀態的逐頁視覺/鍵盤驗收。 | — | core.js; ui.js; tests/specs.cjs | — | — | tests/specs.cjs orderAmendmentBlockReason; tests/browser.cjs order regression | 本機 JS 39 groups/specs、Chromium pass；exact-commit CI de2af85 success | de2af856879c6dc7079725fbd8cc13f1859ce6d7 | CI 49584250040 success + Security 49584250001 success | 完整時間線、危險操作分區及跨 viewport/角色逐頁驗收未完成 | PARTIALLY IMPLEMENTED |
 | PAGE-UX-18 | UI | CRM：新客、舊客、散客清楚；選客 autocomplete、無結果可新建；客戶頁歷史訂單直接開原單；同名以附加資訊識別但不暴露多餘私隱。 — 不需另搜尋原訂單；舊單不強制連結，跨店不洩漏。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | PAGE-UX-19 | UI | 付款／退款：應收、已收、欠款、退款分開，突出「請先核實到帳」；FPS 參考、收款日；部分款的累計、退款對帳。 — 無真到帳自動確認；退款不自動回補現貨；收款與 SaaS 訂閱文案分開。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | PAGE-UX-20 | UI | 寄件／交收：待寄件及待自取切換；運單號及地址按需顯示、複製；批量選取數、全選範圍、逐單錯誤；交收確認顯示正確客人。 — 未收清、未配齊不可錯誤交付；唯讀不見敏感地址。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
