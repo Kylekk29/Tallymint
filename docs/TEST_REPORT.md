@@ -150,3 +150,13 @@ Windows、Python 3.12.9、Node 24.20.0、Playwright 1.57.0、Chromium 143。SQLi
 - Full local Python: Ran 254 tests, OK, skipped=60 (PostgreSQL); JS `test.cjs` 39 groups, `merchant_ui.cjs`, `specs.cjs` PASS; frontend rebuilt.
 - CI exact commit `73396b1`: Tallymint CI 49548065280 success, Static Security 49548063639 success (Chromium, Compose, Docker, dependency audit). Exact-commit CI for `c6b2e60` to be verified after push.
 - Local runtime smoke (HTTP LAN mode): `http://192.168.1.30:8000/api/health` 200, `/app`, `/shop/kk`, `/demo`, `/admin` 200; temporary admin login 200; dev cookie without `Secure`; signup options managed/open with 14-day policy.
+
+## 2026-12-15 Wave 0/1 policy v2 and P0 acceptance
+
+- Commits: `04eca52` (F03 mobile cart total + browser fixture port/handshake), `61e79a3` (policy v2, plans, admin payment/policy settings, retention/backup, P0 fixes), `7d91333` (IGSHOP50 seed, legal consent records, append-only billing adjustments, PostgreSQL schema parity).
+- Python: `.venv\Scripts\python.exe -m unittest discover -s server -p "test_*.py"` -> Ran 268 tests, OK (61 skipped; PostgreSQL-only locally). New `server/test_policy_v2.py` covers default plans/prices/31-day period, Ultra `-1` unlimited vs Pro cap, legacy snapshot preservation, unconfigured payment rejection, old quotes/receipts/grants immutability, coupon shop/use/cycle separation, IGSHOP50 seed, legal consents and append-only adjustments.
+- JavaScript/Browser: `node --check core.js` / `ui.js`; `node test.cjs` 39 groups; `tests/merchant_ui.cjs`, `tests/specs.cjs`, `tests/landing.cjs`, `tests/track.cjs`, `tests/browser.cjs` and `tests/p2_browser.cjs` passed on Chromium with isolated loopback port 8899, temporary SQLite and ready-file identity check. Chromium/WebKit simulated layouts are not physical device verification.
+- Frontend rebuild: `python build_frontend.py`; `web/sw.js` cache `tmshop-cloud-v12`.
+- CI: `04eca52` Tallymint CI + Security succeeded. `61e79a3` Security succeeded; Tallymint CI failed in PostgreSQL runtime tests because new tables were missing from the experimental PostgreSQL schema. `7d91333` adds `shop_entitlement_snapshots`, `legal_consents`, `account_deletions` and `trial_records` to `postgres_schema.py`; exact-commit CI result must be checked before Tracker rows claim VERIFIED. Production remains NO-GO.
+
+- 2026-12-15 follow-up `1599ec0`: payment snapshot on billing requests, admin payment toggles and Trial product limit, Ultra contact action, landing plan product caps, coupon stale-response guard, product name/SKU edit flexibility and skuHistory search, PostgreSQL schema/backup parity for new tables. Local targeted Python suites passed; CI pending for this SHA.
