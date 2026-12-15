@@ -1,4 +1,38 @@
-# Tallymint 最新接手 Prompt
+# Tallymint 最新接手 Prompt — Complete P0–P2 execution
+
+## 最新接續要求（先讀）
+
+- 先讀 [AGENTS.md](AGENTS.md)；以下詳細產品要求繼續有效。以當前 main、Tracker 每一列及實際測試為準。歷史基準 `7186b24dc279ef595595a668c9cad2163e8c3974` 的 CI 49558341872 及 Security 49558341669 均成功，唔代表後續提交自動通過。
+- 該基準原始 270 項：4 VERIFIED、12 IMPLEMENTED — TESTS PENDING、50 PARTIALLY IMPLEMENTED、203 NOT REVIEWED、1 BLOCKED。全部 488 列：8 VERIFIED、24 pending、75 partial、371 not reviewed、1 blocked、9 deferred（7 原始 P3 + 2 補充 P3）。以執行 `python validate_tracker.py` 及 `python task_queue.py` 的當前結果為準。
+- 上一次本機報告指出 ui.js 有未提交 F03 cart strip 文字修改，server/app.py 及 server/demo.py 有其他既有改動。這些未提交內容未必仍在；用 git status 和 git diff 核實，保留所有非本輪改動，不擅自 stage 或覆寫。先完成已開始的 F03，再做其他工作；如本機改動與 remote 衝突則分開處理。
+- 先解決測試環境：Node Playwright 使用 CI 固定版本；缺 Chromium 時執行 `npx playwright install chromium`。不能安裝時明確記錄錯誤，照常跑單元/API/可執行測試，轉去其他不受影響的任務，而非停止整個開發。
+- F27、F28 在上述基準的 **實際 Tracker 狀態仍為 PARTIALLY IMPLEMENTED**：已有個別成功交易競爭/回應遺失情景，但尚欠跨 worker、跨裝置 fencing、批量競爭及 orphan ledger 等驗收。保留既有實作、補測餘下缺口，不照搬舊交接的 VERIFIED 稱呼。
+- 一輪的目標是交付可驗證的完整改動，而非重新閱讀全部文件或只改一句文字。先讀必要任務列：`python task_queue.py --ids F03 F01 F02 F04 F25 F26 F27 F28 F19 F22 C11 C12 C13 C14 J12 PAGE-UX-08 PAGE-UX-13 PAGE-UX-14 PAGE-UX-15 PAGE-UX-16 PAGE-UX-17`。之後每批用 `python task_queue.py --group original --priority P0 --limit 12`，再 P1、P2，另清 technical、micro、page。已完成列不重複開發；每個受影響 ID 都要驗收，狀態必須真實。
+- 若工具支援子代理，可平行進行只讀審查或獨立檔案任務，不能讓多代理同時修改 ui.js、page.html、生成檔或 Tracker；由主代理合併、跑整合測試、驗收及提交。若不支援，直接順序實作，不因沒有子代理停工。
+
+## 全範圍執行隊列（依賴及安全風險可調整）
+
+| 批次 | 必核對原始 ID | 工作重點 |
+|---|---|---|
+| 0 | F03、F01–F04、F19、F22、F25–F28、C11–C14、J12 | 現有改動閉環、訂單核心、教學及付款證明瀏覽器驗收；實際安全 P0 先處理 |
+| 1 | N01–N29、J01–J23、K04、K16–K19、B11、B15、G14–G15 | 所有剩餘 P0 安全、權限、持久化、付款與授權、並行、備份、回退、私隱；先驗收已存在功能 |
+| 2 | D01–D14、E01–E21、F01–F28、G01–G10、G12–G16 | 工作台、庫存、訂單、CRM；只做未完成 P0–P2 |
+| 3 | H01–H13、I01–I12、L01–L16 | 寄件、交收、回覆、對帳、營運報表 |
+| 4 | J01–J23、K01–K20、C01–C18 | 訂閱、兩類碼、管理後台、註冊及新手引導 |
+| 5 | A01–A18、B01–B15、M01–M15、O01–O13 | 公開網站、持久化 Demo、通知/支援、推廣及轉介；不作真實外發 |
+| 6 | 全部未完 P0–P2；119 技術、64 UX、28 PAGE-UX | 跨模組驗收、測試、依賴安全、容量、文件及剩餘差距；9 個 P3 ID 繼續 DEFERRED P3 |
+
+上述隊列可能重疊，並非要求重寫已完成的功能。Master Plan 每一列仍是完整功能規格；每次從 Tracker 取實際未完列，不可只按隊列標題宣稱整組完成。未批准政策或實機/正式環境阻礙須保留具體證據及 BLOCKED/未驗收狀態，並繼續下一獨立任務。
+
+## 每批交付
+
+1. 選擇一組可驗收的相關 ID，列出預期改動及測試（簡短即可），立即實作。
+2. 重建前端（如有改動）並執行適用測試；錯誤先調查實際原因，避免只更改 assertion 以取得綠燈。
+3. 更新每列 Current implementation、Actual gap、Dependencies、Modified files、Database changes、Security considerations、Test cases、Test results、Remaining issues。未有 exact-commit CI 證據之前保持適當 pending/partial；不能提前寫入不存在的 SHA。
+4. `python validate_tracker.py --write-summary` 後再驗證。若當前 Kyle 已授權 push，只 stage 本輪檔案（含必要生成檔及測試），提交並 push 非破壞性 fast-forward；再查該 SHA 的 CI，後續用真實證據更新 Tracker。若未授權，完成本機測試及可審核 diff，不停在未驗證小改動。
+5. 直接開始下一批，不反覆問是否繼續。只有真正需要商業政策批准、不可逆操作或無法安全合併時才提出具體阻礙。會話極限前保存可重現的進度、測試、未完 ID 和下一步。
+
+目標係完成全部適用 P0–P2，而非一個會話內假裝完成所有項目。Production 仍 NO-GO；無真實付款、部署或商戶聯絡。
 
 你接手 Tallymint 商戶介面的下一輪改善。Tallymint 是供香港小店使用的店務工具。店主通常一邊跟客人傾，一邊用手機揀貨、收款、開單或留貨。所有介面決定以能否更快完成這些真實工作判斷。用香港繁體中文，保留 Tallymint 的綠色品牌、現有 HTML、CSS、Vanilla JavaScript 和 Python 架構。
 
@@ -7,7 +41,7 @@
 - 工作目錄 `F:\Kyle\Coding\Tallymint`，GitHub `Kylekk29/Tallymint`，canonical branch `main`。以你開始時新核對的 `origin/main` 和 exact-commit Actions 為準。已知 UI commit 為 `d2a92722ce063cf8dbb5f0af09f4184593f1a26d`，之前 Launcher 安全修正為 `721f20c71e0c797c3762230b6b57839840ad9e3c`。
 - `Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md` 定義規格，`docs/COMMERCIAL_DEVELOPMENT_TRACKER.md` 記錄每個 ID 的現況和證據，`HANDOFF.md` 說明最新交接。先跑 `python validate_tracker.py`，確認 488 個 ID，包括 270 個原始 P0–P2。做完修改用 `python validate_tracker.py --write-summary` 重新生成統計。保留每個 ID，P3 保持暫緩。
 - `VERIFIED` 已達該卡驗收條件，除非新改動影響它，毋須重新實作。對 `IMPLEMENTED — TESTS PENDING` 補尚欠情境；`PARTIALLY IMPLEMENTED` 只做該列缺口；`NOT REVIEWED` 先找現有頁面、API 和測試，有實作就保留；`BLOCKED` 記低精確政策或環境依賴，繼續其他卡。完成數直接從 Tracker 讀，不能由「改過的檔案」反推。
-- 原始卡中的 `J02`、`J15`、`B11`、`B15` 已列 VERIFIED，仍以最新 Tracker 為準。不要重寫已存在的 `commercial_policy.py`、`commercial_codes.py`、`billing.py`、`demo.py`、開單交易及 operation receipt。先做 `F01`、`F22`、`C12` 等下列薄弱環節。`F27` 已核對遺失回應及整頁重載後回到同一張原單、只記一筆收款；`F28` 已核對兩個獨立登入中舊購物籃不能搶佔已售最後一件。同步提交由 API 競爭測試覆蓋，批量等餘下驗收見 Tracker。
+- 原始卡中的 `J02`、`J15`、`B11`、`B15` 已列 VERIFIED，仍以最新 Tracker 為準。不要重寫已存在的 `commercial_policy.py`、`commercial_codes.py`、`billing.py`、`demo.py`、開單交易及 operation receipt。先做 `F01`、`F22`、`C12` 等下列薄弱環節。最新 Tracker 的逐列狀態優先於下列歷史情景描述。`F27` 已核對遺失回應及整頁重載後回到同一張原單、只記一筆收款；`F28` 已核對兩個獨立登入中舊購物籃不能搶佔已售最後一件。同步提交由 API 競爭測試覆蓋，批量等餘下驗收見 Tracker。
 - 最近 Windows/Linux Launcher 與靜態安全檢查已有成功記錄。舊版失敗與修正後的 CI 分開記錄，最新 commit 需要自己的成功證據。看 `docs/TEST_REPORT.md` 的本輪段落，別將歷史綠燈當成最新結果。
 
 ## 開始前
@@ -60,4 +94,4 @@
 
 - 實際修改並重建前端，沿用既有 unit／browser fixture。至少跑一個用戶路徑：手機搜尋並加貨 → 直接開一張未付款單 → 查看同一張單及原始金額 → 回列表用條件找同一張單；獨立驗證留貨不寫收款。另外以店主驗證跳過 → reload／重新登入 → 恢復。用鍵盤從訂單詳情返回時要回到合理位置。
 - 列出每個改動前／後的步驟數、哪些狀態有實際測試、哪些仍欠驗收。提供修改檔案、瀏覽器和 viewport、合成測試資料、截圖路徑及測試命令。不得用「已存在」代替驗證，不把未完整符合的 ID 標為 VERIFIED。
-- 按 Tracker 分別記錄每個涉及的 ID。沒有額外指示時，保留改動在本機，交回 diff 及結果以便審核。不部署、不推送或改寫歷史。
+- 按 Tracker 分別記錄每個涉及的 ID。沒有額外指示時，保留改動在本機，交回 diff 及結果以便審核；如 Kyle 在當前會話明確授權 commit/push，按 AGENTS.md 執行有範圍的非破壞性提交及推送。不部署或改寫歷史。
