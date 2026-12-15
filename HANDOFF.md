@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Clipboard fallback E2E batch (2026-12-15, latest)
+
+- Commit `45eb120` — `test: cover clipboard-denied manual copy fallback for order replies`: `tests/p2_browser.cjs` stubs `navigator.clipboard.writeText` to reject, clicks the order reply copy CTA, verifies the 「請手動複製」 dialog and that the textarea contains the rendered P2 Batch reply; local Chromium p2 browser flow passes.
+- CI status at handoff: `c37409b` Tallymint CI 49667883166 + Security 49667883322 SUCCESS; `b0f096f` Security 49667803950 success, Tallymint CI 49667803909 still in progress (flaky launcher retry fix commit); `45eb120` Tallymint CI 49668829518 + Security 49668829441 queued.
+- Next: verify `45eb120` CI and update F26 tracker to VERIFIED if green; then continue Wave 0 remaining (F01/F03/F04/F19/F22/F25/F27/F28/C11–C14/J12/PAGE-UX-08,13–17), Wave 1 backup/restore/coupon/legal gaps, Wave 2–4 UI/UX.
+
+
 ## Wave 0 F02 verification + CI flake fix (2026-12-15, latest)
 
 - `6f69eee` Tallymint CI rerun **SUCCESS** (49666064671) after transient Windows `tests/local_smoke.py` WinError 10053 in the first run; Security 49666064620 success; test job was green throughout. Tracker `F02` promoted to **VERIFIED** citing `6f69eee`.
