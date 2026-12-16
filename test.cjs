@@ -460,6 +460,14 @@ await test('CSV stock modes distinguish opening, replacement and additional stoc
  source.rows[0][3]='-1';
  assert.equal(previewImport(shop,source,mapping,true,'add').data,null);
 });
+await test('CSV cost_known flag round-trips zero cost and keeps legacy CSV zero unknown',()=>{
+ const shop=blank('Cost CSV');shop.items=[{id:'z',sku:'Z',name:'Known zero',price:100,cost:0,costKnown:true,stock:1,low:0},{id:'u',sku:'U',name:'Unknown zero',price:100,cost:0,stock:1,low:0},{id:'p',sku:'P',name:'Known positive',price:100,cost:50,stock:1,low:0}];
+ const output=csv(productCSV(shop.items)),outRows=readCSV(output),flagAt=outRows[0].indexOf('成本已核實');assert.ok(flagAt>=0);const flagOf=sku=>outRows.find(r=>r[0]===sku)[flagAt];assert.equal(flagOf('Z'),'是');assert.equal(flagOf('U'),'否');assert.equal(flagOf('P'),'否');
+ const source=parseImportCSV(output),mapping=guessImportMapping(source.columns);assert.equal(mapping[21],flagAt);const round=previewImport(blank('Cost CSV roundtrip'),source,mapping,true);assert.ok(round.data);const rz=round.data.items.find(i=>i.sku==='Z'),ru=round.data.items.find(i=>i.sku==='U'),rp=round.data.items.find(i=>i.sku==='P');assert.equal(rz.costKnown,true);assert.notEqual(ru.costKnown,true);assert.notEqual(rp.costKnown,true);assert.equal(rz.cost,0);assert.equal(rp.cost,50);
+ const legacy=parseImportCSV(csv([header,['OLDZERO','Legacy zero','','',10,0,1,0]])),legacyMap=guessImportMapping(legacy.columns);assert.equal(legacyMap[21],-1);const oldResult=previewImport(blank('Old CSV'),legacy,legacyMap,true);assert.ok(oldResult.data);assert.notEqual(oldResult.data.items[0].costKnown,true);
+ const bad=parseImportCSV(csv([[...header,'成本已核實'],['BAD','Bad flag','','',10,1,1,0,'是']])),badResult=previewImport(blank('Bad CSV'),bad,guessImportMapping(bad.columns),true);assert.equal(badResult.data,null);assert.match(badResult.rows[0].error,/成本已核實/);
+ const loaded=blank('Load new CSV');loadCSV(loaded,output);assert.equal(loaded.items.find(i=>i.sku==='Z').costKnown,true);assert.notEqual(loaded.items.find(i=>i.sku==='U').costKnown,true);
+});
 await test('CSV add preview persists its mode and rejects a stale confirmation',async()=>{
  const original={d,pro,path:location.pathname,FormData:globalThis.FormData};
  d=blank('CSV preview');pro=true;location.pathname='/demo';
