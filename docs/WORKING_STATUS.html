@@ -64,8 +64,8 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="meta">
     <span>資料時間：2026-12-16 HKT</span>
     <span>分支：<code>main</code></span>
-    <span>最近已 push：<code class="hash">4d6f107</code>；最新測試 <code class="hash">d3adee4</code></span>
-    <span class="chip good">持續計劃：直到全部 P0 + 92 個 UI/UX 完成；最新 F28／OR-01 last-unit parity 測試 commit d3adee4</span>
+    <span>最近已 push：<code class="hash">084b001</code>；最新 code <code class="hash">e2eefd1</code></span>
+    <span class="chip good">持續計劃：直到全部 P0 + 92 個 UI/UX 完成；最新：R04「貨品」用語及貨品排序（084b001）</span>
   </div>
 </header>
 
@@ -73,7 +73,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="card"><p class="k">P0 正式驗收</p><p class="v">20 / 200</p><p class="s">10.0% VERIFIED；今輪冇新增 VERIFIED</p></div>
   <div class="card"><p class="k">P0 仍未正式驗收</p><p class="v">180</p><p class="s">23 等測試・87 部分・70 未審查</p></div>
   <div class="card"><p class="k">全部 488 ID</p><p class="v">24 VERIFIED</p><p class="s">9 DEFERRED P3・455 項未正式驗收</p></div>
-  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code> → <code class="hash">458b410</code> → <code class="hash">2443068</code></p></div>
+  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">recent commits <code class="hash">a8af562</code> → <code class="hash">d3adee4</code> → <code class="hash">8279346</code> → <code class="hash">e2eefd1</code> → <code class="hash">084b001</code></p></div>
 </div>
 
 <section>
@@ -145,7 +145,10 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td class="hash">3687aae</td><td>docs: record expired-hold partial-cancel race evidence <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">a8af562</td><td>test: cover two-session receipt fencing and duplicate replay <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">4d6f107</td><td>docs: record F27 two-session receipt fencing evidence <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
-      <tr><td class="hash">d3adee4</td><td>test: cover direct-vs-hold last-unit stock parity <code>[skip ci]</code></td><td><span class="status s-pass">最新</span></td></tr>
+      <tr><td class="hash">d3adee4</td><td>test: cover direct-vs-hold last-unit stock parity <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">8279346</td><td>feat: unify formal UI wording to 貨品 and align tests <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">e2eefd1</td><td>feat: add catalog sort modes with updatedAt tracking <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">084b001</td><td>docs: record catalog sort and updatedAt evidence <code>[skip ci]</code></td><td><span class="status s-pass">最新</span></td></tr>
     </tbody>
   </table>
 </section>
@@ -159,6 +162,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td><code>server/test_commercial_codes.py</code></td><td><span class="status s-pass">10/10 PASS</span></td><td>新版本、舊預留核銷、名額下限、archived 拒絕、audit、migration 回填</td></tr>
       <tr><td>JS：<code>node test.cjs</code></td><td><span class="status s-pass">49 groups</span></td><td>另 <code>merchant_ui.cjs</code>、<code>specs.cjs</code>、<code>workbook.cjs</code> exit 0</td></tr>
       <tr><td>F14／PAY-04 <code>test_payment_reversal_api.py</code></td><td><span class="status s-pass">2/2 PASS</span></td><td>WSGI owner-only reversal、角色／重複／replay／並行 200 vs 409；相關 Python 33/33 PASS；<code>test.cjs</code> 跨月報表 PASS</td></tr>
+      <tr><td>R04 wording &amp; catalog sort</td><td><span class="status s-pass">PASS</span></td><td><code>test.cjs</code> 49 groups；merchant_ui 五種 sort + updatedAt；specs；landing 5 widths；browser.cjs 部分（按 owner 跳過）</td></tr>
       <tr><td>F28／OR-01 <code>test_direct_hold_parity_api.py</code></td><td><span class="status s-pass">1/1 PASS</span></td><td>stock 1 被 hold 佔用後，已 rebase 的 direct unpaid 回 400、revision 不變；取消 hold 釋放後同一 direct 單回 200</td></tr>
       <tr><td>F27 <code>test_receipt_fencing_api.py</code></td><td><span class="status s-pass">1/1 PASS</span></td><td>兩個獨立 owner session：同 operation 並行同 payload → 200/200、同一 revision、只有一次 commit；reconcile committed；同 op 改 payload 409；stale revision 409；新 op 後另一 session 見到更新</td></tr>
       <tr><td>F15／OR-06 <code>test_partial_cancel_api.py</code></td><td><span class="status s-pass">3/3 PASS</span></td><td>hold partial cancel、itemChanges snapshot、replay duplicate、stale 409、quantity increase／paid 400；並行只有一個 200／一個 409；expired-hold 回 409 並原子過期，retry 400，stock 不變</td></tr>
@@ -217,6 +221,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <p><span class="status s-pass">DONE</span> 文件治理、coupon revision、F14／PAY-04；F15／OR-06 hold partial-cancel WSGI 3/3（2443068，含並行 winner 及 expired-hold race）。完成路線圖已加入 timeline（Owner 澄清：之前「兩日」係筆誤，會做到全部 P0 + UI/UX 完成）。</p>
   <ul>
     <li><span class="status s-prog">IN PROGRESS</span> 更新 status page 同 todo list，commit + push（this change）。</li>
+    <li><span class="status s-pass">DONE</span> <strong>R04 UI wording &amp; sort</strong>：貨品用語統一 + 貨品排序 / updatedAt（8279346、e2eefd1）；UI/UX partial 17；browser 部分未驗。</li>
     <li><span class="status s-prog">IN PROGRESS</span> <strong>F15／OR-06 剩餘</strong>：paid partial cancellation／independent refund path、preorder allocation、browser 驗收（並行 partial cancel 及 expiry race 已 PASS）。</li>
     <li><span class="status s-none">PENDING</span> <strong>F27／F28／OR-01</strong>：F27 receipt fencing 1/1 PASS（a8af562）；F28／OR-01 direct-vs-hold last-unit 1/1 PASS（d3adee4）；接續真正多進程 worker、批量衝突、無孤兒 ledger。</li>
     <li><span class="status s-none">PENDING</span> <strong>ST-02／N19</strong>：三庫存數字不變量、預訂隔離、3／30／100 店合成負載同對帳。</li>
