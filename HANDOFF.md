@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F15／OR-06 部分取消 WSGI 測試（最新）
+
+- Commit `01e4b77b7a782b60aa7d004e6dd0247c7ad0826b`：新增 `server/test_partial_cancel_api.py`（1 WSGI test），冇改產品程式。
+- 證實 hold 單可經 `/api/shop` PUT 做 quantity-only 部分取消：`itemChanges` 保留原 lines／fee／total 及原因「部分取消」；line qty 2→1、total 2000→1000、state 仍 hold；現貨 stock 不變（交付才扣）；新 revision、原 request 同 operation replay 回 duplicate、舊 revision 新 operation 回 409；增加數量被拒；已收款單（paymentVersion=1／paid）被拒。
+- 本機：`test_partial_cancel_api` 1/1 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS。
+- Tracker F15／OR-06 更新本地證據，**維持 PARTIALLY IMPLEMENTED**：paid 部分取消／獨立退款、preorder allocation、expiry race／並行、完整 browser／真機及 exact-commit CI 未驗。
+- 下一批 P0：paid／preorder／expiry race；F27／F28／OR-01／ST-02／N19；再按 R04 做貨品／SKU／庫存／匯入。`[skip ci]` 仍然生效。
+
 ## 2026-12-16 · F14／PAY-04 收款沖銷 API、並行及跨月報表測試（最新）
 
 - Commit `a8016ab20222c985e2f9c7122aed71db2874fb99`：新增 `server/test_payment_reversal_api.py`（2 個 WSGI tests）及 `test.cjs` 跨月 reversal report test（49 groups）。**冇改產品程式**；驗證既有 `5627e48` 實作。

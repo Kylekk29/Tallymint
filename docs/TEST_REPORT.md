@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F15／OR-06 hold partial cancellation WSGI test
+
+- Commit `01e4b77b7a782b60aa7d004e6dd0247c7ad0826b`：新增 `server/test_partial_cancel_api.py`（1 test）。
+- Hold order qty 2→1 through locked `/api/shop` PUT：itemChanges 保留原 snapshot 及「部分取消」原因；total 2000→1000、state 仍 hold、stock 不變；same-operation replay -> duplicate、stale revision -> 409；quantity increase 及 paid order -> 400。
+- 本機：`test_partial_cancel_api` 1/1 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS。exact-commit CI NOT RUN（`[skip ci]`）。F15／OR-06 維持 PARTIALLY IMPLEMENTED；paid／preorder／expiry race、browser／真機未驗。
+
 ## 2026-12-16 · F14／PAY-04 receipt reversal API, race and cross-month reports
 
 - Commit `a8016ab20222c985e2f9c7122aed71db2874fb99`（base `2ca8892`；產品 code 仍為 `7e2dc67`）。

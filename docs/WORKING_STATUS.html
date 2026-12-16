@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tallymint 工作狀態｜2026-12-16 21:32 HKT</title>
+<title>Tallymint 工作狀態｜2026-12-16 21:36 HKT</title>
 <style>
 :root{--ink:#103d34;--accent:#08785d;--bg:#fcfbf6;--surface:#fff;--line:#dae4da;--muted:#48665c;--warn:#8a4b12;--bad:#8b2e24;--good-bg:#e4f2e8;--warn-bg:#f9edd9;--info-bg:#e8f0ee;--radius:12px}
 *{box-sizing:border-box}
@@ -62,10 +62,10 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="eyebrow">Tallymint · 開發工作狀態</div>
   <h1>由「優惠碼版本修訂」到 P0 持續交付</h1>
   <div class="meta">
-    <span>資料時間：2026-12-16 21:32 HKT</span>
+    <span>資料時間：2026-12-16 21:36 HKT</span>
     <span>分支：<code>main</code></span>
     <span>最新已 push：<code class="hash">727618e</code></span>
-    <span class="chip good">v3.1 §0.1 文件治理已 push；最新 F14／PAY-04 測試 commit a8016ab</span>
+    <span class="chip good">v3.1 §0.1 文件治理已 push；最新 F15／OR-06 測試 commit 01e4b77（將隨文件更新 push）</span>
   </div>
 </header>
 
@@ -73,7 +73,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="card"><p class="k">P0 正式驗收</p><p class="v">20 / 200</p><p class="s">10.0% VERIFIED；今輪冇新增 VERIFIED</p></div>
   <div class="card"><p class="k">P0 仍未正式驗收</p><p class="v">180</p><p class="s">23 等測試・87 部分・70 未審查</p></div>
   <div class="card"><p class="k">全部 488 ID</p><p class="v">24 VERIFIED</p><p class="s">9 DEFERRED P3・455 項未正式驗收</p></div>
-  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">code <code class="hash">7e2dc67</code> → docs <code class="hash">2ca8892</code>；tests <code class="hash">a8016ab</code></p></div>
+  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">docs <code class="hash">f7ed9ee</code>；tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code></p></div>
 </div>
 
 <section>
@@ -135,6 +135,8 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td class="hash">727618e</td><td>docs: record coupon revision evidence and normalize tracker SHAs <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">2ca8892</td><td>docs: complete v3.1 documentation governance and decision index <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">a8016ab</td><td>test: cover receipt reversal API roles replay race and cross-month reports <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">01e4b77</td><td>test: cover hold partial cancellation through locked shop PUT <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">f7ed9ee</td><td>docs: record F14/PAY-04 reversal evidence and refresh working status <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
     </tbody>
   </table>
 </section>
@@ -148,6 +150,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td><code>server/test_commercial_codes.py</code></td><td><span class="status s-pass">10/10 PASS</span></td><td>新版本、舊預留核銷、名額下限、archived 拒絕、audit、migration 回填</td></tr>
       <tr><td>JS：<code>node test.cjs</code></td><td><span class="status s-pass">49 groups</span></td><td>另 <code>merchant_ui.cjs</code>、<code>specs.cjs</code>、<code>workbook.cjs</code> exit 0</td></tr>
       <tr><td>F14／PAY-04 <code>test_payment_reversal_api.py</code></td><td><span class="status s-pass">2/2 PASS</span></td><td>WSGI owner-only reversal、角色／重複／replay／並行 200 vs 409；相關 Python 33/33 PASS；<code>test.cjs</code> 跨月報表 PASS</td></tr>
+      <tr><td>F15／OR-06 <code>test_partial_cancel_api.py</code></td><td><span class="status s-pass">1/1 PASS</span></td><td>hold 單 2→1 quantity-only 部分取消；itemChanges 保留 snapshot、replay duplicate、stale 409、quantity increase／paid 400；state 仍 hold、stock 不變</td></tr>
       <tr><td>JS 語法：<code>node --check</code></td><td><span class="status s-pass">PASS</span></td><td>core.js／ui.js／test.cjs／web/sw.js</td></tr>
       <tr><td>Chromium P2 <code>tests/p2_browser.cjs</code></td><td><span class="status s-pass">2 flows PASS</span></td><td>admin 修訂→v2→版本紀錄→CSV；CRM／售價／留貨等完整 flow</td></tr>
       <tr><td>Canonical build <code>build_frontend.py</code></td><td><span class="status s-pass">無 diff</span></td><td>admin.html 不入 SW cache；冇改生成檔</td></tr>
@@ -176,7 +179,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <h3>介面外嘅下一步（P0）</h3>
       <ul>
         <li><strong>F14／PAY-04</strong>：本機 WSGI 權限／重複／replay／並行＋跨月報表 PASS，已轉 IMPLEMENTED — TESTS PENDING。</li>
-        <li><strong>F15／OR-06</strong>：部分取消、paid／preorder／expiry race、rollback。</li>
+        <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 1/1 PASS；paid／preorder／expiry race、rollback 待驗。</li>
         <li><strong>F27／F28／OR-01／ST-02／N19</strong>：receipt、最後一件並行、留貨到期、三庫存數字。</li>
         <li><strong>F11</strong> 已付款改單待 Kyle 批准，唔自行放寬。</li>
         <li>經手人閉環不是本輪焦點（Owner 指示）；舊 gap 已如實保留。</li>
@@ -190,7 +193,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <ol>
     <li><strong>已完成：v3.1 §0.1 文件治理並 push</strong>（2ca8892）。</li>
     <li><strong>F14／PAY-04</strong>：WSGI API、角色、重複、replay、並行及跨月報表 PASS → <strong>IMPLEMENTED — TESTS PENDING</strong>；欠完整 UI browser、真機、exact-commit CI。</li>
-    <li><strong>F15／OR-06</strong>：部分取消、已付款／未付款界線、expiry／payment race、庫存影響預覽。</li>
+    <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 1/1 PASS（<code>01e4b77</code>）；接續 paid／preorder／expiry race、並行 rollback、庫存影響預覽。</li>
     <li><strong>F27／F28／OR-01／ST-02／N19</strong>：重複提交／receipt、最後一件並行、留貨到期競爭、三庫存數字一致、無孤兒帳簿。</li>
     <li>按 R04 落實貨品／SKU／圖片／庫存／搜尋／批量／CSV-XLSX；再做工作台、CRM、寄件、日結、Onboarding。</li>
     <li>最後：N05–N07 備份還原、安全／效能／staging 及正式放行。F11 已付款改單等待 Kyle 政策批准，不自行放寬；Production 仍 NO-GO。</li>
@@ -212,7 +215,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
 </section>
 
 <footer>
-  <p>Tallymint — Simple to use. Powerful underneath. Reliable for business.｜更新 2026-12-16 21:32 HKT｜狀態來源：git、實際測試輸出、Tracker validator。Production NO-GO。</p>
+  <p>Tallymint — Simple to use. Powerful underneath. Reliable for business.｜更新 2026-12-16 21:36 HKT｜狀態來源：git、實際測試輸出、Tracker validator。Production NO-GO。</p>
 </footer>
 </div>
 </body>
