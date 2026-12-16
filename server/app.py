@@ -722,7 +722,10 @@ def application(e,start):
   except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
   except (ValueError,TypeError):return send("400 Bad Request",{"error":"請求格式不符"})
  if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
- if method!="GET" and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
+ # Plain-HTTP mode is explicit dev-only (production rejects TALLY_DEV_INSECURE_HTTP=1),
+ # and may be reached through localhost, 127.0.0.1 or the configured LAN IP. Do not
+ # let that local alias mismatch block dev writes; production keeps exact ORIGIN.
+ if method!="GET" and not INSECURE_HTTP and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:

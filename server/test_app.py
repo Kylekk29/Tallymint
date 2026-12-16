@@ -270,6 +270,15 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(r["status"].split()[0],"403")
    self.assertEqual(r["json"]["error"],"來源驗證失敗")
   self.register()
+ def test_plain_http_dev_allows_local_alias_origins_only_when_enabled(self):
+  from unittest.mock import patch
+  body={"user":"merchant","password":"CorrectHorseBattery1!"}
+  with patch.object(app,"INSECURE_HTTP",True):
+   for origin in ("http://127.0.0.1:8000","http://localhost:8000","http://192.168.1.30:8000"):
+    r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
+    self.assertNotEqual(r["status"].split()[0],"403")
+  r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://127.0.0.1:8000"})
+  self.assertEqual(r["status"].split()[0],"403")
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
