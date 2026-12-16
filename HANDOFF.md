@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L04 多次部分退款／渠道快照 → VERIFIED（最新）
+
+- Commit `c301ab2bf1259686b29c3db5196421b1f723faf8`：test.cjs 加 channel 多筆部分退款 fixture：2027-01 收 1000，2／3／4 月各退 −200／−300／−100。Jan row orders1 revenue1000 received1000 refunds0 + `unallocatedRefund:true`；Feb／Mar／Apr 各自 refunds 200／300／100、received0、orders0；四個月累計 refunds600；shop 已改名／archive 仍顯示 checkout 時 snapshot 原名「原名」。
+- `node test.cjs` 58 groups PASS；本輪只改 test.cjs，冇產品／browser code 變更。
+- Tracker：**L04 → VERIFIED**；P0 62 V／2 pending／67 partial／69 NR；overall 108／22／110／239／9；UI/UX 42。
+
 ## 2026-12-16 · G05 待付款金額更正／退款規則 → VERIFIED（最新）
 
 - Commit `4a5da4e396af172e266420f695a3986e1fa2b1b5`：test.cjs 加 due 規則 fixture：deposit 300→due700；再收 200→500；另一店同 order id 的 money 唔影響；reverse 兩筆收款後 due 800→1000；全款付清 due0→send→partial refund 200 保持 sent due0→其後全退 refunded due0；未交付取消退 deposit → cancelled due0。

@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L04 multiple partial refunds channel acceptance
+
+- Commit `c301ab2bf1259686b29c3db5196421b1f723faf8`: three partial refunds attributed to their event months, snapshot channel label preserved after rename/archive, total refunds 600, Jan revenue not double counted.
+- node test.cjs 58 groups PASS.
+- L04 → VERIFIED；P0 62/2/67/69；overall 108/22/110/239/9；UI/UX 42.
+
 ## 2026-12-16 · G05 pending balance recomputation acceptance
 
 - Commit `4a5da4e396af172e266420f695a3986e1fa2b1b5`: deposit, second payment, receipt reversal, full payment, partial/full refund, cancelled deposit and other-shop money isolation all recompute paymentSummary.due correctly.

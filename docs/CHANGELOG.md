@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L04 多次部分退款／渠道快照驗收
+
+- 加跨月三筆部分退款 per-event aggregation、snapshot channel name 及累計對帳 tests。無產品程式變更。
+
 ## 2026-12-16 · G05 待付款金額更正／退款規則驗收
 
 - 加 deposit／reverse receipt／partial/full refund／cancel／other-shop isolation due 規則測試。無產品程式變更。

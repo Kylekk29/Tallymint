@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 83 | 18 | 47 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 82 | 18 | 48 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 111 | 22 | 107 | 0 | 9 | 488 |
+| 合計 | 239 | 110 | 22 | 108 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 52 | 0 | 43 | 0 | 0 | 123 |
+| P0 | 28 | 51 | 0 | 44 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 68 | 2 | 61 | 0 | 0 | 200 |
+| P0 | 69 | 67 | 2 | 62 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -250,7 +250,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | L01 | P0 | 自訂銷售渠道 — 驗收既有 gated channels，IG/WhatsApp/市集初始建議、改名停用保快照、舊單未指定不猜測。 | 自訂渠道改名封存保留快照及跨店限制 | 2026-12-16 audit: test_sales_channels 5 OK（gated writes preserve history、renamed/archived snapshots、editor/tenant isolation）；test.cjs 50 groups；tests/browser.cjs full PASS（desktop custom channel available on second device）；channelPicker code review。跨裝置 archive 本身未獨立 browser 操作，但 server-authoritative snapshots／tests／code review 支持，no blocking gap。 | — | core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | — | server/test_sales_channels.py（5 tests）；test.cjs sales channels；tests/browser.cjs channelPicker two contexts | 2026-12-16 tests/browser.cjs full suite PASS；test.cjs 50 groups PASS；test_sales_channels 5 OK；owner local-verification acceptance。 | 81896b45bd951f420f554671f52077338fb09e50 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; optional cross-device archive browser case；no blocking acceptance gap。 | VERIFIED |
 | L02 | P0 | 最近使用渠道快速選擇 — 按店/使用者 DB 已保存訂單或偏好，停用不新選；不和付款方式混淆。 | 銷售渠道選單從已存訂單依時間取最近 3 個獨立仍有效渠道，置於最近使用 optgroup，其餘列另一組；仍預設未指定。 | Owner 2026-12-16 waived exact-head CI and accepted local audit verification: tests/browser.cjs full suite PASS（1366＋390 contexts：reload 後 channel ''、最近使用 optgroup 只有 [測試市集]；desktop 選 Instagram；另一 context 的 order 被拒；desktop 建的 custom channel 第二裝置可見）；test.cjs 50 groups PASS（snapshots/archived/unspecified legacy）；test_sales_channels 5 OK（gated writes/rename/archive/editor/tenant）；channelPicker code review。 | — | ui.js；core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | 不另存偏好或混合付款方式；保留 Feature Flag 與 server channel guard。 | tests/browser.cjs channelPicker full PASS; test.cjs sales channel snapshots/archived/unspecified; server/test_sales_channels.py; channelPicker code review | 2026-12-16 local audit rerun tests/browser.cjs full suite exit 0；node test.cjs 50 groups PASS；test_sales_channels 5 OK；owner local-verification acceptance。 | bf407d571ddcd0d5b2552349f796347ec6a13e05 / 81896b45bd951f420f554671f52077338fb09e50 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; no blocking acceptance gap; physical-device cross-check optional。 | VERIFIED |
 | L03 | P0 | 各渠道訂單及營業額 — 按成交快照、期間及有效單定義聚合；區分營業額與實收，CSV/原單核對。 | 報表及 CSV 按開單時自訂名稱分列，保留 ID | 改名後 CSV 原單核對 | — | core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | — | test.cjs channel rename + Chromium CSV | 本機 PASS（限所列情境） 報表及 CSV 按開單時自訂名稱分列，保留 ID | 81896b45bd951f420f554671f52077338fb09e50 | NOT RUN [skip ci] | 改名後 CSV 原單核對 | PARTIALLY IMPLEMENTED |
-| L04 | P0 | 各渠道實收及退款 — 以 payment event 日期、渠道快照及淨收計算，跨月與部分退款測試。 | 跨月部分退款歸原名，按事件日彙總 | 多次部分退款逐筆核數 | — | core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | — | test.cjs channel rename | 本機 PASS（限所列情境） 跨月部分退款歸原名，按事件日彙總 | 81896b45bd951f420f554671f52077338fb09e50 | NOT RUN [skip ci] | 多次部分退款逐筆核數 | PARTIALLY IMPLEMENTED |
+| L04 | P0 | 各渠道實收及退款 — 以 payment event 日期、渠道快照及淨收計算，跨月與部分退款測試。 | salesChannelStats 以 effectiveMoney payment event date 入當月 received／refunds；每張 order 用 checkout salesChannel snapshot（custom archived/renamed 舊名仍保留）group；partialRefund flag 同 revenue 只在 reportableOrders 的月份計，避免退款月重複計 revenue。 | 2026-12-17 加 core test： order 2027-01 收1000，2027-02/03/04 分別部分退 -200/−300/−100；Jan 原名 row orders1 revenue1000 received1000 refunds0 unallocatedRefund true；Feb/Mar/Apr 各自 refunds 200/300/100、received0、orders0；四個月份累計 refunds600；shop 已改名／archive 仍用 snapshot 原名；冇 blocking acceptance gap。 | — | test.cjs; core.js; ui.js | — | 只聚合同 shop effectiveMoney 及 orders；退款按 event 日期入當月，original channel snapshot immutable；沿用 role/report 權限。 | test.cjs channel report attributes multiple partial refunds by payment date and preserves the snapshot label | 2026-12-17 node test.cjs 58 groups PASS；本輪只改 test.cjs，冇產品/browser code 變更；owner local-verification acceptance。 | c301ab2bf1259686b29c3db5196421b1f723faf8 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | L05 | P0 | 各渠道毛利 — 按實際成本與已分攤折扣/退款，未知成本不報假毛利；對帳及分攤不足提示。 | 未分攤退款及未知成本不顯示毛利 | 逐行部分退款成本分攤 | — | core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | — | test.cjs channel report + merchant_ui.cjs | 本機 PASS（限所列情境） 未分攤退款及未知成本不顯示毛利 | 81896b45bd951f420f554671f52077338fb09e50 | NOT RUN [skip ci] | 逐行部分退款成本分攤 | PARTIALLY IMPLEMENTED |
 | L06 | P0 | 暢銷及滯銷商品 — 明確期間、銷售件數/收入及取消退款規則；零銷量不等於有庫存，提供原 SKU 明細。 | 銷量排行、未售出有貨商品及 CSV | 部分退貨淨件數及期間收入排名 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 未售出 PASS | 本機 test.cjs 未售出 PASS。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 部分退貨淨件數及期間收入排名 | PARTIALLY IMPLEMENTED |
 | L07 | P0 | 商品規格銷量排名 — 按穩定 SKU/規格快照、退貨與取消定義，並列同名；報表、CSV 一致。 | 按款式 ID、SKU 及規格快照排名 | 退貨及規格變更驗收 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，逐規格清單 NOT RUN | 本機 建置 PASS，逐規格清單 NOT RUN。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 退貨及規格變更驗收 | PARTIALLY IMPLEMENTED |
