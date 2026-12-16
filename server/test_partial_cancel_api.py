@@ -150,6 +150,55 @@ class PartialCancelApiTests(unittest.TestCase):
         self.assertEqual(order["total"], order["lines"][0]["qty"] * 1000)
         self.assertEqual(saved["file"]["data"]["items"][0]["stock"], 5)
 
+    def test_expired_hold_cannot_be_partially_cancelled(self):
+        cur = self.success(self.call("/api/shop", cookie=self.owner))
+        f = cur["file"]
+        d = cur["file"]["data"]
+        rev = cur["revision"]
+        at = app.now() * 1000
+
+        def put(data):
+            nonlocal rev
+            r = self.call("/api/shop", "PUT", dict(
+                file=dict(f, data=data), revision=rev, operation_id=str(uuid.uuid4())), self.owner)
+            self.assertEqual(r["status"].split()[0], "200", r["json"])
+            rev = r["json"]["revision"]
+
+        item = dict(id="sku", sku="BAG", name="Bag", color="Black", size="M", price=1000, cost=400,
+                    stock=5, low=0, img="")
+        d["items"] = [item]
+        put(d)
+        line = {k: v for k, v in item.items() if k in ("id", "sku", "name", "color", "size", "price", "cost")} | {"qty": 2}
+        d["orders"] = [dict(id="hold1", number="TM-00001", state="hold", at=at, until=at + 3600000,
+                            customer="@abc", ship="自取", address=None, fee=0, total=2000, tracking="",
+                            method="現金", lines=[line])]
+        d["serial"] = 1
+        put(d)
+        candidate = deepcopy(d)
+        candidate["orders"][0]["lines"] = [dict(line, qty=1)]
+        candidate["orders"][0]["total"] = 1000
+        candidate["orders"][0]["itemChanges"] = [dict(
+            at=app.now() * 1000, reason="部分取消",
+            lines=[managed_validation.line_snapshot(dict(line))], fee=0, total=2000)]
+        future = app.now() + 3700
+        with patch.object(app, "now", return_value=future):
+            expired = self.call("/api/shop", "PUT", dict(
+                file=dict(f, data=candidate), revision=rev, operation_id=str(uuid.uuid4())), self.owner)
+        self.assertEqual(expired["status"].split()[0], "409", expired["json"])
+        self.assertEqual(expired["json"]["revision"], rev + 1)
+        self.assertEqual(expired["json"]["file"]["data"]["orders"][0]["state"], "expired")
+        saved = self.success(self.call("/api/shop", cookie=self.owner))
+        order = saved["file"]["data"]["orders"][0]
+        self.assertEqual(order["state"], "expired")
+        self.assertEqual(order["lines"][0]["qty"], 2)
+        self.assertNotIn("itemChanges", order)
+        self.assertEqual(saved["file"]["data"]["items"][0]["stock"], 5)
+
+        retry = self.call("/api/shop", "PUT", dict(
+            file=dict(f, data=candidate), revision=saved["revision"],
+            operation_id=str(uuid.uuid4())), self.owner)
+        self.assertEqual(retry["status"].split()[0], "400", retry["json"])
+
 
 if __name__ == "__main__":
     unittest.main()
