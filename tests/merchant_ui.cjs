@@ -532,6 +532,11 @@ async function test(){
  assert.deepEqual(wording,{pickup:'已付款待交收',ship:'已付款待交收',state:'已付款待交收'});
  for(const file of ['ui.js','web/landing.html']){const src=fs.readFileSync(file,'utf8');for(const term of ['待寄件','待交付','待自取'])assert.ok(!src.includes(term),file+' still has '+term)}
  console.log('PASS paid-awaiting-delivery status terminology is unified');
+ const uiSrc=fs.readFileSync('ui.js','utf8'),adminSrc=fs.readFileSync('web/admin.html','utf8'),landingSrc=fs.readFileSync('web/landing.html','utf8');
+ assert.ok(uiSrc.includes('stroke-width="1.8"')&&uiSrc.includes('aria-hidden="true"'));
+ assert.ok(adminSrc.includes('stroke-width:1.8;stroke-linecap:round')&&!adminSrc.includes('stroke-width:1.7;'));
+ assert.ok(landingSrc.includes('stroke-width="1.8"')&&!landingSrc.includes('stroke-width="1.9"')&&landingSrc.includes('aria-hidden="true"'));
+ console.log('PASS outline icon strokes are unified at 1.8 with aria-hidden decoration');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
