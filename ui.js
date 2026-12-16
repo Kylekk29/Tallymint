@@ -119,6 +119,37 @@ function rememberIntent(intent){
 function forgetIntent(){
  sessionStorage.removeItem(intentKey());writeIntent=null
 }
+function checkoutDraftKey(user=session?.user){return user?'tallymint:checkout:'+user:''}
+function stashCheckoutDraft(){
+ if(!session)return;
+ try{
+  const key=checkoutDraftKey(),vals={};
+  for(const [id,qty] of Object.entries(cart))if(Number.isSafeInteger(qty)&&qty>0)vals[id]=qty;
+  if(Object.keys(vals).length)sessionStorage.setItem(key,JSON.stringify({cart:vals,draftId:checkoutDraft?.draftId||''}));
+  else sessionStorage.removeItem(key);
+ }catch{}
+}
+function forgetCheckoutDraft(user=session?.user){
+ const key=checkoutDraftKey(user);if(key)try{sessionStorage.removeItem(key)}catch{}
+}
+function restoreCheckoutDraft(){
+ if(!session||session.role==='viewer'||session.entitlement?.email_verified===false||Object.keys(cart).length||pendingMarker())return;
+ const key=checkoutDraftKey(),dropped=[];
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(key)||'null');
+  if(!saved||!saved.cart||typeof saved.cart!=='object'||Array.isArray(saved.cart))return;
+  const restored={};
+  for(const [id,qty] of Object.entries(saved.cart)){
+   const item=d.items.find(i=>i.id===id);
+   if(!item||item.archived||!Number.isSafeInteger(qty)||qty<1||qty>Math.min(free(d,item),9999)){dropped.push(id);continue}
+   restored[id]=qty;
+  }
+  sessionStorage.removeItem(key);
+  if(!Object.keys(restored).length)return;
+  cart=restored;checkoutDraft=saved.draftId?{draftId:String(saved.draftId).slice(0,80)}:{};tab=0;render();
+  toast('已恢復未提交購物籃'+(dropped.length?'（部分已下架或可售不足的貨品已移除）':'')+'，請重新核對現價、可售及付款');
+ }catch{try{sessionStorage.removeItem(key)}catch{}}
+}
 function pendingError(){return Error('上次提交結果未確認。重試只會使用原資料及識別碼（修改表格不會套用），請先核對，避免重複開單或入帳。')}
 function pendingControls(){
  return sub('上次提交可能已儲存。先核對原結果，請勿重新開單。')+(writeIntent?btn('recoverWrite','核對及重試原提交','primary wide'):'')+btn('abandonWrite','核對原結果（未儲存則取消）','wide');
@@ -178,7 +209,7 @@ async function recoverIntent(abandon=false){
    await finishIntent({dismiss:true,msg:'',result:null},found.revision||0,true);
    if(found.state==='abandoned'){toast('上次提交未儲存，已取消原操作。請重新核對再開單。');return}
   }
-  if(marker.order){const order=d.orders.find(o=>o.id===marker.order);check(order,'已儲存，請在訂單及收支紀錄核對');cart={};checkoutDraft={};orderQuery='';stage='all';tab=1;render();orderView(order)}
+  if(marker.order){const order=d.orders.find(o=>o.id===marker.order);check(order,'已儲存，請在訂單及收支紀錄核對');cart={};checkoutDraft={};stashCheckoutDraft();orderQuery='';stage='all';tab=1;render();orderView(order)}
   toast('已確認上次提交成功，沒有新增重複紀錄')
  }finally{busy=false}
 }
@@ -264,7 +295,7 @@ async function createOrder(fn,msg){
 function applyEntitlement(ent){if(!session)return;session.entitlement=ent;pro=ent.active&&(ent.plan!=='trial'||session.managed)?{until:ent.until,plan:ent.plan,limits:ent.limits}:null}
 function syncStatusText(){if(!session)return '';if(session.offline||navigator.onLine===false)return '離線 · 未同步';return Number.isFinite(session.syncAt)?'最後同步 '+dt(session.syncAt)+' HKT':'等待同步'}
 function noteSynced(serverTime,revision){if(!session)return;session.syncAt=Number.isFinite(serverTime)?serverTime:Date.now();session.syncRevision=revision||session.revision;const el=$('#syncState');if(el)el.textContent=syncStatusText()}
-async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,displayName:meta.display_name,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:navigator.onLine===false,syncAt:Number.isFinite(meta.server_time)?meta.server_time:Date.now(),syncRevision:meta.revision||1};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();if(ent.email_verified===false)showEmailVerification(meta.verification_mail_sent===false);if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!session.managed&&!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
+async function enter(file,key,data,meta={}){session={user:file.user,role:meta.role||'owner',staff:!!meta.staff,actor:meta.actor,displayName:meta.display_name,key,salt:file.salt,iv:file.iv,managed:isManaged(file),revision:meta.revision||1,offline:navigator.onLine===false,syncAt:Number.isFinite(meta.server_time)?meta.server_time:Date.now(),syncRevision:meta.revision||1};data.pre??=[];d=data;let ent=meta.entitlement||await cloud('/api/entitlement');applyEntitlement(ent);await cacheUser(file,session.revision);let pending=await readPending(session.user);if(session.managed&&typeof history!=='undefined')history.replaceState(null,'',isStaff()?'/app':'/shop/'+session.user);reset();activity();restoreCheckoutDraft();if(ent.email_verified===false)showEmailVerification(meta.verification_mail_sent===false);if(pending)toast('偵測到尚未同步的草稿，請到「店舖」下載核對');if(!session.managed&&!pendingMarker()&&session.role!=='viewer'&&session.entitlement.active&&session.entitlement.email_verified!==false&&d.orders.some(o=>o.state==='hold'&&o.until<=Date.now()))await update(()=>{},'已解除過期留貨')}
 function verificationCooldown(owner,seconds){
  owner.verifyRetryAt=Date.now()+seconds*1000;
  const button=$('dialog [data-do=verifyEmail]'),status=$('#verifyStatus');
@@ -1202,7 +1233,7 @@ function orderPricingDetails(o){
 function checkout(mode='hold'){
 const direct=mode==='direct';
 check(cartList().length&&cartList().every(i=>i.id&&!i.archived&&i.qty<=free(d,i)),'請先調整已下架或庫存不足的貨品');
-modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+customerPicker(direct)+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+'<details class="shop-details"'+(direct?' open':'')+'><summary>'+(direct?'付款方式及運費':'預設付款方式及運費（留貨不用付款）')+'</summary>'+pair(select('method',direct?'客人付款方式':'日後付款方式',methodList())+price('fee','向客人收取運費',0))+'</details>'+(orderDiscountsEnabled()?checkoutPricingFields():'')+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{const pricing=orderDiscountsEnabled()?checkoutPricing(f,cartList(),cents(f.fee||'0',true),true).pricing:null;let o=await createOrder(n=>place(n,cart,{...f,customerId:checkoutCustomer(n,f),pricing,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};orderQuery=ordersFrom=ordersUntil='';orderPage=1;stage='all';tab=1;render();orderView(o,true)})
+modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+customerPicker(direct)+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+'<details class="shop-details"'+(direct?' open':'')+'><summary>'+(direct?'付款方式及運費':'預設付款方式及運費（留貨不用付款）')+'</summary>'+pair(select('method',direct?'客人付款方式':'日後付款方式',methodList())+price('fee','向客人收取運費',0))+'</details>'+(orderDiscountsEnabled()?checkoutPricingFields():'')+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{const pricing=orderDiscountsEnabled()?checkoutPricing(f,cartList(),cents(f.fee||'0',true),true).pricing:null;let o=await createOrder(n=>place(n,cart,{...f,customerId:checkoutCustomer(n,f),pricing,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};stashCheckoutDraft();orderQuery=ordersFrom=ordersUntil='';orderPage=1;stage='all';tab=1;render();orderView(o,true)})
 // Restore this cart's non-payment details only; always reconfirm payment.
 for(const field of $$('dialog input[name],dialog select[name]'))if(field.name!=='payment'&&Object.hasOwn(checkoutDraft,field.name))field.value=checkoutDraft[field.name];
 const capture=()=>{
@@ -1460,7 +1491,7 @@ function repeatDialog(o){
   (customer?'<label><input type="checkbox" name="keepCustomer"> 沿用客戶 '+esc(customer.name)+'</label>':'')+submit('加入購物籃'),f=>{
    check(d.id===shop&&!Object.keys(cart).length&&repeatBasket(d,o).total===draft.total,'購物籃或價格已變更，請重新核對');
    if(f.keepCustomer)check(customer&&crmEnabled()&&d.customers.some(c=>c.id===customer.id&&!c.archived&&c.name===customer.name),'客戶已更新，請重新核對');
-   cart=draft.cart;checkoutDraft={draftId:draft.id,...(f.keepCustomer?{customerPick:customer.id,customer:customer.name}:{})};tab=0;closeBox();render();modal('本張訂單',basket());
+   cart=draft.cart;checkoutDraft={draftId:draft.id,...(f.keepCustomer?{customerPick:customer.id,customer:customer.name}:{})};stashCheckoutDraft();tab=0;closeBox();render();modal('本張訂單',basket());
   });
 }
 function extendHoldDialog(o){
@@ -2177,7 +2208,7 @@ if(k==='ordercsv')r=[['訂單','建立 HKT','狀態','SKU','款式','數量','�
 if(k==='allcsv'||k==='cashcsv')r=[['日期','訂單','金額 HKD','用途','方式','流水號','交易類型','付款參考編號','經手人','經手人識別碼'],...(k==='cashcsv'?monthFlows():d.money).map(m=>[m.date,m.order?(d.orders.find(o=>o.id===m.order)?orderNo(d.orders.find(o=>o.id===m.order)):m.order):'',m.amount/100,m.note,m.method,m.id,m.paymentEvent||'',m.reference||'',merchantActorLabel(m),m.merchantActorV1?.id||''])]
 if(k==='movecsv')r=[['日期 HKT','SKU','增減','結餘','原因','操作人','操作人識別碼'],...d.moves.map(m=>[dt(m.at),m.sku,m.delta,m.after,m.reason,m.merchantActorV1?.name||m.actor||'未記錄',m.merchantActorV1?.id||''])]
 download(k+'-'+(k==='cashcsv'?periodFile():day())+'.csv',csv(r),'text/csv')}
-async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPending.clear();let user=session?.user;try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();auth()}
+async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPending.clear();let user=session?.user;if(user)forgetCheckoutDraft(user);try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();auth()}
 function billingStatusText(status){return {quoted:'待確認',awaiting_payment:'待付款',submitted:'已提交，等待審核',reviewing:'審核中',approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'需人工處理',cancelled:'已取消'}[status]||status}
 function billingPaymentPage(req,policy){
  const canUpload=['awaiting_payment','submitted'].includes(req.status)
@@ -2489,7 +2520,7 @@ let box=$('dialog').open&&$('dialog h2').textContent==='本張訂單',sy=scrollY
 if(a==='clear'){cart={};checkoutDraft={}}
 else{let qty=(cart[k]||0)+(a==='plus'?1:-1);if(a==='plus')check(i&&!i.archived&&qty<=Math.min(free(d,i),9999),'貨品已下架或庫存不足');if(qty>0)cart[k]=qty;else delete cart[k]}
 if(!Object.keys(cart).length)checkoutDraft={};
-if(box)modal('本張訂單',basket());else closeBox();render();scrollTo(0,sy);if(a==='plus'&&!box)toast(itemText(i)+' 已加入');return}
+if(box)modal('本張訂單',basket());else closeBox();render();scrollTo(0,sy);if(a==='plus'&&!box)toast(itemText(i)+' 已加入');stashCheckoutDraft();return}
 if(a==='cartQty'&&i&&cart[k])return editCartQuantity(i)
 if(a==='basket')return modal('本張訂單',basket())
 if(a==='checkout')return checkout(k==='direct'?'direct':'hold')
@@ -2538,7 +2569,7 @@ if(session&&(!$('dialog').open&&!Object.keys(cart).length||isStaff()||session.ma
   if(current!==session||busy)return
   memoryPending.delete(session.user)
   d=remote;session.role=latest.role;session.revision=latest.revision;session.iv=latest.file.iv
-  closeBox();writeIntent=null;cart={};checkoutDraft={};orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
+  closeBox();writeIntent=null;cart={};checkoutDraft={};stashCheckoutDraft();orderQuery=customerQuery=q=shippingQuery='';tab=latest.role==='viewer'?0:5;render();toast('店舖權限已變更')
  }
  if(uncertain)return;
  if($('dialog').open||Object.keys(cart).length){
@@ -2614,3 +2645,4 @@ if(isHttp()&&typeof fetch==='function'){
  startHostedApp(true)
 }
 else if(typeof location.hash==='string'&&['#login','#register'].includes(location.hash))auth(location.hash.slice(1))
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',stashCheckoutDraft);

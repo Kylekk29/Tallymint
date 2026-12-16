@@ -542,6 +542,15 @@ async function test(){
  const supplierAccess=JSON.parse(run(`(()=>{const s=session;try{const out={};for(const role of ['owner','editor','viewer']){session={role};out[role]=allowed('suppliersCsv')}return JSON.stringify(out)}finally{session=s}})()`));
  assert.deepEqual(supplierAccess,{owner:true,editor:false,viewer:false});
  console.log('PASS supplier CSV action is owner-only and hidden from staff/viewer');
+ const draftUi=JSON.parse(run(`(()=>{const saved={d,session,cart,checkoutDraft,tab},key='tallymint:checkout:draft-owner',old=sessionStorage.getItem(key);try{
+  d=blank('Draft');d.items=[{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:3,low:1,img:''}];
+  session={managed:true,role:'owner',user:'draft-owner',entitlement:{active:true,email_verified:true}};
+  cart={a:2};checkoutDraft={draftId:'draft-1',customerPick:'c1',customer:'Private',receiver:'Secret'};stashCheckoutDraft();const raw=sessionStorage.getItem(key)||'';
+  cart={};checkoutDraft={};tab=5;sessionStorage.removeItem('tallymint:write:draft-owner');restoreCheckoutDraft();const valid={qty:cart.a,draft:checkoutDraft.draftId,tab,clean:!raw.includes('Private')&&!raw.includes('Secret')&&!raw.includes('customerPick')};
+  cart={a:2};checkoutDraft={draftId:'draft-2'};stashCheckoutDraft();cart={};checkoutDraft={};d.items[0].stock=1;restoreCheckoutDraft();return JSON.stringify({valid,dropped:Object.keys(cart).length,key:sessionStorage.getItem(key)??null});
+ }finally{({d,session,cart,checkoutDraft,tab}=saved);if(old===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,old)}})()`));
+ assert.deepEqual(draftUi,{valid:{qty:2,draft:'draft-1',tab:0,clean:true},dropped:0,key:null});
+ console.log('PASS reload checkout draft persists only cart/draftId and drops unavailable stock');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
