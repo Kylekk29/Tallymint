@@ -607,12 +607,14 @@ function dateInPeriod(date,period){
  return typeof date==='string'&&(typeof period==='string'?date.startsWith(period):date>=period.from&&date<=period.to);
 }
 function salesChannelStats(data,month){
- const names=new Map(salesChannels(data).map(channel=>[channel.id,channel.name]));
+ const names=new Map(builtInSalesChannels.map(channel=>[channel.id,channel.name]));
  const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
-  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
-  return groups.get(id);
+  // Keep each custom name as recorded at checkout, including later refunds.
+  const name=names.get(id)||order.salesChannel?.name||'未指定',key=JSON.stringify([id,name]);
+  if(!groups.has(key))groups.set(key,{id,name,orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
+  return groups.get(key);
  };
  for(const entry of data.money){
   const order=orders.get(entry.order);
@@ -2391,7 +2393,7 @@ function channelReport(){
  check(salesChannelsEnabled(),'目前未開放銷售渠道');
  const rows=salesChannelStats(d,activePeriod());
  const amount=value=>value<0n?'−HK$'+channelAmount(-value):'HK$'+channelAmount(value);
- modal('按銷售渠道',sub(esc(periodLabel())+' · 香港時間。正式訂單數按開單日期，其餘數字按收款或退款日期。')+
+ modal('按銷售渠道',sub(esc(periodLabel())+' · 香港時間。自訂渠道按開單時的名稱分列。訂單數、預訂及待收按開單日，貨品銷售額按收齊款項日，實收及退款按交易日。')+
   (rows.length?rows.map(channel=>panel('<h3>'+esc(channel.name)+'</h3>'+
    line('正式訂單數<b>'+channel.orders+'</b>')+line('已收款貨品銷售額<b>'+amount(channel.revenue)+'</b>')+
    line('實收<b>'+amount(channel.received)+'</b>')+line('退款<b>'+amount(channel.refunds)+'</b>')+line('淨收款<b>'+amount(channel.received-channel.refunds)+'</b>')+line('較原價減免<b>'+amount(channel.discount)+'</b>')+line('期間開單尚欠尾數<b>'+amount(channel.due)+'</b>')+line('期間預訂單<b>'+channel.preorders+'</b>')+

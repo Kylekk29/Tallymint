@@ -1243,7 +1243,7 @@ function channelReport(){
  check(salesChannelsEnabled(),'目前未開放銷售渠道');
  const rows=salesChannelStats(d,activePeriod());
  const amount=value=>value<0n?'−HK$'+channelAmount(-value):'HK$'+channelAmount(value);
- modal('按銷售渠道',sub(esc(periodLabel())+' · 香港時間。正式訂單數按開單日期，其餘數字按收款或退款日期。')+
+ modal('按銷售渠道',sub(esc(periodLabel())+' · 香港時間。自訂渠道按開單時的名稱分列。訂單數、預訂及待收按開單日，貨品銷售額按收齊款項日，實收及退款按交易日。')+
   (rows.length?rows.map(channel=>panel('<h3>'+esc(channel.name)+'</h3>'+
    line('正式訂單數<b>'+channel.orders+'</b>')+line('已收款貨品銷售額<b>'+amount(channel.revenue)+'</b>')+
    line('實收<b>'+amount(channel.received)+'</b>')+line('退款<b>'+amount(channel.refunds)+'</b>')+line('淨收款<b>'+amount(channel.received-channel.refunds)+'</b>')+line('較原價減免<b>'+amount(channel.discount)+'</b>')+line('期間開單尚欠尾數<b>'+amount(channel.due)+'</b>')+line('期間預訂單<b>'+channel.preorders+'</b>')+

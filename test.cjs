@@ -146,6 +146,24 @@ await test('channel report separates Hong Kong order month from cash, refunds, a
  assert.equal(february.orders,0);assert.equal(february.refunds,3100n);
  assert.equal(february.revenue,0n);assert.equal(channelAmount(-12345n),'-123.45');
 });
+await test('channel rename and archival preserve order labels and later partial refunds',()=>{
+ const shop=blank('History'),at=Date.UTC(2026,11,31,16);
+ shop.salesChannels=[{id:'custom',name:'最新',archived:true}];
+ shop.orders=['舊名','新名'].map((name,i)=>({id:String(i),at,state:'sent',paymentVersion:1,
+  total:500,fee:100,lines:[{qty:1,cost:120}],salesChannel:{id:'custom',name}}));
+ shop.money=shop.orders.map(o=>({order:o.id,date:'2027-01-01',amount:500}));
+ shop.money.push({order:'0',date:'2027-02-01',amount:-100});
+ const rows=salesChannelStats(shop,reportDateRange('2027-01-01','2027-01-01'));
+ assert.equal(rows.length,2);
+ for(const name of ['舊名','新名']){
+  const row=rows.find(r=>r.name===name);
+  assert.equal(row.orders,1);assert.equal(row.received,500n);assert.equal(row.revenue,400n);
+  assert.equal(row.unallocatedRefund,name==='舊名');
+ }
+ const refunds=salesChannelStats(shop,'2027-02');
+ assert.equal(refunds.length,1);assert.equal(refunds[0].name,'舊名');
+ assert.equal(refunds[0].refunds,100n);assert.equal(refunds[0].orders,0);
+});
 await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
  let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
  let o=(id,state,ship,lines)=>({id,state,ship,lines,customer:'private',address:{tel:'12345678'}});

@@ -198,6 +198,11 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(saved.orders.find(o=>o.customer==='@desktop-concurrent').salesChannel,undefined);
  await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
  await prepareHold(p,'試用單品','@desktop-last',false,true);await prepareHold(otherPage,'試用單品','@mobile-last',true);
+ for(const page of [p,otherPage]){
+  const picker=page.locator('dialog select[name=salesChannel]');
+  assert.equal(await picker.inputValue(),'');
+  assert.deepEqual(await picker.locator('optgroup[label="最近使用"] option').allTextContents(),[customChannel]);
+ }
  await p.getByRole('combobox',{name:/^銷售渠道/}).selectOption({label:'Instagram'});
  await p.getByRole('button',{name:'確認開單'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
  assert.match(await p.getByRole('dialog').innerText(),/銷售渠道[：:·\s]*Instagram/);

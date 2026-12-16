@@ -7,7 +7,15 @@ from copy import deepcopy
 from unittest.mock import patch
 
 import test_app
-from test_ledger import shop
+from test_ledger import shop as ledger_shop
+
+
+def shop():
+    """Use a live one-hour reservation within the managed 720-hour limit."""
+    data = ledger_shop()
+    now = test_app.app.now() * 1000
+    data["orders"][0].update(at=now, until=now + 3600000)
+    return data
 
 
 class SalesChannelTests(unittest.TestCase):

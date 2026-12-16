@@ -186,12 +186,14 @@ function dateInPeriod(date,period){
  return typeof date==='string'&&(typeof period==='string'?date.startsWith(period):date>=period.from&&date<=period.to);
 }
 function salesChannelStats(data,month){
- const names=new Map(salesChannels(data).map(channel=>[channel.id,channel.name]));
+ const names=new Map(builtInSalesChannels.map(channel=>[channel.id,channel.name]));
  const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
-  if(!groups.has(id))groups.set(id,{id,name:names.get(id)||order.salesChannel?.name||'未指定',orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
-  return groups.get(id);
+  // Keep each custom name as recorded at checkout, including later refunds.
+  const name=names.get(id)||order.salesChannel?.name||'未指定',key=JSON.stringify([id,name]);
+  if(!groups.has(key))groups.set(key,{id,name,orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
+  return groups.get(key);
  };
  for(const entry of data.money){
   const order=orders.get(entry.order);
