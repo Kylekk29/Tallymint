@@ -293,6 +293,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  console.log('PASS reload reconciles committed order without retaining customer payload');
  // Refund the delivered last unit without restock. Later, receive it separately.
  await p.locator('#orderFind').fill('@desktop-last');await p.getByRole('button',{name:'查看訂單'}).click();
+ await p.locator('dialog .shop-details summary').filter({hasText:'更多操作及歷史紀錄'}).click();
  await p.getByRole('button',{name:'記錄全額退款'}).click();await p.locator('dialog [name=value]').selectOption('不回補');
  await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});
  let refunded=await snapshot(p);assert.equal(refunded.items.find(i=>i.id===one.id).stock,0);
@@ -492,6 +493,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(discountOrder.pricing.lines[0].net,9000);assert.equal(discountOrder.pricing.discount,1000);
  assert.equal(discountDoc.money.filter(m=>m.order===discountOrder.id).length,1);
  assert.equal(discountDoc.money.find(m=>m.order===discountOrder.id).amount,9500);
+ await p.locator('dialog .shop-details summary').filter({hasText:'更多操作及歷史紀錄'}).click();
  await p.getByRole('button',{name:'記錄全額退款'}).click();await p.locator('dialog button[type=submit]').click();
  await p.locator('dialog').waitFor({state:'hidden'});
  const discountRefund=await snapshot(p);

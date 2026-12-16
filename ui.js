@@ -276,13 +276,30 @@ function verificationCooldown(owner,seconds){
  };
  tick();
 }
+function verificationToken(raw){
+ const value=String(raw||'').trim();if(!value)return '';
+ try{const u=new URL(value,location.origin),hash=new URLSearchParams(u.hash.replace(/^#/,''));const token=u.searchParams.get('verify')||hash.get('verify');if(token)return token;if(u.protocol==='http:'||u.protocol==='https:')return ''}catch{}
+ return value.replace(/^#?verify=/,'').split('&')[0].trim();
+}
+function verifyTokenDialog(){
+ const owner=session;
+ modal('輸入電郵驗證連結或代碼',sub('貼上電郵內的完整驗證連結，或連結中 verify= 後面的代碼。連結 24 小時內有效，只可使用一次。')+
+  input('verifyToken','驗證連結或代碼','','text','required maxlength="500" autocomplete="off" autocapitalize="none" spellcheck="false"')+
+  submit('確認電郵'),async f=>{
+   const token=verificationToken(f.verifyToken);check(token,'請貼上有效的驗證連結或代碼');
+   const result=await cloud('/api/auth/verify/confirm','POST',{token});
+   if(session!==owner)return;
+   const ent=await cloud('/api/entitlement');if(session!==owner)return;applyEntitlement(ent);
+   if(ent.email_verified){closeBox();render();toast(result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':'店舖電郵已驗證')}
+  });
+}
 function showEmailVerification(deliveryFailed=false){
  const message=deliveryFailed?'帳戶已建立。驗證郵件暫時未能寄出，可以在這裡重試。':signupOptions.preview_mail
   ?'請在執行 python main.py 的終端機查看 [TEST MAIL] 驗證連結（開發模式不會寄出真郵件）。'
   :'請在登入電郵的收件箱開啟驗證連結。未收到時，可先查看垃圾郵件。'
  modal('請先驗證店舖電郵',sub(message)+sub('驗證連結有效期為 24 小時。')+
   '<p id="verifyStatus" role="status"></p>'+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide')+
-  btn('out','登出','ghost wide'));
+  btn('verifyPaste','貼上驗證連結／代碼','wide')+btn('out','登出','ghost wide'));
  if(session?.verifyRetryAt>Date.now())verificationCooldown(session,Math.ceil((session.verifyRetryAt-Date.now())/1000));
 }
 let pageScroll={};
@@ -1899,10 +1916,13 @@ function settings(){
  const sections=[
   ['shop','店舖資料',line(grow('<b>'+esc(d.name)+'</b>')+btn('rename','改名','small'))+
    sub(session?(session.managed?'店舖網址 /shop/':'店舖帳號 ')+esc(session.user):'示範資料會獨立保存，到期或重設時清除。')+
-   (session?.managed?sub('店主：'+esc(d.ownerName||'未設定'))+btn('profile','查看及修改帳戶資料','small')+btn('onboarding','查看開店指引','small'):'')+
+   (session?.managed?sub('店主：'+esc(d.ownerName||'未設定'))+btn('profile','查看及修改帳戶資料','small')+(session.entitlement?.email_verified===false?'':btn('onboarding','查看開店指引','small')):'')+
    (!session?btn('register','建立店舖帳戶','small'):'')],
   ...(team?[['staff','員工及權限',line(grow(esc(session.user))+pill(roleName[session.role]))+
    row(btn('staffNew',icon('plus')+'新增員工','small')+btn('workspaces','管理員工及切換店舖','small'))]]:[]),
+  ...(session?.managed&&session.role==='owner'&&!isStaff()&&session.entitlement?.email_verified===false?[['account-email','帳戶電郵',
+   pill('未驗證','amber')+sub('驗證電郵後才可使用店舖功能。系統會寄出 24 小時有效的驗證連結（不是短碼）。')+
+   row(btn('verifyGuide','重新寄出驗證電郵','primary small')+btn('verifyPaste','貼上驗證連結／代碼','small'))]]:[]),
   ['customer-payments','給客人的收款資料',sub('用於記帳和複製付款訊息。只收現金可略過。')+
    (d.methods.length?d.methods.map(m=>line(grow('<b>'+esc(m.type+' · '+m.label)+'</b><br>'+sub('•••• '+esc(m.ref.slice(-4))))+
     btn('method:'+m.id,'修改','small')+btn('delmethod:'+m.id,'刪除','small warn'),'pad')).join(''):sub('未有收款資料。'))+
@@ -2177,6 +2197,7 @@ if(a==='staffManage'&&session?.managed)return staffManage(k,b.dataset.role,b.dat
 if(['staffPause','staffResume','staffRemove','staffReset'].includes(a)&&session?.managed)return staffAction(k,a.slice(5).toLowerCase())
 if(a==='onboarding')return onboardingGuide()
 if(a==='verifyGuide'&&session?.managed&&!isStaff())return showEmailVerification()
+ if(a==='verifyPaste'&&session?.managed&&!isStaff())return verifyTokenDialog()
 if(a==='workspaces'&&session?.managed)return workspaces()
 if(a==='switch'&&session?.managed)return switchShop(k)
 if(a==='teamMember'&&session?.managed)return teamMember(k)
@@ -2249,7 +2270,7 @@ if(a==='verifyEmail'&&session){
   throw err;
  }finally{if(session===owner&&cooldown)verificationCooldown(owner,cooldown);else if(button?.isConnected)button.disabled=false}
 }
-if(a==='deleteAccount'&&session){return modal('永久刪除雲端店舖',sub('此操作不可復原：會取消仍有效的 Stripe 訂閱、刪除雲端店舖資料及貨品圖片，並清除此裝置的加密快取。加密備份一般保留 30 日；刪除帳戶資料會保留 90 日後不可逆清除。防止重複試用的電郵識別碼會從驗證日起保留 365 日。請先下載備份。')+input('pw','目前登入密碼','','password','required autocomplete="current-password"')+input('confirm','輸入 DELETE 確認','','text','required autocomplete="off"')+submit('永久刪除店舖'),async f=>{check(f.confirm==='DELETE','請輸入 DELETE 確認');let user=session.user;await cloud('/api/account/delete','POST',{password:f.pw});await deleteLocalAccount(user);session=null;pro=null;d=demoShop();reset();auth();toast('店舖及本機資料已刪除')})}
+if(a==='deleteAccount'&&session){return modal('永久刪除雲端店舖',sub('此操作不可復原：會停止仍有效的訂閱（如有）、刪除雲端店舖資料及貨品圖片，並清除此裝置的加密快取。加密備份一般保留 30 日；刪除帳戶資料會保留 90 日後不可逆清除。防止重複試用的電郵識別碼會從驗證日起保留 365 日。請先下載備份。')+input('pw','目前登入密碼','','password','required autocomplete="current-password"')+input('confirm','輸入 DELETE 確認','','text','required autocomplete="off"')+submit('永久刪除店舖'),async f=>{check(f.confirm==='DELETE','請輸入 DELETE 確認');let user=session.user;await cloud('/api/account/delete','POST',{password:f.pw});await deleteLocalAccount(user);session=null;pro=null;d=demoShop();reset();auth();toast('店舖及本機資料已刪除')})}
 if(a==='restore'){if(signupOptions.managed_accounts)return modal('資料匯入',sub('新版帳戶可以匯入貨品 CSV。舊版店舖請登入原帳戶，在店舖設定使用安全升級功能。')+btn('import','匯入貨品 CSV','wide'));return restore()}
 if(a==='backup'&&session){
  const owner=session,save=async()=>{let latest=await cloud('/api/shop');if(session!==owner)return;check(latest.file.user===owner.user,'店舖已切換，請重新登入');download('TM-'+d.id+'-'+day()+'.json',JSON.stringify(latest.file),'application/json');closeBox()}

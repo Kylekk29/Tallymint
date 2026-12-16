@@ -9,7 +9,7 @@ const document={
  querySelectorAll(){return []},addEventListener(){}
 }
 const context=vm.createContext({
- document,calls,assert,crypto,sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},TextEncoder,TextDecoder,structuredClone,btoa,atob,location:{protocol:'file:'},
+ document,calls,assert,crypto,sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},TextEncoder,TextDecoder,structuredClone,btoa,atob,URL,URLSearchParams,location:{protocol:'file:'},
  navigator:{},window:{scrollTo(){}},scrollY:0,scrollTo(){},setTimeout(){},clearTimeout(){},setInterval(fn){poll=fn},
  async fetch(path,opts){
   calls.push({path,...opts})
@@ -466,6 +466,23 @@ async function test(){
  }finally{({d,orderPage,orderQuery,stage,orderSort}=saved)}})()`));
  assert.deepEqual(pages,{first:25,second:1,paged:true});
  console.log('PASS order list 25-row pagination page counts');
+ const verifyUi=JSON.parse(run(`(()=>{
+  const saved={d,session,pro};try{
+   d=blank('Verify UI');
+   session={user:'v',role:'owner',staff:false,managed:true,actor:'v',displayName:'V',entitlement:{active:true,plan:'trial',until:Date.now()+86400000,email_verified:false,limits:{}}};
+   const h=settings();
+   const r={section:h.includes('帳戶電郵'),unverified:h.includes('未驗證'),guide:h.includes('重新寄出驗證電郵'),paste:h.includes('data-do="verifyPaste"'),onboardingHidden:!h.includes('data-do="onboarding"')};
+   showEmailVerification();r.popupPaste=document.querySelector('dialog').innerHTML.includes('data-do="verifyPaste"');closeBox();
+   verifyTokenDialog();r.tokenInput=document.querySelector('dialog').innerHTML.includes('name="verifyToken"');closeBox();
+   r.handler=typeof verifyTokenDialog==='function';
+   return JSON.stringify(r);
+  }finally{({d,session,pro}=saved)}
+ })()`));
+ assert.deepEqual(verifyUi,{section:true,unverified:true,guide:true,paste:true,onboardingHidden:true,popupPaste:true,tokenInput:true,handler:true});
+ const vt=JSON.parse(run(`JSON.stringify({raw:verificationToken('Abc_123-x'),hash:verificationToken('https://x.test/app#verify=abc_123-X'),query:verificationToken('https://x.test/app?verify=querytok'),bad:verificationToken('https://x.test/app#other=1')})`));
+ assert.deepEqual(vt,{raw:'Abc_123-x',hash:'abc_123-X',query:'querytok',bad:''});
+ assert.ok(!fs.readFileSync('ui.js','utf8').includes('Stripe 訂閱'));
+ console.log('PASS email verification settings entry, token dialog and Stripe wording');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
