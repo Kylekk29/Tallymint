@@ -1,5 +1,9 @@
 # V1.0 測試證據
 
+## 2026-12-16 · 訂單與庫存
+
+84a9a45 至 5ea7ff0 分批測試見 P0_COMMERCIAL_ACCEPTANCE_REPORT.md。訂單階段 Chromium 覆蓋手機延長、標籤及內部備註。之後商品修改執行 43 JS groups、merchant_ui 及 test_specs、test_staff 共 15 項。商品新增流程的真機及完整瀏覽器驗收 NOT RUN。
+
 ## 2026-12-16 · P0
 
 基線 6a88905 至 af8bab5。本機 Python 3.12 SQLite 及獨立 PostgreSQL tally_ci 共 346 項，345 PASS，1 SKIP（PostgreSQL 下不適用的 SQLite 舊版遷移）。41 JS groups、merchant_ui（含同名及複製確認）、specs、6 launcher smoke、6 tracker tests、兩個 canonical builds 通過。系統 Chromium tests/browser.cjs 38 PASS，tests/p2_browser.cjs 兩條流程通過。WebKit、實體 Safari、正式收款、正式部署及新提交 Actions 均 NOT RUN。詳見 [逐項紀錄](P0_COMMERCIAL_ACCEPTANCE_REPORT.md)。

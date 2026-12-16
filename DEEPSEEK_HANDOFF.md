@@ -1,5 +1,9 @@
 # Tallymint 最新接手 Prompt — Complete P0–P2 execution
 
+## 2026-12-16 · 訂單與庫存
+
+先核對最新 main 及 P0 報告，勿重寫已加入的訂單及盤點流程。E13 待處理。未批准正式部署。
+
 ## 2026-12-16 · P0
 
 先 fetch main，參閱 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md 的本機證據及缺口。F07 留貨延長待處理。維持 [skip ci]，不得以本機結果取代 Actions。

@@ -1,5 +1,9 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · 訂單與庫存
+
+84a9a45 至 5ea7ff0 已推送。已加入留貨延長、內部紀錄、複製訂單、商品批量操作、盤點、分類及供應商。下一項 E13。詳見 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md。仍有 180 項 P0 未正式驗收。
+
 ## 2026-12-16 · P0
 
 基線 6a88905，渠道 81896b4、商品 97e10f4、CRM af8bab5 已推送。見 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md。P0 20/200 VERIFIED。下一項 F07，先核對到期與取消競爭。未跑新 CI，維持 NO-GO。
