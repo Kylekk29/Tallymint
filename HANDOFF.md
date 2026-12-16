@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · G10 新開單相似客戶提示 → VERIFIED（最新）
+
+- Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`：`customerPicker` new-customer 模式加 `customerMatchWarning`；`bindCustomerPicker` 即時用 `similarCustomers` 顯示相似檔案數及姓名（只姓名，不輸出電話）＋ required `keepDistinct` checkbox；`checkoutCustomer` 提交前 recheck，未確認唔建立新客戶，確認後用新 stable ID、不合併。PWA **v64**。
+- Unit：同名／同電話新客 blocked→keepDistinct 後獨立 ID；不相似直接可建。Browser 真實 form binding：warning 顯示相似姓名、checkbox required、唔 leak 電話；改不相似姓名 warning 清空。
+- `node test.cjs` 56 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8959）。
+- Tracker：**G10 → VERIFIED**；P0 60 V／2 pending／69 partial／69 NR；overall 106／22／112／239／9；UI/UX 42。
+
 ## 2026-12-16 · L13 CSV 成本已核實標記雙向 round-trip → VERIFIED（最新）
 
 - Commit `8cc957489e4c3ef45c532c869c1d8f044fb8f859`：`productCSV` 尾加 optional「成本已核實」欄（是／否）；`previewImport` mapping 接受舊 20/21 欄及新 22 欄，是→`costKnown:true`（只准 cost 0），否／舊 CSV 冇欄→成本 0 清 costKnown；`loadCSV` 支援新欄及舊 header；`importMapping` UI 加 optional selector／help。PWA **v63**。

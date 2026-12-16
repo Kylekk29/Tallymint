@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · G10 new-order duplicate customer hint acceptance
+
+- Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`: new-order similar customer warning with names only and required keepDistinct; checkoutCustomer recheck prevents silent new profile; PWA v64.
+- node test.cjs 56 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8959.
+- G10 → VERIFIED；P0 60/2/69/69；overall 106/22/112/239/9；UI/UX 42.
+
 ## 2026-12-16 · L13 CSV confirmed-zero-cost marker acceptance
 
 - Commit `8cc957489e4c3ef45c532c869c1d8f044fb8f859`: optional 成本已核實 CSV column round-trips known zero, legacy CSV lacks marker stays unknown, preview/load support, UI mapping selector, PWA v63.

@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · G10 新開單相似客戶提示
+
+- 新開單 new-customer entry 顯示相似姓名 warning、keepDistinct required confirmation、提交前 recheck；唔自動合併、不顯示電話。PWA v64。
+
 ## 2026-12-16 · L13 CSV 成本已核實標記
 
 - productCSV 加 optional「成本已核實」是／否欄，previewImport/loadCSV/importMapping 支援 round-trip、舊 CSV fallback 及非法旗標驗證；PWA v63。

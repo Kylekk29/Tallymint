@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 85 | 18 | 45 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 84 | 18 | 46 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 113 | 22 | 105 | 0 | 9 | 488 |
+| 合計 | 239 | 112 | 22 | 106 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 54 | 0 | 41 | 0 | 0 | 123 |
+| P0 | 28 | 53 | 0 | 42 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 70 | 2 | 59 | 0 | 0 | 200 |
+| P0 | 69 | 69 | 2 | 60 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -173,7 +173,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | G07 | P0 | IG 名稱及 WhatsApp 聯絡欄位 — 選填、純文字/電話驗證、權限、匯出與清理；不連外部帳戶或抓取私訊。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | G08 | P0 | 客戶備註及標籤 — 持久化純文字及店舖 tag，長度與 XSS、防私隱洩露；不預設進買家回覆。 | 客戶標籤、搜尋及清除 | 批量管理及完整私隱核查 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 標籤 PASS | 本機 test.cjs 標籤 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 批量管理及完整私隱核查 | PARTIALLY IMPLEMENTED |
 | G09 | P0 | 回頭客識別 — 按穩定 ID 及有效購買次數、日期區間，未知身份排除；測退款、同名及歷史連結。 | 按獨立客戶 ID 標記多次購買 | 自訂期間名單及實機 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 已付款及退款 PASS | 本機 test.cjs 已付款及退款 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 自訂期間名單及實機 | PARTIALLY IMPLEMENTED |
-| G10 | P0 | 疑似重複客戶提示 — 只顯示同店可核對相似聯絡或名稱，不自動合併；避免對未授權員工披露電話。 | 同店名稱及聯絡重複提示，不自動合併 | 新開單入口及隱藏聯絡資料 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 重複提示 PASS | 本機 test.cjs 重複提示 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 新開單入口及隱藏聯絡資料 | PARTIALLY IMPLEMENTED |
+| G10 | P0 | 疑似重複客戶提示 — 只顯示同店可核對相似聯絡或名稱，不自動合併；避免對未授權員工披露電話。 | similarCustomers 只按同店 customers 的 normalized name／IG／phone／email 比對，不自動合併。新開單 new-customer 模式新增 customerMatchWarning：即時顯示相似檔案數及姓名（不顯示電話），相似時 required keepDistinct checkbox；checkoutCustomer 提交前 recheck 並要求確認，未確認唔會建立新客戶。 | 2026-12-17 補新開單入口：unit 同名／同電話新客 blocked until keepDistinct，確認後建立獨立 stable ID，不相似免確認；browser bind 真實 form 顯示相似姓名、required checkbox、唔 leak phone；改變為不相似姓名 warning 清空；冇 blocking acceptance gap。 | — | ui.js; test.cjs; tests/browser.cjs; Tallymint.html; web/index.html; web/sw.js | — | similarCustomers 查同店已載入 customers；warning 只輸出姓名，不輸出電話；未授權 viewer 的 crmEnabled false 仍用 plain input；提交時新 n recheck，不自動合併、stable ID 分開。 | test.cjs new-order customer entry warns for similar customers and requires distinct confirmation；browser new-order customer entry shows similar names, requires confirmation, and hides contact details | 2026-12-17 node test.cjs 56 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8959）；PWA v64；owner local-verification acceptance。 | 5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | G12 | P0 | 客戶資料 CSV 匯入 — mapping、預覽、重複提示、穩定 ID、明確同意與錯誤行；全批原子或明確逐筆結果。 | 對應欄位、錯誤行、相似提示及全批建立獨立 ID | 完整 CSV UI、二次匯入及角色 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 預覽隔離 PASS | 本機 test.cjs 預覽隔離 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 完整 CSV UI、二次匯入及角色 | PARTIALLY IMPLEMENTED |
 | G13 | P0 | 客戶 CSV 匯出 — 核對已有店主匯出，欄位最少化、formula 防護、權限與審計；唯讀及跨店拒絕。 | 店主匯出預設最少欄位、聯絡選填及審計 | 下載與審計實機核對 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_sales_channels 客戶匯出、跨店、員工拒絕 PASS | 本機 test_sales_channels 客戶匯出、跨店、員工拒絕 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 下載與審計實機核對 | PARTIALLY IMPLEMENTED |
 | G14 | P0 | 個人資料刪除及保留政策 — 按已批准期限、未完成訂單保護、去識別與備份到期處理；保留必要交易/法定紀錄，不自動刪除真資料。 | 私隱刪除：90 日保留後自動清理；已刪除帳戶不可登入；圖片／proof 於 purge 刪除；備份 30 日到期。；刪除排程同一 transaction 撤銷店主/員工 sessions、驗證 token 及公開查單；保留商業文件與既有保留期限。 | 去識別／保留必要交易紀錄細化未完成；CI pending。；去識別、備份到期、平台管理員操作及完整 API 尚待驗。 | — | server/app.py; server/expiry.py; server/backup.py; server/test_app.py；server/access_guards.py; server/app.py; server/staff.py; server/test_access_guards.py; server/test_app.py; server/test_staff.py; server/test_workspaces.py | account_deletions；無 schema 修改 | soft-delete 後即時封鎖登入；定時 purge。；保留既有 session/Origin/租戶限制；鎖內核身分；不刪商業文件 | server/test_app.py::test_account_deletion_removes_sessions_and_local_images; server/test_billing.py；test_access_guards.py；新增 WSGI 刪除／共享權限案例 | 本機 pass；CI pending；SQLite 隔離 11/11 PASS；新增 WSGI 未執行 | 1599ec02cb488e5f533889b4b9d5921a74063a23 | CI pending for 1599ec02cb488e5f533889b4b9d5921a74063a23；本輪 [skip ci] | 去識別細化；去識別、備份到期、平台管理員操作及完整 API 尚待驗。 | PARTIALLY IMPLEMENTED |

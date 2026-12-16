@@ -13,14 +13,14 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 59 | 2 | 70 | 69 | 0 | 200 |
+| P0 | 60 | 2 | 69 | 69 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 42 | 0 | 5 | 45 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 105 | 22 | 113 | 239 | 9 | 488 |
+| 合計 | 106 | 22 | 112 | 239 | 9 | 488 |
 
-479 個適用 ID 中 105 正式驗收（21.9%）；P0 59/200（29.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 106 正式驗收（22.1%）；P0 60/200（30.0%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -87,6 +87,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
+- 2026-12-16 G10：新開單相似客戶 warning（只姓名、不 leak 電話）＋ keepDistinct confirm＋browser PASS；commit `5d3e79d`；P0 60 VERIFIED；PWA v64。
 - 2026-12-16 L13：CSV「成本已核實」optional 欄雙向 roundtrip、舊 CSV fallback、mapping/loadCSV 實作＋browser PASS；commit `8cc9574`；P0 59 VERIFIED；PWA v63。
 - 2026-12-16 L08：repeat-customer stable-ID period boundary 及 analytics CSV 對帳 browser PASS；commit `aadde8e`；P0 58 VERIFIED。
 - 2026-12-16 L16：庫存估值 CSV 逐行對 currentValuation、預訂預留與未知成本 gap browser PASS；commit `8eb89fc`；P0 57 VERIFIED。
