@@ -537,6 +537,9 @@ async function test(){
  assert.ok(adminSrc.includes('stroke-width:1.8;stroke-linecap:round')&&!adminSrc.includes('stroke-width:1.7;'));
  assert.ok(landingSrc.includes('stroke-width="1.8"')&&!landingSrc.includes('stroke-width="1.9"')&&landingSrc.includes('aria-hidden="true"'));
  console.log('PASS outline icon strokes are unified at 1.8 with aria-hidden decoration');
+ const supplierAccess=JSON.parse(run(`(()=>{const s=session;try{const out={};for(const role of ['owner','editor','viewer']){session={role};out[role]=allowed('suppliersCsv')}return JSON.stringify(out)}finally{session=s}})()`));
+ assert.deepEqual(supplierAccess,{owner:true,editor:false,viewer:false});
+ console.log('PASS supplier CSV action is owner-only and hidden from staff/viewer');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
