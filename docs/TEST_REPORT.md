@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · Owner CI waiver batch 2: E12/F10/G01/G16 VERIFIED
+
+- Commit `33b71e133d46e0ba91d04f56a85eb82288c23c2b`：clipboard denial fallback VM test 新增（navigator.clipboard reject → 顯示手動複製 modal + textarea，returns false）。
+- 按 owner local-verification acceptance，E12（CSV 錯誤下載）、F10（未收款改單）、G01（CRM 歷史）、G16（交收資料複製）升為 VERIFIED。
+- 證據：node test.cjs 50 groups PASS（含 CSV error 行號／formula 測試）；Python test_order_amendment 4/4 OK；merchant_ui crmDetail/shipping-copy + new fallback PASS；specs exit 0。P0 → 29 VERIFIED／15 pending／87 partial／69 NR；overall → 33／35／142／269／9。tracker 標記 OWNER CI WAIVED 2026-12-16。
+
 ## 2026-12-16 · ST-03 product detail fields, viewer cost redaction, PWA v37
 
 - Commit `efef5166eeed566f57c83d2eb61d788393abaa29`：detail modal 顯示 barcode、狀態、低庫存提示線、成本（viewer 隱藏）、供應商及最近庫存移動；`tests/merchant_ui.cjs` VM detail assertions PASS。

@@ -1,5 +1,16 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Owner CI waiver 第二批：E12／F10／G01／G16 VERIFIED（最新）
+
+- Commit `33b71e133d46e0ba91d04f56a85eb82288c23c2b`：新增 clipboard denial fallback VM test（navigator.clipboard reject → 手動複製 modal／textarea，唔假稱成功）。
+- 按 owner CI waiver/local deep verification，四個 P0 由 IMPLEMENTED — TESTS PENDING 升為 **VERIFIED**：
+  - **E12** CSV 錯誤行下載：test.cjs 覆蓋原行號、欄位／原因、短行、空行、引號換行、重複 SKU、公式注入、錯誤不套用；generic download helper code reviewed。
+  - **F10** 未收款改單：Python `test_order_amendment` 4/4 PASS；test.cjs amendOrder 回歸；specs orderAmendmentBlockReason PASS；預覽 UI code reviewed。
+  - **G01** CRM 完整歷史：merchant_ui crmDetail 同名不同 ID、26 張訂單分頁 25/page、排序／封存及角色權限 PASS。
+  - **G16** 複製交收資料：merchant_ui crmShippingCopy（角色、封存、電話／店舖重核對、viewer deny）＋新 clipboard denial fallback PASS。
+- 本機：test.cjs 50 groups PASS、merchant_ui PASS、specs exit 0、Python test_order_amendment 4/4 OK、validate_tracker PASS。
+- 最新：**P0 29 VERIFIED／15 pending／87 partial／69 NOT REVIEWED（200）**；全部 **33 VERIFIED／35 pending／142 partial／269 NOT REVIEWED／9 deferred（488）**；UI/UX 0／0／17／75。冇新增 CI claim；tracker 記錄 `OWNER CI WAIVED 2026-12-16`。
+
 ## 2026-12-16 · ST-03 貨品詳情欄位及 PWA cache v37（最新）
 
 - Commit `efef5166eeed566f57c83d2eb61d788393abaa29`：`detail()` 現在顯示獨立 barcode、上架狀態、低庫存提示線、成本（viewer 隱藏）、供應商、現貨／已預留／可售、最近庫存移動；`tests/merchant_ui.cjs` 新增 VM modal HTML 測試（owner 可見成本、viewer 不可見、barcode/history 有顯示）。
