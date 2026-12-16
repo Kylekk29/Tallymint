@@ -4,6 +4,7 @@ import base64
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import unittest
 import uuid
@@ -636,6 +637,102 @@ class CommercialCodeTests(unittest.TestCase):
                 ).fetchone()[0],
                 1,
             )
+
+    def test_coupon_revision_creates_new_version_and_preserves_history(self):
+        self.assertEqual(self.create_coupon()["status"], "201 Created")
+        cookie = self.register("revbuyer")
+        before = self.call("/api/commercial/coupon/quote", "POST", {"code": "LAUNCH20", "plan": "pro"}, cookie)
+        self.assertEqual(before["status"], "200 OK")
+        self.assertEqual(before["json"]["quote"]["coupon_version"], 1)
+        now = app.now()
+        old_op = str(uuid.uuid4())
+        with app.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            reserved = commercial_codes.reserve_coupon(
+                c, "LAUNCH20", "pro", 2900, "revbuyer", old_op, now + 600, now,
+                commercial_policy.DEFAULT_POLICY,
+            )
+            self.assertEqual(reserved["coupon_version"], 1)
+            self.assertEqual(reserved["discount_minor"], 580)
+            commercial_codes.reserve_coupon(
+                c, "LAUNCH20", "pro", 2900, "otherbuyer", str(uuid.uuid4()), now + 600, now,
+                commercial_policy.DEFAULT_POLICY,
+            )
+            c.commit()
+        revised = self.call(
+            "/api/admin/coupons/revise", "POST",
+            {"code": "LAUNCH20", "reason": "提高折扣", "name": "Launch 25", "bps": 2500}, self.admin,
+        )
+        self.assertEqual(revised["status"], "200 OK", revised)
+        after = self.call("/api/commercial/coupon/quote", "POST", {"code": "LAUNCH20", "plan": "pro"}, cookie)
+        self.assertEqual(after["status"], "200 OK")
+        self.assertEqual(before["json"]["quote"]["discount_minor"], 580)
+        self.assertEqual(after["json"]["quote"]["discount_minor"], 725)
+        self.assertEqual(after["json"]["quote"]["coupon_version"], 2)
+        with app.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            consumed = commercial_codes.consume_coupon(c, old_op, now + 2)
+            self.assertEqual(consumed["coupon_version"], 1)
+            self.assertEqual(consumed["discount_minor"], 580)
+            self.assertEqual(consumed["payable_minor"], 2320)
+            c.commit()
+        versions = self.call("/api/admin/coupons/versions", "POST", {"code": "LAUNCH20"}, self.admin)
+        self.assertEqual(versions["status"], "200 OK")
+        rows = versions["json"]["versions"]
+        self.assertEqual([(x["version"], x["bps"], x["name"]) for x in rows],
+                         [(1, 2000, "Launch"), (2, 2500, "Launch 25")])
+        self.assertEqual(rows[1]["reason"], "提高折扣")
+        self.assertEqual(rows[0]["reason"], "create")
+        denied = self.call("/api/admin/coupons/revise", "POST", {"code": "LAUNCH20", "bps": 2500}, self.admin)
+        self.assertEqual(denied["status"], "400 Bad Request")
+        below_usage = self.call(
+            "/api/admin/coupons/revise", "POST",
+            {"code": "LAUNCH20", "max_uses": 1, "reason": "名額不可低於已使用及預留"},
+            self.admin,
+        )
+        self.assertEqual(below_usage["status"], "400 Bad Request")
+        self.call("/api/admin/coupons/status", "POST", {"code": "LAUNCH20", "status": "archived"}, self.admin)
+        archived = self.call("/api/admin/coupons/revise", "POST", {"code": "LAUNCH20", "bps": 2500, "reason": "x"}, self.admin)
+        self.assertEqual(archived["status"], "400 Bad Request")
+        with app.db() as c:
+            audit = c.execute(
+                "SELECT detail FROM admin_audit WHERE action='coupon.revise' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self.assertIn("reason=提高折扣", audit["detail"])
+
+    def test_legacy_coupon_migration_backfills_version_once(self):
+        c = sqlite3.connect(":memory:")
+        c.row_factory = sqlite3.Row
+        c.execute(
+            """CREATE TABLE coupon_campaigns(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,code TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT 'active',kind TEXT NOT NULL,amount_minor INTEGER NOT NULL DEFAULT 0,
+            bps INTEGER NOT NULL DEFAULT 0,fixed_price_minor INTEGER NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT 'HKD',valid_from INTEGER NOT NULL,valid_to INTEGER NOT NULL,
+            max_uses INTEGER NOT NULL,per_shop_limit INTEGER NOT NULL,eligible_plan TEXT NOT NULL DEFAULT '',
+            eligible_first_payment INTEGER NOT NULL DEFAULT 0,cycle_limit INTEGER NOT NULL DEFAULT 1,
+            created_by TEXT NOT NULL,policy_version TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL)"""
+        )
+        c.execute(
+            """INSERT INTO coupon_campaigns(name,code,status,kind,bps,valid_from,valid_to,max_uses,
+            per_shop_limit,created_by,policy_version,created,updated)
+            VALUES('Legacy','OLD20','active','percent',2000,1,4102444800,5,2,'legacy-admin','v1',10,10)"""
+        )
+        commercial_codes.migrate(c)
+        legacy = c.execute("SELECT id,version,max_shops FROM coupon_campaigns WHERE code='OLD20'").fetchone()
+        self.assertEqual((legacy["version"], legacy["max_shops"]), (1, 5))
+        self.assertEqual(
+            c.execute(
+                "SELECT version,name,bps,reason FROM coupon_versions WHERE coupon_id=?", (legacy["id"],)
+            ).fetchone()[:],
+            (1, "Legacy", 2000, "backfill"),
+        )
+        commercial_codes.migrate(c)
+        self.assertEqual(
+            c.execute("SELECT COUNT(*) FROM coupon_versions WHERE coupon_id=?", (legacy["id"],)).fetchone()[0],
+            1,
+        )
+        c.close()
 
     def test_validation_and_alert_on_bad_inputs(self):
         for bad in (

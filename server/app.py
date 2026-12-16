@@ -991,6 +991,17 @@ def application(e,start):
      except ValueError:c.rollback();return send("400 Bad Request",{"error":"優惠碼設定不正確、重複或超出限制"})
      audit(c,"coupon.create",code,"kind="+str(p.get("kind")));c.commit()
      return send("201 Created",{"ok":True,"code":code})
+    if path=="/api/admin/coupons/versions" and method=="POST":
+     try:versions=commercial_codes.list_coupon_versions(c,p.get("code") if isinstance(p,dict) else None)
+     except ValueError:return send("400 Bad Request",{"error":"找不到優惠碼"})
+     return send("200 OK",{"versions":versions})
+    if path=="/api/admin/coupons/revise" and method=="POST":
+     c.execute("BEGIN IMMEDIATE")
+     if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
+     try:code=commercial_codes.revise_coupon(c,p.get("code"),p,e.get("tally.admin","admin"),commercial_policy.active(c),now())
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"優惠碼修訂不正確、已封存或低於現有使用量"})
+     audit(c,"coupon.revise",code,"reason="+str(p.get("reason"))[:160]);c.commit()
+     return send("200 OK",{"ok":True,"code":code})
     if path=="/api/admin/coupons/status" and method=="POST":
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})

@@ -44,10 +44,34 @@ CREATE TABLE IF NOT EXISTS coupon_campaigns(
  eligible_plan TEXT NOT NULL DEFAULT '',
  eligible_first_payment INTEGER NOT NULL DEFAULT 0 CHECK(eligible_first_payment IN (0,1)),
  cycle_limit INTEGER NOT NULL DEFAULT 1 CHECK(cycle_limit >= 1),
+ version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
  created_by TEXT NOT NULL,
  policy_version TEXT NOT NULL,
  created INTEGER NOT NULL,
  updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS coupon_versions(
+ coupon_id INTEGER NOT NULL REFERENCES coupon_campaigns(id),
+ version INTEGER NOT NULL CHECK(version >= 1),
+ name TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('amount','percent','fixed_price')),
+ amount_minor INTEGER NOT NULL DEFAULT 0 CHECK(amount_minor >= 0),
+ bps INTEGER NOT NULL DEFAULT 0 CHECK(bps >= 0 AND bps <= 10000),
+ fixed_price_minor INTEGER NOT NULL DEFAULT 0 CHECK(fixed_price_minor >= 0),
+ currency TEXT NOT NULL DEFAULT 'HKD',
+ valid_from INTEGER NOT NULL,
+ valid_to INTEGER NOT NULL CHECK(valid_to > valid_from),
+ max_uses INTEGER NOT NULL CHECK(max_uses >= 1),
+ max_shops INTEGER NOT NULL DEFAULT 0 CHECK(max_shops >= 0),
+ per_shop_limit INTEGER NOT NULL CHECK(per_shop_limit >= 1),
+ eligible_plan TEXT NOT NULL DEFAULT '',
+ eligible_first_payment INTEGER NOT NULL DEFAULT 0 CHECK(eligible_first_payment IN (0,1)),
+ cycle_limit INTEGER NOT NULL DEFAULT 1 CHECK(cycle_limit >= 1),
+ created_by TEXT NOT NULL,
+ policy_version TEXT NOT NULL,
+ created INTEGER NOT NULL,
+ reason TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(coupon_id,version)
 );
 CREATE TABLE IF NOT EXISTS coupon_claims(
  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -134,6 +158,8 @@ def migrate(c):
         c.execute(
             "ALTER TABLE coupon_campaigns ADD COLUMN max_shops INTEGER NOT NULL DEFAULT 0 CHECK(max_shops >= 0)"
         )
+    if "version" not in cols:
+        c.execute("ALTER TABLE coupon_campaigns ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1)")
     c.execute("UPDATE coupon_campaigns SET max_shops=max_uses WHERE max_shops=0")
     if not c.execute("SELECT 1 FROM coupon_campaigns WHERE code='IGSHOP50'").fetchone():
         c.execute(
@@ -143,6 +169,17 @@ def migrate(c):
             VALUES('IG 小店開業 50% 優惠','IGSHOP50','active','percent',0,5000,0,'HKD',0,4102444800,50,50,3,'',0,3,'system-seed',?,0,0)""",
             (commercial_policy.DEFAULT_VERSION,),
         )
+    for row in c.execute("SELECT * FROM coupon_campaigns").fetchall():
+        version = int(row["version"] or 1)
+        if not c.execute("SELECT 1 FROM coupon_versions WHERE coupon_id=? AND version=?", (row["id"], version)).fetchone():
+            c.execute(
+                """INSERT INTO coupon_versions(coupon_id,version,name,kind,amount_minor,bps,fixed_price_minor,currency,
+                valid_from,valid_to,max_uses,max_shops,per_shop_limit,eligible_plan,eligible_first_payment,cycle_limit,
+                created_by,policy_version,created,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (row["id"], version, row["name"], row["kind"], row["amount_minor"], row["bps"], row["fixed_price_minor"],
+                 row["currency"], row["valid_from"], row["valid_to"], row["max_uses"], row["max_shops"], row["per_shop_limit"],
+                 row["eligible_plan"], row["eligible_first_payment"], row["cycle_limit"], row["created_by"], row["policy_version"], row["created"], "backfill"),
+            )
 
 
 def now_or(value, fallback):
@@ -258,6 +295,7 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
         raise ValueError("zero due policy pending")
     return {
         "coupon_id": row["id"],
+        "coupon_version": int(row["version"] or 1),
         "code": code,
         "name": row["name"],
         "kind": row["kind"],
@@ -364,7 +402,7 @@ def consume_coupon(c, operation_id, now):
     }
 
 
-def create_coupon(c, p, actor, policy, now):
+def _coupon_values(p, policy, now):
     if not isinstance(p, dict):
         raise ValueError("invalid coupon")
     raw = _raw_policy(policy)
@@ -373,7 +411,6 @@ def create_coupon(c, p, actor, policy, now):
         if raw["plan_prices"]
         else raw["standard_price_minor"]
     )
-    code = normalize_coupon(p.get("code"))
     name = p.get("name")
     if (
         not isinstance(name, str)
@@ -419,11 +456,7 @@ def create_coupon(c, p, actor, policy, now):
     ):
         raise ValueError("invalid coupon limits")
     eligible_plan = p.get("eligible_plan", "") or ""
-    if not isinstance(eligible_plan, str) or eligible_plan not in (
-        "",
-        "any",
-        *PLAN_NAMES,
-    ):
+    if not isinstance(eligible_plan, str) or eligible_plan not in ("", "any", *PLAN_NAMES):
         raise ValueError("invalid coupon plan")
     first = p.get("eligible_first_payment", False)
     if type(first) is not bool:
@@ -434,36 +467,105 @@ def create_coupon(c, p, actor, policy, now):
     max_shops = p.get("max_shops", max_uses)
     if type(max_shops) is not int or not 1 <= max_shops <= 1_000_000:
         raise ValueError("invalid coupon shops")
+    return {
+        "name": name.strip(), "kind": kind, "amount_minor": amount, "bps": bps,
+        "fixed_price_minor": fixed, "currency": "HKD", "valid_from": valid_from, "valid_to": valid_to,
+        "max_uses": max_uses, "max_shops": max_shops, "per_shop_limit": per_shop,
+        "eligible_plan": eligible_plan, "eligible_first_payment": int(first), "cycle_limit": cycle,
+        "policy_version": raw["version"],
+    }
+
+
+def _insert_coupon_version(c, coupon_id, version, values, actor, now, reason):
+    c.execute(
+        """INSERT INTO coupon_versions(coupon_id,version,name,kind,amount_minor,bps,fixed_price_minor,currency,
+        valid_from,valid_to,max_uses,max_shops,per_shop_limit,eligible_plan,eligible_first_payment,cycle_limit,
+        created_by,policy_version,created,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            coupon_id, version, values["name"], values["kind"], values["amount_minor"], values["bps"],
+            values["fixed_price_minor"], values["currency"], values["valid_from"], values["valid_to"],
+            values["max_uses"], values["max_shops"], values["per_shop_limit"], values["eligible_plan"],
+            values["eligible_first_payment"], values["cycle_limit"], str(actor)[:80],
+            values["policy_version"], now, reason,
+        ),
+    )
+
+
+def create_coupon(c, p, actor, policy, now):
+    if not isinstance(p, dict):
+        raise ValueError("invalid coupon")
+    values = _coupon_values(p, policy, now)
+    code = normalize_coupon(p.get("code"))
     if c.execute("SELECT 1 FROM coupon_campaigns WHERE code=?", (code,)).fetchone():
         raise ValueError("duplicate coupon code")
     c.execute(
         """INSERT INTO coupon_campaigns(name,code,status,kind,amount_minor,bps,fixed_price_minor,
         currency,valid_from,valid_to,max_uses,max_shops,per_shop_limit,eligible_plan,eligible_first_payment,
-        cycle_limit,created_by,policy_version,created,updated)
-        VALUES(?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        cycle_limit,created_by,policy_version,created,updated,version)
+        VALUES(?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)""",
         (
-            name.strip(),
-            code,
-            kind,
-            amount,
-            bps,
-            fixed,
-            "HKD",
-            valid_from,
-            valid_to,
-            max_uses,
-            max_shops,
-            per_shop,
-            eligible_plan,
-            int(first),
-            cycle,
-            str(actor)[:80],
-            raw["version"],
-            now,
-            now,
+            values["name"], code, values["kind"], values["amount_minor"], values["bps"],
+            values["fixed_price_minor"], values["currency"], values["valid_from"], values["valid_to"],
+            values["max_uses"], values["max_shops"], values["per_shop_limit"], values["eligible_plan"],
+            values["eligible_first_payment"], values["cycle_limit"], str(actor)[:80],
+            values["policy_version"], now, now,
         ),
     )
+    coupon_id = c.execute("SELECT id FROM coupon_campaigns WHERE code=?", (code,)).fetchone()["id"]
+    _insert_coupon_version(c, coupon_id, 1, values, actor, now, "create")
     return code
+
+
+def revise_coupon(c, code, p, actor, policy, now):
+    if not isinstance(p, dict):
+        raise ValueError("invalid coupon revision")
+    code = normalize_coupon(code)
+    row = c.execute("SELECT * FROM coupon_campaigns WHERE code=?", (code,)).fetchone()
+    if not row:
+        raise ValueError("coupon not found")
+    if row["status"] == "archived":
+        raise ValueError("archived coupon is final")
+    reason = p.get("reason")
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 160 or any(ord(ch) < 32 for ch in reason):
+        raise ValueError("invalid revision reason")
+    allowed = ("name", "kind", "amount_minor", "bps", "fixed_price_minor", "valid_from", "valid_to",
+               "max_uses", "max_shops", "per_shop_limit", "eligible_plan", "eligible_first_payment", "cycle_limit")
+    merged = {key: row[key] for key in allowed}
+    merged["eligible_first_payment"] = bool(merged["eligible_first_payment"])
+    for key in allowed:
+        if key in p:
+            merged[key] = p[key]
+    values = _coupon_values(merged, policy, now)
+    consumed_total, _, reserved_total, _, consumed_shops, reserved_shops = _usage(c, row["id"], "", now)
+    if values["max_uses"] < consumed_total + reserved_total or values["max_shops"] < consumed_shops + reserved_shops:
+        raise ValueError("coupon limits below usage")
+    version = int(row["version"] or 1) + 1
+    c.execute(
+        """UPDATE coupon_campaigns SET name=?,kind=?,amount_minor=?,bps=?,fixed_price_minor=?,valid_from=?,valid_to=?,
+        max_uses=?,max_shops=?,per_shop_limit=?,eligible_plan=?,eligible_first_payment=?,cycle_limit=?,policy_version=?,
+        version=?,updated=? WHERE id=?""",
+        (
+            values["name"], values["kind"], values["amount_minor"], values["bps"], values["fixed_price_minor"],
+            values["valid_from"], values["valid_to"], values["max_uses"], values["max_shops"], values["per_shop_limit"],
+            values["eligible_plan"], values["eligible_first_payment"], values["cycle_limit"], values["policy_version"],
+            version, now, row["id"],
+        ),
+    )
+    _insert_coupon_version(c, row["id"], version, values, actor, now, reason.strip())
+    return code
+
+
+def list_coupon_versions(c, code):
+    code = normalize_coupon(code)
+    row = c.execute("SELECT id FROM coupon_campaigns WHERE code=?", (code,)).fetchone()
+    if not row:
+        raise ValueError("coupon not found")
+    rows = c.execute(
+        """SELECT version,name,kind,amount_minor,bps,fixed_price_minor,valid_from,valid_to,max_uses,max_shops,
+        per_shop_limit,eligible_plan,eligible_first_payment,cycle_limit,created_by,policy_version,created,reason
+        FROM coupon_versions WHERE coupon_id=? ORDER BY version""", (row["id"],),
+    ).fetchall()
+    return [dict(item) for item in rows]
 
 
 def set_coupon_status(c, code, status, now):

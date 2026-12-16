@@ -62,7 +62,10 @@ class SalesChannelTests(unittest.TestCase):
             self.assertEqual(self.call("/api/shop","PUT",winner,cookie)["status"].split()[0],"200")
             saved = self.get(cookie)
             self.assertEqual(saved["revision"],3)
-            self.assertEqual(saved["file"]["data"]["orders"],winner["file"]["data"]["orders"])
+            saved_orders = deepcopy(saved["file"]["data"]["orders"])
+            self.assertTrue(saved_orders[0].get("merchantActorV1",{}).get("id"))
+            for row in saved_orders:row.pop("merchantActorV1",None)
+            self.assertEqual(saved_orders,winner["file"]["data"]["orders"])
 
     setUp = test_app.ApiTests.setUp
     tearDown = test_app.ApiTests.tearDown

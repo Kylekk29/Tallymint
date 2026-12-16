@@ -34,9 +34,12 @@ class ShopCommitTests(unittest.TestCase):
         self.c.execute("BEGIN IMMEDIATE")
         self.assertTrue(self.write())
         self.c.commit()
-        with self.connect() as other:
+        other = self.connect()
+        try:
             self.assertEqual(other.execute("SELECT revision,document FROM shops WHERE user='a'").fetchone(), (2,"new"))
             self.assertEqual(other.execute("SELECT committed_revision,request_hash FROM operations WHERE user='a'").fetchone(), (2,"fingerprint"))
+        finally:
+            other.close()
 
     def test_stale_revision_creates_no_receipt(self):
         self.c.execute("BEGIN IMMEDIATE")
@@ -63,7 +66,8 @@ class ShopCommitTests(unittest.TestCase):
     def test_same_revision_two_connections(self):
         barrier = Barrier(2)
         def compete(i):
-            with self.connect() as conn:
+            conn = self.connect()
+            try:
                 barrier.wait(timeout=5)
                 conn.execute("BEGIN IMMEDIATE")
                 accepted = self.write(op=f"op-{i}", doc=f"order-{i}", c=conn)
@@ -72,6 +76,8 @@ class ShopCommitTests(unittest.TestCase):
                 else:
                     conn.rollback()
                 return accepted
+            finally:
+                conn.close()
         with ThreadPoolExecutor(max_workers=2) as executor:
             result = list(executor.map(compete, range(2)))
         self.assertEqual(result.count(True), 1)
