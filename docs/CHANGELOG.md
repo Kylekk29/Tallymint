@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G12 客戶 CSV 匯入 UI 驗收
+
+- 加 browser 上傳／mapping／consent／二次重複提示／owner-only 驗收；browser test server 多了 TALLY_TEST_CUSTOMERS=1 opt-in（default 不變）。無產品程式改動。
+
 ## 2026-12-17 · G02 CRM 訂單返回 origin 持久化
 
 - 修改後 re-render 保留 CRM return key/page；direct reopen／reset 清空；加入 stale/deidentified/viewer VM assertions。PWA v65。

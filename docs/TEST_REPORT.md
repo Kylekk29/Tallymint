@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G12 customer CSV import UI acceptance
+
+- Commit `007832b9a74576d5e4b37d815d56b2cdbafc653f`: browser upload→mapping→preview→consent→confirm imports 2 customers with unique IDs; second run marks suspected duplicate 2; viewer/editor blocked; test-server TALLY_TEST_CUSTOMERS opt-in.
+- browser full suite exit 0 port 8968; node test.cjs 58 groups PASS.
+- G12 → VERIFIED；P0 66/2/63/69；overall 112/22/106/239/9；UI/UX 42.
+
 ## 2026-12-17 · G02 CRM order origin persistence acceptance
 
 - Commit `ddbf80a8e8117c005747b129c452aa62d121e7b6`: crmOrder returns to original page; same-order re-render after modifications retains origin; direct order clears; stale/deidentified membership and viewer blocked.

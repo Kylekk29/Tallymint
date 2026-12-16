@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G12 客戶 CSV 匯入 UI／二次重複提示／角色 → VERIFIED（最新）
+
+- Commit `007832b9a74576d5e4b37d815d56b2cdbafc653f`：browser 真 UI 上傳 `名稱,電話,標籤` 2 rows → auto mapping → preview 新增2／錯誤0 → required consent → 確認後 server `customers` +2，IDs 不同、phone/tags 正確。同名檔第二次 preview 顯示「疑似重複 2 位」且 consent unchecked；viewer／editor dispatch 被 owner-only 拒。`tests/browser_server.py` 加 opt-in `TALLY_TEST_CUSTOMERS=1`（default 不變）。
+- Browser full suite exit 0（port 8968，TALLY_TEST_CUSTOMERS=1）；`node test.cjs` 58 groups PASS。
+- Tracker：**G12 → VERIFIED**；P0 66 V／2 pending／63 partial／69 NR；overall 112／22／106／239／9；UI/UX 42。
+
 ## 2026-12-17 · G02 CRM 訂單返回 origin 持久化 → VERIFIED（最新）
 
 - Commit `ddbf80a8e8117c005747b129c452aa62d121e7b6`：新增 `crmReturn` 記 CRM 來源 key/page；`orderView` 冇 explicit crmOrigin 時，同一個 order 的修改後 re-render（如 payment／amend 後）仍可用返回客戶紀錄 page；direct `order:` 開單及 reset 清空。PWA v65。
