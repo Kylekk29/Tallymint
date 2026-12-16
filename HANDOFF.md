@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · G04 CRM 累計消費／跨期對帳 → VERIFIED（最新）
+
+- Commit `e97b07462c25a07579c31d8ca436090cbc6cefe8`：新增 core test fixture（兩個同名但 stable customerId 不同、legacy 未連結 order、跨月部分退款、全退、未付尾數）。逐組 received／net／spent／paidCount／due 正確；groups `received` 等於 `advancedStats(shop,'2026').received`，`received-net` 等於 refunds，order count 等於 5；同名 unlinked legacy 無併入。
+- `node test.cjs` 53 groups PASS（新 test group）；本輪只改 test.cjs，冇產品／browser code 變更。
+- Tracker：**G04 → VERIFIED**；P0 55 V／2 pending／74 partial／69 NR；overall 101／22／117／239／9；UI/UX 42。
+
 ## 2026-12-16 · L11 年度營運總結／歷史退款 → VERIFIED（最新）
 
 - Commit `505eb7d130cdc1e1e09b6932df40e115051b3a4b`：unit 12-month cash/revenue/expenses totals == full-year `advancedStats`，跨年 fully refunded order 於退款年有 refunds、原本收入年 revenue 0。browser 撳「進階分析」→「年度總結」，見 12 個月 label，匯出 `annual-YYYY.csv`（12 行），逐欄 sum 對 `advancedStats` full-year；檔名正確。

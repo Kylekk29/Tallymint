@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · G04 CRM 累計消費／跨期核數驗收
+
+- 加跨期 CRM totals 對年度 advancedStats、part/full refund、stable ID 分組及 legacy 不合併 assertions。無產品程式變更。
+
 ## 2026-12-16 · L11 年度總結／歷史退款驗收
 
 - 加全年 12 月 totals 對 advancedStats、跨年退款 year split 及 annual CSV reconciliation assertions。無產品程式變更。

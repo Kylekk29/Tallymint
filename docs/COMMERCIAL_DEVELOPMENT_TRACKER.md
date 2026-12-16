@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 90 | 18 | 40 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 89 | 18 | 41 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 118 | 22 | 100 | 0 | 9 | 488 |
+| 合計 | 239 | 117 | 22 | 101 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 59 | 0 | 36 | 0 | 0 | 123 |
+| P0 | 28 | 58 | 0 | 37 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 75 | 2 | 54 | 0 | 0 | 200 |
+| P0 | 69 | 74 | 2 | 55 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -167,7 +167,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | G01 | P0 | 客戶檔案直接顯示所有歷史訂單 — 沿用穩定 customer ID，分頁、排序、封存及歷史狀態；不以同名自動關聯。 | 現有 customer ID 歷史關聯加入最新優先排序、總數、每頁25張及上下頁；封存客戶保留原有歷史。 | Owner 2026-12-16 waived exact-head CI and accepted deep local verification: merchant_ui crmDetail 以相同名字不同 customer ID 建立 26 張訂單，每頁 25 張、上下頁及排序／歷史狀態測過；封存、角色及店舖重核對亦覆蓋；不靠同名 automatic join。 | — | ui.js; generated HTML; web/sw.js；tests/merchant_ui.cjs | — | 沿用 shop-scoped CRM；唯讀員工不可進入；不修改歷史關聯。 | tests/merchant_ui.cjs crmDetail（同名 ID 分離、26 張訂單、25/page、分頁、封存及 permission checks） | 2026-12-16 tests/merchant_ui.cjs PASS（same-name history pagination…）；owner local-verification acceptance；browser 電話／鍵盤未另跑。 | d711fd9bfbd9f61d43291c9a699da4046d95f38a / af8bab51e5fdcfb282c18924e0c6fefa5561d99e | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; 實機鍵盤／手機 UX optional follow-up，非 blocking acceptance gap。 | VERIFIED |
 | G02 | P0 | 點擊歷史訂單直接進入原單 — 按 order ID 導覽、權限及返回位置；刪除/去識別後安全處理。 | 客戶歷史按穩定 order ID 開啟原單，核對當前 group membership；可返回原客戶歷史頁碼。 | 待測權限、去識別、返回位置；訂單內其他修改流程後的返回位置仍需逐項處理。 | — | ui.js; generated HTML; web/sw.js | — | 不從其他店舖讀資料；不繞過現有訂單權限或交易驗證。 | 待執行：相關 JS、browser E2E 及角色/裝置驗收 | 本輪按使用者要求沒有手動執行測試；僅核對生成規則及提交內容 | d711fd9bfbd9f61d43291c9a699da4046d95f38a | Exact-commit Actions pending | 待測權限、去識別、返回位置；訂單內其他修改流程後的返回位置仍需逐項處理。 | PARTIALLY IMPLEMENTED |
 | G03 | P0 | 最後購買日期 — 定義有效購買日期及取消/退款處理，按 HKT 真實歷史計算；無記錄顯示未有購買。 | crmGroups 只用 recognitionDates(effectiveMoney) 的實際 positive payment date 設定 lastPurchase；state paid/sent + cash.net>0 + received>=total 才會計 purchase；無收款日期／legacy 無 money row 唔會用 order.at 猜。UI 顯示『最後收齊款項日（香港）未有購買』。 | 2026-12-17 加 unit：legacy paid 無收款 row → lastPurchase null／purchaseDates 空；HKT 2027-01-01 收款 → lastPurchase 該日；全退後 state refunded → null。VM crmDetail 顯示『最後收齊款項日（香港）未有購買』；冇 blocking acceptance gap。 | — | test.cjs; tests/merchant_ui.cjs; core.js; ui.js | — | 只使用實際 effectiveMoney 收款日期，不用 order 建立日期／虛構日期；退款單按 state/cash 剔除；沿用 HKT day 及客戶 role 權限。 | test.cjs CRM legacy payment-date assertions；merchant_ui crmDetail 未有購買 label | 2026-12-17 node test.cjs 52 groups PASS；merchant_ui PASS；owner local-verification acceptance。 | 5ede23b06b49e210143581aef06ea4ee5a2fd016 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
-| G04 | P0 | 累計消費及訂單數量 — 分開實收、退款後淨額與單數；按穩定 ID 計算，未連結舊單不猜測，與報表對帳。 | 已收齊單數、淨額及已交付消費 | 跨期核數 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 淨額 PASS | 本機 test.cjs 淨額 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 跨期核數 | PARTIALLY IMPLEMENTED |
+| G04 | P0 | 累計消費及訂單數量 — 分開實收、退款後淨額與單數；按穩定 ID 計算，未連結舊單不猜測，與報表對帳。 | crmGroups 按 stable customerId 累計每張單的 received / net / spent / paidCount / due / waiting / delivery；未連結 legacy order 用 unknown-<orderId> 獨立 group；crmDetail 顯示累計實收、淨實收、已交付淨消費、已收齊單數及待收尾數。 | 2026-12-17 加 test.cjs cross-period fixture：同名兩個 stable ID 各自一組、legacy unlinked 不併入；received/net/spent/paidCount/due 逐一正確；groups received == advancedStats('2026').received、received-net == refunds、orders count == 5；冇 blocking acceptance gap。 | — | test.cjs; core.js; ui.js | — | 按 stable customerId 分組，legacy 未連結 order 不按姓名猜測合併；沿用 effectiveMoney 淨額及角色查看限制。 | test.cjs CRM cross-period aggregates reconcile with yearly report and keep unlinked legacy orders separate | 2026-12-17 node test.cjs 53 groups PASS（新 test group）；owner local-verification acceptance。 | e97b07462c25a07579c31d8ca436090cbc6cefe8 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | G05 | P0 | 待付款金額 — 按有效訂單餘額、訂金/取消/退款重算，點入明細；不能將不同幣別或不同店混合。 | 扣訂金待收及歷史明細入口 | 更正及退款規則 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 訂金 PASS | 本機 test.cjs 訂金 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 更正及退款規則 | PARTIALLY IMPLEMENTED |
 | G06 | P0 | 客戶常用交收資料 — 驗收既有常用收件人/電話/地址，明確選用，切換客人不殘留；原單快照不自動更新。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | G07 | P0 | IG 名稱及 WhatsApp 聯絡欄位 — 選填、純文字/電話驗證、權限、匯出與清理；不連外部帳戶或抓取私訊。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

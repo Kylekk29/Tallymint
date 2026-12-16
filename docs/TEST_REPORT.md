@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · G04 CRM cross-period reconciliation acceptance
+
+- Commit `e97b07462c25a07579c31d8ca436090cbc6cefe8`: CRM fixture with two same-name customers, unlinked legacy order, cross-month partial refund, full refund and due; group stats and advancedStats totals reconcile.
+- node test.cjs 53 groups PASS.
+- G04 → VERIFIED；P0 55/2/74/69；overall 101/22/117/239/9；UI/UX 42.
+
 ## 2026-12-16 · L11 annual summary and historic refund acceptance
 
 - Commit `505eb7d130cdc1e1e09b6932df40e115051b3a4b`: unit 12-month totals/refund-year split; browser annual report 12 months, annual-YYYY.csv parse sums reconcile with full-year advancedStats.
