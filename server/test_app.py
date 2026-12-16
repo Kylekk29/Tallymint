@@ -284,6 +284,9 @@ class ApiTests(unittest.TestCase):
   public=self.call("/api/public/order","POST",{"token":token});self.assertEqual(public["status"].split()[0],"200");self.assertNotIn("token",public["json"]);self.assertEqual(public["headers"]["Cache-Control"],"no-store")
   self.assertEqual(save(1,[])["status"].split()[0],"409")
   bad=dict(row,customer="private");self.assertEqual(save(2,[bad])["status"].split()[0],"400")
+  self.assertEqual(save(2,[dict(row,order="TM-00002")])["status"].split()[0],"409")
+  self.assertEqual(self.call("/api/shop",cookie=self.cookie)["json"]["revision"],2)
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["json"]["order"],"TM-00001")
   row["state"]="sent";row["tracking"]="SF123";self.assertEqual(save(2,[row])["status"].split()[0],"200")
   self.assertEqual(self.call("/api/public/order","POST",{"token":token})["json"]["tracking"],"SF123")
   self.assertEqual(save(3,[])["status"].split()[0],"200")
@@ -375,10 +378,26 @@ class ApiTests(unittest.TestCase):
    base=app.now()
    def hold(key,number,deadline,token):
     return dict(id=key,number=number,kind="reservation",state="hold",at=base*1000,until=deadline*1000,customer="synthetic",ship="自取",address=None,fee=0,total=100,tracking="",method="現金",lines=[dict(item,qty=1)],portal=dict(token=token,expires=(base+3600)*1000))
+   # Invalid new holds must not consume a revision, reserve stock or add cash.
+   for invalid in (hold("BAD","TM-00001",base+720*3600+1,"c"*64),
+                   dict(hold("BAD","TM-00001",base+7200,"c"*64),at=(base+3600)*1000)):
+    rejected=deepcopy(data);rejected["serial"]=1;rejected["orders"]=[invalid]
+    self.assertEqual(put(rejected,2)["status"].split()[0],"400")
+    unchanged=self.call("/api/shop",cookie=cookie)["json"]
+    self.assertEqual(unchanged["revision"],2)
+    self.assertEqual(unchanged["file"]["data"],data)
    data["serial"]=1;data["orders"]=[hold("ONE","TM-00001",base+60,"a"*64)]
    self.assertEqual(put(data,2)["json"]["revision"],3)
    before=self.call("/api/shop",cookie=cookie)["json"]
    self.assertEqual(before["file"]["data"]["orders"][0]["state"],"hold")
+   self.assertEqual(before["file"]["data"]["items"][0]["stock"],3)
+   self.assertEqual(before["file"]["data"]["money"],[])
+   reassigned=deepcopy(data);reassigned["serial"]=2
+   reassigned["orders"][0].pop("portal")
+   reassigned["orders"].insert(0,hold("TWO","TM-00002",base+120,"a"*64))
+   self.assertEqual(put(reassigned,3)["status"].split()[0],"400")
+   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["revision"],3)
+   self.assertEqual(self.call("/api/public/order","POST",{"token":"a"*64})["json"]["order"],"TM-00001")
    with patch.object(app,"now",return_value=base+60):
     # Public tracking alone materializes the expiry; no merchant session needed.
     self.assertEqual(self.call("/api/public/order","POST",dict(token="a"*64))["json"]["state"],"expired")

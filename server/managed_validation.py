@@ -317,6 +317,10 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
         channel=order.get("salesChannel")
         if channel and active_channels.get(channel["id"])!=channel["name"]:return False
         direct=order.get("kind") in ("direct","preorder")
+        # The checkout UI caps holds at 720 hours. Preserve historical holds
+        # and short API reservations, but reject future-dated/overlong new holds.
+        if not direct and (order["at"]>now_ms+300000 or order["until"]-order["at"]>720*3600000):
+            return False
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
         return (allowed and not order["tracking"] and not order.get("addressChanges") and not order.get("itemChanges")
@@ -544,12 +548,29 @@ def _stock_changes(previous, data, old_orders, orders, items):
     return True
 
 
+def valid_portal_bindings(previous, data):
+    """Keep tokens in the locked snapshot bound to their original order ID."""
+    owners=defaultdict(set)
+    for order in previous["orders"]:
+        if order.get("portal"):
+            owners[order["portal"]["token"]].add(order["id"])
+    current=defaultdict(set)
+    for order in data["orders"]:
+        if order.get("portal"):
+            current[order["portal"]["token"]].add(order["id"])
+    for token,ids in current.items():
+        if token in owners and not ids<=owners[token]:return False
+        if len(ids)>1 and not ids<=owners.get(token,set()):return False
+    return True
+
+
 def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
+    if not valid_portal_bindings(previous,data):return False
     if not customer_records.valid_change(previous,data,now_ms,customers_enabled):return False
     if not preorder_batches.valid_change(previous,data,now_ms,preorders_enabled):return False
     if data["serial"]-previous["serial"]<len(orders)-len(old_orders):return False

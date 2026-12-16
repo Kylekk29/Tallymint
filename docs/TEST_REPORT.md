@@ -1,5 +1,12 @@
 # V1.0 測試證據
 
+## P0 reservation and active public-link safety (2026-12-16)
+
+- Base `caebbd88385890baaea59a0c84fee9ac5406e3a8`. Integrated previous unmerged reservation patch: new holds maximum 720 hours and five-minute future clock tolerance; keep shorter API and historical holds. Added active public-link binding to tenant/order number and locked managed snapshot order ID; allow legitimate status updates, rotation and revocation; preserve existing duplicate historical snapshots so they can be repaired. No permanent retired-token tombstone yet, so this is not full token lifecycle acceptance.
+- F05, F08, OR-02, N17, SEC-06 reviewed/partially implemented; F05 adds unpaid hold API evidence assertions, not a separately implemented feature. P0 now 19 verified / 15 pending / 25 partial / 63 unreviewed (122 total); P1/P2 unchanged. No new VERIFIED. 30-ID target not met.
+- Isolated Python 3.13 regression on connector-derived order-change/portal functions: baseline 13/20 pass, after 20/20 pass. The baseline for new link helpers represents the prior inline comparison and absence of a binding check. Added two unit test files and API rollback tests; full repository/API/browser/parallel tests and canonical Python validator/build NOT RUN (no full checkout; Git DNS failure). Structural tracker IDs/counts checked separately. No front-end changes, schema changes, production deployment, billing or workflow settings changes. HTTP upstream policy retained.
+- Push with [skip ci] only; no workflow run used as acceptance. Next P0: full transaction/role/receipt tests F27/F28/ST-01/ST-02/DB-03; separate durable retired-token lifecycle design/acceptance.
+
 ## 2026-12-16 — 預設 HTTP upstream
 
 - 基準 `bbbc6a2af4c9551ed5722705e7431ad7beea6494`。隔離 Python 3.13 設定解析測試 10/10 PASS，涵蓋預設、覆寫、Codespaces、LAN、密碼復原、明確 TLS／直接 HTTP、衝突及錯誤設定。原始碼對應 helper 與既有設定解析函式，非完整 WSGI 測試。

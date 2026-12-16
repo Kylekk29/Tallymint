@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 174 | 50 | 29 | 17 | 0 | 0 | 270 |
+| 原始 P0–P2 | 171 | 53 | 29 | 17 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 85 | 13 | 12 | 7 | 0 | 2 | 119 |
+| 補充技術 | 83 | 15 | 12 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 336 | 78 | 41 | 24 | 0 | 9 | 488 |
+| 合計 | 331 | 83 | 41 | 24 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 32 | 15 | 5 | 13 | 0 | 0 | 65 |
+| P0 | 29 | 18 | 5 | 13 | 0 | 0 | 65 |
 | P1 | 59 | 28 | 24 | 3 | 0 | 0 | 114 |
 | P2 | 83 | 7 | 0 | 1 | 0 | 0 | 91 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 68 | 20 | 15 | 19 | 0 | 0 | 122 |
+| P0 | 63 | 25 | 15 | 19 | 0 | 0 | 122 |
 | P1 | 96 | 36 | 26 | 4 | 0 | 0 | 162 |
 | P2 | 95 | 7 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -140,10 +140,10 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F02 | P1 | 商品數量直接輸入及快速增減 — 驗收已有 +/- 與數字鍵盤；可從超限逐步減回、0 移除需明確，非法小數/負數拒絕。 | 購物籃提供 +/- 按鈕及數字鍵盤直接輸入數量；超額、負數、小數即時由 HTML 驗證及伺服器/核心整數檢查拒絕；可逐步減回或輸入 0 明確移除，0 件時停用結帳。 | 實體手機鍵盤及觸控體驗未獨立驗收。 | — | ui.js; core.js; tests/browser.cjs | — | — | tests/browser.cjs 320px manual quantity rejects overstock and zero removes item (includes negative rangeUnderflow and fractional stepMismatch); tests/browser.cjs 320px basket +/- flow | 本機 Chromium pass；exact-commit CI 49666064671 success（首次因 Windows local_smoke 連線中斷重跑；b0f096f 加入重試）+ Security 49666064620 success | 6f69eee | CI 49666064671 success + Security 49666064620 success | 實體 iPhone/Android 鍵盤未驗 | VERIFIED |
 | F03 | P1 | 購物籃持續顯示總金額及數量 — 跨頁顯示數量及整數分合計，運費/折扣明細；server quote 為準，失效 SKU 提示。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Visible item count and amount in narrow cart strip. Shipping/discount changes across checkout states still require focused acceptance. | PARTIALLY IMPLEMENTED |
 | F04 | P1 | 清楚分開直接開單及留貨 — 兩種 CTA 與說明一致；直接單無需先留貨，兩路使用同一庫存權威與保存回執。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | Existing separate direct-order and hold routes continue. All role combinations and stock-authority parity remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Existing separate direct-order and hold routes continue. All role combinations and stock-authority parity remain open. | PARTIALLY IMPLEMENTED |
-| F05 | P0 | 留貨毋須付款 — 測未付款建立留貨，實物不減、可售減、金流不變；角色和直接 API 均守規則。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| F05 | P0 | 留貨毋須付款 — 測未付款建立留貨，實物不減、可售減、金流不變；角色和直接 API 均守規則。 | 伺服器新留貨路徑接受未付款 hold；新增 API 實物及空現金帳簿斷言。 | 完整 API 與角色、可售數量測試未執行。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 完整 API 與角色、可售數量測試未執行。 | PARTIALLY IMPLEMENTED |
 | F06 | P1 | 留貨日期及時間自訂 — HKT 日期時間選擇、server UTC 驗證未來期限及核准上限；顯示確切到期、跨日測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F07 | P2 | 延長留貨期限 — 僅合法未到期狀態、理由與新期限、權限、原子 revision；與 expiry/取消競爭測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| F08 | P0 | 留貨到期後重新確認有貨 — 到期原子釋放；重新留貨須按最新可售建立，不能復活已售 SKU，並行拒超賣。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| F08 | P0 | 留貨到期後重新確認有貨 — 到期原子釋放；重新留貨須按最新可售建立，不能復活已售 SKU，並行拒超賣。 | 限制新留貨最多720小時，拒絕超過5分鐘未來建立時間；到期轉單及復活守衛已隔離測試。 | 完整 expiry worker、重新留貨分配及並行 API 待驗。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 完整 expiry worker、重新留貨分配及並行 API 待驗。 | PARTIALLY IMPLEMENTED |
 | F09 | P1 | 留貨轉正式訂單毋須重新輸入 — 保原 ID/明細/歷史，付款狀態按實際確認，分配不重扣；重試及到期競爭測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F10 | P1 | 訂單數量、規格及運費修改 — 核對已有未收款改單，顯示差額與庫存影響，原價歷史與 revision；已收款等未驗路線拒絕。 | 未收款普通訂單可改數量/規格/運費，原成交價及 itemChanges revision 保留；改單對話框顯示原合計→新合計、差額及本單預留/釋放影響；已收款、已結束、逾期、預訂等顯示具體不可改原因。 | 新改單預覽及不可改原因文字尚未加入 browser E2E 自動斷言；實體裝置未驗。 | — | core.js; ui.js; tests/specs.cjs; server/test_order_amendment.py | — | — | tests/specs.cjs orderAmendmentBlockReason; server/test_order_amendment.py; tests/browser.cjs regression | 本機 specs/test.cjs/Chromium pass；exact-commit CI de2af85 success | de2af856879c6dc7079725fbd8cc13f1859ce6d7 | CI 49584250040 success + Security 49584250001 success | 新預覽/原因 browser 自動斷言未加；實體裝置未驗 | IMPLEMENTED — TESTS PENDING |
 | F11 | P2 | 已付款訂單差額調整及對帳 — 以追加修訂及補款/退款 events 處理，不覆寫原帳；限額、原因、對帳與退貨獨立，待政策核准。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -294,7 +294,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | N14 | P0 | 敏感資訊 Log Redaction — allowlist request ID、錯誤碼；清除密碼/token/碼/proof/地址/電話/secret，測各路由及異常 trace。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N15 | P0 | Rate Limiting 及登入防濫用驗收 — 持久化/多 worker 一致限流，login/signup/reset/code/demo/track；測正常重試、攻擊、重啟及安全提示。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N16 | P0 | 圖片上載安全及容量限制 — MIME 與解碼、尺寸/bytes/zip bomb/路徑、配額及權限、hash；缺檔/孤兒與備份還原測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| N17 | P0 | 跨店資料隔離全路徑測試 — 兩店三角色、直接 API、圖片、CSV、proof、coupon、redemption、demo、support、public token；讀寫皆拒。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| N17 | P0 | 跨店資料隔離全路徑測試 — 兩店三角色、直接 API、圖片、CSV、proof、coupon、redemption、demo、support、public token；讀寫皆拒。 | 活躍 public token 固定店舖與訂單編號；managed snapshot 固定訂單 ID；隔離拒跨店及改綁。 | 兩店三角色全路徑、撤銷後歷史 token 防重用尚未完成。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 兩店三角色全路徑、撤銷後歷史 token 防重用尚未完成。 | PARTIALLY IMPLEMENTED |
 | N18 | P0 | 員工角色及權限測試 — owner/editor/viewer server enforcement，角色撤銷及會話、帳戶/付款/匯出；唯讀不能靠隱藏按鈕保護。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N19 | P0 | 真實並行交易壓力測試 — 兩設備最後一件、重試、取消/expiry、退款及最後碼額度；測 3/30/100 店合成負載與資料對帳，無容量承諾。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N20 | P1 | 大量商品及訂單載入測試 — 5,000 SKU、10,000 單合成數據，搜尋/分頁/圖片/報表及 p95、RAM；方案額度仍依批准限制。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -388,7 +388,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | ST-09 | P1 | 圖片管理 — 壓縮、進度、取消、重試、替代圖、方向、圖片權限、容量；孤立檔案清理及 backup。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | ST-10 | P2 | 盤點與補貨 — 盤點差異、原因、批次調整、低庫存及缺貨列表；在途與現貨獨立；保留逐筆證據。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-01 | P0 | 直接開單 vs 留貨 — 兩個清楚入口；直接單可待付款；留貨無須先畀錢，deadline；兩路分配庫存一致。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| OR-02 | P0 | 轉單及到期 — 留貨轉正式單保 ID，無重入；伺服器到期，取消/延期 race；唔重複釋放。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| OR-02 | P0 | 轉單及到期 — 留貨轉正式單保 ID，無重入；伺服器到期，取消/延期 race；唔重複釋放。 | 新留貨期限及到期轉單防護；維持舊訂單及短期限相容。 | 完整轉單庫存、取消、延期 race 仍待驗。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 完整轉單庫存、取消、延期 race 仍待驗。 | PARTIALLY IMPLEMENTED |
 | OR-03 | P0 | 不確定提交恢復 — 凍結操作，查 receipt 再 retry；重整、斷網、雙擊、多裝置；不叫店主盲目再開單。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-04 | P1 | 快速購物籃 — 數量可直接輸入、+/-、移除、清晰已預留/可售；超限合理錯誤；保留草稿必要欄位。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OR-05 | P1 | 改單 — 核對已有普通未收款修訂；增加/減少/替換規格、運費、原因；未驗證折扣/預訂/已付款路線不開放。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -435,7 +435,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | SEC-03 | P0 | 部署回退 — pin image/version、備份、health/readiness、schema compatibility、rollback rehearsal；不可用舊 DB 覆蓋新交易而不對帳。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | SEC-04 | P0 | 環境秘密 — Git-ignored .env、secret rotate、log redact、MFA/backup keys 分開，無真實資料 commit。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | SEC-05 | P0 | 營運政策 — 私隱、條款、資料保留、匯出及刪除、營運者身份、客服、試用及退款規則由 Kyle 批准。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| SEC-06 | P0 | 限流及輸入安全 — 註冊、登入、碼、proof、圖片、Demo、查單；大小限制、XSS/SQLi、CSRF、路徑檢查、拒跨店。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| SEC-06 | P0 | 限流及輸入安全 — 註冊、登入、碼、proof、圖片、Demo、查單；大小限制、XSS/SQLi、CSRF、路徑檢查、拒跨店。 | 新增留貨期限與活躍查單 token 綁定 guard；損壞公開投影 fail closed。 | 其他限流、圖片、登入、跨店及完整 API 尚未驗收。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 其他限流、圖片、登入、跨店及完整 API 尚未驗收。 | PARTIALLY IMPLEMENTED |
 | OPS-01 | P0 | 正式 staging — Linux Compose/Gunicorn/Nginx，實際 HTTPS、SMTP、獨立 DB、MFA、健康檢查；非開發 launcher。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OPS-02 | P0 | 監控告警 — 5xx、延遲、SQLite busy、磁碟、RAM、backup age、worker heartbeat、郵件失敗；試一次告警送達。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | OPS-03 | P0 | 容量測試 — 模擬多裝置、SKU/訂單/圖片、同時 checkout/核銷/expiry；記 p50/p95、錯誤、資源及鎖；無實測唔承諾容量。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

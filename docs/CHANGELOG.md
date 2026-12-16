@@ -1,5 +1,10 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 — P0 留貨及公開查單安全
+
+- 新留貨以伺服器驗證最多720小時及裝置時間偏差；保留短期 API 留貨及歷史訂單。
+- 活躍查單連結不能改綁其他訂單；保留正常狀態更新及撤銷。歷史 token 永久防重用及完整整合驗收仍待處理。
+
 ## 2026-12-15 — Plain HTTP LAN development mode and HTTP UI compatibility
 
 ### Added

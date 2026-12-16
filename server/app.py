@@ -633,6 +633,15 @@ def stripe_webhook(e,start,send):
   c.execute("DELETE FROM webhook_events WHERE created<?",(now()-180*86400,));c.commit()
  return send("200 OK",{"received":True})
 
+def public_link_conflict(existing,user,expiry,body):
+ """An active bearer link must never be reassigned to a different order."""
+ if existing is None:return False
+ if existing["user"]!=user or expiry>existing["expires"]:return True
+ try:
+  previous=json.loads(existing["body"]);current=json.loads(body)
+  return not isinstance(previous,dict) or not isinstance(current,dict) or previous.get("order")!=current.get("order") or not isinstance(previous.get("order"),str)
+ except (ValueError,TypeError,KeyError):return True
+
 def public_projection(rows):
  if not isinstance(rows,list) or len(rows)>2000:raise ValueError("invalid shared orders")
  out={}
@@ -1342,8 +1351,8 @@ def application(e,start):
      shared=public_projection(p["public_orders"])
      c.execute("DELETE FROM public_orders WHERE expires<=?",(now(),))
      for h,(expiry,body) in shared.items():
-      existing=c.execute("SELECT user,expires FROM public_orders WHERE hash=?",(h,)).fetchone()
-      if existing and (existing["user"]!=r["user"] or expiry>existing["expires"]):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
+      existing=c.execute("SELECT user,expires,body FROM public_orders WHERE hash=?",(h,)).fetchone()
+      if public_link_conflict(existing,r["user"],expiry,body):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
      c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
      c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
     c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),file_iv(f),r["user"],rev))
