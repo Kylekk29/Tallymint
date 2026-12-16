@@ -35,13 +35,13 @@ def image_references(db,cloud):
   shop=json.loads(document)
   if shop.get("format")!="Tallymint-2":continue
   for item in shop["data"]["items"]:
-   url=item.get("img","")
-   if not url or url.startswith("data:image/"):continue
-   prefix=f"/api/images/{user}/"
-   if not url.startswith(prefix) or not re.fullmatch("[a-f0-9]{64}",url[len(prefix):]):
-    raise ValueError("Invalid managed image reference")
-   digest=url[len(prefix):]
-   required.add(f"s3-images/shops/{user}/images/{digest}" if cloud else f"images/{user}/{digest}")
+   for url in [item.get("img",""),*item.get("extraImages",[])]:
+    if not url or url.startswith("data:image/"):continue
+    prefix=f"/api/images/{user}/"
+    if not url.startswith(prefix) or not re.fullmatch("[a-f0-9]{64}",url[len(prefix):]):
+     raise ValueError("Invalid managed image reference")
+    digest=url[len(prefix):]
+    required.add(f"s3-images/shops/{user}/images/{digest}" if cloud else f"images/{user}/{digest}")
  return required
 
 def image_mime(raw):

@@ -140,3 +140,20 @@ class ImportReceiptTests(unittest.TestCase):
         second["importReceipts"][-1]["confirmed"]=True
         self.assertTrue(ledger.valid_transition(first,second,1000,actor="editor"))
         self.assertFalse(ledger.valid_transition(second,prior,1000,actor="editor"))
+
+
+class GalleryTests(unittest.TestCase):
+    def test_secondary_images_are_unique_shop_scoped_and_backed_up(self):
+        import backup,json,sqlite3
+        from contextlib import closing
+        paths=["/api/images/shop/"+x*64 for x in "abcdef"]
+        data=shop(product(img=paths[0],extraImages=paths[1:]))
+        self.assertTrue(ledger.validate(data,"shop"))
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE shops(user TEXT,document TEXT)")
+            db.execute("INSERT INTO shops VALUES (?,?)",("shop",json.dumps(dict(format="Tallymint-2",data=data))))
+            self.assertEqual(backup.image_references(db,False),{"images/shop/"+x*64 for x in "abcdef"})
+            self.assertEqual(len(backup.image_references(db,True)),6)
+        for invalid in [paths,[paths[0]],[paths[1].replace("/shop/","/other/")],[paths[1]]*2]:
+            data["items"][0]["extraImages"]=invalid
+            self.assertFalse(ledger.validate(data,"shop"))

@@ -242,6 +242,10 @@ def validate(d,user):
         image=i.get("img","")
         if not isinstance(image,str):return False
         if image and not (re.fullmatch(r"/api/images/"+re.escape(user)+r"/[a-f0-9]{64}",image) or (len(image)<=17_000_000 and re.fullmatch(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+",image))):return False
+        extra=i.get("extraImages",[])
+        if not isinstance(extra,list) or len(extra)>5 or (extra and not image):return False
+        if any(not isinstance(url,str) or not re.fullmatch(r"/api/images/"+re.escape(user)+r"/[a-f0-9]{64}",url) for url in extra):return False
+        if len(set([image,*extra]))!=len(extra)+1:return False
         if "art" in i and (not isinstance(i["art"],list) or len(i["art"])!=3 or i["art"][0] not in ("tee","bag","cap","mug","pack","scarf") or not all(isinstance(c,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",c) for c in i["art"][1:])):return False
         items[key]=i;skus.add(sku);variants.add(variant)
     batches=preorder_batches.records(d,items)

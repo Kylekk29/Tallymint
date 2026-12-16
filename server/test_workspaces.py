@@ -6,9 +6,9 @@ import uuid
 from unittest.mock import patch
 
 import admin_identity
+import test_app  # Configure the disposable test origin before loading the WSGI app.
 import app
 import migrate_postgres
-import test_app
 import workspaces
 
 class WorkspaceTests(unittest.TestCase):

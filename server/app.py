@@ -1341,8 +1341,8 @@ def application(e,start):
       c.rollback();return send("403 Forbidden",{"error":"目前未開放自訂訂單訊息範本"})
      if not sales_channels_enabled() and managed_validation.sales_channels_changed(previous,data):
       c.rollback();return send("403 Forbidden",{"error":"目前未開放銷售渠道"})
-     existing_images={i.get("img") for i in previous["items"]}
-     new_images={i.get("img","") for i in data["items"]}-existing_images
+     existing_images={url for i in previous["items"] for url in [i.get("img",""),*i.get("extraImages",[])]}
+     new_images={url for i in data["items"] for url in [i.get("img",""),*i.get("extraImages",[])]}-existing_images
      for url in new_images:
       if url.startswith("/api/images/"):
        h=url.rsplit("/",1)[1]
