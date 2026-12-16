@@ -1,5 +1,10 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 更改登入電郵、訂單 actor、移除未用 teamMember UI
+
+- 帳戶安全新增「更改登入電郵」（目前密碼＋新地址 24 小時確認連結；confirm 前舊電郵有效）。
+- 訂單 timeline 顯示 extendHold／amendOrder／address change actor；移除「其他店舖帳號／授權其他店主」未用 UI；PWA cache v51。
+
 ## 2026-12-16 · UI/UX 重審 11 項 VERIFIED
 
 - 第二輪代碼／測試重審後，UX-NAV-01／05／06、UX-BTN-07／08、UX-FORM-03／06、UX-TBL-03、UX-MOB-06、PAGE-UX-12、PAGE-UX-22 升 VERIFIED；UI/UX 31。

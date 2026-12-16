@@ -1,5 +1,13 @@
 # V1.0 測試證據
 
+## 2026-12-16 · account email change, order actors, teamMember UI removal
+
+- Commit `d7163087cd607063a029a7e9504ce567283d44ce`.
+- Account email change: `/api/auth/email/change/request` (current-password gated; new-address confirmation), `/api/auth/verify/confirm` handles `email_change:` token; old email stays until confirm. Test `server/test_email_delivery.py::test_email_change_requires_current_password_and_confirms_via_new_address` PASS.
+- PAGE-UX-17 agent fields: core records, UI timeline display, managed_validation optional actor (max 128 text); tests in test.cjs, server/test_specs.py, merchant_ui, browser.
+- Unused 其他店舖帳號／授權其他店主 UI removed; browser test grants via API then validates switch flow.
+- Suites: server unittest test_specs/test_email_delivery/test_order_address/test_order_amendment 25 tests OK; node test.cjs 51 groups PASS; merchant_ui/specs/landing PASS; browser full suite exit 0; PWA v51. Counts 73/25/134/247/9; P0 37/5/89/69; UIUX 32/0/7/53.
+
 ## 2026-12-16 · UI/UX round-2 audit (11 promotions)
 
 - Read-only audit at b677187 after earlier UI fixes; fast suites rerun at c937883: node test.cjs 51 groups, merchant_ui, specs, landing PASS；browser.cjs full suite exit 0 at d8bb22b。

@@ -1,5 +1,16 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Account email change + order actors + remove teamMember UI（最新）
+
+- Commit `d7163087cd607063a029a7e9504ce567283d44ce`：
+  - **更改登入電郵**：設定 → 帳戶安全 → 「更改登入電郵」。要目前密碼 + 新電郵；`POST /api/auth/email/change/request` 寄 24 小時確認 link 去新地址；`/api/auth/verify/confirm` 識別 `email_change:` token，confirm 前舊 email 不變，成功後 update 新 email（email_changed toast）。Server restart 咗 8000 令 endpoint 生效（早前 not found 係舊 process 未載入）。
+  - **PAGE-UX-17**：core.js 加 optional actor 到 holdExtensions／itemChanges／addressChanges；UI 傳 session actor；orderEvents 顯示（舊 record fallback「未記錄」）；managed_validation 接受 optional actor（拒 unknown field）。**PAGE-UX-17 → VERIFIED**。
+  - **移除 unused `其他店舖帳號`／`授權其他店主` UI**：刪 workspaces modal section、teamMember dialog／dispatch／ownerOnly 字；保留 staff + switchShop／backend API。Browser test 改為直接 API grant 後再驗證切換。
+- Tests：server unittest test_specs／test_email_delivery／test_order_address／test_order_amendment 25 tests OK；node test.cjs 51 groups；merchant_ui／specs／landing PASS；browser full suite exit 0（PWA v51 rebuild）。
+- 最新 counts：**73 VERIFIED／25 pending／134 partial／247 NOT REVIEWED／9 deferred**；P0 37／5／89／69；UI/UX 32／0／7／53。
+- Cleanup：已刪 9 個 empty temp dirs、__pycache__、.ruff_cache，之後經 owner「清」刪 browser-artifacts 826MB、.tallymint-local/release-browsers 1103.71MB、uv-cache 73.28MB（約 2.0GB）。Live `.tallymint-local/tallymint.sqlite3`、.venv、node_modules、source 保留；`.local-pilot` 舊 pilot DB/token 未刪。
+- **Goal 狀態**：owner 要求 reset round counter；runtime 唔支援，嘗試 pause→create→edit 後 `roundsStarted` 仍 24，我已將 maxGoalRounds 改 60；goal 現時 paused，model 被拒 resume，需使用者喺 goal UI 按 Resume／resume goal，之後可繼續自動 rounds。
+
 ## 2026-12-16 · UI/UX 第二輪重審：11 項升 VERIFIED（最新）
 
 - Read-only subagent `uiux-round2-auditor` 重審 main `b677187` 之後嘅 remaining UI/UX；code 之後只有 dev-origin 及 email-verification UI 改動（`d8bb22b`），fast suites 重跑 PASS，browser full suite exit 0。
