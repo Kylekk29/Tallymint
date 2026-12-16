@@ -1,25 +1,20 @@
 # Tallymint Cloud · IG 小店管家
 
-## 2026-12-16 · 商品、客戶及報表
-
-Product imports accept UTF-8 CSV and single-sheet XLSX with literal values. For the local Chromium worksheet check run node tests/workbook.cjs. See docs/MERCHANT-GUIDE.md for limitations.
-
-## 2026-12-16 · P0
-
-See the [P0 acceptance report](docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md) for local evidence and outstanding checks. Production release remains on hold.
+**Start here:** [Current overview](docs/PROJECT_CONSOLIDATED_SUMMARY.md) · [documentation index](docs/README.md) · [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md) · [latest handoff](HANDOFF.md). Requirements: [Master Plan](Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md). Owner decisions: [R01](Tallymint_Product_Owner_Decisions_R01.md), [R02](Tallymint_Product_Owner_Decisions_R02.md), [R03](Tallymint_Product_Owner_Decisions_R03.md), [R04](Tallymint_Product_Owner_Decisions_R04.md); execution prompt [v3.1](Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md). Production remains **NO-GO**. The [P0 acceptance report](docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md) is a `6a88905` historical snapshot, not current status.
 
 Shop inventory, orders, shipping and cashbook web application for independent Instagram merchants. The hosted HTTPS application is the canonical client across browser, installable PWA and Windows launcher.
 
 ## Documentation
 
-See the [documentation index](docs/README.md) for merchant, operations and development references.
+[docs/README.md](docs/README.md) is the complete index; the table below lists selective starting points.
 
 | Reader | Start here |
 | --- | --- |
+| New reader | [Current overview](docs/PROJECT_CONSOLIDATED_SUMMARY.md), then [documentation index](docs/README.md) and [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md) |
 | Merchant or pilot tester | [Merchant guide](docs/MERCHANT-GUIDE.md) for registration, first order, staff and renewal |
 | Email operator | [Email guide](docs/EMAIL-GUIDE.html) for webmail, SMTP, account messages and delivery testing |
 | VPS operator | [VPS runbook](docs/VPS.md) for setup, launch checks, monitoring, backup and recovery |
-| Developer | [Cloud architecture](CLOUD_ARCHITECTURE.md) for APIs and storage, then [current handoff](HANDOFF.md) for release status |
+| Developer | [AGENTS](AGENTS.md), [Cloud architecture](CLOUD_ARCHITECTURE.md), [UI/UX standard](docs/UI_UX_DESIGN_STANDARD.md), then [latest handoff](HANDOFF.md); the release gate is [V1 acceptance](docs/V1_RELEASE_ACCEPTANCE.md) |
 | Pilot owner | [Pilot notes](PILOT.md) and [commercial master plan](Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) |
 | Release reviewer | [Commercial engineering tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md), [acceptance gates](docs/V1_RELEASE_ACCEPTANCE.md), [test evidence](docs/TEST_REPORT.md) and [changelog](docs/CHANGELOG.md) |
 

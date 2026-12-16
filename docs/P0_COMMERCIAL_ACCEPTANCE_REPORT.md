@@ -1,5 +1,7 @@
 # P0 商業驗收紀錄
 
+> **歷史快照（6a88905，2026-12-16）**：本頁只保留當時批次嘅本機證據；其中靜態狀態／數字（例如未審查項目）已被及後批次取代。現行狀態只以 [Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) 為準；整理本頁冇新增任何 VERIFIED。Production 仍 NO-GO。
+
 2026-12-16 · 基線 6a88905 · 渠道 81896b4 · 商品 97e10f4 · CRM af8bab5。正式上線暫緩。
 
 本輪逐項結果見下表。其餘 ID 的狀態、證據及待辦以 [完整 Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) 為準。未執行新提交 CI，未新增 VERIFIED。

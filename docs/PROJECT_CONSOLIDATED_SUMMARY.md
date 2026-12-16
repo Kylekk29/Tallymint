@@ -1,73 +1,112 @@
 # Tallymint — 統一專案總覽及改善優先級
-更新：2026-12-16｜審查基準 [ef3d66c](https://github.com/Kylekk29/Tallymint/commit/ef3d66ca07f2462c9526255ab1091464b9a31d01)（11:14:38 HKT）
-本文件整合文件索引、現行規格、交接及驗收證據，供產品負責人及開發代理快速接手。不是另一份 Tracker，不替代原有規格、測試證據或商業批准。不刪除或覆寫歷史資料。後續以最新 main 和逐項 Tracker 為準。
 
-## 1. 核心結論
-Tallymint 是香港 IG／WhatsApp 小店的營運工具，而非網店建站或大型 ERP。買家沿用原本渠道，店主用 Tallymint 找貨、開單／留貨、人工核款、寄件／交收、查數及對帳。重點由增加功能轉為完整工作流程、易用性及可信交易。
-保留 Python WSGI + Gunicorn + SQLite + Vanilla JS、綠色品牌、自然 zh-HK、HKD/HKT。Windows launcher、網站、PWA 共用中央服務。PostgreSQL 僅實驗；不重寫 Vue/React/FastAPI，不進入 P3。
+更新：2026-12-16｜最近 code baseline `7e2dc67`（coupon revision + latest-main regression repairs）｜本文件係快速總覽，**不是**需求或狀態 register。
+權威次序：Kyle 最新指示及 [AGENTS](../AGENTS.md) → [Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) 需求 → [Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) 逐 ID 證據 → [HANDOFF](../HANDOFF.md) 最新交接 → 本摘要及歷史文件。完整文件索引見 [docs/README.md](README.md)。
 
-## 2. 現行狀態（不是功能完成率）
+## 1. 產品定位
+
+Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operating System），不是網店建站平台或大型 ERP。買家沿用原本渠道；店主用 Tallymint 查貨、開單／留貨、人工核款、寄件／交收、日結及對帳。目標：**Simple to use. Powerful underneath. Reliable for business.**
+
+保留 Python WSGI + Gunicorn + SQLite + Vanilla JS、綠色品牌、自然 zh-HK、HKD/HKT。Windows launcher、網站、PWA 共用中央服務。PostgreSQL 只屬實驗；不引入 Vue／React／FastAPI，不開發 P3。**Production 仍 NO-GO。**
+
+## 2. 現行狀態（由 `python validate_tracker.py --write-summary` 產生；不是功能完成率）
+
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 20 | 21 | 88 | 71 | 0 | 200 |
+| P0 | 20 | 21 | 89 | 70 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 0 | 0 | 15 | 77 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 24 | 41 | 141 | 273 | 9 | 488 |
-479 個適用 ID 中 24 正式驗收（5.0%），P0 20/200（10%）。ID 可交叉驗收，不能換算成工時、功能實作比例或發布完成率。78 個原 P1/P2 ID 已提升 P0；以最新優先級為準。
-最新基準 commit 為 test: cover merchant actor compatibility and workflow integration [skip ci]。查 exact-head push Actions 返回空清單；不能用歷史綠燈代替。Production NO-GO。
+| 合計 | 24 | 41 | 142 | 272 | 9 | 488 |
 
-## 3. 已有能力與驗收缺口
-| 模組 | 文件記錄的現有能力／近期實作 | 優先補足 |
+479 個適用 ID 中 24 正式驗收（5.0%）；P0 20/200（10%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+
+2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字；**沒有新增 VERIFIED**。上一批 `[skip ci]` push 冇 exact-head Actions，不能以歷史綠燈代替。
+
+## 3. 已有能力及驗收缺口（以程式、實際測試及 Tracker 為據）
+
+| 模組 | 現有能力／近期實作 | 優先補足 |
 |---|---|---|
-| 商品及庫存 | 商品/規格/分類、多圖、複製、批量改價及到貨、盤點、CSV/單頁純值 XLSX、供應商、異動歷史 | 同 SKU 並行、零庫存、可售三數一致、實機掃碼/HEIC、匯入大檔及錯誤、圖片引用/還原 |
-| 開單及留貨 | 分開入口、購物籃、散客、無付款留貨、期限延長、部分未付款取消、重複提交核對 | OR-01/ST-02/F27/F28/N19；跨裝置/worker、到期競爭、失敗無孤兒帳簿、真正熟手時間 |
-| 訂單及款項 | 歷史快照、標籤、備註、複製、付款分次/沖銷、退款及實物退回區分、列印 | F14/PAY-04 跨月沖銷；F15/OR-06 部分取消；F11 已付款改單政策待批准；所有金流與庫存逐筆核對 |
-| 員工及日結 | 最新批次新增 staff_profiles、顯示名稱、服務端 merchantActorV1、訂單/金流/庫存經手人及日結 | F19 完整事件（修改/延期/交收等）、同名改名/移除重建、跨店/偽造、舊資料未知、備份還原、全 API/browser |
-| CRM | 獨立客戶 ID、歷史訂單、標籤、匯入及店主受限匯出、封存 | 手機、私隱、舊單、未完成單、欠款和跨期對帳 |
-| 工作台/報表 | 待付款/留貨/交收/庫存待辦；渠道快照、年度分析、庫存估值、日結、CSV | 原單與報表/匯出一致，未知成本不作零，開單人與收款人分開，HKT 跨日跨期 |
-| 新手/公開 Demo | DB onboarding_progress、獨立持久化 Demo 24h、可重設、註冊驗證 | C12 跨裝置/還原、空店/真實任務、320px、唯讀、試用到期；不混入真商戶資料 |
-| 訂閱/管理後台 | 14 日新試用、保留舊到期、人工付款證明/核款、優惠碼/服務兌換/推薦分開 | 真實測試信箱、MFA、證明私有存取、完整權限及分頁；正式價格/付款政策待批 |
-| 營運安全 | tenant/role/entitlement/Origin、revision CAS、receipt、到期 worker、加密備份、私有營運狀態 | N05–N07 獨立異地取回與還原、告警、RPO/RTO、實際部署驗收 |
-功能在程式或局部測試中存在不等於正式 VERIFIED。具體狀態以 Tracker 每列為準。
+| 貨品及庫存 | 貨品／規格／分類／供應商、多圖、複製、批量改價及到貨、盤點、CSV／單頁純值 XLSX、異動歷史 | R04 決策落地：統一「貨品」、SKU 成本／條碼／舊 SKU、圖片排序、三庫存數字一致、零庫存、並行、匯入預覽及原子性 |
+| 開單及留貨 | 分開入口、購物籃、預設散客、無付款留貨（文案已改為留貨期限並摺疊付款方式）、期限延長、部分未付款取消、重複提交核對 | OR-01／ST-02／F27／F28／N19：跨裝置／worker、到期競爭、最後一件並行、失敗無孤兒帳簿、真機及熟手時間 |
+| 訂單及款項 | 歷史快照、標籤、備註、複製、分次付款、沖銷、退款及實物退回分開、列印 | F14／PAY-04 跨日／跨月沖銷；F15／OR-06 部分取消及 expiry race；F11 已付款改單**待政策批准**（現有覆蓋僅未收款改單）；逐筆金流對帳 |
+| 員工及日結 | `staff_profiles`、可修改顯示名稱、伺服器 `merchantActorV1`（新 orders／money／moves）、CSV 經手人及日結 | **F19 剩餘**：`holdExtensions`、`itemChanges`、`addressChanges` 未有 actor，時間線未顯示經手人；舊資料未知。Owner 2026-12-16 指示本輪不以經手人閉環為焦點，但缺口保留 |
+| CRM | 獨立客戶 ID、相似客戶提示（需確認保留獨立）、歷史訂單、標籤、匯入及店主受限匯出、封存 | 手機、私隱、舊單、未完成單、欠款和跨期對帳 |
+| 工作台／報表 | 待付款／留貨／交收／庫存待辦、渠道快照、年度分析、庫存估值、日結、CSV | 原單與報表／匯出一致，未知成本不作零，開單人與收款人分開，HKT 跨日跨期 |
+| 新手／公開 Demo | DB `onboarding_progress`、獨立持久化 Demo 24h、可重設、電郵驗證 | C12 跨裝置／還原、空店／真實任務、320px、唯讀、試用到期；Demo 不混入真商戶資料 |
+| 訂閱／管理後台 | 14 日新試用、舊到期保留、人工付款證明／核款、優惠碼版本修訂及歷史、服務兌換／推薦分開 | 真實測試信箱、MFA、證明私有存取、完整權限／分頁；正式價格／付款政策待批 |
+| 營運安全 | tenant／role／entitlement／Origin、revision CAS、receipt、到期 worker、加密備份、私有營運狀態、優惠碼版本歷史 | N05–N07 獨立異地取回與還原、告警、RPO/RTO、完整安全及 staging 驗收 |
 
-## 4. 最新測試與阻礙
-- 歷史 6a88905–af8bab5：Python SQLite/實驗 PG 346 項（345 PASS、1 SKIP）；41 JS groups、Chromium 38 PASS、P2 Chromium 2 路、launcher/tracker 各 6；未跑該批 WebKit/實機/新 CI。
-- 78bc2c2–6eadbf0：45 JS groups PASS、11 圖片/規格相關測試 PASS；未重跑全 browser/PG。
-- 最新經手人批次：隔離 Python 8/8 PASS；V8 替身核心 5/5 PASS、語法解析及 helper PASS；非完整 Node/WSGI/PG/瀏覽器。新增 staff/API/browser regression 未執行。原交接記錄 DNS 阻止完整 clone。
-- 新版 CI 無 push run；本報告不執行新測試，不提升任何狀態。
-- F19 的 Actual gap 仍含新增可信快照之前的缺口，F05 仍含舊文案描述；ST-02 已有局部測試但保持 NOT REVIEWED；須先核實實作再更新現況/歷史欄，不憑文案提升 VERIFIED。
-- Master Plan/Tracker 為逐項規格；HANDOFF/DEEPSEEK_HANDOFF 包含歷史計數和接續指示，不能把較早數字當成當前進度。最新正式放行文件為 NO-GO。
+## 4. 架構、安全及商業政策
 
-## 5. 建議執行批次（不新增需求 ID，不更改優先級）
-1. 完整 worktree、canonical build、全 Node/Python/API/SQLite/PG（實驗）、Chromium/WebKit；先修最新整合回歸。與 owner 核對 CI quota 限制後再安排 exact-code CI。F19/OR-01/ST-02/N19/F27/F28。
-2. 店主及兩名員工完整工作日：開單、無付款留貨、分次收款、交付、退款/退貨、盤點、日結及 CSV。驗證歷史 actor、同名、改名、跨店、斷線和最後一件。F14/PAY-04/F15/OR-06；F11 先確認政策。
-3. 商品與客戶日常工作、工作台/報表；按角色驗收真實任務、匯入/匯出/搜尋、HKT、報表對帳。P0 剩餘項逐行處理。
-4. UI/UX：同一工作流程內統一元件、圖示與文字、清晰單一主動作、手機底部操作、44px 觸控、320px/200% zoom、鍵盤、真機及新手/熟手/唯讀測試。以 UI_UX_DESIGN_STANDARD 的目標為準，未實測不得宣傳：首件商品至首單 3 分鐘內、熟手簡單單 20 秒內、商品搜尋 5 秒內。
-5. 備份與放行：隔離 Compose、HTTPS/SMTP/MFA、異地加密還原、權限/交易對帳、告警實收及 RPO/RTO；完成政策及實機驗收後才由 owner 放行。然後按批准安排 3 間試點、2 間重複使用、1 間付費；現時未確認達標。
-6. 清理 P1/P2、92 UI/UX 驗收；不無限擴張功能。逐 ID 保留證據。
+- 中央伺服器及 SQLite 係持久權威；店舖文件（Tallymint-2 managed）+ 修訂版 CAS + operation receipt/fencing。金錢用整數港仙；成交價、付款、庫存及經手人快照不可被舊寫入端覆蓋歷史。私有附件留喺受權限保護嘅持久儲存；BLOB 政策未批。
+- 保留 HTTPS、CSRF／Origin、server-side 權限及租戶隔離；唔為測試放寬。公開查單只投影必要資料，唔洩露內部員工身份。舊資料未知不補造。
+- 新公開註冊 14 日由註冊日起計、保留舊到期；HK$68 係未批准測試價；HK$48、AlipayHK、零元 coupon、跨方案兌換未批准；Stripe off，無真收費。FPS／銀行轉帳人工核實不等於 Tallymint 代收款；平台訂閱費與商戶買家付款分開。
+- R04 五項產品負責人修訂取代衝突舊答案：**只做單店**（唔做跨店 Workspace）；店舖**唯一登入名稱**同**可重複公開店名**分開；保留電郵驗證；**唔會自動建立第一張正式訂單**；登入失敗统一提示（唔公開帳戶存在性）。R01–R04 共 169 項係方向，不等於已實作／已驗收；唔新增 Tracker ID。
 
-## 6. 商業及安全邊界
-新公開註冊由註冊日起計 14 日，既有到期日不改；HK$68 為未批准測試價，HK$48/AlipayHK/跨方案兌換/零元優惠等未批准，Stripe off。人工 FPS/銀行轉帳核實不等於代收款；客戶付款與平台費分開。保存期限/BLOB 等政策待批。P3、正式部署、真收費、外發訊息及商戶聯絡不在本輪。
-保留 HTTPS、CSRF、server-side 權限、tenant 隔離、整數金額、不可變成交及帳簿快照、原子交易、revision/receipt/fencing；未知交易先核對原單；未知舊經手人不補造。SQLite 為目前正式儲存基準，私有附件保留持久儲存。不可用舊寫入端直接覆蓋新版欄位。
+### 產品負責人決策 → 現有 Tracker 方向對照（非新增 ID、非逐項驗收）
 
-## 7. 文件整合索引（閱讀路徑）
-| 文件 | 角色及摘要 |
+| 決策 | 方向 | 相關現有 canonical 範圍 |
+|---|---|---|
+| R01-01–08 | 小店營運平台、POS 般簡單、手機／桌面、五個主要導覽 | PAGE-UX-01／09／10／13／16、UI/UX 64 微項、D01–D14 |
+| R01-09–16 | 手機底部導覽、中央開單、全站搜尋、圖示＋文字、表格／Drawer | PAGE-UX-01／09／10／13／16、UX-*、E15、F22 |
+| R01-17–25 | 漸進揭示、風險分級、離線安全草稿、今日待辦、低風險細節 | UX-FEED-*、UX-VIS-*、D01–D14、PAGE-UX-09／15 |
+| R02-01–09 | 貨品合併庫存、開單／留貨、快遞入口、Sidebar 分組、分類搜尋 | E01–E21、F01–F28、ST-01–ST-10、OR-01–OR-09、PAGE-UX-10／13／14 |
+| R02-10–16 | 淺色暖白＋綠色、圓角、SVG 圖示、狀態標籤、reduced motion | UI/UX 64 微項、PAGE-UX-01 |
+| R02-17–21 | 首頁快捷開單／查貨、待辦、精簡財務數字、當前店舖身份 | D01–D14、PAGE-UX-09、UX-VIS-08 |
+| R02-22–29 | 表格欄位、搜尋／分頁、返回位置、Drawer／手機全屏、錯誤及空狀態 | E15、F22、G01／G02、PAGE-UX-16、UX-FEED-* |
+| R02-30–36 | 減號／輸入／加號、固定購物籃、收據結果、安全草稿、44px、處理中 | F01／F02／F03、PAGE-UX-13／14／15、UX-FEED-* |
+| R03-01–08 | 一帳戶一店、店舖登入／公開名稱分開、員工獨立登入、所有權 | C01–C18、N01–N29、F19、ST-* |
+| R03-09–18 | 註冊欄位、電郵驗證、條款／推廣分開、可重複公開名稱 | C01–C18、A11、C09 |
+| R03-19–28 | 電郵／密碼登入、密碼管理、MFA、安全復原、工作階段 | C04–C08、N07–N18、SEC-*（相關 auth IDs） |
+| R03-29–39 | 任務式可跳過 onboarding、完成由伺服器真實成果計算、舊商戶 | C11–C14、ON-02／ON-03、UI onboarding 相關 |
+| R03-40–45 | 設定中心、帳戶刪除、試用提示、到期唯讀匯出、授權 | C15–C18、J01–J23、N27、BIL-* |
+| R04-01–05 | 單店（取代 R03-02）、唯一登入名稱、保留驗證、無自動首單、统一登入錯誤 | C01–C18、N01–N29（auth／tenant／驗證）；F01／F04（首單） |
+| R04-06–16 | 統一「貨品」、手機每款一列、桌面分組、三 tab、新增流程、必填／選填、標籤、複製草稿 | E01–E21、ST-01–ST-10、PAGE-UX-10 |
+| R04-17–26 | 單一規格都有 SKU、顏色尺寸自訂、組合生成、SKU 成本庫存／售價、受控改 SKU、條碼 | ST-03–ST-10、E04–E10、E15 |
+| R04-27–33 | 多圖上限、規格圖、手機選圖／重試、縮圖、排序、佔位圖、失敗保留表單 | E02、E03、UI 圖片相關微項 |
+| R04-34–44 | 三庫存數字、留貨只減可售、補貨增量、盤點實數、更正零、異動原因、低庫存門檻、缺貨、預訂、並行盤點 | ST-01–ST-10、E16、E20、E21、F05、F07、F08、OR-01、N19 |
+| R04-45–53 | 多欄搜尋及精確優先、所有狀態、排序、快速改價、批量選取／改價／補貨／上下架／分類、封存歷史 | E15、E04、E05、E19、E20、E21、OR-*、ST-* |
+| R04-54–63 | CSV／現有 XLSX 模板、自動欄名、重複 SKU、庫存更新方式、預覽、原子提交、防重複、SKU 匯出 | E12、ST-03–ST-06、OR-05–OR-09、G 相關匯出、E15 |
+
+以上只係主題對照，實際逐項要求及狀態睇對應 Tracker 列；決策唔會自動提升任何 ID。
+
+## 5. 最新本機證據及阻礙
+
+- 2026-12-16 Stage A（code `7e2dc67`）：`test_commercial_codes` 10/10 PASS；完整 Python suite 376 tests OK (skipped=61)；`node test.cjs` 48 groups PASS；`merchant_ui.cjs`、`specs.cjs`、`workbook.cjs` exit 0；`build_frontend.py` 無 generated diff。
+- Chromium（Playwright、loopback HTTPS）：`tests/p2_browser.cjs` 兩條 flow PASS，包括 admin 優惠碼修訂→v2→版本紀錄→CSV。只因最新 main 行為更新過時測試假設（登入導覽 race、預設散客「散客」、相似客戶 keepDistinct、merchantActorV1 比較、Windows SQLite 連線清理），冇放寬 coupon assertions。
+- 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
+- **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
+- F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。
+
+## 6. 下一步（依賴順序；P0 未完成前唔擅自做 P1/P2/P3）
+
+1. 完成 v3.1 §0.1 文件治理（本摘要、docs/README 完整索引、HANDOFF／DEEPSEEK_HANDOFF 去重、歷史文件標示、R01–R04 → Tracker ID 對照）。
+2. 依 owner 2026-12-16 指示（**經手人閉環不是本輪焦點**）優先：**F14／PAY-04** 款項更正及跨期、**F15／OR-06** 部分取消及 expiry race；保持原帳、原子 rollback、逐筆對帳。F11 只記錄政策門檻，不實作。
+3. 核心交易安全回歸：**F27、F28、OR-01、ST-02、N19**——跨裝置／worker、最後一件並行、重複提交、留貨到期競爭、無孤兒 ledger、庫存三數一致；`[skip ci]` 期間用本機實測，待 quota 恢復再要 exact-head CI。
+4. 按 R04 落實貨品／SKU／圖片／庫存／搜尋／批量／匯入匯出（映射現有 P0 IDs）；再做工作台、CRM、寄件、日結報表、Onboarding。
+5. 最後：N05–N07 備份還原、安全／效能／staging 及正式放行檢查。Kyle 未獨立批准前唔部署、唔收費。
+
+## 7. 文件導讀（現行 vs 歷史）
+
+| 文件 | 角色／狀態 |
 |---|---|
-| [README](../README.md) / [文件索引](README.md) | 專案入口、啟動、政策、操作及相關文件 |
-| [AGENTS](../AGENTS.md) | 代理規則、ID 驗收、開發安全、build/commit |
-| [HANDOFF](../HANDOFF.md) / [DEEPSEEK_HANDOFF](../DEEPSEEK_HANDOFF.md) | 最新交接與歷史進度；只取最新有效指示，不複製歷史數字 |
-| [Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) / [Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) | 規格與逐 ID 證據唯一依據，488 項完整保留 |
-| [UI/UX Standard](UI_UX_DESIGN_STANDARD.md) / [UI Audit](UI_UX_AUDIT.md) / [Workflow Audit](MERCHANT_WORKFLOW_AUDIT.md) | 品牌、元件、逐頁、使用者及經手人營運閉環 |
-| [P0 Acceptance](P0_COMMERCIAL_ACCEPTANCE_REPORT.md) / [Test Report](TEST_REPORT.md) / [Changelog](CHANGELOG.md) | 實作批次、測試、缺口與歷史版本 |
-| [Merchant Guide](MERCHANT-GUIDE.md) / [Pilot](../PILOT.md) | 真實工作流程、虛構 Demo、試點成功條件 |
-| [Architecture](../CLOUD_ARCHITECTURE.md) | WSGI、revisioned documents、API、SQLite、實驗 PG、交易及私隱 |
-| [VPS](VPS.md) / [Deployment Checklist](DEPLOYMENT_CHECKLIST.md) / [Release Acceptance](V1_RELEASE_ACCEPTANCE.md) | 127.0.0.1:5555 upstream、Nginx HTTPS、部署/放行驗收 |
-| [Migration](MIGRATION.md) / [Rollback](ROLLBACK.md) / [PG Recovery](POSTGRES_RECOVERY.md) | 保留舊單/歷史；隔離備份與復原；PG 非正式 |
-| [Email Guide](EMAIL-GUIDE.html) | SMTP、自動驗證與重設、人工收件及回覆 |
+| [README](../README.md) / [docs/README.md](README.md) | 專案入口；docs/README 係完整索引 |
+| [AGENTS](../AGENTS.md) | 開發規則、ID 驗收、build／commit／安全 |
+| [Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) / [Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) | 需求權威／唯一逐 ID 狀態及證據（488 項） |
+| [HANDOFF](../HANDOFF.md) / [DEEPSEEK_HANDOFF](../DEEPSEEK_HANDOFF.md) | HANDOFF 頂部係最新交接；本文歷史按日期保留 |
+| [v3.1 執行指示](../Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md) | 最新全產品精修／安全／批次指示 |
+| [R01](../Tallymint_Product_Owner_Decisions_R01.md)／[R02](../Tallymint_Product_Owner_Decisions_R02.md)／[R03](../Tallymint_Product_Owner_Decisions_R03.md)／[R04](../Tallymint_Product_Owner_Decisions_R04.md) | 產品負責人決策；R04 五項覆蓋 R03 衝突；非驗收證據 |
+| [UI/UX Standard](UI_UX_DESIGN_STANDARD.md) | Owner 批准設計方向；未代表功能完成 |
+| [UI Audit（2026-12-14）](UI_UX_AUDIT.md)／[Workflow Audit（2026-12-16）](MERCHANT_WORKFLOW_AUDIT.md)／[P0 Acceptance（6a88905）](P0_COMMERCIAL_ACCEPTANCE_REPORT.md) | **歷史快照**；文字可能已被及後批次取代，現況以 Tracker 為準 |
+| [Test Report](TEST_REPORT.md)／[Changelog](CHANGELOG.md) | 累積測試證據／版本歷史（歷史紀錄） |
+| [Merchant Guide](MERCHANT-GUIDE.md)／[Pilot](../PILOT.md)／[Email Guide](EMAIL-GUIDE.html) | 店主手冊、試點安排、電郵操作 |
+| [Architecture](../CLOUD_ARCHITECTURE.md)／[Migration](MIGRATION.md)／[Rollback](ROLLBACK.md)／[PG Recovery](POSTGRES_RECOVERY.md) | 系統架構、資料相容、回退及實驗 PostgreSQL 演練 |
+| [VPS](VPS.md)／[Deployment Checklist](DEPLOYMENT_CHECKLIST.md)／[V1 Release Acceptance](V1_RELEASE_ACCEPTANCE.md) | 上線手冊、部署演練／放行條件；目前 NO-GO |
 
-## 8. 開發工作方式與文件改善
-本摘要是快速入口，後續建議 README 或 docs/README 加入口；保留原始文件，不物理合併全部規格及歷史，避免丟失證據。所有進度由 Tracker 生成；HANDOFF 頂部只放當前狀態、阻礙、下一個 ID，歷史按日期保留。測試數字必附 commit、範圍、環境及 NOT RUN。現行文件中有過時歷史描述，先修語義及證據鏈再考慮重組。
-原始碼審查入口：main.py、build_frontend.py、page.html、core.js、ui.js、server/app.py、server/managed_validation.py、server/staff.py、compose.yaml、.github/workflows/ci.yml。ui.js 約 2536 行、app.py 約 1609 行，建議按業務責任漸進拆分而非全面重構。生成 HTML 不直接修改。使用 task_queue.py 選擇小批 ID，validate_tracker.py 核對；完成後記錄真實測試、生成資產及 commit。
-審查範圍為已讀的文件索引所列文件、交接、規格、Tracker 和主要來源檔摘要，不聲稱逐行審計全 repo、執行產品或全量測試；GitHub 連接器未提供完整 tree，本摘要不保證涵蓋未索引檔案。
+## 8. 開發方式
+
+文件整理唔取代功能驗收。每批：核實最新 main／dirty worktree → 用 `python task_queue.py` 取 bounded context → 修改 canonical source／server → 實際跑相關測試、browser、concurrency／restore → `python build_frontend.py`（不要直接改 `Tallymint.html`／`web/index.html`；前端改動同步 `web/sw.js` cache）→ 更新 Tracker 每列及 HANDOFF → `python validate_tracker.py` → scoped commit／push main → 核對 exact-head Actions。`[skip ci]` 期間如實記錄 NOT RUN，不假報 CI；未達 Definition of Done 不升 VERIFIED。
+
+只改 `page.html`、`ui.js`、`core.js`、`web/admin.html`、`web/landing.html`、`server/` 等來源；測試用虛構資料；唔改正式 DB、唔真收費、唔對外商戶聯絡。

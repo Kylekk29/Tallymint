@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tallymint 工作狀態｜2026-12-16 21:22 HKT</title>
+<style>
+:root{--ink:#103d34;--accent:#08785d;--bg:#fcfbf6;--surface:#fff;--line:#dae4da;--muted:#48665c;--warn:#8a4b12;--bad:#8b2e24;--good-bg:#e4f2e8;--warn-bg:#f9edd9;--info-bg:#e8f0ee;--radius:12px}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;font-size:16px;line-height:1.6}
+a{color:var(--accent);text-underline-offset:3px}
+.wrap{width:min(1100px,100% - 32px);margin:0 auto;padding:28px 0 56px}
+header.top{border-bottom:1px solid var(--line);padding:8px 0 22px;margin-bottom:24px}
+.eyebrow{font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.25;margin:6px 0 8px}
+h2{font-size:21px;line-height:1.3;margin:0 0 12px}
+h3{font-size:17px;margin:18px 0 6px}
+p{margin:8px 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:999px;background:var(--info-bg);color:var(--ink);font-weight:700;font-size:14px}
+.chip.active{background:#fff0d5;color:var(--warn)}
+.chip.good{background:var(--good-bg);color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 24px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.card .k{font-size:13px;color:var(--muted);margin:0 0 4px}
+.card .v{font-size:27px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;margin:0}
+.card .s{font-size:13px;color:var(--muted);margin:5px 0 0}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:0 0 18px}
+.bar{display:flex;height:28px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:700;color:#fff}
+.bar span{display:flex;align-items:center;justify-content:center;min-width:1px}
+.v{background:#08785d}.pending{background:#3e7f8f}.partial{background:#8a6a18}.nr{background:#8c9a94}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+ul,ol{margin:6px 0;padding-left:1.35em}
+li{margin:4px 0}
+li::marker{font-weight:700;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:700}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.status{display:inline-block;font-size:12px;font-weight:750;padding:2px 8px;border-radius:6px;line-height:1.5;white-space:nowrap}
+.s-pass{background:var(--good-bg);color:var(--ink)}
+.s-warn{background:var(--warn-bg);color:var(--warn)}
+.s-none{background:#eceae4;color:#555}
+.s-prog{background:#e3eff8;color:#165b7a}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.note{font-size:14px;color:var(--muted)}
+.callout{border-left:4px solid var(--accent);background:#f2f8f4;padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.warn{border-left-color:#a35a12;background:#fdf5e8}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;background:#f0f3ef;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+.hash{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:26px;padding-top:14px}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0}
+@media(max-width:520px){.wrap{width:min(1100px,100% - 20px);padding-top:16px}section{padding:15px 13px}.card{padding:13px 14px}th,td{padding:7px 6px}}
+@media print{body{background:#fff}.wrap{width:100%}section,.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">Tallymint · 開發工作狀態</div>
+  <h1>由「優惠碼版本修訂」到 P0 持續交付</h1>
+  <div class="meta">
+    <span>資料時間：2026-12-16 21:22 HKT</span>
+    <span>分支：<code>main</code></span>
+    <span>最新已 push：<code class="hash">727618e</code></span>
+    <span class="chip active">進行中：v3.1 §0.1 文件治理 Stage B（未 commit）</span>
+  </div>
+</header>
+
+<div class="cards" aria-label="主要狀態數字">
+  <div class="card"><p class="k">P0 正式驗收</p><p class="v">20 / 200</p><p class="s">10.0% VERIFIED；今輪冇新增 VERIFIED</p></div>
+  <div class="card"><p class="k">P0 仍未正式驗收</p><p class="v">180</p><p class="s">21 等測試・89 部分・70 未審查</p></div>
+  <div class="card"><p class="k">全部 488 ID</p><p class="v">24 VERIFIED</p><p class="s">9 DEFERRED P3・455 項未正式驗收</p></div>
+  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">code <code class="hash">7e2dc67</code> → docs <code class="hash">727618e</code></p></div>
+</div>
+
+<section>
+  <h2>P0 驗收進度</h2>
+  <div class="bar" role="img" aria-label="P0 共 200 項：20 VERIFIED、21 等測試、89 部分實作、70 未審查">
+    <span class="v" style="width:10%" title="VERIFIED 20">10%</span>
+    <span class="pending" style="width:10.5%" title="等測試 21">21</span>
+    <span class="partial" style="width:44.5%" title="部分實作 89">89</span>
+    <span class="nr" style="width:35%" title="未審查 70">70</span>
+  </div>
+  <ul class="legend">
+    <li><i style="background:#08785d"></i>VERIFIED 20</li>
+    <li><i style="background:#3e7f8f"></i>IMPLEMENTED — TESTS PENDING 21</li>
+    <li><i style="background:#8a6a18"></i>PARTIALLY IMPLEMENTED 89</li>
+    <li><i style="background:#8c9a94"></i>NOT REVIEWED 70</li>
+  </ul>
+  <table>
+    <thead><tr><th>範圍</th><th class="num">VERIFIED</th><th class="num">等測試</th><th class="num">部分</th><th class="num">未審查</th><th class="num">暫緩</th><th class="num">合計</th></tr></thead>
+    <tbody>
+      <tr><th>P0</th><td class="num">20</td><td class="num">21</td><td class="num">89</td><td class="num">70</td><td class="num">0</td><td class="num">200</td></tr>
+      <tr><th>P1</th><td class="num">3</td><td class="num">20</td><td class="num">33</td><td class="num">73</td><td class="num">0</td><td class="num">129</td></tr>
+      <tr><th>P2</th><td class="num">1</td><td class="num">0</td><td class="num">5</td><td class="num">52</td><td class="num">0</td><td class="num">58</td></tr>
+      <tr><th>UI/UX</th><td class="num">0</td><td class="num">0</td><td class="num">15</td><td class="num">77</td><td class="num">0</td><td class="num">92</td></tr>
+      <tr><th>P3</th><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">9</td><td class="num">9</td></tr>
+      <tr><th>合計</th><td class="num">24</td><td class="num">41</td><td class="num">142</td><td class="num">272</td><td class="num">9</td><td class="num">488</td></tr>
+    </tbody>
+  </table>
+  <p class="note">由 <code>validate_tracker.py --write-summary</code> 產生。ST-02 今輪按實際已執行測試由 NOT REVIEWED 更正為 PARTIALLY IMPLEMENTED；冇升級任何項目至 VERIFIED。</p>
+</section>
+
+<section>
+  <h2>今輪已完成並已 push 到 GitHub main</h2>
+  <div class="two-col">
+    <div>
+      <h3>功能：優惠碼版本修訂</h3>
+      <ul>
+        <li>新增 <code>coupon_versions</code>：每版條款、原因、操作人、時間；<code>coupon_campaigns.version</code> 遞增。</li>
+        <li>舊 SQLite DB migration 回填 v1；<code>version</code> 預設 1。</li>
+        <li><code>POST /api/admin/coupons/revise</code> 建立新版本；<code>/api/admin/coupons/versions</code> 查歷史。</li>
+        <li>已封存不可修訂；<code>max_uses</code>／<code>max_shops</code> 不可低於已用＋預留。</li>
+        <li>報價及預留快照加 <code>coupon_version</code>；舊預留／已核銷報價維持舊價。</li>
+        <li>管理頁新增「修訂優惠碼（建立新版本）」表單及「版本紀錄」對話框。</li>
+      </ul>
+    </div>
+    <div>
+      <h3>修復及回歸</h3>
+      <ul>
+        <li>修正 5 行 Tracker 嘅錯誤多 SHA 格式（<code>；</code> → <code> / </code>），validator 恢復 PASS。</li>
+        <li>P2 Chromium 過時測試假設更新：登入導覽 race、預設散客「散客」、相似客戶需勾 <code>keepDistinct</code>。</li>
+        <li><code>test_sales_channels</code> 比較時核對伺服器 <code>merchantActorV1</code>。</li>
+        <li><code>test_shop_commit</code> 明確關閉 SQLite 連線，修正 Windows cleanup。</li>
+      </ul>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Commit</th><th>內容</th><th>狀態</th></tr></thead>
+    <tbody>
+      <tr><td class="hash">7e2dc67</td><td>feat: version coupon revisions and repair latest-main regressions <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">727618e</td><td>docs: record coupon revision evidence and normalize tracker SHAs <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>實際測試證據</h2>
+  <table>
+    <thead><tr><th>檢查</th><th>結果</th><th>備註</th></tr></thead>
+    <tbody>
+      <tr><td>完整 Python suite（3.12.9／SQLite／<code>.venv</code>）</td><td><span class="status s-pass">PASS</span></td><td>Ran 376 tests in 372.086s；OK (skipped=61)</td></tr>
+      <tr><td><code>server/test_commercial_codes.py</code></td><td><span class="status s-pass">10/10 PASS</span></td><td>新版本、舊預留核銷、名額下限、archived 拒絕、audit、migration 回填</td></tr>
+      <tr><td>JS：<code>node test.cjs</code></td><td><span class="status s-pass">48 groups</span></td><td>另 <code>merchant_ui.cjs</code>、<code>specs.cjs</code>、<code>workbook.cjs</code> exit 0</td></tr>
+      <tr><td>JS 語法：<code>node --check</code></td><td><span class="status s-pass">PASS</span></td><td>core.js／ui.js／test.cjs／web/sw.js</td></tr>
+      <tr><td>Chromium P2 <code>tests/p2_browser.cjs</code></td><td><span class="status s-pass">2 flows PASS</span></td><td>admin 修訂→v2→版本紀錄→CSV；CRM／售價／留貨等完整 flow</td></tr>
+      <tr><td>Canonical build <code>build_frontend.py</code></td><td><span class="status s-pass">無 diff</span></td><td>admin.html 不入 SW cache；冇改生成檔</td></tr>
+      <tr><td>Tracker validator</td><td><span class="status s-pass">PASS</span></td><td>488 IDs、summary 及證據欄位一致</td></tr>
+      <tr><td>WebKit／實體 iPhone・Android／PostgreSQL／staging／真 SMTP／異地還原</td><td><span class="status s-none">NOT RUN</span></td><td>未宣稱通過</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn"><strong>CI：</strong>依現有額度限制以 <code>[skip ci]</code> push；新 commit 冇 exact-head GitHub Actions run。最後見到嘅成功 run 屬較早 <code>bbbc6a2</code>，唔可以當新 commit 綠燈。</div>
+</section>
+
+<section>
+  <h2>進行中：v3.1 §0.1 強制文件治理（Stage B）</h2>
+  <p><span class="chip active">未 commit・未 push</span></p>
+  <div class="two-col">
+    <div>
+      <h3>已完成（工作樹）</h3>
+      <ul>
+        <li>唯讀 doc audit：23 份 Markdown + 1 HTML 指南；109 個相對連結，0 失效。</li>
+        <li>重寫 <code>docs/PROJECT_CONSOLIDATED_SUMMARY.md</code> 成唯一快速總覽（新 counts、現行 vs 歷史、決策及下一步）。</li>
+        <li>修正 Tracker 過時 gap：F19、F05、ST-02、F11；ST-02 按已跑測試轉 PARTIALLY IMPLEMENTED；用 <code>--write-summary</code> 重算統計。</li>
+        <li>已讀 v3.1 prompt 及 R01–R04 原文（仍 untracked，快將 commit）。</li>
+      </ul>
+    </div>
+    <div>
+      <h3>仲要做</h3>
+      <ul>
+        <li>更新 <code>docs/README.md</code>、<code>README.md</code>、<code>DEEPSEEK_HANDOFF.md</code> 去重／索引。</li>
+        <li>歷史標示：Master Plan 舊計數、P0 report、workflow audit、UI audit 舊名。</li>
+        <li>補 <code>staff_profiles</code>／<code>merchantActorV1</code> 到 architecture／migration／merchant guide。</li>
+        <li>建立 R01–R04 → 現有 Tracker ID 對照（不新增 ID、不改優先級）。</li>
+        <li>連結檢查、validator、<code>git diff --check</code>，文件獨立 commit + push。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>下一步 P0（Owner 2026-12-16：本輪不以「經手人閉環」為焦點）</h2>
+  <ol>
+    <li><strong>先完成文件治理 Stage B 並 push</strong>（v3.1 要求新功能／UI 前必做）。</li>
+    <li><strong>F14／PAY-04</strong>：付款更正、跨日／跨月沖銷、原帳不覆寫、原子 rollback。</li>
+    <li><strong>F15／OR-06</strong>：部分取消、已付款／未付款界線、expiry／payment race、庫存影響預覽。</li>
+    <li><strong>F27／F28／OR-01／ST-02／N19</strong>：重複提交／receipt、最後一件並行、留貨到期競爭、三庫存數字一致、無孤兒帳簿。</li>
+    <li>按 R04 落實貨品／SKU／圖片／庫存／搜尋／批量／CSV-XLSX；再做工作台、CRM、寄件、日結、Onboarding。</li>
+    <li>最後：N05–N07 備份還原、安全／效能／staging 及正式放行。F11 已付款改單等待 Kyle 政策批准，不自行放寬；Production 仍 NO-GO。</li>
+  </ol>
+  <p class="note">進度會以實際測試及 Tracker 證據更新；未達 Definition of Done 不會升 VERIFIED。</p>
+</section>
+
+<section>
+  <h2>重要檔案</h2>
+  <div class="links">
+    <a href="PROJECT_CONSOLIDATED_SUMMARY.md">統一總覽</a>
+    <a href="COMMERCIAL_DEVELOPMENT_TRACKER.md">Tracker</a>
+    <a href="../HANDOFF.md">HANDOFF</a>
+    <a href="README.md">文件索引</a>
+    <a href="../Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md">v3.1 Prompt</a>
+    <a href="../Tallymint_Product_Owner_Decisions_R04.md">R04 決策</a>
+  </div>
+  <p class="note">本頁係靜態工作狀態快照，不是產品功能驗收證明，也不是需求或 Tracker 的替代品。</p>
+</section>
+
+<footer>
+  <p>Tallymint — Simple to use. Powerful underneath. Reliable for business.｜更新 2026-12-16 21:22 HKT｜狀態來源：git、實際測試輸出、Tracker validator。Production NO-GO。</p>
+</footer>
+</div>
+</body>
+</html>

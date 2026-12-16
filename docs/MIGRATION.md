@@ -1,5 +1,9 @@
 # V1 資料相容與還原
 
+## 2026-12-16 · 員工顯示名稱及經手人
+
+SQLite 啟動時建立 `staff_profiles`（login、穩定隨機 id、可修改顯示名稱）；現有 `staff_accounts` 會以登入名稱作預設顯示名，重複啟動唔會重設或重新分配 id。受鎖 managed PUT 寫入新 orders／money／moves 時，伺服器加 `merchantActorV1` 快照；舊客戶端可省略此欄（伺服器補回歷史值或只為新列寫入）；舊資料冇可信 actor 保持未知，唔猜測。店舖文件毋須回填 actor；舊寫入端不可覆蓋／移除已有 actor 快照。修改、留貨延期及地址變更事件嘅 actor 仍未完整（見 Tracker F19）。
+
 ## 2026-12-16 · 商品、客戶及報表
 
 新欄位 extraImages、importReceipts、customers[].tags、costKnown 及 expenseCategory 由店舖文件保存。原有成本 0 不自動核實。圖片備份驗證需使用支援附圖的版本，切勿用舊寫入端回滾新文件。

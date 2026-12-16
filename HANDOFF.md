@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · v3.1 §0.1 文件治理（最新）
+
+- 依 v3.1 指示先完成文件盤點及整合：收入 owner 原文 `Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md`、`Tallymint_Product_Owner_Decisions_R01–R04.md`（169 項方向；R04 五項覆蓋 R03 衝突；非實作／驗收證據），加 `docs/WORKING_STATUS.html` 狀態快照。
+- 重寫 [docs/PROJECT_CONSOLIDATED_SUMMARY.md](docs/PROJECT_CONSOLIDATED_SUMMARY.md) 做唯一快速總覽（新 counts、現行 vs 歷史、決策、下一步）；[docs/README.md](docs/README.md) 成完整索引；README、DEEPSEEK_HANDOFF 去重及加最新入口；Master Plan／P0 report／workflow audit／UI audit 標明歷史；補 `staff_profiles`／`merchantActorV1` 到 architecture／migration／merchant guide。
+- Tracker 修正過時 gap：F19（新 orders/money/moves 有 actor，改單／延期／地址變更未具名）；F05（留貨文案已修，剩 API／角色／真機／通知）；F11（待政策批准，只覆蓋未收款改單）；ST-02 按已執行測試由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED。`validate_tracker.py --write-summary` 後 P0：20 VERIFIED／21 pending／89 partial／70 not reviewed（全部 24／41／142／272／9；488 IDs）。**無新增 VERIFIED**。
+- 文件檢查：40 個文件、165 個相對連結（3 fragments）0 missing；`python validate_tracker.py` PASS；`git diff --check` PASS。此批只改文件／Tracker，冇改產品程式、政策、部署或 CI 設定。
+- 下一步（owner 2026-12-16：本輪不以經手人閉環為焦點）：先 push 本文件 commit，之後做 **F14／PAY-04 → F15／OR-06 → F27／F28／OR-01／ST-02／N19**；F11 只記錄政策門檻，不實作；P0 未完成前唔做 P1／P2／P3。`[skip ci]` 額度限制仍生效，exact-head Actions 未跑。
+
 ## 2026-12-16 · Coupon 版本修訂、latest-main 回歸修正及本地驗證（最新）
 
 - Code commit `7e2dc674c69b08f12cdab619d43ece501fa58ee0`（base `dc3ddce73775422f8ed1823496fba9fca983cd98`）：`server/commercial_codes.py` 加 `coupon_versions`（每版條款、原因、操作人及時間）、`coupon_campaigns.version` 及舊 DB migration 回填；`revise_coupon` 建立新版本；`list_coupon_versions` 查歷史；報價及預留快照加 `coupon_version`。`server/app.py` 加 admin `/api/admin/coupons/revise`、`/api/admin/coupons/versions`；`web/admin.html` 加修訂表單及版本紀錄對話框。已封存不可修訂；`max_uses`／`max_shops` 不可低於已用＋預留；舊報價及已核銷紀錄保留原 snapshot。

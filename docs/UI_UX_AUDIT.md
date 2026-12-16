@@ -31,7 +31,7 @@ Baseline main c5bc4d8 (P1 merge); exact head c8dfc73, CI 49195243211 and static 
 - Server expiry, independent post-refund return, restore rehearsal, production/legal review remain open. Editor remains broad trusted operational role. No live data, domain, billing or external messages changed.
 - Merge only after exact CI passes.
 
-## Merchant workflow audit (2026-12-14, merged from MERCHANT_WORKFLOW_AUDIT.md)
+## Earlier merchant workflow review (2026-12-14; historical, separate from the 2026-12-16 MERCHANT_WORKFLOW_AUDIT.md snapshot)
 
 ## 範圍與計劃
 以 main 實際原始碼、HANDOFF、README、商戶手冊及 GitHub Actions 為準，優先驗收商戶每日開單、庫存、客戶、寄件及帳戶設定；不重寫現有技術架構、不部署正式環境。
