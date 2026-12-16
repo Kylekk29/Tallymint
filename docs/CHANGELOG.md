@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · Admin 優惠碼建立前預覽
+
+- 新增只讀 `/api/admin/coupons/preview` 及 admin「預覽（唔建立）」panel：顯示 Pro／Max 原價、整數減免、應付，警告零元／固定價不可用及重複 code；不扣名額。PWA cache v60。
+
 ## 2026-12-16 · Admin 兌換碼管理：複製、搜尋及 CSV
 
 - 服務兌換碼可一次性複製明碼，列表可搜尋／顯示 count，並匯出 metadata CSV（不包含明碼）；登出會清空。PWA cache v59。

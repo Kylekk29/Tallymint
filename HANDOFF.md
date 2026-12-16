@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · CP-04 admin 建立前優惠碼預覽 → VERIFIED（最新）
+
+- Commit `38ebac57353b8c9eb977b66bdcdeb3f5de602d53`：新增 server-side 只讀 `POST /api/admin/coupons/preview`（重用 `_coupon_values`、duplicate code 檢查、Pro／Max 原價／減免／應付、零元及固定價高於 plan price 警告）；admin coupon form 加「預覽（唔建立）」＋結果 panel，與建立共用 payload。PWA v60。
+- Tests：`test_commercial_codes.py` 新增 preview test（no write、同 quote arithmetic 一致、duplicate 400、zero due warning、unauth）；commercial 11 tests OK；p2 admin preview PREVIEW15 Pro 29→24.65、Max 59→50.15、count 不變、清單冇新 code；p2 full exit 0（port 8921）。
+- Tracker：**CP-04 → VERIFIED**；P0 40 V／2 pending／89 partial／69 NR；overall 86／22／132／239／9；UI/UX 42。
+
 ## 2026-12-16 · RD-04 admin 兌換碼 copy／搜尋／CSV → VERIFIED（最新）
 
 - Commit `171751ec8baa6e3ae13c1c48a49f704c95674a77`：admin 兌換碼列表加搜尋（hint／方案／服務／狀態／指定店舖）、count、CSV（metadata only，無明碼）、一次性明碼「複製兌換碼」button（建立後先 enable）、logout 清 search／count／disable copy。PWA v59。

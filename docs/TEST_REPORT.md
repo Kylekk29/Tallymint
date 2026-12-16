@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · CP-04 admin coupon creation preview
+
+- Commit `38ebac57353b8c9eb977b66bdcdeb3f5de602d53`: read-only POST /api/admin/coupons/preview; server validates payload/duplicate and computes Pro/Max integer-minor quotes, zero-due/fixed-price warnings; admin form preview button/panel; PWA v60.
+- server test_commercial_codes 11 tests OK (new preview no-write/arithmetic/duplicate/zero/unauth test); p2 browser preview PASS + full suite exit 0 port 8921.
+- CP-04 → VERIFIED；P0 40/2/89/69；overall 86/22/132/239/9；UI/UX 42.
+
 ## 2026-12-16 · RD-04 admin redemption copy/search/CSV
 
 - Commit `171751ec8baa6e3ae13c1c48a49f704c95674a77`: admin redemption search/filter/count, metadata CSV export (no one-time plaintext), copy button enabled after code creation, logout sanitization; PWA v59.
