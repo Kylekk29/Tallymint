@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L16 inventory valuation CSV and preorder reservation acceptance
+
+- Commit `8eb89fc002bd76eadea76742e0f04c2eb6bf6b6d`: unit preorder reservation totals; browser valuation CSV every row equals currentValuation, includes reservation and blank unknown cost.
+- node test.cjs 53 groups PASS; browser full suite exit 0 port 8954.
+- L16 → VERIFIED；P0 57/2/72/69；overall 103/22/115/239/9；UI/UX 42.
+
 ## 2026-12-16 · L12 multi-page operating report A4 PDF acceptance
 
 - Commit `c5988162c49e000dd81df5e105a222a31c5aba73`: filtered report print DOM retains period label, HKD/time, 實收 line; excludes sensitive contact/address fields and controls; A4 PDF has multiple pages and break-inside avoid.

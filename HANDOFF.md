@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L16 庫存估值預訂預留／CSV 逐項 → VERIFIED（最新）
+
+- Commit `8eb89fc002bd76eadea76742e0f04c2eb6bf6b6d`：unit preorder fixture（hold 2＋preorderAllocated1＋batchAvailable3）→ reserved6（唔重複計）、physical18、available12、unknown5、value2000n；known zero amount 0、unknown null。browser `valuationReport` 匯出 CSV header 6 欄，逐行 CSV 等於 `currentValuation` rows；包含 reserved row、unknown 空白；檔名 `valuation-YYYY-MM-DD.csv`。
+- `node test.cjs` 53 groups PASS；browser full suite exit 0（port 8954）。
+- Tracker：**L16 → VERIFIED**；P0 57 V／2 pending／72 partial／69 NR；overall 103／22／115／239／9；UI/UX 42。
+
 ## 2026-12-16 · L12 營運報告 A4 PDF 多頁 → VERIFIED（最新）
 
 - Commit `c5988162c49e000dd81df5e105a222a31c5aba73`：browser 開「進階分析」→ printReport，print text 與畫面同 period label、HKD／香港時間、實收（訂單）；無收件人／電話／電郵／地址等敏感欄、無按鈕控件。A4 `page.pdf` 係多頁（page count >1）且 `.line break-inside:avoid`。
