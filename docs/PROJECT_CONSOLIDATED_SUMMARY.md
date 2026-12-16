@@ -13,14 +13,14 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 47 | 2 | 82 | 69 | 0 | 200 |
+| P0 | 48 | 2 | 81 | 69 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 42 | 0 | 5 | 45 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 93 | 22 | 125 | 239 | 9 | 488 |
+| 合計 | 94 | 22 | 124 | 239 | 9 | 488 |
 
-479 個適用 ID 中 93 正式驗收（19.4%）；P0 47/200（23.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 94 正式驗收（19.6%）；P0 48/200（24.0%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -87,6 +87,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
+- 2026-12-16 F20：複製舊單草稿 reload 恢復（sessionStorage cart/draftId、可售重驗、登出清）＋390px browser；commit `4ad5a26`；P0 48 VERIFIED。
 - 2026-12-16 F19：訂單時間線 address reason、payment/move/HKT/legacy actor assertions；browser 8944；commit `6174dc7`；P0 47 VERIFIED。
 - 2026-12-16 E20：補貨 insight short history／partial-full refund／return unit＋不足樣本 UI/CSV browser PASS；commit `2b12c83`；P0 46 VERIFIED。
 - 2026-12-16 E19：供應商聯絡／指派／owner-only CSV browser 同 role matrix PASS；commit `78cb167`；P0 45 VERIFIED。

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F20 複製舊單草稿 reload／手機覆核 → VERIFIED（最新）
+
+- Commit `4ad5a2644cff23bf3c3a5c323468dbd20ddf8265`：新增 sessionStorage checkout draft checkpoint（只存 cart item id→qty＋draftId，不存 customer／地址）；pagehide／操作時 stash，reload 經 `restoreCheckoutDraft()` 驗 current free、drop 下架或可售不足 item、回 tab0 並 toast 重新核對；登出／成功開單／clear 清 storage。PWA v62。
+- Unit：storage payload 無 PII、restore qty=2＋draftId＋tab0、stock 1<qty2 drop＋清 key。Browser：tab1 複製舊單（現價 HK$125）→reload→恢復 toast→390px cart strip→basket dialog 無 overflow。
+- Tracker：**F20 → VERIFIED**；P0 48 V／2 pending／81 partial／69 NR；overall 94／22／124／239／9；UI/UX 42。
+
 ## 2026-12-16 · F19 訂單時間線 reason／actor → VERIFIED（最新）
 
 - Commit `6174dc7c521ecdbab1a6ed20e49ec2dd143fb8bb`：`orderEvents()` 的更改交收資料事件補上 `reason`（例如「客人要求更改」）＋ actor，唔再只顯示 actor；PWA v61。

@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · F20 reload 草稿保留及手機購物籃覆核
+
+- 複製舊單草稿只將 cart／draftId 存 sessionStorage，reload 後重驗可售再恢復；登出清 storage。PWA cache v62。
+
 ## 2026-12-16 · F19 訂單時間線補交收更改原因
 
 - 更改交收資料事件時間線加入 reason 同 actor；VM 補真實收款／交付 move／HKT／舊單不虛構 assertions。PWA cache v61。

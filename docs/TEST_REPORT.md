@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F20 checkout draft reload and mobile acceptance
+
+- Commit `4ad5a2644cff23bf3c3a5c323468dbd20ddf8265`: sessionStorage stores only cart id/qty and draftId; pagehide stash; restore revalidates current free, drops unavailable, resets tab0 with recheck toast; logout clear.
+- unit asserts no PII in storage, valid restore, overstock drop/key cleanup; browser repeat old order → reload → toast → 390 cart strip → basket HK$125; full suite exit 0 port 8946.
+- F20 → VERIFIED；P0 48/2/81/69；overall 94/22/124/239/9；UI/UX 42.
+
 ## 2026-12-16 · F19 order timeline reason and actor acceptance
 
 - Commit `6174dc7c521ecdbab1a6ed20e49ec2dd143fb8bb`: address change timeline now includes reason; VM asserts payment, delivery move, HKT, legacy old order only shows start/未記錄 with no undefined/fabricated modifiers.
