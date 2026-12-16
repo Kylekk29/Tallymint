@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · Owner CI waiver batch 3: CP-03/J14/J19/RD-01 VERIFIED
+
+- `test_commercial_codes` 10/10 OK（coupon reservation quota release/idempotency、redemption plan-days/replay/quota/last slot race）；`test_billing` suite OK（concurrent admin approval only once；expired shop restore/restart）；code review: TMRD plaintext only once, DB stores sha256 digest + hint.
+- 按 owner CI waiver，CP-03、J14、J19、RD-01 IMPLEMENTED — TESTS PENDING → VERIFIED。P0 → 33 VERIFIED／11 pending／87 partial／69 NR；overall → 37／31／142／269／9。tracker 記錄 OWNER CI WAIVED 2026-12-16。
+
 ## 2026-12-16 · Owner CI waiver batch 2: E12/F10/G01/G16 VERIFIED
 
 - Commit `33b71e133d46e0ba91d04f56a85eb82288c23c2b`：clipboard denial fallback VM test 新增（navigator.clipboard reject → 顯示手動複製 modal + textarea，returns false）。

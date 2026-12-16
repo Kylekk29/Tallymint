@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Owner CI waiver 第三批：CP-03／J14／J19／RD-01 VERIFIED（最新）
+
+- 三個本地測試確認：`test_commercial_codes` 10/10 OK（coupon reservation quota release/idempotency、redemption race）；`test_billing` suite OK（concurrent admin approval only once、expired shop restore/restart）；code review checked TMRD only returns plaintext once and stores sha256 digest.
+- 按 owner CI waiver，**CP-03、J14、J19、RD-01** 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED（tracker 記錄 `OWNER CI WAIVED 2026-12-16`，沒有虛報 CI）。
+- 最新：**P0 33 VERIFIED／11 pending／87 partial／69 NOT REVIEWED（200）**；全部 **37 VERIFIED／31 pending／142 partial／269 NOT REVIEWED／9 deferred（488）**；UI/UX 0／0／17／75。
+- 兩個 read-only subagent 已開始並行：`p0-evidence-auditor`（剩餘 P0 evidence）及 `r04-gap-auditor`（R04 catalogue gap）；等 report 再揀下一批。
+
 ## 2026-12-16 · Owner CI waiver 第二批：E12／F10／G01／G16 VERIFIED（最新）
 
 - Commit `33b71e133d46e0ba91d04f56a85eb82288c23c2b`：新增 clipboard denial fallback VM test（navigator.clipboard reject → 手動複製 modal／textarea，唔假稱成功）。
