@@ -961,7 +961,7 @@ function gridDialog(i){
 }
 function edit(i,variant=false,duplicate=false){
  const x=i?structuredClone(i):{id:uid(),name:'',sku:'',specs:[],stock:0,low:3,cost:0,price:0,img:''}
- if(variant){delete x.extraImages;delete x.groupIds;delete x.skuHistory;delete x.stockAdjustmentReason;x.id=uid();x.sku='';x.archived=false;x.stock=0;x.inbound=0;x.img='';delete x.art;delete x.barcode}
+ if(variant){if(!duplicate){delete x.extraImages;delete x.groupIds;delete x.art;x.img=''}delete x.skuHistory;delete x.stockAdjustmentReason;x.id=uid();x.sku='';x.archived=false;x.stock=0;x.inbound=0;delete x.barcode}
  if(duplicate)delete x.barcode
  let promise=Promise.resolve()
  const reserved=held(d,x.id),minimum=reserved+(cart[x.id]||0)

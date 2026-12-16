@@ -152,7 +152,12 @@ function attributeRows(item){
 function copyProduct(source){
  return {id:uid(),sku:'',name:source.name,price:source.price,cost:source.cost,low:source.low,
   supplier:source.supplier||'',leadDays:source.leadDays??7,bufferDays:source.bufferDays??0,
-  stock:0,inbound:0,img:'',...specFields(attributeRows(source).filter(row=>row.value))};
+  stock:0,inbound:0,img:source.img||'',
+  ...(Array.isArray(source.extraImages)&&source.extraImages.length?{extraImages:[...source.extraImages]}:{}),
+  ...(source.art?{art:[...source.art]}:{}),
+  ...(Array.isArray(source.groupIds)?{groupIds:[...source.groupIds]}:{}),
+  ...(source.costKnown===true?{costKnown:true}:{}),
+  ...specFields(attributeRows(source).filter(row=>row.value))};
 }
 function variantGrid(source,prefix,axes){
  const base=clean(prefix,36).toUpperCase();

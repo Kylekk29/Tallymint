@@ -218,8 +218,8 @@ await test('internal notes stay private and repeat carts use current inventory a
  shop.items[0].stock=0;assert.throws(()=>repeatBasket(shop,o),/現貨不足/);
 });
 await test('product copies and bounded variant grids never inherit existing stock or historical identifiers',()=>{
- const item={id:'old',name:'Bag',sku:'A',skuHistory:['OLD'],stock:11,inbound:2,price:100,cost:0,low:1,specs:[]};
- const copy=copyProduct(item);assert.notEqual(copy.id,item.id);assert.equal(copy.sku,'');assert.equal(copy.stock,0);assert.equal(copy.inbound,0);assert.equal(copy.skuHistory,undefined);
+ const item={id:'old',name:'Bag',sku:'A',barcode:'OLD-CODE',skuHistory:['OLD'],stock:11,inbound:2,price:100,cost:0,low:1,specs:[],img:'/api/images/shop/'+'a'.repeat(64),extraImages:['/api/images/shop/'+'b'.repeat(64)],art:['bag','#d1a26e','#f9efdc'],groupIds:['fabric']};
+ const copy=copyProduct(item);assert.notEqual(copy.id,item.id);assert.equal(copy.sku,'');assert.equal(copy.barcode,undefined);assert.equal(copy.stock,0);assert.equal(copy.inbound,0);assert.equal(copy.skuHistory,undefined);assert.equal(copy.img,item.img);assert.deepEqual(copy.extraImages,item.extraImages);assert.deepEqual(copy.art,item.art);assert.deepEqual(copy.groupIds,item.groupIds);
  const axes=[{label:'色',values:'黑，白'},{label:'碼',values:'S,M,L'}],grid=variantGrid(item,'bag',axes);
  assert.equal(grid.length,6);assert.equal(new Set(grid.map(v=>v.sku)).size,6);
  const shop=blank('shop');for(const v of grid)upsert(shop,v,true);
