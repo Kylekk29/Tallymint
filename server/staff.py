@@ -3,6 +3,10 @@ import hmac
 import json
 import re
 import secrets
+try:
+    from . import merchant_actors
+except ImportError:
+    import merchant_actors
 
 
 def migrate(c):
@@ -17,11 +21,12 @@ def migrate(c):
         hash TEXT PRIMARY KEY, login TEXT NOT NULL REFERENCES staff_accounts(login) ON DELETE CASCADE,
         expires INTEGER NOT NULL)""")
     c.execute("CREATE INDEX IF NOT EXISTS staff_by_login ON staff_sessions(login)")
+    merchant_actors.migrate_profiles(c)
 
 
 def list_staff(c, shop):
-    rows = c.execute("""SELECT login AS user,role,paused,last_login FROM staff_accounts
-                        WHERE shop=? ORDER BY login""", (shop,))
+    rows = c.execute("""SELECT a.login AS user,a.role,a.paused,a.last_login,p.display_name FROM staff_accounts a JOIN staff_profiles p ON p.login=a.login
+                        WHERE a.shop=? ORDER BY a.login""", (shop,))
     return [dict(row, paused=bool(row["paused"])) for row in rows]
 
 
@@ -124,6 +129,10 @@ def route(app, c, e, p, r, send):
         if not isinstance(target, str) or len(target) > 65:
             return reject()
         target = target.strip().lower()
+    name = None
+    if action == "create" or action == "role" and "display_name" in p:
+        try:name = merchant_actors.display_name(p.get("display_name", target))
+        except ValueError:return reject("請填寫有效員工顯示名稱（最多80字）", "400 Bad Request")
     role = p.get("role", "viewer" if action == "create" else None)
     if action in ("create", "role") and role not in ("viewer", "editor"):
         return reject("請選擇有效權限", "400 Bad Request")
@@ -144,6 +153,7 @@ def route(app, c, e, p, r, send):
             return reject("此登入帳號已被使用，請改用其他名稱", "409 Conflict")
         c.execute("INSERT INTO staff_accounts(login,shop,role,salt,pw) VALUES(?,?,?,?,?)",
                   (target, shop, role, salt.hex(), verifier))
+        merchant_actors.create_profile(c, target, name)
     else:
         account = c.execute("SELECT * FROM staff_accounts WHERE login=? AND shop=?", (target, shop)).fetchone()
         if not account:
@@ -159,6 +169,7 @@ def route(app, c, e, p, r, send):
             c.execute("DELETE FROM staff_sessions WHERE login=?", (target,))
         if action == "role":
             c.execute("UPDATE staff_accounts SET role=? WHERE login=?", (role, target))
+            if name is not None:c.execute("UPDATE staff_profiles SET display_name=? WHERE login=?", (name, target))
         elif action in ("pause", "resume"):
             c.execute("UPDATE staff_accounts SET paused=? WHERE login=?", (action == "pause", target))
         elif action in ("reset", "password"):

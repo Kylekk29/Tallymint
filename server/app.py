@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
@@ -278,6 +278,7 @@ def legacy_to_managed(f,pw,user):
  raw=AESGCM(key).decrypt(base64.b64decode(f["iv"]),base64.b64decode(f["blob"]),user.encode())
  result={"format":"Tallymint-2","user":user,"data":json.loads(raw)}
  if not valid_managed(result,user):raise ValueError("Invalid legacy data")
+ merchant_actors.strip_untrusted(result["data"])
  return result
 def email_accounts(c,email):
  return c.execute("SELECT * FROM shops WHERE lower(email)=? AND status<>'deletion_scheduled' ORDER BY user LIMIT 2",(email.lower(),)).fetchall()
@@ -1332,6 +1333,7 @@ def application(e,start):
      return send("409 Conflict",{"error":"另一部裝置或留貨到期已更新資料","file":json.loads(current["document"]),"revision":current["revision"]})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
+    actor_stamp=None
     if managed(f):
      previous=json.loads(current["document"])["data"]
      data=f["data"]
@@ -1360,8 +1362,14 @@ def application(e,start):
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
+     try:actor_rows=merchant_actors.prepare(previous,data)
+     except ValueError:c.rollback();return send("400 Bad Request",{"error":"經手人紀錄不可自行修改"})
      if not managed_validation.valid_transition(previous,data,now()*1000,owner=e.get("tally.role","owner")=="owner" and not e.get("tally.staff"),actor=e.get("tally.actor") or r["user"],pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled(),customers_enabled=customers_enabled(),preorders_enabled=preorders_enabled()):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
+     if any(actor_rows.values()):
+      try:actor_stamp=merchant_actors.stamp(actor_rows,merchant_actors.snapshot(c,e,r["user"],previous,postgres_runtime.configured()))
+      except ValueError:c.rollback();return send("409 Conflict",{"error":"未能確認經手人身份，請重新登入"})
+      if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"經手人紀錄超出店舖資料容量"})
      if data.get("customers",[])!=previous.get("customers",[]):audit(c,"customers.update",r["user"])
      if data.get("preorderBatches",[])!=previous.get("preorderBatches",[]):audit(c,"preorder_batches.update",r["user"])
      if templates_changed:audit(c,"order_templates.update",r["user"])
@@ -1379,7 +1387,7 @@ def application(e,start):
     if not shop_commit.write_revision(c,r["user"],rev,json.dumps(f,separators=(",",":")),file_iv(f),op,fingerprint,now()):
      c.rollback();return send("409 Conflict",{"error":"資料版本已變更，請重新載入並核對原提交"})
     c.commit()
-    return send("200 OK",{"ok":True,"revision":rev+1})
+    return send("200 OK",{"ok":True,"revision":rev+1,**({"actor_stamp":actor_stamp} if actor_stamp else {})})
    if path=="/api/images" and method=="POST":
     if not entitlement(r,c)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})
