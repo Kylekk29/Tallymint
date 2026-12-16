@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E06 bulk price/cost browser acceptance
+
+- Commit `a606baf3c9d802c7b049062a30f3b2e153c9c79c`: source SKU filter → fixed difference -10 + cost 45 → preview old/new → 390px layout → confirm price 11000/cost 4500; historical discount order lines/total unchanged; external concurrent price change 12500 then stale preview rejected without overwrite.
+- Browser full suite exit 0 port 8940; existing test.cjs bulkPriceAfter 51 groups remain PASS.
+- E06 → VERIFIED；P0 43/2/86/69；overall 89/22/129/239/9；UI/UX 42.
+
 ## 2026-12-16 · E05 variant-grid browser acceptance
 
 - Commit `0c13bcb5276fb6c0426075fcaea521b55b11c9a4`: browser 4-combination preview, price/cost edit, 390px dialog layout, cancel zero-write, stale concurrent preview zero-write, duplicate SKU atomic abort, corrected 4-variant success (price/cost persisted); reload latest data after 409.

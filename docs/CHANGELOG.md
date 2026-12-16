@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · E06 批量改價／成本 browser 驗收
+
+- 新增 browser flow：篩選範圍、固定差額、成本改價、預覽原新值、390px、歷史訂單快照不變及並行 stale 拒絕。無產品程式變更。
+
 ## 2026-12-16 · E05 批量規格 browser 驗收
 
 - 新增 browser flow：4 組合預覽、逐款改價／成本、手機 390px、取消零寫入、stale concurrent 零寫入、重複 SKU 整批原子拒絕、成功 4 款；50 組合 SKU 唯一 unit assertion。無產品程式變更。

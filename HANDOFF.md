@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E06 批量改價／成本 browser acceptance → VERIFIED（最新）
+
+- Commit `a606baf3c9d802c7b049062a30f3b2e153c9c79c`（test only）：以 source SKU 篩選單款 → 批量改價「固定差額 -10」＋成本 45 → 預覽「售價 HK$120 → HK$110」「成本 未確認 → HK$45」→ 390px dialog 無 overflow → 確認後 price 11000／cost 4500；舊 discount order lines／total 完全不變。
+- 再做 concurrent 外部改價 12500 後 stale preview →「其他裝置更新／貨品已更新」拒絕，database 維持 remote 12500，零覆寫。PWA 仍 v60。
+- Tracker：**E06 → VERIFIED**；P0 43 V／2 pending／86 partial／69 NR；overall 89／22／129／239／9；UI/UX 42。
+
 ## 2026-12-16 · E05 批量規格 browser acceptance → VERIFIED（最新）
 
 - Commit `0c13bcb5276fb6c0426075fcaea521b55b11c9a4`（tests only）：browser flow 4 組合 preview → 改 price0／cost0 → 390px no overflow → close cancel zero-write → 外部 `/api/shop` PUT 改 source 後 stale submit 顯示「其他裝置更新」且零寫入 → reload 最新資料 → duplicate SKU atomic abort → 改正後成功 4 款、price0 18000／cost 5000。
