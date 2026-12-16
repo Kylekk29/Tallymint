@@ -1,5 +1,16 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · Owner 指示：獨立本機驗收、兌換重試、私隱及 Landing Page
+
+- 本輪按 owner 指示不使用 GitHub Actions；所有新 commits 使用 `[skip ci]`，原 workflow 保留，無正式部署、真實收費或新商業政策批准。
+- `7ad7501`：新增 `local_acceptance.py`，以 committed HEAD 隔離快照執行 build consistency、syntax、tracker、Python API、Node regression、Playwright，逐步 logs／summary.json；core-only 可明確縮減範圍。Python 語法及合成 repo 成功／故意失敗兩次驗收通過，確認未提交 .env 排除、指定正式 DB env 排除及非零 exit code；不是完整 Tallymint suite。
+- `f7a23a6`／`c27562c`：Landing Page 首屏「免費試開一張單」、虛構資料提示、保留 demo CTA；註冊須有效 server options、未確認或郵件未就緒隱藏註冊，邀請模式清晰，保留 server policy 價格控制；新增 browser regressions。獨立 Chromium 合成 DOM＋mock fetch 7/7 情景 PASS；完整 landing/browser suite 未跑。
+- `09c5bdb`／`70e53a1`：RD-06 idempotent replay 補回既有 grant_id/event_id，新增 API assertions 對照首次結果及重啟後重試。隔離 SQLite fixture 驗證歷史 result 重建 PASS；完整 commercial codes API 未跑；RD-06 不升級。
+- `b4902a0`：[香港繁體中文私隱政策及條款審閱稿](docs/LEGAL_REVIEW_ZH_HK.md)。原公開頁的即時刪除／14 日備份、500 variants 與現行程式的排程刪除／30 日備份、trial 30 products 有差異；同時 README／AGENTS 價格敘述與目前 DEFAULT_POLICY 不一致。核對實際 DB policy、owner approved pricing、服務商及 legal consent 文件版本，待審批後才改公開頁；不自行改價或聲稱合規。
+- `5fcdec1`：[獨立本機商業驗收計劃](docs/LOCAL_COMMERCIAL_ACCEPTANCE_PLAN.md)：交易／庫存／退款／同步、CP-02／RD-06、私隱／還原、onboarding／demo、Landing Page，逐一沿用既有 IDs。CP-02 推薦按成功核實付費週期消耗，但 A/B、退款與 first-payment 規則未批准，未修改商業規則。
+- 阻礙：本環境無法直接 clone private repository；Connector 可讀寫但未能執行完整 repo 測試。獨立 Chromium fixture 的外部導航被環境政策阻止，改為 set_content + mock fetch，已通過；未視為完整真實 Landing E2E。未跑完整 frontend build、full regression、真機、PostgreSQL、SMTP、異地 restore。Landing 為獨立公開頁，無直接修改生成的商戶 app bundle；仍須在本機驗證 build consistency。
+- Tracker 未變：118／22／106／233／9（P0 72／2／63／63）；無新增 VERIFIED。Production NO-GO。下一步：本機 pull main、python local_acceptance.py；先補 multi-worker 最後一件／F27 response lost／F28 stock parity、RD-06 race 及 restore；再按已批准 CP-02 規則實作，最後 onboarding／demo 及完整 landing 驗收。
+
 ## 2026-12-17 · Production exact origin allowlist update
 
 - Commit `6ca800ee1747938cea9d93b443486f52284017f7`: production 及 local HTTPS 寫入的 Origin guard 改用 exact allowlist：`TALLY_ORIGIN` 為 primary，另預設接受 `https://tallymint.shop`、`http://localhost:5555`、`http://127.0.0.1:5555`、`http://localhost:8000`、`http://127.0.0.1:8000`。可用 comma-separated `TALLY_ALLOWED_ORIGINS` 加其他 exact origins。
