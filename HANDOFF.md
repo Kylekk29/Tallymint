@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E15 SKU-history uniqueness integrity fix（最新）
+
+- R04 gap audit found a real ambiguity: a newly renamed item could leave old SKU in `skuHistory`, then a new item could reuse that old SKU/barcode and make exact search match two items; server also accepted malformed `skuHistory`.
+- Commit `acb8b119e12e84f5ae1df4a8f2d8e427d9d27fb3` fixes it: `core.js` normalises/validates `skuHistory` (array of non-empty ≤40-char codes, uppercase, no duplicates), enforces shop-wide code uniqueness across current SKU + barcode + history in `upsert` and `validateMergedShop`; `server/managed_validation.py` validates shape and global uniqueness; removed duplicated barcode-validation fragment.
+- Added tests: `tests/merchant_ui.cjs` skuHistory blocks old-SKU/barcode reuse and remains exactly searchable; `server/test_specs.py` new `SkuHistoryTests` covers malformed/duplicate/history collision, valid rename transition and valid_transition rejection of SKU reuse. `test_specs` 10/10 OK; `test.cjs` 50 groups PASS; merchant_ui/specs PASS.
+- PWA cache v38. Counts unchanged: P0 33 VERIFIED／11 pending／87 partial／69 NR; overall 37／31／142／269／9. E15 stays VERIFIED with stronger evidence. `[skip ci]`; owner waiver applies.
+
 ## 2026-12-16 · Owner CI waiver 第三批：CP-03／J14／J19／RD-01 VERIFIED（最新）
 
 - 三個本地測試確認：`test_commercial_codes` 10/10 OK（coupon reservation quota release/idempotency、redemption race）；`test_billing` suite OK（concurrent admin approval only once、expired shop restore/restart）；code review checked TMRD only returns plaintext once and stores sha256 digest.

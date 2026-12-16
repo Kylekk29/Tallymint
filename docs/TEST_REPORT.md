@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E15 SKU-history uniqueness integrity follow-up
+
+- Commit `acb8b119e12e84f5ae1df4a8f2d8e427d9d27fb3`：`skuHistory` shape validation + canonical uppercase; shop-wide uniqueness across sku/barcode/history in client upsert/validateMergedShop and server managed_validation; duplicate barcode-validation fragment removed; PWA v38.
+- Tests: `tests/merchant_ui.cjs` new skuHistory reuse/ambiguity test PASS；`server/test_specs.py` SkuHistoryTests PASS；test_specs 10/10 OK；test.cjs 50 groups PASS；merchant_ui、specs PASS。
+- E15 remains VERIFIED; no count change. Evidence now includes old-SKU reuse rejection and malformed history rejection.
+
 ## 2026-12-16 · Owner CI waiver batch 3: CP-03/J14/J19/RD-01 VERIFIED
 
 - `test_commercial_codes` 10/10 OK（coupon reservation quota release/idempotency、redemption plan-days/replay/quota/last slot race）；`test_billing` suite OK（concurrent admin approval only once；expired shop restore/restart）；code review: TMRD plaintext only once, DB stores sha256 digest + hint.

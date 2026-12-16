@@ -1,5 +1,10 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 修正舊 SKU 重用歧義
+
+- 舊貨號紀錄（skuHistory）必須是有效、唔重複嘅貨號；唔可以同任何現有 SKU／條碼／舊貨號重複。已改名嘅舊 SKU 不可被另一貨品重用，避免精確搜尋同時中兩件貨品。
+- client 及 server 同時驗證；新增 SkuHistoryTests；PWA cache v38。
+
 ## 2026-12-16 · 貨品詳情資料更完整
 
 - 貨品詳情顯示獨立條碼、上架狀態、低庫存提示線、成本（viewer 不顯示）、供應商及最近庫存移動；PWA cache 更新至 `tmshop-cloud-v37`。

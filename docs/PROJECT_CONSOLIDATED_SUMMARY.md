@@ -86,6 +86,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 排序：`ui.js` 新增貨品排序（最近更新預設、名稱、庫存、價格、建立日期）；`core.js` upsert 新增 updatedAt 並保留 createdAt；`test.cjs` 49 groups、merchant_ui（五種 sort + updatedAt）PASS；PAGE-UX-10 更新證據（仍 PARTIAL）。commit `e2eefd1`。
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 本地驗證批次 3：CP-03 名額原子預留、J14 管理員批准開通、J19 續費恢復、RD-01 Service Redemption DB 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED（test_commercial_codes 10/10、test_billing OK、code review）；冇新增 CI claim。
+- 2026-12-16 E15 follow-up：修補舊 SKU 重用造成精確搜尋歧義 — `skuHistory` client/server shape validation + sku/barcode/history 全域唯一；新 `SkuHistoryTests` 及 merchant_ui test PASS；PWA v38；commit `acb8b11`。
 - 2026-12-16 本地驗證批次：E12 CSV 錯誤下載、F10 未收款改單、G01 CRM 歷史訂單、G16 交收資料複製按本地測試及 code review 升為 VERIFIED；新增 clipboard denial fallback test（commit `33b71e1`）。
 - 2026-12-16 貨品詳情：`ui.js` 詳情 modal 顯示 barcode、狀態、低庫存提示線、成本（viewer 隱藏）、供應商及最近移動；`merchant_ui` VM detail test PASS；ST-03 按 owner CI waiver 升為 VERIFIED；commit `efef516`。
 - 2026-12-16 R04 獨立條碼：`core.js`／`ui.js` 新增 optional barcode 欄（大寫 normalize、與任何 SKU／barcode 不可重複、server validation、精確 barcode 搜尋優先）；`node test.cjs` 50 groups、merchant_ui、specs、Python test_specs 9 tests PASS；E15 按 owner CI waiver 驗證；commit `a23250e`。
