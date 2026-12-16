@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F27 兩 session receipt fencing WSGI 測試（最新）
+
+- Commit `a8af562bc7a7d4ec9d29694301582dc8c0b31514`：新增 `server/test_receipt_fencing_api.py`（1 WSGI test，冇改產品程式）。
+- 兩個獨立 owner session cookie：同一 operation 並行同 payload → 兩次 200、同一 revision、只有一次真正 commit（其中一次 duplicate）；兩個 session `/api/shop/reconcile` 都返 committed 同一 revision；同一 op 改 payload → 409 且 state 不變；stale revision 新 op → 409 回最新 revision；第二 session 新 op → 200 rev+2，第一 session 見到更新。
+- 本機：`test_receipt_fencing_api` 1/1 PASS；`test_shop_commit` 7/7 PASS；相關 Python 33/33 PASS；`test.cjs` 49 groups PASS。
+- F27 仍 PARTIALLY IMPLEMENTED：真正多進程 worker、跨裝置網絡斷線／重試及 exact-commit CI 未驗。下一步：F28／OR-01 直接單 vs 留貨 allocation parity，再做 ST-02/N19 及 R04 catalogue；持續做到全部 P0 + UI/UX 完成。
+
 ## 2026-12-16 · F15／OR-06 expiry race WSGI 測試（最新）
 
 - Commit `2443068d87f15132de036af61ced6b0bdd43da3e`：`server/test_partial_cancel_api.py` 加第三個 WSGI test（測試以 patch server clock 模擬過期，冇改產品程式）。

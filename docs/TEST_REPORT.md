@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F27 two-session receipt fencing WSGI test
+
+- Commit `a8af562bc7a7d4ec9d29694301582dc8c0b31514`：新增 `server/test_receipt_fencing_api.py`。
+- 兩個獨立 owner session cookie：同一 operation 並行同 payload → 200/200 同一 revision，只有一次真正 commit（一次 duplicate）；兩 session reconcile 都見 committed；同 op 改 payload → 409 不變；stale revision 新 op → 409 回最新 revision；第二 session 新 op → 200 rev+2，第一 session 見到。
+- 本機：`test_receipt_fencing_api` 1/1 PASS；`test_shop_commit` 7/7 PASS；`test_payment_ledger/test_order_amendment/test_dispatch_cash/test_ledger` 33/33 PASS；`test.cjs` 49 groups PASS。exact-commit CI NOT RUN (`[skip ci]`)；真正多進程 worker／跨裝置斷網未驗。
+
 ## 2026-12-16 · F15／OR-06 expired-hold partial-cancellation race
 
 - Commit `2443068d87f15132de036af61ced6b0bdd43da3e`：`server/test_partial_cancel_api.py` 第三個 WSGI test。
