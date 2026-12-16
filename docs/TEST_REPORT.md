@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-16 order list sort and whole-row activation
+
+- Commit `707629cb5f52139e8ec4e4796048d2d49c1867ee`: four order sort modes, sort select, whole-row role=link/click+Enter delegation ignoring inner controls; PWA v46.
+- tests/merchant_ui.cjs new VM test PASS（recent/oldest/amount/amountAsc order, sort control, row attributes, handler)；node test.cjs 51 groups PASS；merchant_ui/specs PASS。PAGE-UX-16 remains PARTIAL（scroll/tab + pagination + responsive state matrix）。
+
 ## 2026-12-16 · PAGE-UX-13 scan entry and frequent/recent shortcuts
 
 - Commit `499e849aba24970f81ecb387395050d7ad7c1957`: added reachable `scan` toolbar button; `shortcutItems()` frequent/recent item chips from stored orders (active only); PWA v45.

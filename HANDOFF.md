@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-16 訂單排序及整列可點（最新，仍 PARTIAL）
+
+- Commit `707629cb5f52139e8ec4e4796048d2d49c1867ee`：訂單清單加排序 select（最近開單優先／最早／金額高至低／金額低至高）；order row 加 `data-order-open`、`role=link`、`tabindex=0`，delegated click + Enter 開單，會忽略內層 button／input／select／label；清單 orderCount 顯示當前排序 label。PWA v46。
+- Tests: `tests/merchant_ui.cjs` 新 VM order sort test（4 modes、sort control、row link semantics、click handler 存在）；node test.cjs 51 groups PASS；merchant_ui／specs PASS。
+- PAGE-UX-16 仍 **PARTIALLY IMPLEMENTED**：未做 tab 切換 scroll 保留、pagination browser、跨 viewport／角色／鍵盤全狀態 acceptance。Counts unchanged: UI/UX 19／0／9／64；P0 37／5／89／69；overall 60／25／136／258／9。
+
 ## 2026-12-16 · PAGE-UX-13 掃描入口及常用／最近貨品（最新）
 
 - Commit `499e849aba24970f81ecb387395050d7ad7c1957`：catalogue toolbar 新增「掃描條碼」入口（之前 `scan()`／`camera()` UI 無任何按鈕，屬 dead code）；新增 `shortcutItems()` 常用／最近貨品 chips（由已存訂單計常用次數、最近使用；只列 active 貨品；按 detail 後選規格）。PWA v45。
