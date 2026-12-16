@@ -1639,7 +1639,8 @@ function editOrderTemplate(o){
 const activePeriod=()=>reportRange||period;
 const periodLabel=()=>reportRange?reportRange.from+' 至 '+reportRange.to:period;
 const periodFile=()=>reportRange?reportRange.from+'_'+reportRange.to:period;
-function month(){return '<div class="row report-period"><input id="period" style="width:165px;margin:0" type="month" value="'+esc(period)+'" aria-label="月份">'+btn('dateRange','自訂日期','small '+(reportRange?'active':''))+(reportRange?btn('monthOnly','返回月報','small')+sub(esc(periodLabel())):'')+'</div>'}
+function shiftMonth(ym,delta){const [y,m]=String(ym).split('-').map(Number);return new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7)}
+function month(){return '<div class="row report-period"><input id="period" style="width:165px;margin:0" type="month" value="'+esc(period)+'" aria-label="月份">'+btn('dateRange','自訂日期','small '+(reportRange?'active':''))+(reportRange?btn('monthOnly','返回月報','small')+sub(esc(periodLabel())):'')+btn('monthNow','本月','small')+btn('monthPrev','上月','small')+'</div>'}
 function dateRangeDialog(){
  modal('選擇報表日期',sub('開始及結束日期均包括在內，以香港日期計算。適用於收支帳簿、營運報表及其 CSV。')+
  pair(input('from','開始日期',reportRange?.from||period+'-01','date','required')+input('to','結束日期',reportRange?.to||day(),'date','required'))+
@@ -2355,6 +2356,8 @@ if(a==='activate'&&session)return modal('兌換店舖授權碼',input('token','�
 if(a==='copyid')return copy(d.id)
 if(a==='dateRange')return dateRangeDialog()
 if(a==='monthOnly'){reportRange=null;render();return}
+ if(a==='monthNow'){period=day().slice(0,7);reportRange=null;render();return}
+ if(a==='monthPrev'){period=shiftMonth(period||day().slice(0,7),-1);reportRange=null;render();return}
 if(a==='bulkDispatch')return bulkDispatch()
 if(a==='stockCount'||a==='receiveStock')return countDialog(a==='receiveStock')
 if(a==='discardCount')return modal('放棄盤點草稿',sub('不會更改現貨。')+submit('確認放棄'),()=>update(n=>{delete n.stockCount},'已放棄草稿',true,false))

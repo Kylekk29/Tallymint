@@ -426,6 +426,9 @@ async function test(){
  })()`));
  assert.deepEqual(ordSort,{recent:true,oldest:true,amount:true,amountAsc:true,sortControl:true,whole:true,handler:'function'});
  console.log('PASS order list sort modes, whole-row link semantics and click handler');
+ const monthUi=JSON.parse(run(`JSON.stringify({jan:shiftMonth('2026-01',-1),dec:shiftMonth('2025-12',1),mar:shiftMonth('2024-03',-1),buttons:month().includes('monthNow')&&month().includes('monthPrev')})`));
+ assert.deepEqual(monthUi,{jan:'2025-12',dec:'2026-01',mar:'2024-02',buttons:true});
+ console.log('PASS report quick current/previous month buttons and shiftMonth boundaries');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
