@@ -473,6 +473,8 @@ class CommercialCodeTests(unittest.TestCase):
         )
         self.assertEqual(replay["status"], "200 OK")
         self.assertTrue(replay["json"]["result"]["duplicate"])
+        for key in ("grant_id", "event_id", "new_until", "new_plan", "redeemed_at"):
+            self.assertEqual(replay["json"]["result"][key], redeemed["json"]["result"][key])
         self.assertEqual(
             replay["json"]["entitlement"]["until"], before + 30 * 86400 * 1000
         )
@@ -510,6 +512,8 @@ class CommercialCodeTests(unittest.TestCase):
         )
         self.assertEqual(replay_after_restart["status"], "200 OK")
         self.assertTrue(replay_after_restart["json"]["result"]["duplicate"])
+        for key in ("grant_id", "event_id", "new_until", "new_plan", "redeemed_at"):
+            self.assertEqual(replay_after_restart["json"]["result"][key], redeemed["json"]["result"][key])
         account = self.call("/api/commercial/account", cookie=cookie)["json"]
         self.assertEqual(len(account["grants"]), 1)
         self.assertEqual(len(account["events"]), 1)
