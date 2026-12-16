@@ -38,6 +38,13 @@ async function fit(p,label){
  await admin.locator('#redemption-form [name=benefit_type]').selectOption('service');await admin.locator('#redemption-form [name=service_key]').fill('browser-test-service');await admin.locator('#redemption-form [name=units]').fill('3');
  await admin.locator('#redemption-form [name=max_uses]').fill('1');await admin.locator('#redemption-form [name=per_shop_limit]').fill('1');await admin.locator('#redemption-form button').click();
  await admin.locator('#error').filter({hasText:'已產生兌換碼'}).waitFor();const redeemCode=(await admin.locator('#redemption-code').textContent()).trim();assert.match(redeemCode,/^TMRD-/);
+ await admin.evaluate(()=>{window.__copied=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__copied=t}}})});
+ await admin.locator('#redemption-copy').click();await admin.waitForFunction(()=>window.__copied);assert.equal(await admin.evaluate(()=>window.__copied),redeemCode);
+ await admin.locator('#redemption-search').fill('browser-test-service');await admin.waitForFunction(()=>document.querySelector('#redemption-count').textContent.startsWith('1 / '));assert.match(await admin.locator('#redemption-count').textContent(),/^1 \/ \d+ 個兌換碼 · 顯示最近 \d+ 筆核銷紀錄/);
+ const [redemptionCsv]=await Promise.all([admin.waitForEvent('download'),admin.locator('#redemption-export').click()]);assert.equal(redemptionCsv.suggestedFilename(),'tallymint-redemption-codes.csv');
+ const redemptionCsvText=fs.readFileSync(await redemptionCsv.path(),'utf8');assert.match(redemptionCsvText,/browser-test-service/);assert.ok(!redemptionCsvText.includes(redeemCode),'CSV must not contain one-time plaintext');
+ await admin.locator('#redemption-search').fill('');
+ console.log('PASS admin copies one-time code, searches and exports redemption metadata');
  console.log('PASS admin generates one-time service redemption code');
  await admin.locator('nav [data-view="invite"]').click();await admin.locator('#partner-panel').waitFor({state:'visible'});
  for(const [k,v] of Object.entries({code:'P2-TEST',campaign:'Fixture campaign',source:'Instagram',days:'30',quota:'2'}))await admin.locator('#partner-form [name="'+k+'"]').fill(v);
