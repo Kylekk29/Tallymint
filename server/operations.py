@@ -38,6 +38,15 @@ def backup_status(root):
         stat = target.stat()
         if (size, modified) != (stat.st_size, stat.st_mtime_ns):
             return {"state": "changed"}
+        # The backup worker publishes this marker only after its job record.
+        # The app deliberately has no backup key: check publication, not HMAC validity.
+        marker = folder / ".last-success"
+        if marker.is_symlink() or not marker.is_file():
+            return {"state": "unknown"}
+        with marker.open("rb") as stream:
+            published = stream.read(256)
+        if not re.fullmatch(re.escape(name.encode("ascii")) + rb" [a-f0-9]{64}", published):
+            return {"state": "invalid"}
         age = int(time.time()) - finished
         return dict(state="recent" if 0 <= age <= 26*3600 else "stale",
                     finished=finished, sha256=digest, offsite=bool(offsite))
