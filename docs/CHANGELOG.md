@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · I12 未付款訊息狀態 guard 驗收
+
+- 加 unpaid／partial／cancelled 唔出收款通知及 dm stale messageType 拒絕 assertions。無產品程式變更。
+
 ## 2026-12-17 · I11 訊息模板私隱驗收
 
 - 加全部 18 個預設回覆 template 的私隱欄位 allowlist／custom variable 拒絕 assertions。無產品程式變更。

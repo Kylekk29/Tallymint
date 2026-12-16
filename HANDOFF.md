@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · I12 未付款狀態訊息 guard／stale 提交 → VERIFIED（最新）
+
+- Commit `cd877d6a9369e199692099d51164e637aa80b4ae`（test only）：merchant_ui 驗 unpaid 唔出收款確認／自取通知；部分付款 300 後 pv1 只出訂金通知／尾數提醒；cancelled 只取消訂單通知；full pay 後才有收款確認。`dm` 開住時如 `d.orders` 變成 unpaid clone，舊 messageType「收款確認」confirm 會被 /已更新/ 拒，copy 0 次。
+- `node test.cjs` 58 groups PASS；merchant_ui PASS；本輪冇產品 code 改動。
+- Tracker：**I12 → VERIFIED**（原 NOT REVIEWED）；P0 68 V／2 pending／63 partial／67 NR；overall 114／22／106／237／9；UI/UX 42。
+
 ## 2026-12-17 · I11 訊息模板私隱欄位 allowlist → VERIFIED（最新）
 
 - Commit `037b05af36bdfddd0cd854f6e59e2d9f5838f0c2`（test only）：merchant_ui fixture 以 12 個 state／payment／preorder cases 覆蓋全部 18 個 `orderTemplateIds`；逐 template assert `orderMessage` 冇 RECIPIENT／PHONE／ADDRESS／NOTE／TAG／PROOF／cost secret；custom `{{address}}`／`{{phone}}`／`{{note}}`／`{{cost}}`／`{{proof}}` 全部 reject，「不支援」；allowlist 不含敏感欄。
