@@ -636,7 +636,7 @@ function dateInPeriod(date,period){
 }
 function salesChannelStats(data,month){
  const names=new Map(builtInSalesChannels.map(channel=>[channel.id,channel.name]));
- const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
+ const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(effectiveMoney(data).filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
   // Keep each custom name as recorded at checkout, including later refunds.
@@ -644,7 +644,7 @@ function salesChannelStats(data,month){
   if(!groups.has(key))groups.set(key,{id,name,orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
   return groups.get(key);
  };
- for(const entry of data.money){
+ for(const entry of effectiveMoney(data)){
   const order=orders.get(entry.order);
   if(!order||!dateInPeriod(entry.date,month)||!entry.amount)continue;
   const row=group(order);
@@ -665,7 +665,7 @@ function salesChannelStats(data,month){
    else row.unknownCostUnits+=line.qty;
   }
  }
- const paid=new Map();for(const m of data.money)if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&dateInPeriod(day(o.at),month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
+ const paid=new Map();for(const m of effectiveMoney(data))if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&dateInPeriod(day(o.at),month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
 }
 function confirmedCost(item){
@@ -691,7 +691,7 @@ function annualSummary(shop,year){
  const months=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
  const rows=months.map(month=>({month,received:0n,refunds:0n,revenue:0n,expenses:0n,manualIn:0n}));
  const byMonth=new Map(rows.map(row=>[row.month,row])),dates=recognitionDates(shop);
- for(const m of shop.money){
+ for(const m of effectiveMoney(shop)){
   const row=byMonth.get(m.date.slice(0,7));if(!row)continue;
   const amount=BigInt(m.amount);
   if(m.order){if(amount>0n)row.received+=amount;else row.refunds-=amount}
@@ -706,7 +706,7 @@ function annualSummary(shop,year){
 function advancedStats(shop,month){
  const orders=new Map(shop.orders.map(o=>[o.id,o])),payments=new Map(),products=new Map(),customers=new Map(),batches=new Map();
  let received=0n,refunds=0n,manualIn=0n,manualOut=0n,discount=0n,revenue=0n,knownCost=0n,unknownCostUnits=0,unallocatedRefund=false,unknownCustomerOrders=0,recognized=0,due=0n;
- for(const m of shop.money){
+ for(const m of effectiveMoney(shop)){
   if(m.order&&orders.has(m.order)){let p=payments.get(m.order)||{in:0n,out:0n};if(m.amount>0)p.in+=BigInt(m.amount);else p.out-=BigInt(m.amount);payments.set(m.order,p);}
   if(!dateInPeriod(m.date,month))continue;
   const amount=BigInt(m.amount);
@@ -728,7 +728,7 @@ function advancedStats(shop,month){
  const soldIds=new Set([...products.values()].map(row=>row.id));
  const unsold=(shop.items||[]).filter(i=>!i.archived&&i.stock>0&&!soldIds.has(i.id));
  const expenses=new Map();
- for(const m of shop.money)if(!m.order&&m.amount<0&&dateInPeriod(m.date,month)){
+ for(const m of effectiveMoney(shop))if(!m.order&&m.amount<0&&dateInPeriod(m.date,month)){
   const key=m.expenseCategory||'未分類';expenses.set(key,(expenses.get(key)||0n)-BigInt(m.amount));
  }
  return {unsold,expenses,received,refunds,manualIn,manualOut,discount,revenue,knownCost,unknownCostUnits,unallocatedRefund,unknownCustomerOrders,recognized,due,knownCustomers:customers.size,repeatCustomers:[...customers.values()].filter(n=>n>1).length,products:[...products.values()].sort((a,b)=>b.units-a.units||a.sku.localeCompare(b.sku)),batches:[...(shop.preorderBatches||[])].map(b=>({id:b.id,name:b.name,arrived:b.received,capacity:b.capacity,...(batches.get(b.id)||{orders:0,units:0,allocated:0,received:0n,refunded:0n})}))};
@@ -812,7 +812,7 @@ function customerFromOrder(shop,orderId,fields){
 function crmGroups(shop){
  const paidDates=recognitionDates(shop);
  const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0,lastPurchase:null,due:0,outstanding:[],purchaseDates:[]}]));
- const money=new Map();for(const m of shop.money){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
+ const money=new Map();for(const m of effectiveMoney(shop)){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
  for(const o of shop.orders){
   if(o.customer==='已刪除')continue;
   const key=o.customerId||'unknown-'+o.id;let g=groups.get(key);
@@ -878,10 +878,24 @@ function returnSummary(d,o){
  return o.state==='refunded'?deliveryReturnSummary(d,o):null;
 }
 // Actual money is recorded once in the existing cashbook.
+function effectiveMoney(shop){
+ const reversed=new Set(shop.money.filter(m=>m.paymentEvent==='reversal').map(m=>m.reverses));
+ return reversed.size?shop.money.filter(m=>m.paymentEvent!=='reversal'&&!reversed.has(m.id)):shop.money;
+}
+function reverseReceipt(shop,id,reason,actor){
+ const target=effectiveMoney(shop).find(r=>r.id===id&&r.paymentEvent==='payment');
+ check(target,'原款已沖銷或找不到');
+ const o=shop.orders.find(x=>x.id===target.order);
+ check(o?.paymentVersion===1&&['unpaid','paid'].includes(o.state)&&!o.preorderBatchId,'只可沖銷未交付的普通訂單收款');
+ const at=Date.now();check(at>=target.at,'請核對裝置時間');
+ const row={id:uid(),order:o.id,at,date:day(at),paymentEvent:'reversal',reverses:id,amount:-target.amount,
+  method:target.method,methodId:target.methodId??null,reference:'',actor:clean(actor,128),reason:clean(reason,120),note:'沖銷收款 '+orderNo(o)};
+ shop.money.unshift(row);o.state='unpaid';return row;
+}
 function paymentSummary(shop,o){
  const rows=shop.money.filter(row=>row.order===o.id);
  let received=0,refunded=0;
- for(const row of rows){if(row.amount>0)received+=row.amount;else refunded-=row.amount}
+ for(const row of effectiveMoney({money:rows})){if(row.amount>0)received+=row.amount;else refunded-=row.amount}
  return {rows,received,refunded,net:received-refunded,due:o.state==='unpaid'?Math.max(0,o.total-received):0};
 }
 function recordOrderPayment(shop,id,kind,amount,method,date,reference=''){
@@ -907,11 +921,11 @@ function recordOrderPayment(shop,id,kind,amount,method,date,reference=''){
 }
 function recognitionDates(shop){
  const dates=new Map();
- for(const row of shop.money)if(row.order&&row.amount>0&&(!dates.has(row.order)||row.date>dates.get(row.order)))dates.set(row.order,row.date);
+ for(const row of effectiveMoney(shop))if(row.order&&row.amount>0&&(!dates.has(row.order)||row.date>dates.get(row.order)))dates.set(row.order,row.date);
  return dates;
 }
 function reportableOrders(shop,month){
- const dates=recognitionDates(shop),received=new Set(shop.money.filter(row=>row.amount>0&&dateInPeriod(row.date,month)).map(row=>row.order));
+ const dates=recognitionDates(shop),received=new Set(effectiveMoney(shop).filter(row=>row.amount>0&&dateInPeriod(row.date,month)).map(row=>row.order));
  return shop.orders.filter(o=>['paid','sent'].includes(o.state)&&(o.paymentVersion===1?dateInPeriod(dates.get(o.id),month):received.has(o.id)));
 }
 function paymentCashClear(d,o){
@@ -920,7 +934,7 @@ function paymentCashClear(d,o){
 function refundCashMatches(d,o){
  if(!Number.isSafeInteger(o.total)||o.total<=0)return false;
  let balance=0n;
- for(const row of d.money){
+ for(const row of effectiveMoney(d)){
   if(row.order!==o.id)continue;
   if(!Number.isSafeInteger(row.amount)||row.amount<0)return false;
   balance+=BigInt(row.amount);
@@ -1234,7 +1248,7 @@ function publicOrders(d,now=Date.now()){
 }
 function inventoryInsights(d,now=Date.now()){
  const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=new Map();
- for(const m of d.money)if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
+ for(const m of effectiveMoney(d))if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
  for(const o of d.orders)if(['paid','sent'].includes(o.state)&&idx.has(paid.get(o.id)))for(const l of o.lines){let a=series.get(l.id);if(!a)series.set(l.id,a=Array(28).fill(0));a[idx.get(paid.get(o.id))]+=l.qty;}
  const shopStart=d.orders.reduce((v,o)=>Math.min(v,o.at||now),now);
  return d.items.filter(i=>!i.archived).map(i=>{
@@ -1251,11 +1265,12 @@ function dailyWork(shop,now=Date.now()){
  const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>(b.until||0)-(a.until||0)||byCreated(a,b)),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort(byCreated);
  const paid=shop.orders.filter(readyToDispatch).sort(byCreated);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
- const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+ const cash=effectiveMoney(shop).filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
  const received=total(cash,m=>Math.max(0,m.amount)),spent=total(cash,m=>Math.max(0,-m.amount));
  const ledger=new Map(),known=new Set(shop.orders.map(o=>o.id)),orphan=[];
- for(const m of shop.money)if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
- const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=x.in>0&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
+ for(const m of effectiveMoney(shop))if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
+ const reversedOrders=new Set(shop.money.filter(m=>m.paymentEvent==="reversal").map(m=>m.order));
+ const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=(x.in>0||reversedOrders.has(o.id))&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
  return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
@@ -1321,7 +1336,7 @@ const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAF
 if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
 const isStaff=()=>session?.role==='viewer'||session?.role==='editor'
-const ownerOnly=new Set(['groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','teamMember','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
+const ownerOnly=new Set(['reversePayment','groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','teamMember','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
 const writes=new Set(['stockCount','receiveStock','discardCount','copyProduct','variantGrid','batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmArchive','crmRestore','crmFromOrder','clearCustomer','memo','batchTags','repeatBasket','extendHold','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
@@ -1912,7 +1927,7 @@ function dueDesk(mode='all'){
  return modal(heading,sub('正式訂單不設留貨期限；暫時留貨按到期時間排列。')+(rows.length?rows.map(o=>line(grow('<b>'+esc(orderNo(o))+' · '+esc(o.customer)+'</b><br>'+sub(o.state==='unpaid'?'正式訂單 · '+dollars(o.paymentVersion===1?paymentSummary(d,o).due:o.total):dt(o.until)+' HKT · '+(o.until<=Date.now()?'已過期限':dollars(o.total))))+btn('order:'+o.id,'詳情','small')+(o.state==='unpaid'||o.until>Date.now()?btn('pay:'+o.id,'確認付款','primary small')+btn('dm:'+o.id,'預覽訊息','small'):'') ,'pad')).join(''):empty('未有待收款訂單。')));
 }
 function todayCash(mode){
- const rows=d.money.filter(m=>m.date===day()&&(mode==='all'||(mode==='in'?m.amount>0:m.amount<0)));
+ const rows=effectiveMoney(d).filter(m=>m.date===day()&&(mode==='all'||(mode==='in'?m.amount>0:m.amount<0)));
  return modal(mode==='in'?'今日入帳':mode==='out'?'今日支出':'今日淨現金流',sub(day()+' · 香港時間 · 只反映已記錄款項')+line('合計 <b>'+dollars(sum(rows,m=>m.amount))+'</b>')+(rows.map(m=>line(grow(esc(m.note)+'<br>'+sub(esc(m.method)))+'<b>'+dollars(m.amount)+'</b>','pad')).join('')||empty('今日沒有相關紀錄。'))+btn('tab:2','查看收支帳簿','wide'));
 }
 function todayOrders(){
@@ -1930,7 +1945,7 @@ let chartDays=7
 function cashSeries(shop,count,now=Date.now()){
  const series=Array.from({length:count},(_,i)=>({date:day(now-(count-i-1)*86400000),income:0,expense:0}))
  const byDate=new Map(series.map(x=>[x.date,x]))
- for(const entry of shop.money){
+ for(const entry of effectiveMoney(shop)){
   const point=byDate.get(entry.date)
   if(point)point[entry.amount>0?'income':'expense']+=Math.abs(entry.amount)
  }
@@ -1972,7 +1987,7 @@ function overview(){
    btn('new',icon('plus')+'新增貨品','primary')+btn('import','已有 Excel？匯入商品 CSV','ghost')+
    (session.managed?btn('onboarding','查看開店指引','ghost'):'') ,'first-product')
  }
- const month=day().slice(0,7),flows=d.money.filter(m=>m.date.startsWith(month))
+ const month=day().slice(0,7),flows=effectiveMoney(d).filter(m=>m.date.startsWith(month))
  const income=sum(flows.filter(m=>m.amount>0),m=>m.amount),net=sum(flows,m=>m.amount)
  const w=dailyWork(d)
  let low=0,sold=0
@@ -2630,7 +2645,7 @@ function orderEvents(o){
  for(const e of o.holdExtensions||[])add(e.at,'延長留貨 · '+e.reason);
  for(const e of o.itemChanges||[])add(e.at,'修改貨品及運費 · '+e.reason);
  for(const e of o.addressChanges||[])add(e.at,'更改交收資料');
- for(const m of d.money)if(m.order===o.id)add(m.at,(m.amount>0?'收款 ':'退款 ')+dollars(Math.abs(m.amount))+' · '+m.id);
+ for(const m of d.money)if(m.order===o.id)add(m.at,(m.paymentEvent==='reversal'?'沖銷 ':m.amount>0?'收款 ':'退款 ')+dollars(Math.abs(m.amount))+' · '+m.id);
  for(const m of d.moves||[])if(m.reason==='交付 '+orderNo(o)||m.reason==='退貨 '+o.id)add(m.at,m.reason.slice(0,2)+' · '+m.sku+' · '+(m.delta>0?'+':'')+m.delta);
  return '<details class="shop-details"><summary>訂單時間線（香港時間）</summary>'+
   events.sort((a,b)=>b.at-a.at).map(e=>sub(dt(e.at)+' · '+esc(e.label))).join('')+sub('只列有時間紀錄的事件。')+'</details>';
@@ -2676,7 +2691,7 @@ function orderQuickActions(o,created){
   (created?btn('tab:0','開下一張單','small primary'):''),'order-quick-actions');
 }
 function orderView(o,created=false,crmOrigin=null){const amendReason=orderAmendmentBlockReason(d,o);let a=o.address
-modal(orderNo(o)+' · '+orderStatus(o),(crmOrigin?btn('crmHistory:'+crmOrigin.key,'返回客戶紀錄','ghost wide','data-page="'+crmOrigin.page+'"'):'')+(session?.managed&&o.customer!=='已刪除'?btn('memo:'+o.id,'內部備註及標籤','small')+sub(esc(orderMemo(o).note)):'')+btn('orderDocument:'+o.id,'訂單／收據 PDF','small')+btn('repeatBasket:'+o.id,'複製為新草稿','small')+orderEvents(o)+extensionPanel(o)+orderQuickActions(o,created)+'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+(salesChannelsEnabled()?sub('銷售渠道 · '+esc(o.salesChannel?.name||'未指定')):'')+'<div>'+orderLines(o)+'</div>'+orderPricingDetails(o)+paymentPanel(o)+preorderOrderDetails(o)+((session?.managed||!session&&location.pathname==='/demo')&&canAmendOrder(d,o)?btn('amendOrder:'+o.id,'修改貨品及運費','small'):(session?.managed||!session&&location.pathname==='/demo')&&amendReason?sub('不可改單：'+esc(amendReason)):'')+(o.itemChanges?.length?'<details class="shop-details"><summary>貨品及運費修改紀錄（'+o.itemChanges.length+'）</summary>'+o.itemChanges.map(x=>panel(sub(esc(dt(x.at)+' · '+x.reason))+x.lines.map(l=>line(grow(esc(itemText(l)+' × '+l.qty))+dollars(l.price*l.qty))).join('')+line('原運費 '+dollars(x.fee)+'<b>'+dollars(x.total)+'</b>'),'stack')).join('')+'</details>':'')+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+trackingCopyButton(o)+((session?.managed||!session&&location.pathname==='/demo')&&canCorrectAddress(o)?btn('correctAddress:'+o.id,'修改寄件資料','small'):'')+(o.addressChanges?.length?'<details class="shop-details"><summary>寄件資料修改紀錄（'+o.addressChanges.length+'）</summary>'+o.addressChanges.map(x=>sub(esc(dt(x.at)+' · '+x.reason+' · '+x.fields.map(k=>({name:'收件人',tel:'電話',where:'地址'})[k]).join('、')))).join('<br>')+'</details>':'')+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(o.paymentVersion===1?(o.state==='unpaid'?(paymentSummary(d,o).net?'部分付款':'未收款'):paymentSummary(d,o).refunded?(paymentSummary(d,o).net?'部分退款':'已退款'):'已付款'):['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,eventPaymentEnabled(o)?'登記收款':'確認付款','primary')+btn('cancel:'+o.id,o.paymentVersion===1?'退款並取消訂單':'取消訂單','warn'):'')+(readyToDispatch(o)?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):sub(o.customer==='已刪除'?'客戶資料已清除，沒有可用回覆。':'暫未有適用的訊息範本，請先核對訂單及收款狀態。'))+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,o.paymentVersion===1?'登記退款':'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
+modal(orderNo(o)+' · '+orderStatus(o),(crmOrigin?btn('crmHistory:'+crmOrigin.key,'返回客戶紀錄','ghost wide','data-page="'+crmOrigin.page+'"'):'')+(session?.managed&&o.customer!=='已刪除'?btn('memo:'+o.id,'內部備註及標籤','small')+sub(esc(orderMemo(o).note)):'')+btn('orderDocument:'+o.id,'訂單／收據 PDF','small')+btn('repeatBasket:'+o.id,'複製為新草稿','small')+orderEvents(o)+extensionPanel(o)+orderQuickActions(o,created)+'<h3 class="wrap">'+esc(o.customer)+'</h3>'+sub('建立於 '+dt(o.at)+' 香港時間')+(salesChannelsEnabled()?sub('銷售渠道 · '+esc(o.salesChannel?.name||'未指定')):'')+'<div>'+orderLines(o)+'</div>'+orderPricingDetails(o)+paymentPanel(o)+preorderOrderDetails(o)+((session?.managed||!session&&location.pathname==='/demo')&&canAmendOrder(d,o)?btn('amendOrder:'+o.id,'修改貨品及運費','small'):(session?.managed||!session&&location.pathname==='/demo')&&amendReason?sub('不可改單：'+esc(amendReason)):'')+(o.itemChanges?.length?'<details class="shop-details"><summary>貨品及運費修改紀錄（'+o.itemChanges.length+'）</summary>'+o.itemChanges.map(x=>panel(sub(esc(dt(x.at)+' · '+x.reason))+x.lines.map(l=>line(grow(esc(itemText(l)+' × '+l.qty))+dollars(l.price*l.qty))).join('')+line('原運費 '+dollars(x.fee)+'<b>'+dollars(x.total)+'</b>'),'stack')).join('')+'</details>':'')+line('運費 '+dollars(o.fee)+'<b class="amount">'+dollars(o.total)+'</b>')+'<div class="info wrap">'+esc(o.ship)+(a?'<details><summary>查看收件人、電話及地址</summary>'+esc(a.name+' · '+a.tel)+'<br>'+esc(a.where)+'</details>':'')+(o.tracking?'<br>'+esc(o.tracking):'')+'<br>'+esc(o.method)+'</div>'+trackingCopyButton(o)+((session?.managed||!session&&location.pathname==='/demo')&&canCorrectAddress(o)?btn('correctAddress:'+o.id,'修改寄件資料','small'):'')+(o.addressChanges?.length?'<details class="shop-details"><summary>寄件資料修改紀錄（'+o.addressChanges.length+'）</summary>'+o.addressChanges.map(x=>sub(esc(dt(x.at)+' · '+x.reason+' · '+x.fields.map(k=>({name:'收件人',tel:'電話',where:'地址'})[k]).join('、')))).join('<br>')+'</details>':'')+sub('類型：'+(o.state==='hold'?'暫時留貨':o.kind==='direct'?'直接訂單':o.state==='expired'?'已過期留貨':'留貨來源／舊單')+' · 付款：'+(o.paymentVersion===1?(o.state==='unpaid'?(paymentSummary(d,o).net?'部分付款':'未收款'):paymentSummary(d,o).refunded?(paymentSummary(d,o).net?'部分退款':'已退款'):'已付款'):['hold','unpaid','cancelled','expired'].includes(o.state)?'未收款':o.state==='refunded'?'已退款':'已付款')+' · 交付：'+(o.state==='sent'?(o.ship==='自取'?'已自取':'已寄出'):o.state==='refunded'?'請查庫存異動紀錄':'未交付'))+(o.state==='hold'?sub('留貨至 '+dt(o.until)+' 香港時間')+btn('convert:'+o.id,'轉正式訂單（待付款）','primary')+btn('pay:'+o.id,'確認付款並轉訂單')+btn('cancel:'+o.id,'取消留貨','warn'):o.state==='unpaid'?btn('pay:'+o.id,eventPaymentEnabled(o)?'登記收款':'確認付款','primary')+btn('cancel:'+o.id,o.paymentVersion===1&&paymentSummary(d,o).net?'退款並取消訂單':'取消訂單','warn'):'')+(readyToDispatch(o)?btn('send:'+o.id,o.ship==='自取'?'確認已交收':'登記寄件','primary'):'')+(orderMessageOptions(o).length?btn('dm:'+o.id,'預覽給客人的訊息'):sub(o.customer==='已刪除'?'客戶資料已清除，沒有可用回覆。':'暫未有適用的訊息範本，請先核對訂單及收款狀態。'))+(['paid','sent'].includes(o.state)?btn('refund:'+o.id,o.paymentVersion===1?'登記退款':'記錄全額退款','warn'):'')+(!pending(o)&&o.customer!=='已刪除'?btn('erase:'+o.id,'清除客戶及寄件資料','small ghost'):'')+(o.state==='refunded'?returnPanel(o):'')+(session&&o.customer!=='已刪除'?panel('<h3>客戶自助查單</h3>'+(o.portal?.expires>Date.now()?sub('連結有效至 '+dt(o.portal.expires))+btn('copyOrderLink:'+o.id,'複製查單連結','primary wide')+btn('revokeOrder:'+o.id,'撤銷連結','small warn'):btn('publishOrder:'+o.id,'建立30日查單連結','primary wide'))):''))
 }
 function returnPanel(o){
  const rows=returnSummary(d,o);
@@ -2697,13 +2712,28 @@ function returnDialog(o){
  });
 }
 function eventPaymentEnabled(o){return !!(session?.managed&&(o.paymentVersion===1||signupOptions.order_payments&&o.state==='unpaid'&&paymentCashClear(d,o)))}
+function reverseDialog(id){
+ const m=effectiveMoney(d).find(x=>x.id===id&&x.paymentEvent==='payment');
+ check(m&&session?.managed&&session.role==='owner','只有店主可沖銷有效收款');
+ const order=d.orders.find(o=>o.id===m.order);
+ modal('沖銷錯誤收款',line(esc(orderNo(order))+' · '+esc(m.date)+' · '+dollars(m.amount))+
+  sub('只用於誤記收款，不會轉帳或退款。原紀錄及更正原因會保留，報表會排除原款及沖銷。正確款項請另行登記。')+
+  input('reason','更正原因','','text','required maxlength="120"')+submit('確認沖銷'),f=>update(n=>{
+   check(mergeEqual(n.orders.find(o=>o.id===order.id),order)&&session.role==='owner','訂單或權限已更改');
+   reverseReceipt(n,id,f.reason,session.user);
+  },'已沖銷，請核對尚欠金額',true,false));
+}
 function paymentPanel(o){
  if(o.paymentVersion!==1)return '';
- const s=paymentSummary(d,o);
+ const s=paymentSummary(d,o),active=new Set(effectiveMoney({money:s.rows}).map(r=>r.id));
+ const canReverse=session?.managed&&session.role==='owner'&&!o.preorderBatchId&&['paid','unpaid'].includes(o.state);
  return panel('<h3>付款紀錄</h3>'+line('累計實收<b>'+dollars(s.received)+'</b>')+line('累計退款<b>'+dollars(s.refunded)+'</b>')+
  line('淨實收<b>'+dollars(s.net)+'</b>')+line('尚欠尾數<b>'+dollars(s.due)+'</b>')+
- sub(o.state==='unpaid'?'已收訂金，待尾數':s.refunded?(s.net?'已部分退款':'已全數退款'):'已收清')+
- s.rows.map(row=>line(grow(esc(row.date+' · '+row.method)+(row.reference?'<br>'+sub(esc(row.reference)):''))+'<b>'+dollars(row.amount)+'</b>')).join(''),'stack');
+ sub(o.state==='unpaid'?(s.received?'已收訂金，待尾數':'未收款'):s.refunded?(s.net?'已部分退款':'已全數退款'):orderStatus(o))+
+ s.rows.map(row=>line(grow(esc(row.date+' · '+row.method)+(row.reference?'<br>'+sub(esc(row.reference)):'')+
+  (row.paymentEvent==='reversal'?sub(esc('沖銷 '+row.reverses+' · '+row.actor+' · '+row.reason)):
+   !active.has(row.id)?sub('已沖銷'):''))+'<b>'+dollars(row.amount)+'</b>'+
+  (canReverse&&active.has(row.id)&&row.paymentEvent==='payment'?btn('reversePayment:'+row.id,'沖銷','small'):''))).join(''),'stack');
 }
 function paymentDialog(o,kind){
  const s=paymentSummary(d,o),pay=kind==='payment',max=pay?s.due:s.net,opts=methodList();
@@ -2719,6 +2749,13 @@ function paymentDialog(o,kind){
 }
 function action(o,a){
 if(a==='pay'&&eventPaymentEnabled(o))return paymentDialog(o,'payment');
+if(a==='cancel'&&o.paymentVersion===1&&o.state==='unpaid'&&!paymentSummary(d,o).net){
+ return modal('取消未收款訂單',submit('確認取消'),()=>update(n=>{
+  const current=n.orders.find(x=>x.id===o.id);
+  check(mergeEqual(o,current)&&!paymentSummary(n,current).net,'請重新核對收款');
+  current.state='cancelled';
+ },'已取消訂單',true,false));
+}
 if(o.paymentVersion===1&&['refund','cancel'].includes(a))return paymentDialog(o,'refund');
 if(a==='pay'&&!paymentCashClear(d,o))return modal('請先核對訂單收支',sub('此訂單已有關聯收支紀錄。請先核對實際入帳及退款，不要再次向客人收款。')+btn('reconcileDesk','查看訂單收支核對','wide'))
 if(a==='refund'&&!refundCashMatches(d,o))return modal('請先核對訂單收支',sub('帳簿內的實收餘額與訂單金額不符，或已有退款紀錄。請先核對實際入帳及已退款項，切勿重複退款。')+btn('reconcileDesk','查看訂單收支核對','wide'))
@@ -2861,7 +2898,7 @@ function dateRangeDialog(){
  pair(input('from','開始日期',reportRange?.from||period+'-01','date','required')+input('to','結束日期',reportRange?.to||day(),'date','required'))+
  submit('套用日期'),f=>{reportRange=reportDateRange(f.from,f.to);closeBox();render()});
 }
-const monthFlows=()=>d.money.filter(m=>dateInPeriod(m.date,activePeriod()))
+const monthFlows=()=>effectiveMoney(d).filter(m=>dateInPeriod(m.date,activePeriod()))
 function channelReport(){
  check(salesChannelsEnabled(),'目前未開放銷售渠道');
  const rows=salesChannelStats(d,activePeriod());
@@ -2901,7 +2938,7 @@ function orderDocument(o){
   panel(line('運費 '+dollars(o.fee))+line('訂單總額 '+dollars(o.total))+
    line('已收 '+dollars(cash.received))+line('已退款 '+dollars(cash.refunded))+
    (o.state==='unpaid'?line('尚欠 '+dollars(cash.due)):'')+
-   cash.rows.map(m=>sub(esc(m.date)+' · '+(m.amount>0?'收款 ':'退款 ')+dollars(Math.abs(m.amount)))).join(''))+
+   effectiveMoney({money:cash.rows}).map(m=>sub(esc(m.date)+' · '+(m.amount>0?'收款 ':'退款 ')+dollars(Math.abs(m.amount)))).join(''))+
   sub(receipt?'按店舖已登記的收款紀錄發出，未經銀行核實。':'此文件不代表已收齊款項。')+
   btn('printReport','列印／儲存 PDF','wide')+btn('order:'+o.id,'返回訂單','wide'));
 }
@@ -2959,7 +2996,7 @@ function analyticsReport(){
 }
 function analyticsExport(){const s=advancedStats(d,activePeriod());download('analytics-'+periodFile()+'.csv',csv([['香港日期範圍','指標','金額（港仙）'],...analyticsRows(s).map(([k,v])=>[periodLabel(),k,v===null?'':v]),[],['已識別買家',s.knownCustomers],['重複購買買家',s.repeatCustomers],['未識別訂單',s.unknownCustomerOrders],[],['SKU','商品','規格','銷量','已知成交成本（港仙）','成本未確認件數'],...s.products.map(p=>[p.sku,p.name,p.spec,p.units,p.knownCost,p.unknownCostUnits]),[],['未售出 SKU','商品'],...s.unsold.map(i=>[i.sku,i.name]),[],['支出分類','金額（港仙）'],...s.expenses,[],['批次','累計訂單','訂購件數','到貨','分配','實收（港仙）','退款（港仙）'],...s.batches.map(b=>[b.name,b.orders,b.units,b.arrived,b.allocated,b.received,b.refunded])]),'text/csv')}
 function report(){
-const flows=monthFlows(),sales=reportableOrders(d,activePeriod()),refundedIds=new Set(d.money.filter(m=>m.amount<0).map(m=>m.order))
+const flows=monthFlows(),sales=reportableOrders(d,activePeriod()),refundedIds=new Set(effectiveMoney(d).filter(m=>m.amount<0).map(m=>m.order))
 const unallocatedRefund=sales.some(o=>o.paymentVersion===1&&refundedIds.has(o.id))
 const lines=sales.flatMap(o=>o.lines),rev=sum(sales,x=>x.total-x.fee)
 const hasCost=confirmedCost
@@ -3628,6 +3665,7 @@ if(box)modal('本張訂單',basket());else closeBox();render();scrollTo(0,sy);if
 if(a==='cartQty'&&i&&cart[k])return editCartQuantity(i)
 if(a==='basket')return modal('本張訂單',basket())
 if(a==='checkout')return checkout(k==='direct'?'direct':'hold')
+if(a==='reversePayment')return reverseDialog(k)
 if(a==='memo')return memoDialog(o)
 if(a==='batchTags')return batchTagsDialog()
 if(a==='repeatBasket')return repeatDialog(o)

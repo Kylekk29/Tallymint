@@ -36,3 +36,28 @@ class PaymentLedgerTests(unittest.TestCase):
         self.assertFalse(valid_history(order("unpaid"), [dict(a, amount=True)]))
         self.assertFalse(valid_change(order("unpaid"), order("cancelled"), [a], [], True))
         self.assertFalse(valid_change(order("unpaid"), order("paid"), [a], [event(200, "B"), event(400, "C")], True))
+
+    def test_owner_reversal_restores_due_and_never_counts_as_refund(self):
+        paid=dict(event(1000),id="M")
+        reversal=dict(event(-1000,""),id="R",paymentEvent="reversal",reverses="M",actor="owner",reason="Duplicate")
+        self.assertTrue(valid_change(order("paid"),order("unpaid"),[paid],[reversal],True))
+        self.assertEqual(summary(order("unpaid"),[paid,reversal]),dict(received=0,refunded=0,net=0,due=1000))
+        self.assertFalse(valid_change(order("sent"),order("unpaid"),[paid],[reversal],True))
+        for bad in [dict(reverses="missing"),dict(amount=-900),dict(reason=""),dict(method="Cash")]:
+            self.assertFalse(valid_history(order("unpaid"),[paid,dict(reversal,**bad)]))
+        self.assertFalse(valid_history(order("unpaid"),[paid,reversal,dict(reversal,id="other")]))
+
+    def test_locked_owner_reversal_requires_authenticated_actor(self):
+        import managed_validation as ledger
+        from test_ledger import shop
+        from copy import deepcopy
+        prior=shop("paid")
+        prior["orders"][0].update(paymentVersion=1,kind="direct",until=0)
+        prior["money"][0].update(paymentEvent="payment",at=1000,reference="A")
+        data=deepcopy(prior)
+        data["orders"][0]["state"]="unpaid"
+        data["money"].append(dict(data["money"][0],id="R",paymentEvent="reversal",amount=-24200,
+            reverses="M",actor="owner",reason="wrong amount",at=2000,reference="",date="1970-01-01"))
+        self.assertTrue(ledger.validate(data,"user"))
+        for actor,owner,allowed in [("owner",True,True),("editor",False,False),("different",True,False)]:
+            self.assertEqual(ledger.valid_transition(prior,data,2000,actor=actor,owner=owner),allowed)

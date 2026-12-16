@@ -427,7 +427,8 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
                 and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost","costKnown"))
                         for line in order["lines"]))
     before=old["state"]
-    if state!=before and state not in NEXT_STATES.get(before,()):return False
+    if state!=before and state not in NEXT_STATES.get(before,()):
+        if (before,state)!=("paid","unpaid") or old.get("paymentVersion")!=1:return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
     if old.get("internalHistory") != order.get("internalHistory"):
@@ -485,7 +486,7 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
     return old["tracking"]==order["tracking"]
 
 
-def _cash_changes(previous, data, old_orders, orders, now_ms, payments_enabled=False):
+def _cash_changes(previous, data, old_orders, orders, now_ms, payments_enabled=False, reversal_actor=None):
     # Merging on two devices can reorder rows. IDs and their contents are immutable.
     existing={m["id"]:m for m in previous["money"]}
     balance=defaultdict(int)
@@ -504,6 +505,10 @@ def _cash_changes(previous, data, old_orders, orders, now_ms, payments_enabled=F
         if prior is not None:
             if prior!=row:return False
             continue
+        if row.get("paymentEvent")=="reversal":
+            if (not reversal_actor or row.get("actor")!=reversal_actor or row["date"]!=today
+                    or not integer(row.get("at"),now_ms-300000,now_ms+300000)
+                    or data["items"]!=previous["items"] or data["moves"]!=previous["moves"]):return False
         if row["date"]>today:return False
         if "at" in row and not integer(row["at"],0,now_ms+300000):return False
         if row.get("methodId") is not None and not ident(row["methodId"]):return False
@@ -732,7 +737,7 @@ def valid_portal_bindings(previous, data):
     return True
 
 
-def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False, actor=None):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False, actor=None, owner=False):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
@@ -766,5 +771,5 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
     }}
     cash_order_ids={m["order"] for m in (*previous["money"],*data["money"]) if m.get("order")}
     return (all(_order_change(old_orders.get(key),order,items,active_channels,now_ms,prior_items=prior_items,has_cash=key in cash_order_ids,actor=actor) for key,order in orders.items())
-            and _cash_changes(previous,data,old_orders,orders,now_ms,payments_enabled)
+            and _cash_changes(previous,data,old_orders,orders,now_ms,payments_enabled,actor if owner else None)
             and _stock_changes(previous,data,old_orders,orders,items))

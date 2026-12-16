@@ -208,7 +208,7 @@ function dateInPeriod(date,period){
 }
 function salesChannelStats(data,month){
  const names=new Map(builtInSalesChannels.map(channel=>[channel.id,channel.name]));
- const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(data.money.filter(m=>m.amount<0).map(m=>m.order));
+ const orders=new Map(data.orders.map(order=>[order.id,order])),groups=new Map(),paidOrders=new Set(reportableOrders(data,month).map(o=>o.id)),partiallyRefunded=new Set(effectiveMoney(data).filter(m=>m.amount<0).map(m=>m.order));
  const group=order=>{
   const id=order.salesChannel?.id||'';
   // Keep each custom name as recorded at checkout, including later refunds.
@@ -216,7 +216,7 @@ function salesChannelStats(data,month){
   if(!groups.has(key))groups.set(key,{id,name,orders:0,revenue:0n,received:0n,refunds:0n,margin:0n,unknownCostUnits:0,unallocatedRefund:false,discount:0n,due:0n,preorders:0});
   return groups.get(key);
  };
- for(const entry of data.money){
+ for(const entry of effectiveMoney(data)){
   const order=orders.get(entry.order);
   if(!order||!dateInPeriod(entry.date,month)||!entry.amount)continue;
   const row=group(order);
@@ -237,7 +237,7 @@ function salesChannelStats(data,month){
    else row.unknownCostUnits+=line.qty;
   }
  }
- const paid=new Map();for(const m of data.money)if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&dateInPeriod(day(o.at),month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
+ const paid=new Map();for(const m of effectiveMoney(data))if(m.order&&m.amount>0)paid.set(m.order,(paid.get(m.order)||0n)+BigInt(m.amount));for(const o of data.orders)if(o.state==='unpaid'&&dateInPeriod(day(o.at),month)){const due=BigInt(o.total)-(paid.get(o.id)||0n);if(due>0n)group(o).due+=due;}
  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-HK'));
 }
 function confirmedCost(item){
@@ -263,7 +263,7 @@ function annualSummary(shop,year){
  const months=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
  const rows=months.map(month=>({month,received:0n,refunds:0n,revenue:0n,expenses:0n,manualIn:0n}));
  const byMonth=new Map(rows.map(row=>[row.month,row])),dates=recognitionDates(shop);
- for(const m of shop.money){
+ for(const m of effectiveMoney(shop)){
   const row=byMonth.get(m.date.slice(0,7));if(!row)continue;
   const amount=BigInt(m.amount);
   if(m.order){if(amount>0n)row.received+=amount;else row.refunds-=amount}
@@ -278,7 +278,7 @@ function annualSummary(shop,year){
 function advancedStats(shop,month){
  const orders=new Map(shop.orders.map(o=>[o.id,o])),payments=new Map(),products=new Map(),customers=new Map(),batches=new Map();
  let received=0n,refunds=0n,manualIn=0n,manualOut=0n,discount=0n,revenue=0n,knownCost=0n,unknownCostUnits=0,unallocatedRefund=false,unknownCustomerOrders=0,recognized=0,due=0n;
- for(const m of shop.money){
+ for(const m of effectiveMoney(shop)){
   if(m.order&&orders.has(m.order)){let p=payments.get(m.order)||{in:0n,out:0n};if(m.amount>0)p.in+=BigInt(m.amount);else p.out-=BigInt(m.amount);payments.set(m.order,p);}
   if(!dateInPeriod(m.date,month))continue;
   const amount=BigInt(m.amount);
@@ -300,7 +300,7 @@ function advancedStats(shop,month){
  const soldIds=new Set([...products.values()].map(row=>row.id));
  const unsold=(shop.items||[]).filter(i=>!i.archived&&i.stock>0&&!soldIds.has(i.id));
  const expenses=new Map();
- for(const m of shop.money)if(!m.order&&m.amount<0&&dateInPeriod(m.date,month)){
+ for(const m of effectiveMoney(shop))if(!m.order&&m.amount<0&&dateInPeriod(m.date,month)){
   const key=m.expenseCategory||'未分類';expenses.set(key,(expenses.get(key)||0n)-BigInt(m.amount));
  }
  return {unsold,expenses,received,refunds,manualIn,manualOut,discount,revenue,knownCost,unknownCostUnits,unallocatedRefund,unknownCustomerOrders,recognized,due,knownCustomers:customers.size,repeatCustomers:[...customers.values()].filter(n=>n>1).length,products:[...products.values()].sort((a,b)=>b.units-a.units||a.sku.localeCompare(b.sku)),batches:[...(shop.preorderBatches||[])].map(b=>({id:b.id,name:b.name,arrived:b.received,capacity:b.capacity,...(batches.get(b.id)||{orders:0,units:0,allocated:0,received:0n,refunded:0n})}))};
@@ -384,7 +384,7 @@ function customerFromOrder(shop,orderId,fields){
 function crmGroups(shop){
  const paidDates=recognitionDates(shop);
  const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0,lastPurchase:null,due:0,outstanding:[],purchaseDates:[]}]));
- const money=new Map();for(const m of shop.money){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
+ const money=new Map();for(const m of effectiveMoney(shop)){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
  for(const o of shop.orders){
   if(o.customer==='已刪除')continue;
   const key=o.customerId||'unknown-'+o.id;let g=groups.get(key);
@@ -450,10 +450,24 @@ function returnSummary(d,o){
  return o.state==='refunded'?deliveryReturnSummary(d,o):null;
 }
 // Actual money is recorded once in the existing cashbook.
+function effectiveMoney(shop){
+ const reversed=new Set(shop.money.filter(m=>m.paymentEvent==='reversal').map(m=>m.reverses));
+ return reversed.size?shop.money.filter(m=>m.paymentEvent!=='reversal'&&!reversed.has(m.id)):shop.money;
+}
+function reverseReceipt(shop,id,reason,actor){
+ const target=effectiveMoney(shop).find(r=>r.id===id&&r.paymentEvent==='payment');
+ check(target,'原款已沖銷或找不到');
+ const o=shop.orders.find(x=>x.id===target.order);
+ check(o?.paymentVersion===1&&['unpaid','paid'].includes(o.state)&&!o.preorderBatchId,'只可沖銷未交付的普通訂單收款');
+ const at=Date.now();check(at>=target.at,'請核對裝置時間');
+ const row={id:uid(),order:o.id,at,date:day(at),paymentEvent:'reversal',reverses:id,amount:-target.amount,
+  method:target.method,methodId:target.methodId??null,reference:'',actor:clean(actor,128),reason:clean(reason,120),note:'沖銷收款 '+orderNo(o)};
+ shop.money.unshift(row);o.state='unpaid';return row;
+}
 function paymentSummary(shop,o){
  const rows=shop.money.filter(row=>row.order===o.id);
  let received=0,refunded=0;
- for(const row of rows){if(row.amount>0)received+=row.amount;else refunded-=row.amount}
+ for(const row of effectiveMoney({money:rows})){if(row.amount>0)received+=row.amount;else refunded-=row.amount}
  return {rows,received,refunded,net:received-refunded,due:o.state==='unpaid'?Math.max(0,o.total-received):0};
 }
 function recordOrderPayment(shop,id,kind,amount,method,date,reference=''){
@@ -479,11 +493,11 @@ function recordOrderPayment(shop,id,kind,amount,method,date,reference=''){
 }
 function recognitionDates(shop){
  const dates=new Map();
- for(const row of shop.money)if(row.order&&row.amount>0&&(!dates.has(row.order)||row.date>dates.get(row.order)))dates.set(row.order,row.date);
+ for(const row of effectiveMoney(shop))if(row.order&&row.amount>0&&(!dates.has(row.order)||row.date>dates.get(row.order)))dates.set(row.order,row.date);
  return dates;
 }
 function reportableOrders(shop,month){
- const dates=recognitionDates(shop),received=new Set(shop.money.filter(row=>row.amount>0&&dateInPeriod(row.date,month)).map(row=>row.order));
+ const dates=recognitionDates(shop),received=new Set(effectiveMoney(shop).filter(row=>row.amount>0&&dateInPeriod(row.date,month)).map(row=>row.order));
  return shop.orders.filter(o=>['paid','sent'].includes(o.state)&&(o.paymentVersion===1?dateInPeriod(dates.get(o.id),month):received.has(o.id)));
 }
 function paymentCashClear(d,o){
@@ -492,7 +506,7 @@ function paymentCashClear(d,o){
 function refundCashMatches(d,o){
  if(!Number.isSafeInteger(o.total)||o.total<=0)return false;
  let balance=0n;
- for(const row of d.money){
+ for(const row of effectiveMoney(d)){
   if(row.order!==o.id)continue;
   if(!Number.isSafeInteger(row.amount)||row.amount<0)return false;
   balance+=BigInt(row.amount);
@@ -806,7 +820,7 @@ function publicOrders(d,now=Date.now()){
 }
 function inventoryInsights(d,now=Date.now()){
  const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=new Map();
- for(const m of d.money)if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
+ for(const m of effectiveMoney(d))if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
  for(const o of d.orders)if(['paid','sent'].includes(o.state)&&idx.has(paid.get(o.id)))for(const l of o.lines){let a=series.get(l.id);if(!a)series.set(l.id,a=Array(28).fill(0));a[idx.get(paid.get(o.id))]+=l.qty;}
  const shopStart=d.orders.reduce((v,o)=>Math.min(v,o.at||now),now);
  return d.items.filter(i=>!i.archived).map(i=>{
@@ -823,11 +837,12 @@ function dailyWork(shop,now=Date.now()){
  const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>(b.until||0)-(a.until||0)||byCreated(a,b)),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort(byCreated);
  const paid=shop.orders.filter(readyToDispatch).sort(byCreated);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
- const cash=shop.money.filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+ const cash=effectiveMoney(shop).filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
  const received=total(cash,m=>Math.max(0,m.amount)),spent=total(cash,m=>Math.max(0,-m.amount));
  const ledger=new Map(),known=new Set(shop.orders.map(o=>o.id)),orphan=[];
- for(const m of shop.money)if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
- const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=x.in>0&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
+ for(const m of effectiveMoney(shop))if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
+ const reversedOrders=new Set(shop.money.filter(m=>m.paymentEvent==="reversal").map(m=>m.order));
+ const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=(x.in>0||reversedOrders.has(o.id))&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
  return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
