@@ -144,6 +144,27 @@ function validateVariant(i){
  }else{clean(i.color,40);clean(i.size,30)}
 }
 function sameVariant(a,b){return ['sku','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
+function attributeRows(item){
+ return item.specs??[{label:'顏色',value:item.color},{label:'尺碼',value:item.size}]
+}
+function copyProduct(source){
+ return {id:uid(),sku:'',name:source.name,price:source.price,cost:source.cost,low:source.low,
+  supplier:source.supplier||'',leadDays:source.leadDays??7,bufferDays:source.bufferDays??0,
+  stock:0,inbound:0,img:'',...specFields(attributeRows(source).filter(row=>row.value))};
+}
+function variantGrid(source,prefix,axes){
+ const base=clean(prefix,36).toUpperCase();
+ let grid=[[]];
+ for(const {label,values} of axes){
+  if(!label.trim()&&!values.trim())continue;
+  const parts=values.split(/[,，]/).map(v=>clean(v,40));
+  check(new Set(parts.map(v=>v.toLowerCase())).size===parts.length,'同一規格的選項不可重複');
+  check(grid.length*parts.length<=50,'每批最多 50 款，請分批建立');
+  grid=grid.flatMap(row=>parts.map(value=>[...row,{label,value}]));
+ }
+ check(grid[0].length,'請至少填寫一項規格');
+ return grid.map((specs,index)=>({...copyProduct(source),...specFields(specs),sku:base+'-'+String(index+1).padStart(2,'0')}));
+}
 function upsert(d,i,pro,stockReason){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');

@@ -175,6 +175,16 @@ await test('internal notes stay private and repeat carts use current inventory a
  assert.notEqual(draft.id,repeatBasket(shop,o).id);assert.equal(o.total,100);
  shop.items[0].stock=0;assert.throws(()=>repeatBasket(shop,o),/現貨不足/);
 });
+await test('product copies and bounded variant grids never inherit existing stock or historical identifiers',()=>{
+ const item={id:'old',name:'Bag',sku:'A',skuHistory:['OLD'],stock:11,inbound:2,price:100,cost:0,low:1,specs:[]};
+ const copy=copyProduct(item);assert.notEqual(copy.id,item.id);assert.equal(copy.sku,'');assert.equal(copy.stock,0);assert.equal(copy.inbound,0);assert.equal(copy.skuHistory,undefined);
+ const axes=[{label:'色',values:'黑，白'},{label:'碼',values:'S,M,L'}],grid=variantGrid(item,'bag',axes);
+ assert.equal(grid.length,6);assert.equal(new Set(grid.map(v=>v.sku)).size,6);
+ const shop=blank('shop');for(const v of grid)upsert(shop,v,true);
+ assert.equal(shop.items.length,6);assert.equal(shop.moves.length,6);assert.ok(shop.moves.every(m=>m.delta===0&&m.reason==='初始庫存'&&m.itemId!=='old'));
+ assert.throws(()=>variantGrid(item,'x',[{label:'碼',values:'A,a'}]));
+ assert.throws(()=>variantGrid(item,'x',[{label:'碼',values:Array.from({length:51},(_,i)=>i).join(',')}]));
+});
 await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
  let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
  let o=(id,state,ship,lines)=>({id,state,ship,lines,customer:'private',address:{tel:'12345678'}});
