@@ -7,7 +7,7 @@
 - [v3.1 全產品精修執行指示](../Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md) — 最新工作方式、§0.1 文件治理、P0 疊代次序及安全界線。
 - [R01 產品方向及核心 UI/UX](../Tallymint_Product_Owner_Decisions_R01.md) ・ [R02 資訊架構、設計系統及回饋](../Tallymint_Product_Owner_Decisions_R02.md) ・ [R03 帳戶、登入及 Onboarding](../Tallymint_Product_Owner_Decisions_R03.md) ・ [R04 最新修訂及貨品／庫存／匯入決策](../Tallymint_Product_Owner_Decisions_R04.md) — 169 項方向，R04 五項覆蓋衝突舊答案；**決策係方向，唔等於已實作或已驗收，亦唔新增 Tracker ID**。
 - [商戶體驗與現代介面設計規範（UI/UX）](UI_UX_DESIGN_STANDARD.md) — owner 同意嘅長期設計方向；所有 UI/UX 工作必讀。
-- [工作狀態快照](WORKING_STATUS.html) — 2026-12-16 21:22 HKT 嘅開發狀態頁；非驗收證明。
+- [工作狀態快照](WORKING_STATUS.html) — 2026-12-16 HKT 嘅開發狀態頁；非驗收證明。
 
 ## 店主及試用
 

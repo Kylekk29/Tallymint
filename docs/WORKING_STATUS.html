@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tallymint 工作狀態｜2026-12-16 21:36 HKT</title>
+<title>Tallymint 工作狀態｜2026-12-16 HKT</title>
 <style>
 :root{--ink:#103d34;--accent:#08785d;--bg:#fcfbf6;--surface:#fff;--line:#dae4da;--muted:#48665c;--warn:#8a4b12;--bad:#8b2e24;--good-bg:#e4f2e8;--warn-bg:#f9edd9;--info-bg:#e8f0ee;--radius:12px}
 *{box-sizing:border-box}
@@ -62,10 +62,10 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="eyebrow">Tallymint · 開發工作狀態</div>
   <h1>由「優惠碼版本修訂」到 P0 持續交付</h1>
   <div class="meta">
-    <span>資料時間：2026-12-16 21:36 HKT</span>
+    <span>資料時間：2026-12-16 HKT</span>
     <span>分支：<code>main</code></span>
-    <span>最新已 push：<code class="hash">727618e</code></span>
-    <span class="chip good">v3.1 §0.1 文件治理已 push；最新 F15／OR-06 測試 commit 01e4b77（將隨文件更新 push）</span>
+    <span>已驗證 push：<code class="hash">b040a52</code></span>
+    <span class="chip good">v3.1 §0.1 文件治理已 push；F14／PAY-04 及 F15／OR-06 測試已 push（b040a52）</span>
   </div>
 </header>
 
@@ -73,7 +73,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="card"><p class="k">P0 正式驗收</p><p class="v">20 / 200</p><p class="s">10.0% VERIFIED；今輪冇新增 VERIFIED</p></div>
   <div class="card"><p class="k">P0 仍未正式驗收</p><p class="v">180</p><p class="s">23 等測試・87 部分・70 未審查</p></div>
   <div class="card"><p class="k">全部 488 ID</p><p class="v">24 VERIFIED</p><p class="s">9 DEFERRED P3・455 項未正式驗收</p></div>
-  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">docs <code class="hash">f7ed9ee</code>；tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code></p></div>
+  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">code <code class="hash">7e2dc67</code>；tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code>；docs <code class="hash">b040a52</code></p></div>
 </div>
 
 <section>
@@ -137,6 +137,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td class="hash">a8016ab</td><td>test: cover receipt reversal API roles replay race and cross-month reports <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">01e4b77</td><td>test: cover hold partial cancellation through locked shop PUT <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">f7ed9ee</td><td>docs: record F14/PAY-04 reversal evidence and refresh working status <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">b040a52</td><td>docs: record hold partial-cancel WSGI evidence and refresh status <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
     </tbody>
   </table>
 </section>
@@ -201,6 +202,20 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <p class="note">進度會以實際測試及 Tracker 證據更新；未達 Definition of Done 不會升 VERIFIED。</p>
 </section>
 
+<section id="todo">
+  <h2>Todo 清單（Timeline：P0 continuation after F14/PAY-04 and F15/OR-06 tests）</h2>
+  <p><span class="status s-pass">DONE</span> 文件治理、coupon revision、F14／PAY-04、F15／OR-06 hold WSGI 測試（push 至 b040a52）。</p>
+  <ul>
+    <li><span class="status s-prog">IN PROGRESS</span> 更新 status page 同 todo list，commit + push（this change）。</li>
+    <li><span class="status s-none">NEXT</span> <strong>F15／OR-06 剩餘</strong>：paid partial cancellation／independent refund path、preorder allocation、expiry／payment race、concurrent rollback、browser 驗收。</li>
+    <li><span class="status s-none">PENDING</span> <strong>F27／F28／OR-01</strong>：receipt fencing、最後一件並行、direct 與 hold 分配一致、無孤兒 ledger。</li>
+    <li><span class="status s-none">PENDING</span> <strong>ST-02／N19</strong>：三庫存數字不變量、預訂隔離、3／30／100 店合成負載同對帳。</li>
+    <li><span class="status s-none">PENDING</span> <strong>R04 catalogue P0</strong>：貨品／SKU／圖片／庫存／搜尋／批量／CSV-XLSX（只映射現有 IDs）。</li>
+    <li><span class="status s-none">PENDING</span> 工作台、報表／日結、CRM、寄件、Onboarding。</li>
+    <li><span class="status s-none">PENDING</span> 備份還原、安全、staging、exact-commit CI（quota 恢復後）；F11 等待政策批准；Production NO-GO。</li>
+  </ul>
+</section>
+
 <section>
   <h2>重要檔案</h2>
   <div class="links">
@@ -215,7 +230,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
 </section>
 
 <footer>
-  <p>Tallymint — Simple to use. Powerful underneath. Reliable for business.｜更新 2026-12-16 21:36 HKT｜狀態來源：git、實際測試輸出、Tracker validator。Production NO-GO。</p>
+  <p>Tallymint — Simple to use. Powerful underneath. Reliable for business.｜更新 2026-12-16 HKT｜狀態來源：git、實際測試輸出、Tracker validator。Production NO-GO。</p>
 </footer>
 </div>
 </body>
