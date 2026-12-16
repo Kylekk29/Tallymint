@@ -164,6 +164,15 @@ await test('channel rename and archival preserve order labels and later partial 
  assert.equal(refunds.length,1);assert.equal(refunds[0].name,'舊名');
  assert.equal(refunds[0].refunds,100n);assert.equal(refunds[0].orders,0);
 });
+await test('CRM separates outstanding deposits, refunded purchases, similar names and tag history',()=>{
+ const shop=blank('CRM'),a=saveCustomer(shop,null,{name:'A',tags:'vip，藍'});assert.equal(a.tags.length,2);
+ const preview=previewCustomerCSV(shop,parseImportCSV('name,phone\nA,12345678\nB,bad'),{name:'0',phone:'1'});
+ assert.equal(preview.duplicates,1);assert.equal(preview.errors,1);assert.equal(shop.customers.length,1);
+ shop.orders=['paid','sent','unpaid','refunded'].map((state,i)=>({id:String(i),state,total:100,customer:'A',customerId:a.id,at:1000}));
+ shop.money=shop.orders.map(o=>({order:o.id,amount:o.state==='unpaid'?30:100,date:'2026-12-0'+(+o.id+1)}));
+ shop.money.push({order:'3',amount:-100,date:'2026-12-05'});
+ const g=crmGroups(shop)[0];assert.equal(g.due,70);assert.equal(g.lastPurchase,'2026-12-02');assert.equal(g.paidCount,2);assert.equal(g.net,230);
+});
 await test('internal notes stay private and repeat carts use current inventory and price',()=>{
  const shop=blank('Test'),o={id:'o',number:'TM-1',customer:'A',state:'sent',total:100,fee:0,portal:{token:'t',expires:2000000000000},lines:[{id:'i',price:100,qty:1}]};
  shop.orders=[o];shop.items=[{id:'i',price:250,stock:1}];

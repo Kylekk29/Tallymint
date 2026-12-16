@@ -19,6 +19,24 @@ def shop():
 
 
 class SalesChannelTests(unittest.TestCase):
+    def test_customer_export_scopes_and_minimizes_contacts(self):
+        with patch.dict(os.environ,TALLY_ACCOUNT_V2="1",TALLY_CUSTOMERS="1"):
+            owner = self.register()
+            data = self.get(owner)["file"]["data"]
+            at = test_app.app.now()*1000
+            data["customers"]=[dict(id="C1",shopId=data["id"],name="Amy",instagram="@amy",email="",
+                phone="12345678",note="private",tags=["回購"],createdAt=at,updatedAt=at,archived=False)]
+            self.put(owner,data,1,200)
+            url="/api/customers/export"
+            basic=self.call(url,"POST",dict(contact=False),owner)
+            self.assertEqual(basic["status"].split()[0],"200",basic["json"])
+            self.assertEqual(basic["json"]["rows"][1],["C1","Amy","使用中"])
+            contacts=self.call(url,"POST",dict(contact=True),owner)
+            self.assertIn("12345678",contacts["json"]["rows"][1])
+            self.assertNotIn("private",str(contacts["json"]))
+            denied=self.call(url,"POST",dict(contact=True),owner,{"HTTP_X_TALLY_WORKSPACE":"another"})
+            self.assertFalse(denied["status"].startswith("2"))
+
     def test_hold_extension_and_cancellation_share_one_revision(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
@@ -152,6 +170,7 @@ class SalesChannelTests(unittest.TestCase):
             login = self.call("/api/login","POST",dict(user="channel-shop_worker",password=password))
             self.assertEqual(login["status"].split()[0],"200",login["json"])
             editor = login["headers"]["Set-Cookie"].split(";",1)[0]
+            self.assertFalse(self.call("/api/customers/export","POST",dict(contact=True),editor)["status"].startswith("2"))
             config = self.get(owner)["file"]["data"]
             config["salesChannels"] = [dict(id="only-here",name="Pop-up",archived=False)]
             self.assertEqual(self.put(owner,config,1,200)["revision"],2)

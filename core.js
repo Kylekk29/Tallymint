@@ -309,6 +309,15 @@ function setCustomerArchived(shop,id,archived){
  const row={...prior,archived:archived===true,updatedAt:Math.max(Date.now(),prior.updatedAt??0)};
  shop.customers[shop.customers.indexOf(prior)]=row;return row;
 }
+function customerKeys(c){
+ const norm=s=>(s||'').trim().normalize('NFKC').toLowerCase();
+ return [norm(c.name),norm(c.instagram).replace(/^@/,''),norm(c.phone).replace(/[^0-9]/g,''),norm(c.email)]
+  .map((v,i)=>v?i+'-'+v:'').filter(Boolean);
+}
+function similarCustomers(shop,fields,id){
+ const keys=new Set(customerKeys(fields));
+ return (shop.customers||[]).filter(c=>c.id!==id&&c.name!=='已清除客戶'&&customerKeys(c).some(k=>keys.has(k)));
+}
 function saveCustomer(shop,id,fields){
  const prior=id?(shop.customers||[]).find(c=>c.id===id):null;check(!id||prior,'找不到客戶');
  const str=(k,max,required=false)=>{const value=String(fields[k]??prior?.[k]??'').trim();check([...value].length<=max&&(!required||value)&&!/[\x00-\x1f\x7f-\x9f]/.test(value),'請核對客戶資料');return value};
@@ -316,6 +325,11 @@ function saveCustomer(shop,id,fields){
  check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'請核對電郵');
  check(!phone||/^\+?[\d() -]{8,24}$/.test(phone),'請核對電話');
  const now=Date.now(),row={id:prior?.id||uid(),shopId:shop.id,name,instagram,phone,email,note,shippingName,shippingAddress,createdAt:prior?.createdAt??now,updatedAt:Math.max(now,prior?.updatedAt??0),archived:(fields.archived??prior?.archived)===true};
+ if(fields.tags!==undefined||prior?.tags){
+  const tags=fields.tags===undefined?prior.tags:fields.tags.split(/[,，]/).map(t=>t.trim()).filter(Boolean).map(t=>clean(t,24));
+  check(tags.length<=10&&new Set(tags.map(t=>t.toLowerCase())).size===tags.length,'最多 10 個客戶標籤，請勿重複');
+  row.tags=tags;
+ }
  shop.customers??=[];if(prior)shop.customers[shop.customers.indexOf(prior)]=row;else{check(shop.customers.length<10000,'客戶數量已達上限');shop.customers.push(row)}return row;
 }
 function customerFromOrder(shop,orderId,fields){
@@ -327,15 +341,25 @@ function customerFromOrder(shop,orderId,fields){
  return customer;
 }
 function crmGroups(shop){
- const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0}]));
+ const paidDates=recognitionDates(shop);
+ const groups=new Map((shop.customers||[]).map(c=>[c.id,{key:c.id,name:c.name,profile:c,orders:[],latest:c.updatedAt,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0,lastPurchase:null,due:0,outstanding:[],purchaseDates:[]}]));
  const money=new Map();for(const m of shop.money){if(!m.order)continue;const s=money.get(m.order)||{received:0,net:0};if(m.amount>0)s.received+=m.amount;s.net+=m.amount;money.set(m.order,s)}
  for(const o of shop.orders){
   if(o.customer==='已刪除')continue;
   const key=o.customerId||'unknown-'+o.id;let g=groups.get(key);
-  if(!g){g={key,name:o.customer,profile:null,orders:[],latest:0,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0};groups.set(key,g)}
+  if(!g){g={key,name:o.customer,profile:null,orders:[],latest:0,received:0,net:0,spent:0,waiting:0,delivery:0,paidCount:0,lastPurchase:null,due:0,outstanding:[],purchaseDates:[]};groups.set(key,g)}
   const cash=money.get(o.id)||{received:0,net:0};
   g.orders.push(o);g.latest=Math.max(g.latest,o.at);g.received+=cash.received;g.net+=cash.net;
-  if(o.state==='sent'&&cash.net>0){g.spent+=cash.net;g.paidCount++}if(['hold','unpaid'].includes(o.state))g.waiting++;if(o.state==='paid')g.delivery++;
+  if(o.state==='unpaid'&&o.total>cash.received){
+   const due=o.total-cash.received;g.due+=due;g.outstanding.push({o,due});
+  }
+  if(['paid','sent'].includes(o.state)&&cash.net>0&&cash.received>=o.total){
+   const when=paidDates.get(o.id);
+   if(when){g.purchaseDates.push(when);if(!g.lastPurchase||when>g.lastPurchase)g.lastPurchase=when}
+   if(o.state==='sent')g.spent+=cash.net;
+   g.paidCount++;
+  }
+  if(['hold','unpaid'].includes(o.state))g.waiting++;if(o.state==='paid')g.delivery++;
  }
  return [...groups.values()].sort((a,b)=>b.latest-a.latest);
 }
@@ -542,13 +566,31 @@ function setProductListing(shop,ids,archived){
 function clearCustomerProfile(shop,id){
  const customer=(shop.customers||[]).find(c=>c.id===id);check(customer,'找不到客戶');
  check(!shop.orders.some(o=>o.customerId===id&&pending(o)),'此客戶仍有未完成訂單，請先處理');
- return saveCustomer(shop,id,{name:'已清除客戶',instagram:'',phone:'',email:'',note:'',shippingName:'',shippingAddress:'',archived:true});
+ return saveCustomer(shop,id,{name:'已清除客戶',tags:'',instagram:'',phone:'',email:'',note:'',shippingName:'',shippingAddress:'',archived:true});
 }
 function setProductPrices(shop,prices){
  const rows=Object.entries(prices);check(rows.length,'請輸入至少一款貨品的售價');
  const items=rows.map(([id,value])=>({item:shop.items.find(i=>i.id===id),price:cents(value)}));check(items.every(x=>x.item),'部分貨品已變更，請重新選擇');
  for(const x of items)x.item.price=x.price;
  return items.length;
+}
+function previewCustomerCSV(shop,source,mapping){
+ const stage={id:shop.id,customers:[]},seen=new Set(),lines=[];
+ let errors=0,duplicates=0;
+ for(const c of shop.customers||[])for(const key of customerKeys(c))seen.add(key);
+ source.rows.forEach((row,i)=>{
+  const prefix='第 '+source.lineNumbers[i]+' 行 · ';
+  try{
+   check(row.length===source.columns.length,'欄數與標題不符');
+   const fields=Object.fromEntries(Object.entries(mapping).filter(([,v])=>v!=='').map(([k,v])=>[k,row[Number(v)].replace(/^'(?='*\s*[=+@-])/,'')]));
+   check((shop.customers||[]).length+stage.customers.length<10000,'客戶數量已達上限');
+   const c=saveCustomer(stage,null,fields),keys=customerKeys(c),similar=keys.some(key=>seen.has(key));
+   if(similar)duplicates++;
+   for(const key of keys)seen.add(key);
+   lines.push(prefix+c.name+(similar?' · 疑似重複，請核對':''));
+  }catch(e){errors++;lines.push(prefix+e.message)}
+ });
+ return {customers:stage.customers,lines,errors,duplicates};
 }
 function customerCSV(shop){
  return [['客戶編號','名稱','Instagram','電話','電郵','常用收件人','常用寄件地址','備註','狀態'],...(shop.customers||[]).map(x=>[x.id,x.name,x.instagram,x.phone,x.email,x.shippingName||'',x.shippingAddress||'',x.note,x.archived?'已封存':'使用中'])];

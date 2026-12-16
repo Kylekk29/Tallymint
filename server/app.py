@@ -1274,6 +1274,23 @@ def application(e,start):
      if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      r,_=expire_locked(c,current,now()*1000);c.commit()
     return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r,c),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+   if path=="/api/customers/export" and method=="POST":
+    if set(p)!={"contact"} or type(p["contact"]) is not bool:return send("400 Bad Request",{"error":"請核對欄位"})
+    c.execute("BEGIN IMMEDIATE")
+    current,_=auth(c,e)
+    if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("HTTP_X_TALLY_WORKSPACE",current["user"])!=current["user"] or e.get("tally.staff") or not current["email_verified"]:
+     c.rollback();return send("403 Forbidden",{"error":"只有已驗證店主可匯出客戶資料"})
+    doc=json.loads(current["document"])
+    if not managed(doc):
+     c.rollback();return send("403 Forbidden",{"error":"未開放客戶匯出"})
+    extra=["Instagram","電話","電郵"] if p["contact"] else []
+    rows=[["客戶編號","名稱","狀態",*extra]]
+    for customer in doc["data"].get("customers",[]):
+     fields=[customer["instagram"],customer["phone"],customer["email"]] if extra else []
+     rows.append([customer["id"],customer["name"],"已封存" if customer["archived"] else "使用中",*fields])
+    audit(c,"customers.export",current["user"],"contacts" if extra else "basic")
+    c.commit()
+    return send("200 OK",{"rows":rows})
    if path=="/api/shop/reconcile" and method=="POST":
     op=p.get("operation_id");abandon=p.get("abandon")
     if set(p)!={"operation_id","abandon"} or type(abandon) is not bool or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"操作識別碼不正確"})

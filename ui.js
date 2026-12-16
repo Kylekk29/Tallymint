@@ -85,7 +85,7 @@ async function readPending(user){if(session?.managed)return memoryPending.get(us
 async function clearPending(user){memoryPending.delete(user);let db=await vault();return new Promise((ok,no)=>{let tx=db.transaction('pending','readwrite');tx.objectStore('pending').delete(user);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error);db.close()})}
 async function cloud(path,method='GET',body=null,workspace=session?.managed?session.user:null){
 let headers=body?{'Content-Type':'application/json'}:{}
-if(workspace&&['/api/staff','/api/staff/password','/api/shop','/api/shop/reconcile','/api/entitlement','/api/auth/session','/api/auth/password/change','/api/auth/mfa','/api/auth/sessions','/api/auth/sessions/revoke','/api/images','/api/images/usage','/api/email/preferences','/api/onboarding'].includes(path))headers['X-Tally-Workspace']=workspace
+if(workspace&&['/api/customers/export','/api/staff','/api/staff/password','/api/shop','/api/shop/reconcile','/api/entitlement','/api/auth/session','/api/auth/password/change','/api/auth/mfa','/api/auth/sessions','/api/auth/sessions/revoke','/api/images','/api/images/usage','/api/email/preferences','/api/onboarding'].includes(path))headers['X-Tally-Workspace']=workspace
 let r=await fetch(path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});let data={};try{data=await r.json()}catch{}if(!r.ok){let e=Error(data.error||'雲端服務暫時不可用');e.status=r.status;e.data=data;throw e}return data}
 async function uploadImages(n){let cache=new Map();for(let i of n.items||[])if(typeof i.img==='string'&&i.img.startsWith('data:image/')){if(!cache.has(i.img)){let x=await cloud('/api/images','POST',{data:i.img});cache.set(i.img,x.url)}i.img=cache.get(i.img)}}
 // Only an opaque operation marker survives reload. Never persist managed customer
@@ -380,7 +380,7 @@ function customerSummary(shop){const groups=new Map(),paid=new Set(shop.orders.f
 function crmEnabled(){return session?.role!=='viewer'&&!!((!session&&location.pathname==='/demo')||(session?.managed&&signupOptions.customers))}
 function crmVisible(){return crmEnabled()||!!(session?.managed&&d.customers?.length)}
 function customerMatches(c,query){
- const hay=[c.name,c.instagram,c.phone,c.email,c.id].join(' ').toLowerCase(),digits=String(c.phone||'').replace(/\D/g,'');
+ const hay=[c.name,c.instagram,c.phone,c.email,c.id,...(c.tags||[])].join(' ').toLowerCase(),digits=String(c.phone||'').replace(/\D/g,'');
  return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)||(w.length>1&&w.startsWith('@')&&hay.includes(w.slice(1)))||(/^\+?[\d()-]+$/.test(w)&&/\d/.test(w)&&digits.includes(w.replace(/\D/g,''))));
 }
 function customerOptions(query='',selected=''){
@@ -443,10 +443,22 @@ function crmDialog(id,orderId){
  input('email','電郵（選填）',c?.email||'','email','maxlength="254"')+
  input('shippingName','常用收件人（選填）',c?.shippingName||'','text','maxlength="80"')+
  input('shippingAddress','常用寄件地址／取件點（選填）',c?.shippingAddress||'','text','maxlength="240"')+
+ input('tags','客戶標籤（逗號分隔）',(c?.tags||[]).join('，'),'text','maxlength="249"')+
+ '<div id="customerMatchWarning" role="status"></div>'+
  input('note','備註（選填）',c?.note||'','text','maxlength="500"')+
  (order?'':select('status','狀態',['使用中','已封存'],c?.archived?'已封存':'使用中'))+
  sub('只保存店務所需資料。修改不會重寫歷史訂單的收件人或稱呼。封存後不能用於新訂單。')+submit('儲存客戶');
- modal(id?'修改客戶':'新增客戶',body,async f=>{await update(n=>orderId?customerFromOrder(n,orderId,f):saveCustomer(n,id,{...f,archived:f.status==='已封存'}),'已儲存客戶');});
+ modal(id?'修改客戶':'新增客戶',body,async f=>{
+  if(similarCustomers(d,f,id).length)check(f.keepDistinct,'請確認同名或聯絡資料相似的客戶仍需保留獨立檔案');
+  await update(n=>orderId?customerFromOrder(n,orderId,f):saveCustomer(n,id,{...f,archived:f.status==='已封存'}),'已儲存客戶');});
+ const form=$('dialog form'),warning=$('#customerMatchWarning');
+ function matches(){
+  const near=similarCustomers(d,Object.fromEntries(new FormData(form)),id);
+  warning.innerHTML=near.length?sub('同店有 '+near.length+' 個相似檔案：'+near.slice(0,3).map(c=>esc(c.name)).join('、'))+
+   '<label><input type="checkbox" name="keepDistinct" required> 已核對，保留獨立客戶檔案</label>':'';
+ }
+ form.addEventListener('input',e=>{if(['name','instagram','phone','email'].includes(e.target.name))matches()});
+ matches();
 }
 function crmDetail(key,page=1){
  check(crmVisible()&&session?.role!=='viewer','目前權限無法查看客戶紀錄');
@@ -454,13 +466,18 @@ function crmDetail(key,page=1){
  const c=g.profile;
  let body=c?sub('客戶編號：'+esc(c.id)+(c.archived?' · 已封存':''))+panel(line('IG 帳號'+grow(esc(c.instagram||'未填寫')))+line('電話／WhatsApp'+grow(esc(c.phone||'未填寫')))+line('電郵'+grow(esc(c.email||'未填寫')))+line('常用收件人'+grow(esc(c.shippingName||'未填寫')))+line('常用寄件地址'+grow(esc(c.shippingAddress||'未填寫')))+line('備註'+grow(esc(c.note||'未填寫'))),'stack')+(crmEnabled()?btn('crmEdit:'+c.id,'修改資料','primary small')+(c.archived?btn('crmRestore:'+c.id,'恢復使用','small'):btn('crmArchive:'+c.id,'封存客戶','small warn'))+btn('clearCustomer:'+c.id,'清除客戶檔案資料','small warn'):''):sub('未建立客戶檔案，只顯示這張訂單。')+(crmEnabled()?btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','primary small'):'');
  if(c&&!c.archived&&crmEnabled()&&(c.shippingName||c.phone||c.shippingAddress))body+=btn('crmShippingCopy:'+c.id,icon('copy')+' 複製常用交收資料','small');
+ if(c?.tags?.length)body+=sub(c.tags.map(t=>'#'+esc(t)).join(' '));
+ body+=line('最後收齊款項日（香港）<b>'+esc(g.lastPurchase||'未有購買')+'</b>')+
+  sub('已收齊款項且未全額退款 '+g.paidCount+' 張'+(c&&g.paidCount>=2?' · 回頭客':''))+
+  line('待收尾數<b>'+dollars(g.due)+'</b>');
+ const dueByOrder=new Map(g.outstanding.map(({o,due})=>[o.id,due]));
  body+=line('累計實收<b>'+dollars(g.received)+'</b>')+line('淨實收<b>'+dollars(g.net)+'</b>')+line('已交付淨消費<b>'+dollars(g.spent)+'</b>');
  body+=sub('待收款 '+g.waiting+' 張 · 待交付 '+g.delivery+' 張');
  const history=[...g.orders].sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id)),pageSize=25,pages=Math.max(1,Math.ceil(history.length/pageSize));
  page=Math.min(pages,Math.max(1,Number.isSafeInteger(page)?page:1));
  const start=(page-1)*pageSize,visible=history.slice(start,start+pageSize);
  body+='<h3 id="crmOrderHistory" tabindex="-1">歷史訂單（'+history.length+' 張）</h3>'+sub(history.length?'最新訂單優先 · 顯示第 '+(start+1)+'–'+(start+visible.length)+' 張':'');
- body+=visible.map(o=>line(grow(esc(orderNo(o))+' · '+day(o.at)+'<br>'+sub(esc(orderStatus(o))))+dollars(o.total)+btn('crmOrder:'+o.id,'查看訂單','small','data-customer="'+esc(key)+'" data-page="'+page+'"'))).join('')||empty('未有訂單');
+ body+=visible.map(o=>line(grow(esc(orderNo(o))+' · '+day(o.at)+'<br>'+sub(esc(orderStatus(o))+(dueByOrder.has(o.id)?' · 待收 '+dollars(dueByOrder.get(o.id)):'')))+dollars(o.total)+btn('crmOrder:'+o.id,'查看訂單','small','data-customer="'+esc(key)+'" data-page="'+page+'"'))).join('')||empty('未有訂單');
  if(pages>1)body+=row(btn('crmHistory:'+key,'上一頁','small',page===1?'disabled':'data-page="'+(page-1)+'"')+sub('第 '+page+' / '+pages+' 頁')+btn('crmHistory:'+key,'下一頁','small',page===pages?'disabled':'data-page="'+(page+1)+'"'));
  modal(g.name,body);
 }
@@ -492,13 +509,40 @@ function clearCustomerDialog(id){
  modal('清除客戶檔案資料',sub('此操作會清除姓名、聯絡、常用地址及備註，並封存客戶檔案。保留客戶編號及歷史交易關聯；原訂單寄件資料需另行清除，舊備份亦需分開處理。')+
  input('confirm','請輸入「清除」確認')+submit('確認清除'),f=>{check(f.confirm==='清除','請輸入「清除」確認');return update(n=>{check(mergeEqual((n.customers||[]).find(x=>x.id===id),c),'客戶檔案已更新，請重新核對');return clearCustomerProfile(n,id)},'已清除客戶檔案資料',true,false)});
 }
+const customerColumns={name:'名稱',instagram:'Instagram',phone:'電話',email:'電郵',shippingName:'常用收件人',shippingAddress:'常用寄件地址',note:'備註',tags:'標籤'};
+function customerImport(){
+ check(session?.managed&&session.role==='owner'&&crmEnabled(),'只有店主可匯入客戶');
+ const shop=d.id;
+ modal('匯入客戶 CSV',sub('只新增獨立檔案，不覆蓋現有客戶或連結歷史訂單。請確認有權使用這些資料。')+
+  '<label>UTF-8 CSV<input name="file" type="file" accept=".csv,text/csv" required></label>'+submit('下一步：對應客戶欄位'),async f=>{
+   check(f.file.size<2000000,'檔案過大');
+   const source=parseImportCSV(await f.file.text());
+   modal('對應客戶欄位',Object.entries(customerColumns).map(([key,label])=>'<label>'+label+
+    '<select name="'+key+'" '+(key==='name'?'required':'')+'><option value="">不匯入</option>'+
+    source.columns.map((c,j)=>'<option value="'+j+'" '+(c===label?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>').join('')+
+    submit('預覽客戶'),mapping=>{
+     check(shop===d.id&&session?.role==='owner','店舖已變更');
+     const columns=Object.values(mapping).filter(v=>v!=='');
+     check(columns.length===new Set(columns).size,'每欄只可對應一次');
+     const base=d.customers||[],preview=previewCustomerCSV(d,source,mapping);
+     modal('確認匯入客戶',sub('新增 '+preview.customers.length+' 位 · 疑似重複 '+preview.duplicates+' 位 · 錯誤 '+preview.errors+' 筆')+
+      '<div style="max-height:45vh;overflow:auto">'+preview.lines.map(lineText=>sub(esc(lineText))).join('')+'</div>'+
+      (preview.errors?sub('請修正原檔後再試。本批不會匯入。'):
+       '<label><input type="checkbox" required name="consent"> 我獲授權使用這些資料，並已核對相似檔案，確認全部建立為獨立客戶。</label>'+submit('確認新增客戶')),
+      values=>update(n=>{
+       check(!preview.errors&&values.consent&&shop===n.id&&session?.role==='owner'&&crmEnabled()&&mergeEqual(n.customers||[],base),'客戶資料或權限有變，請重新預覽');
+       n.customers=[...base,...preview.customers];
+      },'已新增客戶',true,false));
+    });
+  });
+}
 function crmPage(){
- return title('客戶管理','',(crmEnabled()?btn('crmEdit','新增客戶','primary small'):'')+(session?.role==='owner'&&d.customers?.length?btn('customerExport','匯出客戶 CSV','small'):''))+panel(sub(crmEnabled()?'可直接修改客戶資料；未連結的舊訂單可建立客戶檔案，不會自動合併同名客人。':'目前只可查看客戶資料。完整 CRM 尚未啟用。')+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋名稱、IG、電話或客戶 ID"><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack');
+ return title('客戶管理','',(crmEnabled()?btn('crmEdit','新增客戶','primary small'):'')+(session?.role==='owner'&&crmEnabled()?btn('customerImport','匯入客戶 CSV','small'):'')+(session?.role==='owner'&&d.customers?.length?btn('customerExport','匯出客戶 CSV','small'):''))+panel(sub(crmEnabled()?'可直接修改客戶資料；未連結的舊訂單可建立客戶檔案，不會自動合併同名客人。':'目前只可查看客戶資料。完整 CRM 尚未啟用。')+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋名稱、IG、電話或客戶 ID"><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack');
 }
 function showCrm(q){
  const needle=q.trim().toLowerCase(),groups=crmGroups(d).filter(g=>g.profile?customerMatches(g.profile,needle):[g.key,g.name].join(' ').toLowerCase().includes(needle));
  $('#customerCount').textContent=groups.length+' 項紀錄';
- $('#customerRows').innerHTML=groups.map(g=>line(grow('<b>'+esc(g.name)+'</b><br>'+sub((g.profile?(g.profile.archived?'已封存':'已建立客戶'):'未建立客戶檔案')+' · '+g.orders.length+' 張訂單')+(g.profile?'<br>'+sub(esc([g.profile.instagram,g.profile.phone].filter(Boolean).join(' · '))):''))+grow(dollars(g.net))+('<div class="stack">'+btn('crmDetail:'+g.key,'查看紀錄','small')+(crmEnabled()?(g.profile?btn('crmEdit:'+g.profile.id,'修改資料','small primary'):btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','small primary')):'')+'</div>'),'pad')).join('')||empty('未有符合條件的客戶紀錄。');
+ $('#customerRows').innerHTML=groups.map(g=>line(grow('<b>'+esc(g.name)+'</b>'+(g.profile&&g.paidCount>=2?pill('回頭客'):'')+'<br>'+sub((g.profile?(g.profile.archived?'已封存':'已建立客戶'):'未建立客戶檔案')+' · '+g.orders.length+' 張訂單')+(g.profile?'<br>'+sub(esc([g.profile.instagram,g.profile.phone].filter(Boolean).join(' · '))):''))+grow(dollars(g.net))+('<div class="stack">'+btn('crmDetail:'+g.key,'查看紀錄','small')+(crmEnabled()?(g.profile?btn('crmEdit:'+g.profile.id,'修改資料','small primary'):btn('crmFromOrder:'+g.orders[0].id,'建立客戶檔案','small primary')):'')+'</div>'),'pad')).join('')||empty('未有符合條件的客戶紀錄。');
 }
 function customers(){if(crmVisible())return crmPage();return title('客戶管理','')+panel(line('<h3>客戶紀錄</h3>'+pill(customerSummary(d).length+' 組'))+sub('按訂單上的稱呼或帳號分組，並非已核實的客戶身分。同名客人可能不同，請查看原單核對。'+(session?.managed?' 完整 CRM 尚未啟用，暫不可修改客戶檔案。':''))+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋客人稱呼或帳號"><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack')}
 function showCustomers(q){if(crmVisible())return showCrm(q);let groups=customerSummary(d).filter(g=>g.key.includes(q.trim().toLowerCase()));$('#customerCount').textContent=groups.length+' 組相符稱呼或帳號';$('#customerRows').innerHTML=groups.map(g=>line(grow('<b>'+esc(g.name)+'</b><br>'+sub(g.orders.length+' 張訂單 · 最近 '+day(g.latest)))+grow('<b>'+dollars(g.received)+'</b><br>'+sub('此稱呼下的已收款未退款訂單'))+btn('customer:'+g.orders[0].id,'查看紀錄','small'),'pad')).join('')||empty('未有符合條件的客戶紀錄。')}
@@ -2087,7 +2131,18 @@ if(a==='editGroup'||a==='retireGroup'){
 if(a==='suppliersCsv')return download('suppliers-'+day()+'.csv',csv([['識別碼','供應商','聯絡','狀態','SKU'],...(d.catalogGroups||[]).filter(g=>g.type==='supplier').map(g=>[g.id,g.name,g.contact,g.archived?'封存':'使用中',d.items.filter(i=>i.groupIds?.includes(g.id)).map(i=>i.sku).join('、')])]),'text/csv')
 if(a==='bulkPrices')return bulkPrices()
 if(a==='bulkListing')return bulkListing()
-if(a==='customerExport'){check(session?.role==='owner'&&session.managed,'只有店主可匯出客戶資料');return modal('匯出客戶資料',sub('檔案包括姓名、電話、地址等個人資料，未加密。請妥善保存及限制分享。')+submit('確認下載'),()=>{download('customers-'+day()+'.csv',csv(customerCSV(d)),'text/csv');closeBox()})}
+if(a==='customerImport')return customerImport()
+if(a==='customerExport'){
+ check(session?.role==='owner'&&session.managed,'只有店主可匯出客戶資料');
+ const owner=session;
+ return modal('匯出客戶資料',sub('預設只匯出客戶編號、名稱及狀態。CSV 沒有加密，請限制分享。')+
+  '<label><input type="checkbox" name="contact"> 加入 IG、電話及電郵</label>'+submit('確認下載'),async f=>{
+   check(owner===session&&session.role==='owner','店舖或權限已變更');
+   const {rows}=await cloud('/api/customers/export','POST',{contact:!!f.contact});
+   check(owner===session,'店舖已變更');
+   download('customers-'+day()+'.csv',csv(rows),'text/csv');closeBox();
+  });
+}
 if(a==='import')return importItems()
 if(a.endsWith('csv')||a==='template')return csvOut(a)
 if(a==='method'){if(!session)return modal('示範收款方式','為保護私隱，示範區不接受真實收款資料。'+btn('register','建立店舖','primary')+btn('login','登入'));return method(m)}

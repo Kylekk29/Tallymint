@@ -3,7 +3,7 @@ import re
 
 IDENT = re.compile(r"[A-Za-z0-9_-]{1,80}")
 FIELDS = {"id", "shopId", "name", "instagram", "phone", "email", "note", "createdAt", "updatedAt", "archived"}
-OPTIONAL_FIELDS = {"shippingName", "shippingAddress"}
+OPTIONAL_FIELDS = {"shippingName", "shippingAddress", "tags"}
 MAX_TIME = 253402300799999
 
 
@@ -20,6 +20,11 @@ def records(data):
     out = {}
     for row in rows:
         if not isinstance(row, dict) or not FIELDS <= set(row) <= FIELDS | OPTIONAL_FIELDS:
+            return None
+        tags = row.get("tags", [])
+        if (not isinstance(tags, list) or len(tags)>10
+                or any(not _text(t,24,True) or "," in t or "，" in t for t in tags)
+                or len({t.casefold() for t in tags})!=len(tags)):
             return None
         key = row["id"]
         if not isinstance(key, str) or not IDENT.fullmatch(key) or key in out or row["shopId"] != data.get("id"):
