@@ -830,6 +830,39 @@ function inventoryInsights(d,now=Date.now()){
   return {id:i.id,sold,observed,daysSold,daily,forecast,target,suggested,cover,available,inbound,lead,buffer,cost:suggested&&!confirmedCost(i)?null:suggested*i.cost,confidence:reliable?'rule-based':'insufficient',slow:observed>=28&&sold===0&&available>0};
  }).sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0)||(a.cover??Infinity)-(b.cover??Infinity)||b.cost-a.cost);
 }
+const merchantActorLabel=row=>row.merchantActorV1?.name||'未記錄';
+function applyMerchantStamp(data,stamp){
+ check(stamp.actor&&typeof stamp.actor.id==='string'&&typeof stamp.actor.name==='string','未能核對經手人紀錄');
+ for(const key of ['orders','money']){
+  const ids=new Set(stamp[key]);let count=0;
+  for(const row of data[key])if(ids.has(row.id)){row.merchantActorV1={...stamp.actor};count++}
+  check(count===ids.size,'未能核對經手人紀錄');
+ }
+ check(Number.isSafeInteger(stamp.moves)&&stamp.moves>=0&&stamp.moves<=data.moves.length,'未能核對庫存經手人');
+ for(const row of data.moves.slice(0,stamp.moves))row.merchantActorV1={...stamp.actor};
+ return data;
+}
+function merchantDay(shop,date){
+ const range=reportDateRange(date,date),groups=new Map();
+ const blank=()=>({created:0,sales:0,units:0,revenue:0n,received:0n,refunds:0n,manualIn:0n,manualOut:0n});
+ const totals=blank();
+ const group=row=>{
+  const id=row.merchantActorV1?.id||'unknown';
+  if(!groups.has(id))groups.set(id,{id,names:new Set(),...blank()});
+  const g=groups.get(id);g.names.add(merchantActorLabel(row));return g;
+ };
+ const add=(row,key,value)=>{group(row)[key]+=value;totals[key]+=value};
+ for(const o of shop.orders)if(day(o.at)===date&&['unpaid','paid','sent'].includes(o.state))add(o,'created',1);
+ for(const o of reportableOrders(shop,range)){
+  add(o,'sales',1);add(o,'units',o.lines.reduce((n,l)=>n+l.qty,0));add(o,'revenue',BigInt(o.total-o.fee));
+ }
+ for(const m of effectiveMoney(shop))if(m.date===date){
+  const value=BigInt(m.amount);
+  add(m,m.order?(value>0n?'received':'refunds'):(value>0n?'manualIn':'manualOut'),value>0n?value:-value);
+ }
+ return {date,...totals,groups:[...groups.values()].map(g=>({...g,names:[...g.names]}))};
+}
+
 function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const byCreated=(a,b)=>a.at-b.at||a.id.localeCompare(b.id);
