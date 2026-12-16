@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 98 | 18 | 32 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 97 | 18 | 33 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 126 | 22 | 92 | 0 | 9 | 488 |
+| 合計 | 239 | 125 | 22 | 93 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 67 | 0 | 28 | 0 | 0 | 123 |
+| P0 | 28 | 66 | 0 | 29 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 83 | 2 | 46 | 0 | 0 | 200 |
+| P0 | 69 | 82 | 2 | 47 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -154,7 +154,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F16 | P0 | 部分退款及部分退貨整合 — 逐行分攤退款上限及實際可售退貨數上限，錢和貨獨立 events；多次及並行不可超退。 | 退款與退貨獨立，限制累計退貨件數 | 逐行部分退款分攤及實機 | — | — | — | — | test_independent_return_api_receipt_and_quantity_cap + Chromium | 本機 PASS（限所列情境） 退款與退貨獨立，限制累計退貨件數 | 6a88905798ddf2c76c791622f9046b1cb034a91b | NOT RUN [skip ci] | 逐行部分退款分攤及實機 | PARTIALLY IMPLEMENTED |
 | F17 | P0 | 訂單備註 — DB 保存純文字、長度與 XSS 防護、內部備註不進公開查單或預設回覆；編輯有時間線。 | 內部備註及編輯歷史、刪除個資時移除 | 備份及匯出私隱核查 | — | Tallymint.html、core.js、server/app.py、server/managed_validation.py、server/test_reservation_guard.py、test.cjs、tests/browser.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | Chromium 儲存、actor 及公開投影測試 PASS | 本機 Chromium 儲存、actor 及公開投影測試 PASS。未涵蓋全部驗收 | 384abc7b7667d79eacebcd180328f1e2161e2557 | NOT RUN [skip ci] | 備份及匯出私隱核查 | PARTIALLY IMPLEMENTED |
 | F18 | P0 | 自訂訂單標籤 — 店舖隔離 tag 關聯、批量套用及篩選；標籤不代替付款/交收狀態，封存不改歷史。 | 批量加標籤、個別修改及搜尋 | 標籤目錄封存及舊單保留 | — | Tallymint.html、core.js、server/app.py、server/managed_validation.py、server/test_reservation_guard.py、test.cjs、tests/browser.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | Chromium 加標籤及篩選 PASS | 本機 Chromium 加標籤及篩選 PASS。未涵蓋全部驗收 | 384abc7b7667d79eacebcd180328f1e2161e2557 | NOT RUN [skip ci] | 標籤目錄封存及舊單保留 | PARTIALLY IMPLEMENTED |
-| F19 | P0 | 訂單事件時間線 — 顯示真實追加事件、HKT、actor、修改原因和關聯付款/庫存；舊單無事件不虛構。 | 已加入 staff_profiles、可修改員工顯示名稱及伺服器 merchantActorV1：新 orders、money（收款／退款）及 moves（含付款／交付）由伺服器寫入可信 actor；訂單／收支／庫存 CSV 顯示經手人；時間線保留追加事件。 | 修改（itemChanges）、留貨延期（holdExtensions）、地址變更（addressChanges）仍未有 actor，時間線未顯示經手人；舊資料未有可信 actor 顯示「未記錄」；新舊客戶端、replay、改名／同名／停用及完整 API／真機待驗。 | — | Tallymint.html、core.js、server/app.py、server/managed_validation.py、server/test_reservation_guard.py、test.cjs、tests/browser.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_merchant_actors；test.cjs 48 groups；tests/browser.cjs；F19 完整時間線逐項 NOT RUN | 2026-12-16 本機完整 Python 376 tests OK (61 skipped)；test.cjs 48 groups PASS；F19 完整時間線逐項 NOT RUN。 | 384abc7b7667d79eacebcd180328f1e2161e2557 / c08f8fc / 00ed3e8 | NOT RUN [skip ci] | itemChanges／holdExtensions／addressChanges 未有 actor；時間線未顯示經手人；舊資料未知；完整 API／真機／回歸待驗。 | PARTIALLY IMPLEMENTED |
+| F19 | P0 | 訂單事件時間線 — 顯示真實追加事件、HKT、actor、修改原因和關聯付款/庫存；舊單無事件不虛構。 | orderEvents 由真實追加資料合成時間線：開單 actor、internalHistory、holdExtensions/itemChanges/addressChanges（連 actor 同 reason）、money（收款／退款／沖銷，金額、actor、id）、moves（交付／退貨，sku、delta、actor）；dt 以香港時間顯示；舊單冇 optional arrays 只顯示實際存在嘅開單事件；server merchantActorV1 stamps。 | 2026-12-17 修 addressChanges timeline 顯示 reason；VM 加 assert 收款 HK$50／交付 move／HKT 時間／legacy order 只有開單未記錄且冇 undefined 或虛構 modifier；既有 actor tests／server merchant actors regression PASS；冇 blocking acceptance gap。 | — | ui.js; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 時間線只讀；由 actual arrays／money／moves 生成，唔虛構舊史料；沿用 server merchantActorV1 trusted stamp 同 shop scope；legacy missing actor 顯未記錄。 | tests/merchant_ui.cjs actorTimeline（address/hold/item actors, reasons, payment、move、HKT、legacy）；tests/browser.cjs hold extension actor assertion；server test_merchant_actors／test_staff existing tests | 2026-12-17 node test.cjs 52 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8944）；owner local-verification acceptance。 | 6174dc7c521ecdbab1a6ed20e49ec2dd143fb8bb | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；真機／輔助技術未另做（唔阻本 acceptance）。 | VERIFIED |
 | F20 | P0 | 複製舊訂單為新草稿 — 新 draft ID，保可選商品與客戶但重算現價、可售、付款未確認；不複製舊交易、地址需覆核。 | 按現價複製為暫存購物籃，重新確認客戶及付款 | 重載草稿及手機覆核 | — | Tallymint.html、core.js、server/app.py、server/managed_validation.py、server/test_reservation_guard.py、test.cjs、tests/browser.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 新 ID、價格及不足庫存 PASS | 本機 test.cjs 新 ID、價格及不足庫存 PASS。未涵蓋全部驗收 | 384abc7b7667d79eacebcd180328f1e2161e2557 | NOT RUN [skip ci] | 重載草稿及手機覆核 | PARTIALLY IMPLEMENTED |
 | F21 | P2 | 安全刪除未確認草稿 — DB 草稿僅 owner/有權員工刪除，無庫存/金流副作用；正式單只能取消/void，未知提交先查 receipt。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | F22 | P1 | 自訂篩選及搜尋 — 訂單號、SKU、暱稱、渠道、日期/狀態；結果數、清除、返回維持，server 權限與大型列表測試。 | Search-first checkout, mobile quick sale, order confirmation actions, date filters and 25-row order paging. | HKT date filters, order search and pagination added. Date-boundary, high-volume and filter/scroll restoration cases remain open. | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | HKT date filters, order search and pagination added. Date-boundary, high-volume and filter/scroll restoration cases remain open. | PARTIALLY IMPLEMENTED |

@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · F19 訂單時間線補交收更改原因
+
+- 更改交收資料事件時間線加入 reason 同 actor；VM 補真實收款／交付 move／HKT／舊單不虛構 assertions。PWA cache v61。
+
 ## 2026-12-16 · E20 補貨建議 edge 及不足歷史 UI 驗收
 
 - 新增短歷史、partial／full refund、return 的 unit assertions；browser 驗智能補貨顯示不足樣本／成本未確認及 forecast CSV。無產品程式變更。

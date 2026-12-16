@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F19 訂單時間線 reason／actor → VERIFIED（最新）
+
+- Commit `6174dc7c521ecdbab1a6ed20e49ec2dd143fb8bb`：`orderEvents()` 的更改交收資料事件補上 `reason`（例如「客人要求更改」）＋ actor，唔再只顯示 actor；PWA v61。
+- VM test 加 assert：真實 payment 顯示「收款 HK$50 · Owner A」、交付 move 顯示「交付 · A · -1 · Owner A」、HKT 時間、legacy order 只有「開單 · 未記錄」且冇 undefined／虛構 modifier；原有 address/hold/item actor test 保持 PASS。
+- node test.cjs 52 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8944）。Tracker：**F19 → VERIFIED**；P0 47 V／2 pending／82 partial／69 NR；overall 93／22／125／239／9；UI/UX 42。
+
 ## 2026-12-16 · E20 補貨建議 edge／不足歷史 UI → VERIFIED（最新）
 
 - Commit `2b12c8337977cce12eb5412eb3e071ce77aaa565`（tests only）：test.cjs 新增短歷史（forecast null、confidence insufficient、suggested 4、cost null）、partial refund 仍 sold 1、full refund sold 0、return 後 sold 0；browser 開「智能補貨與銷售預測」見 E05-02「預測樣本不足／建議補貨／成本未確認」，forecast CSV 含 E05-02、樣本不足。

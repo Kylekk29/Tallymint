@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F19 order timeline reason and actor acceptance
+
+- Commit `6174dc7c521ecdbab1a6ed20e49ec2dd143fb8bb`: address change timeline now includes reason; VM asserts payment, delivery move, HKT, legacy old order only shows start/未記錄 with no undefined/fabricated modifiers.
+- node test.cjs 52 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8944; PWA v61.
+- F19 → VERIFIED；P0 47/2/82/69；overall 93/22/125/239/9；UI/UX 42.
+
 ## 2026-12-16 · E20 restock insight edge acceptance
 
 - Commit `2b12c8337977cce12eb5412eb3e071ce77aaa565`: unit covers short-history null forecast/suggested 4/cost null; partial refund keeps sold=1; full refund sold=0; return after refund sold=0.
