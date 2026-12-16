@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · G05 待付款金額更正／退款規則 → VERIFIED（最新）
+
+- Commit `4a5da4e396af172e266420f695a3986e1fa2b1b5`：test.cjs 加 due 規則 fixture：deposit 300→due700；再收 200→500；另一店同 order id 的 money 唔影響；reverse 兩筆收款後 due 800→1000；全款付清 due0→send→partial refund 200 保持 sent due0→其後全退 refunded due0；未交付取消退 deposit → cancelled due0。
+- `node test.cjs` 57 groups PASS；本輪只改 test.cjs，冇產品／browser code 變更。
+- Tracker：**G05 → VERIFIED**；P0 61 V／2 pending／68 partial／69 NR；overall 107／22／111／239／9；UI/UX 42。
+
 ## 2026-12-16 · G10 新開單相似客戶提示 → VERIFIED（最新）
 
 - Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`：`customerPicker` new-customer 模式加 `customerMatchWarning`；`bindCustomerPicker` 即時用 `similarCustomers` 顯示相似檔案數及姓名（只姓名，不輸出電話）＋ required `keepDistinct` checkbox；`checkoutCustomer` 提交前 recheck，未確認唔建立新客戶，確認後用新 stable ID、不合併。PWA **v64**。

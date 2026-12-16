@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · G05 pending balance recomputation acceptance
+
+- Commit `4a5da4e396af172e266420f695a3986e1fa2b1b5`: deposit, second payment, receipt reversal, full payment, partial/full refund, cancelled deposit and other-shop money isolation all recompute paymentSummary.due correctly.
+- node test.cjs 57 groups PASS.
+- G05 → VERIFIED；P0 61/2/68/69；overall 107/22/111/239/9；UI/UX 42.
+
 ## 2026-12-16 · G10 new-order duplicate customer hint acceptance
 
 - Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`: new-order similar customer warning with names only and required keepDistinct; checkoutCustomer recheck prevents silent new profile; PWA v64.

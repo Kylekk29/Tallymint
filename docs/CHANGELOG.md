@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · G05 待付款金額更正／退款規則驗收
+
+- 加 deposit／reverse receipt／partial/full refund／cancel／other-shop isolation due 規則測試。無產品程式變更。
+
 ## 2026-12-16 · G10 新開單相似客戶提示
 
 - 新開單 new-customer entry 顯示相似姓名 warning、keepDistinct required confirmation、提交前 recheck；唔自動合併、不顯示電話。PWA v64。
