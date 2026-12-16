@@ -60,6 +60,27 @@ def line_snapshot(line):
     return {k:line[k] for k in LINE_FIELDS if k in line}
 
 
+HOLD_REASONS = ("客人要求", "等待確認交收", "店舖安排")
+
+
+def valid_extensions(order):
+    rows = order.get("holdExtensions")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+        return False
+    previous, last = None, 0
+    for entry in rows:
+        if not isinstance(entry, dict) or set(entry) != {"at", "before", "until", "reason"}:
+            return False
+        if (entry["reason"] not in HOLD_REASONS
+                or not integer(entry["before"], order["at"] + 1, MAX_TIMESTAMP)
+                or not integer(entry["at"], last, entry["before"] - 1)
+                or not integer(entry["until"], entry["before"] + 1, order["at"] + 720 * 3600000)
+                or (previous is not None and previous != entry["before"])):
+            return False
+        previous, last = entry["until"], entry["at"]
+    return previous == order["until"]
+
+
 def valid_item_changes(rows):
     if not isinstance(rows,list) or len(rows)>50:return False
     previous=0
@@ -214,6 +235,7 @@ def validate(d,user):
         address=o.get("address")
         if address is not None and (not isinstance(address,dict) or not all(text(address.get(k),n) for k,n in (("name",80),("tel",24),("where",240)))):return False
         if "addressChanges" in o and not valid_address_changes(o["addressChanges"]):return False
+        if "holdExtensions" in o and not valid_extensions(o):return False
         if "itemChanges" in o and not valid_item_changes(o["itemChanges"]):return False
         if "portal" in o:
             p=o["portal"]
@@ -314,6 +336,7 @@ def _amend_order(old, order, items, prior_items, now_ms, has_cash):
 def _order_change(old, order, items, active_channels, now_ms, *, prior_items=None, has_cash=False):
     state=order["state"]
     if old is None:
+        if "holdExtensions" in order:return False
         channel=order.get("salesChannel")
         if channel and active_channels.get(channel["id"])!=channel["name"]:return False
         direct=order.get("kind") in ("direct","preorder")
@@ -339,6 +362,15 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
     if state!=before and state not in NEXT_STATES.get(before,()):return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
+    if old.get("holdExtensions") != order.get("holdExtensions"):
+        if (before != "hold" or state != "hold" or old["until"] <= now_ms or has_cash
+                or old["customer"] == "已刪除" or not valid_extensions(order)):
+            return False
+        rows = order["holdExtensions"]
+        return (rows[:-1] == old.get("holdExtensions", [])
+                and rows[-1]["before"] == old["until"]
+                and abs(rows[-1]["at"] - now_ms) <= 300000
+                and order == dict(old, until=rows[-1]["until"], holdExtensions=rows))
     if old.get("itemChanges",[])!=order.get("itemChanges",[]):
         return _amend_order(old,order,items,prior_items if prior_items is not None else items,now_ms,has_cash)
     for key in ("number","at","until","fee","total","lines","ship","kind","salesChannel","pricing","preorderBatchId"):

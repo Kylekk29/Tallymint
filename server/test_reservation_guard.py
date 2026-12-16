@@ -19,6 +19,22 @@ def hold(at=NOW, until=NOW+HOUR):
 
 
 class ReservationGuardTest(unittest.TestCase):
+    def test_extension_is_append_only_and_cannot_revive_a_hold(self):
+        old = hold()
+        event = dict(at=NOW, before=old["until"], until=NOW+720*HOUR, reason="客人要求")
+        new = dict(old, until=event["until"], holdExtensions=[event])
+        self.assertTrue(self.accept(new, old))
+        self.assertFalse(self.accept(new))
+        self.assertFalse(self.accept(new, old, old["until"]))
+        self.assertFalse(self.accept(new, dict(old, state="cancelled")))
+        self.assertFalse(self.accept(dict(new, total=200), old))
+        self.assertFalse(self.accept(dict(new, state="paid"), old))
+        self.assertFalse(self.accept(old, new))
+        for change in [dict(at=NOW-300001),dict(reason=""),dict(before=NOW),
+                       dict(until=old["until"]),dict(until=new["until"]+1)]:
+            modified = dict(event, **change)
+            self.assertFalse(self.accept(dict(new, until=modified["until"], holdExtensions=[modified]), old))
+
     def accept(self, order, previous=None, now=NOW):
         return mv._order_change(previous, order, {"A": ITEM}, {}, now)
 

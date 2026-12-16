@@ -19,6 +19,33 @@ def shop():
 
 
 class SalesChannelTests(unittest.TestCase):
+    def test_hold_extension_and_cancellation_share_one_revision(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        with patch.dict(os.environ,TALLY_ACCOUNT_V2="1"):
+            cookie = self.register()
+            data = shop()
+            self.put(cookie,data,1,200)
+            extend, cancel = deepcopy(data), deepcopy(data)
+            order = extend["orders"][0]
+            event = dict(at=order["at"], before=order["until"], until=order["until"]+3600000, reason="客人要求")
+            order.update(until=event["until"],holdExtensions=[event])
+            cancel["orders"][0]["state"] = "cancelled"
+            gate = Barrier(2)
+            def submit(snapshot):
+                doc = dict(format="Tallymint-2",user="channel-shop",data=snapshot)
+                body = dict(file=doc,revision=2,operation_id=str(uuid.uuid4()))
+                gate.wait(timeout=10)
+                return self.call("/api/shop","PUT",body,cookie)["status"].split()[0],body
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(submit,[extend,cancel]))
+            self.assertEqual(sorted(code for code,_ in results),["200","409"])
+            winner = next(body for code,body in results if code=="200")
+            self.assertEqual(self.call("/api/shop","PUT",winner,cookie)["status"].split()[0],"200")
+            saved = self.get(cookie)
+            self.assertEqual(saved["revision"],3)
+            self.assertEqual(saved["file"]["data"]["orders"],winner["file"]["data"]["orders"])
+
     setUp = test_app.ApiTests.setUp
     tearDown = test_app.ApiTests.tearDown
     call = test_app.ApiTests.call

@@ -196,6 +196,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(mobileHold.salesChannel.name,customChannel);
  assert.ok(mobileHold.salesChannel.id);
  assert.equal(saved.orders.find(o=>o.customer==='@desktop-concurrent').salesChannel,undefined);
+ await otherPage.getByRole('button',{name:'延長留貨',exact:true}).click();
+ await fill(otherPage,'hours','2');
+ await otherPage.getByRole('button',{name:'確認延長'}).click();
+ await otherPage.locator('dialog').waitFor({state:'hidden'});
+ const extended=await snapshot(otherPage),afterHold=extended.orders.find(o=>o.id===mobileHold.id);
+ assert.equal(afterHold.until,mobileHold.until+7200000);
+ assert.equal(afterHold.holdExtensions[0].before,mobileHold.until);
+ assert.deepEqual(extended.money,saved.money);assert.deepEqual(extended.items,saved.items);
+ console.log('PASS mobile hold extension records original deadline without changing cash or inventory');
  await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
  await prepareHold(p,'試用單品','@desktop-last',false,true);await prepareHold(otherPage,'試用單品','@mobile-last',true);
  for(const page of [p,otherPage]){

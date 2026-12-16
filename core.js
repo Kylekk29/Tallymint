@@ -444,6 +444,15 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  return o;
 }
 const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨'];
+const holdReasons=['客人要求','等待確認交收','店舖安排'];
+function extendHold(o,hours,reason,now=Date.now()){
+ check(o?.state==='hold'&&o.until>now&&o.customer!=='已刪除','留貨已失效，請重新核對庫存');
+ const rows=o.holdExtensions||[],until=o.until+integer(hours,1,720)*3600000;
+ check(until<=o.at+720*3600000,'由開單起計，留貨不可超過 720 小時');
+ check(rows.length<50&&now>=(rows.at(-1)?.at||0)&&holdReasons.includes(reason),'請核對延長原因、次數及裝置時間');
+ o.holdExtensions=[...rows,{at:now,before:o.until,until,reason}];
+ o.until=until;
+}
 function orderAmendmentBlockReason(shop,o,now=Date.now()){
  if(!o)return '找不到訂單'; 
  if(o.kind==='preorder')return '預訂單不能修改貨品或運費；請取消後重新開單。';
