@@ -1890,7 +1890,7 @@ function settings(){
    pill(session?.entitlement?.active?session.entitlement.plan.toUpperCase()+' · '+dt(session.entitlement.until)+' 到期':session?'授權已到期 · 只讀':'示範版')+
    sub('貨品款式 '+d.items.length+' / '+(pro?.limits?.items===-1?'不限':pro?.limits?.items||30)+' · 累計開單 '+d.serial+' / '+(pro?.limits?.orders===-1?'不限':pro?.limits?.orders||30))+
    (session?.entitlement?.document_storage?sub('資料容量 '+(session.entitlement.document_storage.encoded_bytes/1048576).toFixed(2)+' / '+(session.entitlement.document_storage.limit_bytes/1048576).toFixed(0)+' MiB'):'')+
-   (session?row(btn('newBilling','付款／續期','primary')+btn('redeemCode','輸入兌換碼')+btn('billingRequests','付款記錄')):sub('請先建立店舖帳戶。'))],
+   (session?row(btn('newBilling','付款／續期','primary')+btn('redeemCode','輸入兌換碼')+btn('billingRequests','付款記錄')+btn('commercialAccount','我的兌換及權益','wide')):sub('請先建立店舖帳戶。'))],
   ['security','帳戶安全',session?row((session.managed?btn('mfa','雙重認證（MFA）','small'):'')+btn('password','更改店舖密碼','small')+
    (session.managed?btn('shopResetPassword','透過電郵重設密碼','small'):'')+btn('sessions','登入裝置管理','small')+
    (!session.managed&&signupOptions.managed_accounts?btn('migrate','升級帳戶資料','small'):''))+sub('閒置 15 分鐘會自動登出。'):'請先登入店舖。'],
@@ -2297,23 +2297,23 @@ if(a==='newBilling'&&session){
   })
  }
  if(a==='redeemCode'&&session){
-  return modal('輸入兌換碼',input('code','兌換碼','','text','required maxlength="100" autocomplete="off" autocapitalize="characters" placeholder="TMRD-… 或 TM-…"')+sub('輸入服務兌換碼或一次性授權碼。服務兌換碼會先顯示權益再確認；授權碼會直接開通訂閱。')+submit('下一步')+btn('billing','返回訂閱','ghost wide'),async f=>{
+  return modal('輸入兌換碼',input('code','兌換碼','','text','required maxlength="100" autocomplete="off" autocapitalize="characters" placeholder="TMRD-… 或 TM-…"')+sub('輸入服務兌換碼或一次性授權碼。服務兌換碼會先顯示權益再確認；授權碼會直接開通訂閱。兌換碼不是折扣碼／優惠碼，唔會改訂閱應付價；折扣請用「輸入優惠碼查價」。')+submit('下一步')+btn('billing','返回訂閱','ghost wide'),async f=>{
    const code=f.code.trim()
    if(!code)throw Error('請輸入兌換碼')
    if(/^TMRD-/i.test(code)){
     const r=await cloud('/api/commercial/redemption/preview','POST',{code}),v=r.preview,desc=v.benefit_type==='plan_days'?('方案 '+v.plan.toUpperCase()+' '+v.duration_days+' 日'):('服務 '+v.service_key+' × '+v.units)
     return modal('確認兌換',panel(line(grow('<b>'+esc(desc)+'</b><br>'+sub('兌換碼結尾 '+esc(v.hint)))+pill(v.benefit_type==='plan_days'?'方案權益':'服務權益')),'stack')+(v.benefit_type==='plan_days'?sub('目前 '+esc(v.current_plan)+' 至 '+dt(v.current_until*1000)+' HKT；兌換後至 '+dt(v.new_until*1000)+' HKT。'):sub('此為服務權益，不更改現有訂閱到期日。'))+sub('確認後即時核銷，重試不會重複授予。')+submit('確認兌換')+btn('billing','返回訂閱','ghost wide'),async g=>{
-     const done=await cloud('/api/commercial/redemption/redeem','POST',{code,operation_id:newOpId()});applyEntitlement(done.entitlement);closeBox();render();toast('已兌換 '+(done.result.benefit_type==='plan_days'?'方案日數':'服務權益'))
+     const done=await cloud('/api/commercial/redemption/redeem','POST',{code,operation_id:newOpId()});applyEntitlement(done.entitlement);closeBox();render();toast('已兌換 '+(done.result.benefit_type==='plan_days'?'方案日數':'服務權益'));return dispatch('commercialAccount')
     })
    }
-   const done=await cloud('/api/licenses/redeem','POST',{code});applyEntitlement(done.entitlement);closeBox();render();toast('兌換碼已開通訂閱')
+   const done=await cloud('/api/licenses/redeem','POST',{code});applyEntitlement(done.entitlement);closeBox();render();toast('兌換碼已開通訂閱');return dispatch('commercialAccount')
   })
  }
  if(a==='commercialAccount'&&session){
   const x=await cloud('/api/commercial/account'),rows=(x.grants||[]).map(g=>line(grow('<b>'+esc(g.source_type==='redemption'?'服務兌換':g.source_type)+' · '+esc(g.plan||g.benefit)+'</b><br>'+sub(dt(g.created*1000)+' · '+(g.units?('已用 '+g.used_units+' / '+g.units):('至 '+dt((g.effective_end||g.created)*1000)))))+pill(g.state))).join('')
   return modal('我的兌換及權益',(rows||sub('未有兌換或權益紀錄。'))+sub('目前方案：'+esc(x.entitlement.plan)+'，到期 '+dt(x.entitlement.until)+' HKT')+btn('billing','返回訂閱','ghost wide'))
  }
- if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('訂閱與付款',pill(ent.active?ent.plan.toUpperCase()+' · '+dt(ent.until)+' 到期':'授權已到期 · 只讀')+sub('貨品款式 '+d.items.length+' / '+(ent.limits?.items===-1?'不限':ent.limits?.items||30)+'　累計開單 '+d.serial+' / '+(ent.limits?.orders===-1?'不限':ent.limits?.orders||30))+btn('newBilling','付款／續期','primary wide')+btn('redeemCode','輸入兌換碼','wide')+btn('billingRequests','付款記錄','wide'))}
+ if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('訂閱與付款',pill(ent.active?ent.plan.toUpperCase()+' · '+dt(ent.until)+' 到期':'授權已到期 · 只讀')+sub('貨品款式 '+d.items.length+' / '+(ent.limits?.items===-1?'不限':ent.limits?.items||30)+'　累計開單 '+d.serial+' / '+(ent.limits?.orders===-1?'不限':ent.limits?.orders||30))+btn('newBilling','付款／續期','primary wide')+btn('redeemCode','輸入兌換碼','wide')+btn('billingRequests','付款記錄','wide')+btn('commercialAccount','我的兌換及權益','wide'))}
 if(a==='copyAccount'&&session)return copy(session.user)
 if(a==='reloadLicense'&&session){applyEntitlement(await cloud('/api/entitlement'));closeBox();render();return toast('授權已重新整理')}
 if(a==='shopResetPassword'&&session?.managed){const current=session;check(current.role==='owner','只有店主可重設店舖密碼');const meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&meta.account_email&&meta.email_verified,'請先確認店舖帳戶電郵');return modal('重設店舖密碼',sub('發送一次性重設連結至此店舖已驗證電郵：'+esc(meta.account_email))+submit('發送重設連結'),async()=>{check(session===current,'店舖已切換');await cloud('/api/auth/password/reset/request','POST',{email:meta.account_email});closeBox();toast('請查看店舖電郵；重設後雙重認證仍然有效')})}
