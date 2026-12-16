@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F28／OR-01 direct-vs-hold last-unit parity WSGI test
+
+- Commit `d3adee4a91e27a5ef42418b1e1555f5b054de545`：新增 `server/test_direct_hold_parity_api.py`。
+- stock 1：hold 佔用最後一件後，已 rebase 到最新 revision 的 direct unpaid 單 → 400、revision 不變、訂單數 1；取消 hold 後 release → 同一 direct 單 → 200。
+- 本機：`test_direct_hold_parity_api` 1/1 PASS；`test_shop_commit` 7/7 PASS；`test.cjs` 49 groups PASS。exact-commit CI NOT RUN (`[skip ci]`)；F28／OR-01 仍 PARTIAL。
+
 ## 2026-12-16 · F27 two-session receipt fencing WSGI test
 
 - Commit `a8af562bc7a7d4ec9d29694301582dc8c0b31514`：新增 `server/test_receipt_fencing_api.py`。

@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F28／OR-01 最後一件 direct-vs-hold parity WSGI 測試（最新）
+
+- Commit `d3adee4a91e27a5ef42418b1e1555f5b054de545`：新增 `server/test_direct_hold_parity_api.py`（1 WSGI test，冇改產品程式）。
+- 證實：stock 1 的貨品被 hold 佔用後，已 rebase 到最新 revision 的 direct unpaid 單仍回 400、revision 不變、訂單數仍 1；取消 hold（state cancelled）釋放可售後，同一 direct 單回 200。兩個入口共用同一庫存權威，沒有超賣。
+- 本機：`test_direct_hold_parity_api` 1/1 PASS；`test_shop_commit` 7/7 PASS；相關 Python 33/33 PASS；`test.cjs` 49 groups PASS。
+- F28／OR-01 仍 PARTIALLY IMPLEMENTED：批量衝突、其他 race 組合、orphan ledger 全面核對、完整角色／browser／真機及 exact-commit CI 未驗。下一步：N19／ST-02 不變量、R04 catalogue、UI/UX 92 項；持續做到全部完成。
+
 ## 2026-12-16 · F27 兩 session receipt fencing WSGI 測試（最新）
 
 - Commit `a8af562bc7a7d4ec9d29694301582dc8c0b31514`：新增 `server/test_receipt_fencing_api.py`（1 WSGI test，冇改產品程式）。
