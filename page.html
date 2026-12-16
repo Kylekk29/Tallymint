@@ -370,4 +370,11 @@ main{min-width:0}
  .order-total{grid-column:2;grid-row:1}
  .order-identity .order-number{min-height:44px}
 }
+.print-report{display:none}
+@media print{
+ body.printing>:not(.print-report),body.printing dialog::backdrop{display:none!important}
+ body.printing,body.printing .print-report,body.printing .print-report *{position:static!important;overflow:visible!important;max-height:none!important;height:auto!important;color:#111!important;background:white!important;box-shadow:none!important}
+ body.printing .print-report{display:block!important;white-space:normal;overflow-wrap:anywhere}
+ body.printing .print-report .line{break-inside:avoid}
+}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>

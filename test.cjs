@@ -173,6 +173,18 @@ await test('CRM separates outstanding deposits, refunded purchases, similar name
  shop.money.push({order:'3',amount:-100,date:'2026-12-05'});
  const g=crmGroups(shop)[0];assert.equal(g.due,70);assert.equal(g.lastPurchase,'2026-12-02');assert.equal(g.paidCount,2);assert.equal(g.net,230);
 });
+await test('annual cash and revenue separate months, expenses, explicit zero and unknown costs',()=>{
+ const shop=blank('Annual');
+ shop.items=[{id:'a',stock:3,cost:0,costKnown:true},{id:'b',stock:2,cost:0},{id:'c',stock:2,cost:40,archived:true}];
+ shop.orders=[{id:'1',state:'sent',total:120,fee:20,paymentVersion:1,lines:[{id:'a',sku:'a',qty:1,cost:0,costKnown:true}]}];
+ shop.money=[{order:'1',date:'2026-12-31',amount:20},{order:'1',date:'2027-01-01',amount:100},{date:'2027-01-01',amount:-30,expenseCategory:'運費'}];
+ const rows=annualSummary(shop,'2027'),summary=advancedStats(shop,'2027');
+ assert.equal(rows[0].revenue,100n);assert.equal(rows[0].received,100n);
+ assert.equal(rows[0].expenses,30n);assert.equal(summary.expenses.get('運費'),30n);
+ assert.equal(summary.unknownCostUnits,0);assert.equal(summary.unsold.length,1);
+ const v=currentValuation(shop);assert.equal(v.value,80n);assert.equal(v.unknown,2);assert.equal(v.physical,7);assert.equal(v.available,5);
+ delete shop.orders[0].lines[0].costKnown;assert.equal(advancedStats(shop,'2027').unknownCostUnits,1);
+});
 await test('internal notes stay private and repeat carts use current inventory and price',()=>{
  const shop=blank('Test'),o={id:'o',number:'TM-1',customer:'A',state:'sent',total:100,fee:0,portal:{token:'t',expires:2000000000000},lines:[{id:'i',price:100,qty:1}]};
  shop.orders=[o];shop.items=[{id:'i',price:250,stock:1}];

@@ -53,7 +53,7 @@ def valid_address_changes(rows):
 
 
 AMENDMENT_REASONS=("客人要求更改","修正輸入錯誤","貨品缺貨")
-LINE_FIELDS=("id","qty","sku","name","color","size","price","cost","specs")
+LINE_FIELDS=("id","qty","sku","name","color","size","price","cost","costKnown","specs")
 
 
 def line_snapshot(line):
@@ -111,6 +111,7 @@ def valid_item_changes(rows):
             if not isinstance(line,dict) or set(line)-set(LINE_FIELDS):return False
             key=line.get("id")
             if not ident(key) or key in seen or not text(line.get("sku"),40) or variant_key(line) is None:return False
+            if "costKnown" in line and (line["costKnown"] is not True or line.get("cost")!=0):return False
             if not integer(line.get("qty"),1,9999) or not integer(line.get("price"),1,MAX_MONEY) or not integer(line.get("cost"),0,MAX_MONEY):return False
             seen.add(key);total+=line["qty"]*line["price"]
         if total!=row["total"]:return False
@@ -234,6 +235,7 @@ def validate(d,user):
         if "archived" in i and type(i["archived"]) is not bool:return False
         variant=variant_key(i)
         if variant is None or variant in variants:return False
+        if "costKnown" in i and (i["costKnown"] is not True or i.get("cost")!=0):return False
         if not integer(i.get("price"),1,MAX_MONEY) or not integer(i.get("cost"),0,MAX_MONEY):return False
         if not integer(i.get("stock"),0,999999) or not integer(i.get("low"),0,999999):return False
         if any(k in i and not integer(i[k],lo,hi) for k,lo,hi in (("inbound",0,999999),("leadDays",1,180),("bufferDays",0,90),("createdAt",0,MAX_TIMESTAMP))):return False
@@ -270,6 +272,7 @@ def validate(d,user):
             item=l.get("id")
             if not ident(item) or item in seen:return False
             if not text(l.get("sku"),40) or variant_key(l) is None:return False
+            if "costKnown" in l and (l["costKnown"] is not True or l.get("cost")!=0):return False
             if not integer(l.get("qty"),1,9999) or not integer(l.get("price"),1,MAX_MONEY) or not integer(l.get("cost"),0,MAX_MONEY):return False
             total+=l["qty"]*l["price"];seen.add(item)
             if state in ("hold","unpaid","paid"):
@@ -299,6 +302,8 @@ def validate(d,user):
         method_ids.add(m["id"])
     money_ids=set();payment_rows=defaultdict(list)
     for m in d["money"]:
+        if "expenseCategory" in m and (m.get("order") is not None or not integer(m.get("amount"),-MAX_MONEY,-1)
+                or not text(m["expenseCategory"],40)):return False
         if not ident(m.get("id")) or m["id"] in money_ids or not integer(m.get("amount"),-MAX_MONEY,MAX_MONEY) or not m["amount"]:return False
         if not text(m.get("note"),240) or not text(m.get("method"),120) or not isinstance(m.get("date"),str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",m["date"]):return False
         try:date.fromisoformat(m["date"])
@@ -388,7 +393,7 @@ def _amend_order(old, order, items, prior_items, now_ms, has_cash):
             if {k:v for k,v in line.items() if k!="qty"}!={k:v for k,v in prior.items() if k!="qty"}:return False
         else:
             if line!=line_snapshot(dict(prior_item,qty=line["qty"])):return False
-            if any(item.get(k)!=prior_item.get(k) for k in (*VARIANT,"price","cost")):return False
+            if any(item.get(k)!=prior_item.get(k) for k in (*VARIANT,"price","cost","costKnown")):return False
     return order["total"]==order["fee"]+sum(line["qty"]*line["price"] for line in order["lines"])
 
 
@@ -412,10 +417,10 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
             for line in order["lines"]:
                 prior=prior_items.get(line["id"])
                 if prior is not None and (prior.get("archived",False) or any(
-                        prior.get(field)!=line.get(field) for field in (*VARIANT,"price","cost"))):
+                        prior.get(field)!=line.get(field) for field in (*VARIANT,"price","cost","costKnown"))):
                     return False
         return (allowed and not order["tracking"] and not order.get("addressChanges") and not order.get("itemChanges")
-                and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
+                and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost","costKnown"))
                         for line in order["lines"]))
     before=old["state"]
     if state!=before and state not in NEXT_STATES.get(before,()):return False
@@ -751,7 +756,7 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
         if key in old_orders or "pricing" not in order:continue
         if not pricing_enabled:return False
         if any(line["id"] not in prior_items or any(prior_items[line["id"]].get(field)!=line.get(field)
-               for field in (*VARIANT,"price","cost")) for line in order["lines"]):return False
+               for field in (*VARIANT,"price","cost","costKnown")) for line in order["lines"]):return False
     active_channels={**BUILT_IN_SALES_CHANNELS,**{
         row["id"]:row["name"] for row in data.get("salesChannels",[]) if not row["archived"]
     }}
