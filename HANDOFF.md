@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## P0 retained-shop access and locked writer safety (2026-12-16)
+
+- Base `fefe9339a8ed81b6de72b8e1d90a32bb6a9421e6`. Account deletion now revokes owner/staff sessions, email tokens and public tracking projections atomically with scheduling; existing retained deleted shops are denied by central auth, staff eligibility and public lookup. No physical deletion or policy change: retained business documents and other tenants remain intact; expired subscriptions remain readable.
+- Shop PUT, reconcile and image upload explicitly recheck same tenant and current owner/editor role under the write lock; PUT/reconcile also reevaluate the current email-verification requirement. Existing operation receipt/fence, revision, entitlement, CSRF and Nginx HTTP-upstream configuration remain in place.
+- G14, N17, N18, AUTH-04, F27, DB-03 advanced but not fully verified. P0: 19 VERIFIED, 15 pending, 28 partial, 60 not reviewed. P1/P2 unchanged. Six related requirement rows, not six independent new features; 30-ID target unmet.
+- New server/access_guards.py and server/test_access_guards.py: actual Python 3.13.5 SQLite isolated 11/11 PASS and py_compile PASS. Local/remote blob hashes match (53e61aea3501df9dfc82727d7a0062c494c4a691 / e5f45a37e11ec57786ff45df5a0af923539bfb73). Added WSGI cases in test_app.py, test_staff.py, test_workspaces.py; NOT RUN (Git clone unavailable/DNS, no complete worktree). 488 IDs structurally checked against plan; canonical Python tracker validator, full API, PostgreSQL, concurrent load and browser/device checks not run. No frontend/schema change. No production deployment or billing changes.
+- [skip ci] to honor quota restriction; no new VERIFIED. Next: F28/ST-01/ST-02/OR-03/N19, full role-revocation races, production retention/retired-link lifecycle and API integration.
+
+
 ## P0 reservation and active public-link safety (2026-12-16)
 
 - Base `caebbd88385890baaea59a0c84fee9ac5406e3a8`. Integrated previous unmerged reservation patch: new holds maximum 720 hours and five-minute future clock tolerance; keep shorter API and historical holds. Added active public-link binding to tenant/order number and locked managed snapshot order ID; allow legitimate status updates, rotation and revocation; preserve existing duplicate historical snapshots so they can be repaired. No permanent retired-token tombstone yet, so this is not full token lifecycle acceptance.

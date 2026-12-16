@@ -141,6 +141,18 @@ class StaffTests(unittest.TestCase):
         self.assertEqual(self.success(self.call("/api/shop", cookie=self.owner))["revision"], 2)
         self.assertEqual(self.success(self.call("/api/shop", cookie=other))["revision"], 1)
 
+    def test_deleted_shop_rejects_staff_login_and_sessions(self):
+        self.success(self.create(role="editor"))
+        employee = self.employee(role="editor")
+        self.success(self.call("/api/account/delete", "POST", {"password": self.owner_password}, self.owner))
+        self.denied(self.call("/api/shop", cookie=employee))
+        self.denied(self.login())
+        self.denied(self.call("/api/shop/reconcile", "POST", dict(operation_id=str(uuid.uuid4()), abandon=True), employee))
+        with app.db() as c:
+            self.assertFalse(c.execute("SELECT 1 FROM staff_sessions WHERE login='kylestore_alex'").fetchone())
+            self.assertEqual(c.execute("SELECT status FROM shops WHERE user='kylestore'").fetchone()[0], "deletion_scheduled")
+            self.assertTrue(c.execute("SELECT 1 FROM staff_accounts WHERE login='kylestore_alex'").fetchone())
+
     def test_viewer_inventory_projection_never_discloses_private_data(self):
         doc = self.success(self.call("/api/shop", cookie=self.owner))["file"]
         data = doc["data"]

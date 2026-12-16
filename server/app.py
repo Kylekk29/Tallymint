@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
@@ -140,9 +140,10 @@ def auth(c,e):
  token=next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(COOKIE+"=")),"")
  if not token or len(token)>200:return None,None
  r=c.execute("SELECT s.* FROM shops s JOIN sessions t ON t.user=s.user WHERE t.hash=? AND t.expires>?",(digest(token),now())).fetchone()
+ if r is not None and not access_guards.shop_accessible(r):return None,token
  if not postgres_runtime.configured():
   r=workspaces.select(c,e,r) if r else staff.select(sys.modules[__name__],c,e,token)
- return r,token
+ return (r if access_guards.shop_accessible(r) else None),token
 def staff_info(e,r):
  if not e.get("tally.staff"):return {}
  return {"staff":True,"actor":e["tally.actor"],"role":e["tally.role"],"user":r["user"]}
@@ -777,16 +778,16 @@ def application(e,start):
     token=p.get("token")
     if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if not isinstance(token,str) or not HASH.fullmatch(token):return send("404 Not Found",{"error":"連結無效或已過期"})
-    row=c.execute("SELECT user,body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+    row=access_guards.active_public_order(c,digest(token),now())
     if not row:return send("404 Not Found",{"error":"連結無效或已過期"})
     body=json.loads(row["body"])
     if body["state"]=="hold" and body["until"]<=now():
      c.execute("BEGIN IMMEDIATE")
-     row=c.execute("SELECT user,body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+     row=access_guards.active_public_order(c,digest(token),now())
      if not row:c.rollback();return send("404 Not Found",{"error":"連結無效或已過期"})
      shop=c.execute("SELECT * FROM shops WHERE user=?",(row["user"],)).fetchone()
      if shop:expire_locked(c,shop,now()*1000)
-     row=c.execute("SELECT body FROM public_orders WHERE hash=? AND expires>?",(digest(token),now())).fetchone()
+     row=access_guards.active_public_order(c,digest(token),now())
      if not row:c.commit();return send("404 Not Found",{"error":"連結無效或已過期"})
      body=json.loads(row["body"]);c.commit()
      if body["state"]=="hold" and body["until"]<=now():body["state"]="expired"
@@ -1262,7 +1263,7 @@ def application(e,start):
     policy=commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c);retention_days=policy.get("retention_days",90);backup_days=policy.get("backup_retention_days",30);requested=now()
     c.execute("UPDATE shops SET status='deletion_scheduled' WHERE user=?",(current["user"],))
     c.execute("INSERT INTO account_deletions(user,requested,purge_after,backup_until) VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET requested=excluded.requested,purge_after=excluded.purge_after,backup_until=excluded.backup_until",(current["user"],requested,requested+retention_days*86400,requested+backup_days*86400))
-    c.execute("DELETE FROM sessions WHERE user=?",(current["user"],));c.execute("DELETE FROM email_tokens WHERE user=?",(current["user"],))
+    access_guards.revoke_deleted_shop_access(c,current["user"],staff_enabled=not postgres_runtime.configured())
     audit(c,"shop.delete",digest(r["user"])[:16],f"merchant-requested account deletion scheduled; data retention {retention_days} days; backups expire within {backup_days} days")
     c.commit()
     return send("200 OK",{"ok":True,"backup_retention_days":backup_days,"data_retention_days":retention_days,"purge_after":requested+retention_days*86400},[cookie()])
@@ -1279,8 +1280,8 @@ def application(e,start):
     if not rate(c,"reconcile:"+r["user"],120):return send("429 Too Many Requests",{"error":"核對太頻繁，請稍後再試"})
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
-    if not current or current["user"]!=r["user"] or e.get("tally.role")=="viewer":c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
     if receipt:
      state="committed" if receipt["committed_revision"] is not None else "abandoned" if receipt["request_hash"]=="abandoned" else "unverifiable"
@@ -1297,8 +1298,8 @@ def application(e,start):
     fingerprint=digest(json.dumps(p,sort_keys=True,separators=(",",":")))
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
-    if not current:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
+    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
     if receipt:
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
@@ -1370,7 +1371,7 @@ def application(e,start):
     if not valid or len(b)>12_000_000:return send("400 Bad Request",{"error":"圖片內容不正確"})
     h=hashlib.sha256(b).hexdigest()
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
-    if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     try:

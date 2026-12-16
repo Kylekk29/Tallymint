@@ -616,8 +616,18 @@ class ApiTests(unittest.TestCase):
   self.register();raw=bytes([255,216,255])+b"sample";data="data:image/jpeg;base64,"+base64.b64encode(raw).decode()
   uploaded=self.call("/api/images","POST",{"data":data},self.cookie);self.assertEqual(uploaded["status"].split()[0],"201",uploaded["json"])
   image_path=app.DATA/"images"/"merchant"/uploaded["json"]["hash"];self.assertTrue(image_path.is_file())
+  token="a"*64;body=json.dumps(dict(state="hold",until=app.now()+3600,order="TM-00001"))
+  with app.db() as c:
+   c.execute("INSERT INTO public_orders VALUES(?,?,?,?)",(app.digest(token),"merchant",app.now()+3600,body))
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["status"].split()[0],"200")
   deleted=self.call("/api/account/delete","POST",{"password":"CorrectHorseBattery1!"},self.cookie);self.assertEqual(deleted["status"].split()[0],"200")
   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"401")
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["status"].split()[0],"404")
+  with app.db() as c:
+   self.assertFalse(c.execute("SELECT 1 FROM public_orders WHERE user='merchant'").fetchone())
+   # A pre-upgrade retained projection must remain inaccessible too.
+   c.execute("INSERT INTO public_orders VALUES(?,?,?,?)",(app.digest(token),"merchant",app.now()+3600,body))
+  self.assertEqual(self.call("/api/public/order","POST",{"token":token})["status"].split()[0],"404")
   self.assertEqual(deleted["json"]["data_retention_days"],90)
   self.assertEqual(deleted["json"]["backup_retention_days"],30)
   self.assertTrue(image_path.exists())

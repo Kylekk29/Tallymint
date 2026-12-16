@@ -67,6 +67,23 @@ class WorkspaceTests(unittest.TestCase):
         self.assertNotEqual(read()["status"],"200 OK")
         self.assertEqual(self.call("/api/shop",cookie=self.cookies["studio"])["json"]["revision"],2)
 
+    def test_deleted_workspace_denies_existing_members(self):
+        self.assertEqual(self.member("editor")["status"], "200 OK")
+        member = self.cookies["worker"]
+        snapshot = self.call("/api/shop", cookie=member, headers=self.scope)["json"]
+        self.assertEqual(snapshot["file"]["user"], "studio")
+        self.assertEqual(self.call("/api/account/delete", "POST", dict(password=self.password),
+                                   self.cookies["studio"])["status"], "200 OK")
+        for method, path, body in (("GET", "/api/shop", None),
+                                   ("PUT", "/api/shop", dict(file=snapshot["file"], revision=snapshot["revision"], operation_id=str(uuid.uuid4()))),
+                                   ("POST", "/api/shop/reconcile", dict(operation_id=str(uuid.uuid4()), abandon=True))):
+            result = self.call(path, method, body, member, self.scope)
+            self.assertTrue(result["status"].startswith("4"), result["status"])
+            self.assertNotIn("file", result["json"])
+        self.assertEqual(self.call("/api/shop", cookie=member)["json"]["file"]["user"], "worker")
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT revision FROM shops WHERE user='studio'").fetchone()[0], snapshot["revision"])
+
     def test_image_permission_and_missing_reference(self):
         cookie = self.cookies["worker"]
         self.member("editor")

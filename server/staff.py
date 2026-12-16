@@ -32,7 +32,7 @@ def _matches(app, account, password):
 
 
 def _eligible(app, shop):
-    return shop and shop["email_verified"] and app.managed(json.loads(shop["document"]))
+    return app.access_guards.shop_accessible(shop) and shop["email_verified"] and app.managed(json.loads(shop["document"]))
 
 
 def login(app, c, e, u, pw, send):
