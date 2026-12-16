@@ -36,6 +36,13 @@ class SalesChannelTests(unittest.TestCase):
             self.assertNotIn("private",str(contacts["json"]))
             denied=self.call(url,"POST",dict(contact=True),owner,{"HTTP_X_TALLY_WORKSPACE":"another"})
             self.assertFalse(denied["status"].startswith("2"))
+            import sqlite3
+            con=sqlite3.connect(test_app.app.DB)
+            try:
+                audits=con.execute("SELECT target,detail FROM admin_audit WHERE action='customers.export' ORDER BY id").fetchall()
+            finally:
+                con.close()
+            self.assertEqual(audits,[("channel-shop","basic"),("channel-shop","contacts")])
 
     def test_hold_extension_and_cancellation_share_one_revision(self):
         from concurrent.futures import ThreadPoolExecutor
