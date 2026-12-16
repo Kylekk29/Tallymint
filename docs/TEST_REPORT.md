@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-23 coupon quote UI fixes
+
+- Commit `3d54feb1bf5393759f3d36275db6690b652b0fe1`: fixed stale quote closure (`attempt===quoteVersion`), added remaining_total/remaining_shop copy and explicit remove button; invalid code retains plan summary; PWA v42.
+- New tests/merchant_ui.cjs VM test PASS（quote text/remaining/removal/invalid summary）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。PAGE-UX-23 VERIFIED under owner waiver; UI/UX 14/0/11/67; overall 55/25/138/261/9.
+
 ## 2026-12-16 · PAGE-UX-24 redemption records UI fix
 
 - Commit `fe6f2b9a6955e82ce08e094fd003df7731e4e890`: add『我的兌換及權益』entries to settings/billing; open commercialAccount after redeem/license success; add not-a-discount copy; PWA v41.

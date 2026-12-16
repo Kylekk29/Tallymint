@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-23 優惠碼 quote UI 修正（最新）
+
+- Commit `3d54feb1bf5393759f3d36275db6690b652b0fe1`：修好 quote closure 真正 bug（`attempt===quoteVersion`，之前誤寫未定義 `version`，令有效 quote 永遠被當 stale）；成功訊息加 `remaining_total`／`remaining_shop`；加獨立「移除優惠碼」button；無效碼保留目前方案應付摘要。PWA v42。
+- Tests: `tests/merchant_ui.cjs` 新 coupon quote VM test（有效 quote 文字、remove、invalid code keeps summary）；node test.cjs 51 groups PASS；merchant_ui／specs PASS。
+- Tracker：PAGE-UX-23 PARTIAL → **VERIFIED**（owner CI waiver）；UI/UX 14 VERIFIED／0 pending／11 partial／67 NOT REVIEWED；P0 37／5／89／69；overall 55／25／138／261／9。
+
 ## 2026-12-16 · PAGE-UX-24 兌換紀錄入口修正（最新）
 
 - Commit `fe6f2b9a6955e82ce08e094fd003df7731e4e890`：之前 `commercialAccount` handler 存在但冇任何按鈕可去（dead code）。已加 settings 訂閱 row 及 billing modal 的「我的兌換及權益」button；redeem／授權碼成功後自動 dispatch 該 records view；redeem modal 加「兌換碼不是折扣碼／優惠碼，唔會改訂閱應付價」copy。PWA cache v41。
