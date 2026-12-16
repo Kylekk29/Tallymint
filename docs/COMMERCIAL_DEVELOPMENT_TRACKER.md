@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 101 | 30 | 17 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 73 | 24 | 13 | 7 | 0 | 2 | 119 |
-| UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
+| UI/UX 微項 | 60 | 4 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 272 | 140 | 43 | 24 | 0 | 9 | 488 |
+| 合計 | 270 | 142 | 43 | 24 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 77 | 15 | 0 | 0 | 0 | 0 | 92 |
+| UI | 75 | 17 | 0 | 0 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -452,7 +452,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-NAV-04 | UI | 電腦 Sidebar 可收合 — 收合後保留 tooltip/鍵盤及當前頁，偏好跨裝置如需保留則落 DB。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-NAV-05 | UI | 返回列表時保留搜尋、篩選及捲動位置 — 返回原列表不跳頂；換店/登出清除舊店狀態。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-NAV-06 | UI | 避免開啟不必要嘅多層彈窗 — 單一 modal/drawer 流程，Escape 返回正確層，敏感確認不省略。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-NAV-07 | UI | 同一功能避免使用不同名稱 — 全站一致用開單、留貨、可售、已付款待交收；查找舊文案。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-NAV-07 | UI | 同一功能避免使用不同名稱 — 全站一致用開單、留貨、可售、已付款待交收；查找舊文案。 | 全站正式介面用語統一：ui.js（51）、web/admin.html（5）、web/landing.html（3）、core.js（4）使用者文字由「商品」改為「貨品」；舊 CSV 匯入 alias「商品編號／商品名稱」保留相容；重建 Tallymint.html／web/index.html／License-Desk.html，PWA cache v36。 | 「貨品」用詞已統一並通過 JS tests 及 landing browser；browser.cjs 因其他 stale locator／長等時未完成（owner 指示先跳過）；逐頁視覺、鍵盤、真機及其他 zh-HK 用詞未全面審查。 | — | ui.js; core.js; web/admin.html; web/landing.html; Tallymint.html; web/index.html; web/sw.js; tests/browser.cjs; tests/merchant_ui.cjs; tests/specs.cjs | — | 保留舊 CSV alias 向後相容；未改交易邏輯、權限、租戶或 server 驗證規則。 | node test.cjs（49 groups）；tests/merchant_ui.cjs；tests/specs.cjs；tests/landing.cjs（320/390/768/1024/1440）；browser.cjs 只行到部分（stale locators） | 2026-12-16 node test.cjs 49 groups PASS；merchant_ui、specs exit 0；landing 5 widths PASS；browser.cjs 部分運行，owner 指示跳過長 retry；exact-commit CI NOT RUN ([skip ci])。 | 827934659ec496e5e411a9fca1178eaeacbdc227 | NOT RUN [skip ci] | 逐頁視覺／鍵盤／真機、完整 browser regression 及其他 zh-HK 用詞審查未完成。 | PARTIALLY IMPLEMENTED |
 | UX-NAV-08 | UI | 新增快捷鍵及快速搜尋 — 可發現且不覆蓋瀏覽器/輸入快捷鍵，鍵盤及讀屏驗收。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-BTN-01 | UI | 統一主要、次要及危險按鈕樣式 — 用語義樣式及一致高度，刪除使用明確文字而非只紅色。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-BTN-02 | UI | 主要操作一眼可見 — 每個工作區明確主 CTA，優先低點擊核心流程。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
@@ -509,7 +509,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-VIS-07 | UI | 圖片固定合理比例 — object-fit、縮圖、載入及破圖 fallback，無 layout shift。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-VIS-08 | UI | Dashboard 重點數據清晰 — 今日待辦優先，收款與營業額區分，數字非假資料。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
 | UX-VIS-09 | UI | 統一登入、商戶端及管理後台品牌 — icon、色彩、字體及錯誤狀態一致，不改已驗安全流程。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-VIS-10 | UI | 檢查所有繁體中文翻譯及用詞 — 香港繁中、HK$、HKT、開單/留貨/寄件等詞統一，必要英文保留。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-VIS-10 | UI | 檢查所有繁體中文翻譯及用詞 — 香港繁中、HK$、HKT、開單/留貨/寄件等詞統一，必要英文保留。 | 全站正式介面用語統一：ui.js（51）、web/admin.html（5）、web/landing.html（3）、core.js（4）使用者文字由「商品」改為「貨品」；舊 CSV 匯入 alias「商品編號／商品名稱」保留相容；重建 Tallymint.html／web/index.html／License-Desk.html，PWA cache v36。 | 「貨品」用詞已統一並通過 JS tests 及 landing browser；browser.cjs 因其他 stale locator／長等時未完成（owner 指示先跳過）；逐頁視覺、鍵盤、真機及其他 zh-HK 用詞未全面審查。 | — | ui.js; core.js; web/admin.html; web/landing.html; Tallymint.html; web/index.html; web/sw.js; tests/browser.cjs; tests/merchant_ui.cjs; tests/specs.cjs | — | 保留舊 CSV alias 向後相容；未改交易邏輯、權限、租戶或 server 驗證規則。 | node test.cjs（49 groups）；tests/merchant_ui.cjs；tests/specs.cjs；tests/landing.cjs（320/390/768/1024/1440）；browser.cjs 只行到部分（stale locators） | 2026-12-16 node test.cjs 49 groups PASS；merchant_ui、specs exit 0；landing 5 widths PASS；browser.cjs 部分運行，owner 指示跳過長 retry；exact-commit CI NOT RUN ([skip ci])。 | 827934659ec496e5e411a9fca1178eaeacbdc227 | NOT RUN [skip ci] | 逐頁視覺／鍵盤／真機、完整 browser regression 及其他 zh-HK 用詞審查未完成。 | PARTIALLY IMPLEMENTED |
 | PAGE-UX-01 | UI | 全站視覺：統一 8px spacing、按鈕高度、圓角、字重、分隔線、icon stroke；金額數字 tabular；清楚主次操作，避免全頁同時多粒 primary。 — 不同頁同一行為有一致標籤；320px 無橫溢；長中英店名可換行。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
 | PAGE-UX-02 | UI | 全站文字：香港繁中：「開單」「留貨」「待付款」「已付款待交收」「可售」「現貨」「下架」；HK$、HKT；Privacy Policy/Terms 提供易明繁中版本。 — 不混簡體、不用生硬翻譯；預訂/留貨、付費/授權、實物/可售定義清楚。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | PAGE-UX-03 | UI | 導覽：手機底部導覽常用頁、桌面 sidebar 既有風格；當前頁高亮、返回鍵正確、保持頁內搜尋及 scroll；清晰未提交購物籃提示。 — 切頁不丟失應保留狀態；切換店舖及登出必須清理舊店暫態。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

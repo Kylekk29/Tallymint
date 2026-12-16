@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · R04「貨品」用語統一（UI/UX，最新）
+
+- Commit `827934659ec496e5e411a9fca1178eaeacbdc227`：`ui.js` 51、`web/admin.html` 5、`web/landing.html` 3、`core.js` 4 處正式介面文字統一由「商品」改為「貨品」；舊 CSV 匯入 alias「商品編號／商品名稱」保留向後相容；`build_frontend.py` 重建 `Tallymint.html`／`web/index.html`，PWA cache `tmshop-cloud-v36`。
+- 驗證：`node --check` core/ui/sw PASS；`node test.cjs` 49 groups PASS；`tests/merchant_ui.cjs`、`tests/specs.cjs` exit 0；`tests/landing.cjs` 320／390／768／1024／1440 PASS；`validate_tracker.py` PASS。
+- `tests/browser.cjs` 更新咗最新 UI 假設（tab:8 預設 list → test 先選 `stockView:grid`；訂單詳情「更多操作及歷史紀錄」details 要展開才有「內部備註及標籤」）。最後完整 run 行到 `PASS mobile hold extension...` 後喺舊 `內部備註` locator timeout；已加展開修正，但按 owner 指示停止再等長 retry，**browser.cjs 未完整驗證**。
+- Tracker：UX-NAV-07、UX-VIS-10 由 NOT REVIEWED → PARTIALLY IMPLEMENTED。UI/UX：0 verified／0 pending／17 partial／75 not reviewed；全部 24／43／142／270／9（488）。P0 不變（20／23／87／70）；冇新 VERIFIED。
+- 下一批：跳過 stale browser retry；繼續高價值 P0／UIUX — R04 catalogue、ST-02／N19 invariants、F15 paid/preorder 剩餘、UI tokens／a11y 等。`[skip ci]` 生效。
+
 ## 2026-12-16 · F28／OR-01 最後一件 direct-vs-hold parity WSGI 測試（最新）
 
 - Commit `d3adee4a91e27a5ef42418b1e1555f5b054de545`：新增 `server/test_direct_hold_parity_api.py`（1 WSGI test，冇改產品程式）。

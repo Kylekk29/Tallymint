@@ -1,5 +1,12 @@
 # V1.0 測試證據
 
+## 2026-12-16 · R04 formal UI wording 「貨品」 unification
+
+- Commit `827934659ec496e5e411a9fca1178eaeacbdc227`：ui.js 51、admin 5、landing 3、core 4 處使用者文字由「商品」改為「貨品」；保留兩個舊 CSV import aliases；PWA cache v36；生成 assets rebuilt。
+- `node --check` core/ui/sw PASS；`node test.cjs` 49 groups PASS；`tests/merchant_ui.cjs`、`tests/specs.cjs` exit 0；`tests/landing.cjs` 五寬度 PASS；`validate_tracker.py` PASS。
+- `tests/browser.cjs`：加入 list→grid 測試切換及 detail `<details>` 展開修正；最後完整 run 到 `PASS mobile hold extension...` 後 timeout 於 `內部備註及標籤`；修正後未重跑（owner 指示跳過長 retry）。browser.cjs NOT fully verified；真機／WebKit／exact-commit CI NOT RUN。
+- Tracker UX-NAV-07／UX-VIS-10 → PARTIALLY IMPLEMENTED；冇新增 VERIFIED。
+
 ## 2026-12-16 · F28／OR-01 direct-vs-hold last-unit parity WSGI test
 
 - Commit `d3adee4a91e27a5ef42418b1e1555f5b054de545`：新增 `server/test_direct_hold_parity_api.py`。
