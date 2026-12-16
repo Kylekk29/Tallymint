@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-13 scan entry and frequent/recent shortcuts
+
+- Commit `499e849aba24970f81ecb387395050d7ad7c1957`: added reachable `scan` toolbar button; `shortcutItems()` frequent/recent item chips from stored orders (active only); PWA v45.
+- tests/merchant_ui.cjs VM test PASS（scan button、frequent/recent chips、detail action）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。UI/UX 19 VERIFIED；overall 60／25／136／258／9.
+
 ## 2026-12-16 · current p2_browser PASS and PAGE-UX-18
 
 - `tests/p2_browser.cjs` on current code (port 8898) exit 0, 2 PASS: partner campaign; CRM create/edit/search/archive/restore, customer picker/autocomplete/new clearing, legacy order→customer keepDistinct, customer CSV, bulk dispatch, deposit/balance/refund/templates/channel/analytics.

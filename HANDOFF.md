@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-13 掃描入口及常用／最近貨品（最新）
+
+- Commit `499e849aba24970f81ecb387395050d7ad7c1957`：catalogue toolbar 新增「掃描條碼」入口（之前 `scan()`／`camera()` UI 無任何按鈕，屬 dead code）；新增 `shortcutItems()` 常用／最近貨品 chips（由已存訂單計常用次數、最近使用；只列 active 貨品；按 detail 後選規格）。PWA v45。
+- Tests: `tests/merchant_ui.cjs` 新 VM test 確認 `data-do="scan"`、常用／最近 chips、detail action；`node test.cjs` 51 groups PASS；merchant_ui／specs PASS。
+- Tracker: PAGE-UX-13 PARTIAL → **VERIFIED**（owner CI waiver；真實裝置相機權限屬 E16 separate）。UI/UX 19 VERIFIED／0 pending／9 partial／64 NOT REVIEWED；P0 37／5／89／69；overall 60／25／136／258／9。
+
 ## 2026-12-16 · current p2_browser PASS；PAGE-UX-18 CRM VERIFIED（最新）
 
 - 重跑 `tests/p2_browser.cjs`（port 8898，current code）：**exit 0，2 個 PASS**。包括 partner campaign verified trial；CRM create/edit/search/archive/restore、customer picker existing/new clearing、legacy unlinked order→customer keepDistinct、customer CSV、批量交收、訂單修改／訂金／退款／模板／channel／analytics。
