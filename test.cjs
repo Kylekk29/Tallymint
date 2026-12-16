@@ -130,6 +130,12 @@ await test('sales channels keep order snapshots, reject archived selection and p
 await test('advanced analytics uses stable customer identities and avoids counting deposit twice',()=>{
  const at=Date.UTC(2026,11,1),shop=blank('Stats');shop.orders=[{id:'a',at,state:'paid',paymentVersion:1,total:1000,fee:0,customerId:'x',lines:[{sku:'S',name:'A',qty:1,cost:100}]},{id:'b',at,state:'paid',paymentVersion:1,total:1000,fee:0,customerId:'x',lines:[{sku:'S',name:'A',qty:1,cost:0}]}];shop.money=[{order:'a',date:'2026-11-30',amount:300},{order:'a',date:'2026-12-01',amount:700},{order:'b',date:'2026-12-01',amount:1000}];const s=advancedStats(shop,'2026-12');assert.equal(s.revenue,2000n);assert.equal(s.received,1700n);assert.equal(s.repeatCustomers,1);assert.equal(s.unknownCostUnits,1);assert.equal(advancedStats(shop,'2026-11').revenue,0n)
 });
+await test('repeat-customer stats use stable IDs by period and leave unknown or deleted customers out of the denominator',()=>{
+ const shop=blank('Repeat boundary'),at=Date.UTC(2026,11,1);shop.orders=[];
+ const add=(id,customerId,customer,date)=>{shop.orders.push({id,at,state:'paid',paymentVersion:1,total:100,fee:0,customerId,customer,lines:[]});shop.money.push({order:id,date,amount:100})};
+ add('a1','c1','Ada','2026-12-01');add('a2','c1','Ada','2026-12-02');add('b1','c2','Ada','2026-11-30');add('b2','c2','Ada','2026-12-03');add('c3','c3','Ben','2026-12-04');add('u1',undefined,'Ada','2026-12-05');add('deleted','c4','已刪除','2026-12-06');
+ const dec=advancedStats(shop,'2026-12'),nov=advancedStats(shop,'2026-11');assert.equal(dec.recognized,6);assert.equal(dec.knownCustomers,3);assert.equal(dec.repeatCustomers,1);assert.equal(dec.unknownCustomerOrders,2);assert.equal(nov.recognized,1);assert.equal(nov.knownCustomers,1);assert.equal(nov.repeatCustomers,0);assert.equal(nov.unknownCustomerOrders,0);
+});
 await test('channel report separates Hong Kong order month from cash, refunds, and historical cost',()=>{
  const shop=blank('Channel report'),at=Date.UTC(2026,11,31,16,10);
  const order=(id,state,price,cost,channel)=>({id,state,total:price,fee:100,at,lines:[{qty:1,cost}],
