@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · L03 channel CSV snapshot rename reconciliation
+
+- Commit `9e080091214560941a6de06020a51f36695da7ba`: browser synthetic shop with renamed custom channel catalog while order snapshot remains original; exported sales-channel CSV retains snapshot name and every numeric column equals salesChannelStats.
+- browser full suite exit 0 port 8963; node test.cjs 58 groups PASS.
+- L03 → VERIFIED；P0 63/2/66/69；overall 109/22/109/239/9；UI/UX 42.
+
 ## 2026-12-16 · L04 multiple partial refunds channel acceptance
 
 - Commit `c301ab2bf1259686b29c3db5196421b1f723faf8`: three partial refunds attributed to their event months, snapshot channel label preserved after rename/archive, total refunds 600, Jan revenue not double counted.
@@ -15,7 +21,7 @@
 ## 2026-12-16 · G10 new-order duplicate customer hint acceptance
 
 - Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`: new-order similar customer warning with names only and required keepDistinct; checkoutCustomer recheck prevents silent new profile; PWA v64.
-- node test.cjs 56 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8959.
+- node test.cjs 56 groups PASS; merchant_ui PASS; CORRECTION: port 8959 omitted G10 browser assertions after a test patch; restored in 18e332c and port 8961/8963 full suite exit 0 with G10 PASS.
 - G10 → VERIFIED；P0 60/2/69/69；overall 106/22/112/239/9；UI/UX 42.
 
 ## 2026-12-16 · L13 CSV confirmed-zero-cost marker acceptance

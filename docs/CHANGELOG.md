@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · L03 渠道 CSV snapshot 驗收／G10 evidence correction
+
+- L03 加改名後 CSV 逐欄對 stats 的 browser acceptance；更正 G10 browser assertions（18e332c）並重跑 port8961／8963 取得真正 evidence；F20 reload toast wait 次序穩定化。
+
 ## 2026-12-16 · L04 多次部分退款／渠道快照驗收
 
 - 加跨月三筆部分退款 per-event aggregation、snapshot channel name 及累計對帳 tests。無產品程式變更。

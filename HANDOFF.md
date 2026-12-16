@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · L03 渠道改名後 CSV snapshot 對帳／G10 evidence correction（最新）
+
+- Commit `9e080091214560941a6de06020a51f36695da7ba`：browser L03 用 temporary synthetic shop（channel catalog 改名『改名後』、order snapshot 仍『原名』、2027-01 total1000 fee100 cost100）→ exportSalesChannels CSV：仍用原名、無 newName row，11 個 numeric 欄全部等於 salesChannelStats；finally restore d／reportRange／signupOptions。
+- **Correction**：G10 之前 port8959 run 的 assertions 被 test patch 覆蓋，冇真正執行；已於 commit `18e332c` 補回 assertions，port8961／8963 full suite exit0 並有 `PASS new-order customer entry...` log；port8959 不計為 G10 browser evidence。亦把 F20 reload toast wait 移到 heading 之前減少 flaky timeout。
+- `node test.cjs` 58 groups PASS；browser full suite exit 0（port 8963）。Tracker：**L03 → VERIFIED**；P0 63 V／2 pending／66 partial／69 NR；overall 109／22／109／239／9；UI/UX 42。
+
 ## 2026-12-16 · L04 多次部分退款／渠道快照 → VERIFIED（最新）
 
 - Commit `c301ab2bf1259686b29c3db5196421b1f723faf8`：test.cjs 加 channel 多筆部分退款 fixture：2027-01 收 1000，2／3／4 月各退 −200／−300／−100。Jan row orders1 revenue1000 received1000 refunds0 + `unallocatedRefund:true`；Feb／Mar／Apr 各自 refunds 200／300／100、received0、orders0；四個月累計 refunds600；shop 已改名／archive 仍顯示 checkout 時 snapshot 原名「原名」。
@@ -16,7 +22,7 @@
 
 - Commit `5d3e79d0ae9a9c015af875b6fdd69bf5f4a73423`：`customerPicker` new-customer 模式加 `customerMatchWarning`；`bindCustomerPicker` 即時用 `similarCustomers` 顯示相似檔案數及姓名（只姓名，不輸出電話）＋ required `keepDistinct` checkbox；`checkoutCustomer` 提交前 recheck，未確認唔建立新客戶，確認後用新 stable ID、不合併。PWA **v64**。
 - Unit：同名／同電話新客 blocked→keepDistinct 後獨立 ID；不相似直接可建。Browser 真實 form binding：warning 顯示相似姓名、checkbox required、唔 leak 電話；改不相似姓名 warning 清空。
-- `node test.cjs` 56 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8959）。
+- `node test.cjs` 56 groups PASS；merchant_ui PASS；G10 browser assertions 曾因 test patch 遺失（port 8959 不計）；已於 `18e332c` 補回，port 8961／8963 full suite PASS。
 - Tracker：**G10 → VERIFIED**；P0 60 V／2 pending／69 partial／69 NR；overall 106／22／112／239／9；UI/UX 42。
 
 ## 2026-12-16 · L13 CSV 成本已核實標記雙向 round-trip → VERIFIED（最新）
