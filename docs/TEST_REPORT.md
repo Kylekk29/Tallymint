@@ -1,5 +1,15 @@
 # V1.0 測試證據
 
+## 2026-12-16 · Coupon version revision and latest-main regression pass
+
+- Commit `7e2dc674c69b08f12cdab619d43ece501fa58ee0`（base `dc3ddce73775422f8ed1823496fba9fca983cd98`）。
+- `server/test_commercial_codes.py`：10 tests PASS（新版本修訂、舊預留報價核銷不變、名額下限、已封存拒絕修訂、修訂 audit、舊 DB migration 回填 v1 及 idempotent）。
+- 完整 Python suite（3.12.9／SQLite／repo `.venv`）：`Ran 376 tests in 372.086s` → `OK (skipped=61)`。
+- JS：`node --check` core/ui/test/web sw PASS；`node test.cjs` 48 groups PASS；`tests/merchant_ui.cjs`、`tests/specs.cjs`、`tests/workbook.cjs` exit 0；`build_frontend.py` 無 generated diff。
+- Chromium（Playwright、loopback HTTPS、`TALLY_TEST_PORT=8899`）：`tests/p2_browser.cjs` 兩條 flow PASS，包括 admin 優惠碼修訂、v2 列表、版本紀錄對話框、CSV。
+- 只因最新 main 產品行為更新過時測試：P2 登入導覽 race（改用 `/app` reload）、預設客為「散客」、相似客戶需勾 `keepDistinct`；sales channel 比較移除並核對伺服器 `merchantActorV1`；`test_shop_commit` 關閉 SQLite 連線。沒有放寬 coupon assertions。
+- CI：`[skip ci]` quota restriction；exact-head Actions NOT RUN；WebKit、實體裝置、PostgreSQL NOT RUN。
+
 ## 2026-12-16 · 商品、客戶及報表
 
 78bc2c2 至 6eadbf0 分批執行 workbook.cjs、CRM 及權限、鎖定目錄、定價、規格、圖像及備份測試。最終 JS 45 組 PASS。首次單獨跑工作區測試時載入 WSGI 早於測試 Origin 設定，已更正載入次序，11 項圖片及規格相關測試通過。此批未重跑完整瀏覽器及 PostgreSQL 套件。

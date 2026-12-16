@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Coupon 版本修訂、latest-main 回歸修正及本地驗證（最新）
+
+- Code commit `7e2dc674c69b08f12cdab619d43ece501fa58ee0`（base `dc3ddce73775422f8ed1823496fba9fca983cd98`）：`server/commercial_codes.py` 加 `coupon_versions`（每版條款、原因、操作人及時間）、`coupon_campaigns.version` 及舊 DB migration 回填；`revise_coupon` 建立新版本；`list_coupon_versions` 查歷史；報價及預留快照加 `coupon_version`。`server/app.py` 加 admin `/api/admin/coupons/revise`、`/api/admin/coupons/versions`；`web/admin.html` 加修訂表單及版本紀錄對話框。已封存不可修訂；`max_uses`／`max_shops` 不可低於已用＋預留；舊報價及已核銷紀錄保留原 snapshot。
+- 測試：`test_commercial_codes` 10/10 PASS；完整 Python suite `Ran 376 tests ... OK (skipped=61)`；`node test.cjs` 48 groups PASS；`merchant_ui.cjs`、`specs.cjs`、`workbook.cjs` exit 0；`node --check` core/ui/test/sw PASS；`build_frontend.py` 無 generated diff（admin 不入 SW cache）。Chromium `TALLY_TEST_PORT=8899 node tests/p2_browser.cjs` 兩條 flow PASS，包括 admin 修訂→v2→版本紀錄→CSV。
+- 只因最新 main 產品行為改變而更新過時測試（無放寬 coupon assertion）：P2 登入改用 `/app` 重新載入避免 `#login` 同文件雙重 auth race；預設散客值為「散客」；相似客戶需勾 `keepDistinct`；`test_sales_channels` 比較前移除／核對伺服器 `merchantActorV1`；`test_shop_commit` 明確關閉 SQLite 連線（Windows cleanup）。
+- Tracker：五個 malformed multi-SHA evidence cells 由 `；` 正規化為 ` / `；CP-01／CP-04／K12 更新本地證據；**無新 VERIFIED**（P0 20/200 不變），production NO-GO。
+- CI：依現有 quota 限制以 `[skip ci]` 提交；exact-head Actions NOT RUN。下一步：v3.1 §0.1 文件整理（doc-auditor 唯讀報告已完成），之後按 owner 指示做 P0（優先 F14／PAY-04、F15／OR-06、核心交易安全；經手人閉環不是本輪重點）。
+
 ## 2026-12-16 · Merchant Workflow Refinement — 經手人及日結首批實作
 
 - 基準 8102cc5。候選 c08f8fc：SQLite staff_profiles（穩定隨機 ID、可修改顯示名稱、舊登入名預設、刪除後重建不同身份）；受鎖 managed PUT 通過原驗證後寫入新訂單、收款/退款/手動收支及庫存異動的 merchantActorV1；拒前端偽造、保存舊快照、舊客戶端省略欄位仍可操作；舊無資料不推測；legacy migration 清除不可信快照。原回執、revision、金額、庫存、權限與公開投影保留。
