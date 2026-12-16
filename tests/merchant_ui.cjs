@@ -58,6 +58,16 @@ async function test(){
  }finally{({d,session,signupOptions,modal}=saved)}})()`);
  assert.match(lastPurchaseUi,/最後收齊款項日（香港）<b>未有購買<\/b>/);
  console.log('PASS CRM shows 未有購買 when a legacy paid order has no recognized payment date');
+ const g02=await run(`(async()=>{const saved={d,session,signupOptions,modal};try{
+  session={managed:true,role:'owner',user:'g02-owner'};signupOptions={customers:true};d=blank('G02');let body='';const c=saveCustomer(d,null,{name:'G02 Customer'});d.orders=Array.from({length:27},(_,i)=>({id:'g02-'+i,number:'G02-'+i,customer:'G02 Customer',customerId:c.id,at:1000+i,state:'unpaid',total:100,fee:0,lines:[]}));
+  let title='';modal=(t,html)=>{body=html;title=t};crmDetail(c.id,2);const page2=body,target=d.orders.find(o=>page2.includes('crmOrder:'+o.id));
+  let out={};if(target){await dispatch('crmOrder:'+target.id,{dataset:{customer:c.id,page:'2'}});out.returnButton=body.includes('crmHistory:'+c.id)&&body.includes('data-page=\"2\"')&&title.includes('G02-'+target.id.split('-')[1]);
+   orderView(d.orders.find(o=>o.id===target.id));out.afterModify=body.includes('crmHistory:'+c.id)&&body.includes('data-page=\"2\"');await dispatch('order:'+target.id);out.directCleared=!body.includes('crmHistory:'+c.id);
+   target.customerId='other-customer';try{await dispatch('crmOrder:'+target.id,{dataset:{customer:c.id,page:'2'}});out.stale=false}catch(e){out.stale=/找不到相關訂單/.test(e.message)}
+   target.customerId=c.id;target.customer='已刪除';try{await dispatch('crmOrder:'+target.id,{dataset:{customer:c.id,page:'2'}});out.deleted=false}catch(e){out.deleted=/找不到相關訂單/.test(e.message)}
+   target.customer='G02 Customer';session.role='viewer';try{await dispatch('crmOrder:'+target.id,{dataset:{customer:c.id,page:'2'}});out.viewer=false}catch(e){out.viewer=/目前權限無法/.test(e.message)}}
+  return JSON.stringify({hasTarget:!!target,page2Has:page2.includes('data-page=\"2\"'),...out});
+ }finally{({d,session,signupOptions,modal}=saved)}})()`);assert.deepEqual(JSON.parse(g02),{hasTarget:true,page2Has:true,returnButton:true,afterModify:true,directCleared:true,stale:true,deleted:true,viewer:true});console.log('PASS CRM order links keep page origin, reject stale/deidentified groups and block viewer');
  const fallback=await run(`(async()=>{
   const nav=navigator.clipboard,query=document.querySelector,oldModal=modal;let body='';
   try{
