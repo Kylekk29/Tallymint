@@ -313,6 +313,17 @@ async function test(){
   return JSON.stringify({count:seen.size,types:[...seen].sort()});
  }finally{d=saved.d}})()`);
  const i11Result=JSON.parse(i11);assert.equal(i11Result.count,18);assert.ok(i11Result.types.includes('部分退款通知')&&i11Result.types.includes('運單號碼通知')&&i11Result.types.includes('等待到貨通知'));console.log('PASS all 18 order reply templates exclude address phone note proof and cost, reject custom variables');
+ const i12=await run(`(async()=>{const saved={d,modal,copy};let body='',confirm,copied=[];try{
+  d=blank('I12 message guard');d.methods=[{type:'FPS',label:'測試'}];const o={id:'i12o',number:'I12-1',state:'unpaid',paymentVersion:1,total:1000,fee:0,customer:'Guest',ship:'自取',method:'FPS · 測試',at:Date.now(),lines:[{id:'x',sku:'X',name:'X',qty:1,price:1000,cost:100,costKnown:true}]};d.orders=[o];d.money=[];
+  const before=orderMessageOptions(o);assert.ok(!before.includes('收款確認')&&!before.includes('自取通知'));assert.throws(()=>orderMessage(o,'收款確認'),/不適用/);
+  recordOrderPayment(d,o.id,'payment',300,'FPS · 測試',day());const partial=orderMessageOptions(o);assert.ok(partial.includes('訂金通知')&&partial.includes('尾數提醒'));assert.ok(!partial.includes('收款確認'));assert.equal(o.state,'unpaid');
+  const cancelled=structuredClone(o);cancelled.state='cancelled';assert.deepEqual(orderMessageOptions(cancelled),['取消訂單通知']);assert.throws(()=>orderMessage(cancelled,'收款確認'),/不適用/);
+  recordOrderPayment(d,o.id,'payment',700,'FPS · 測試',day());assert.equal(o.state,'paid');assert.ok(orderMessageOptions(o).includes('收款確認'));
+  modal=(_,html,fn)=>{body=html;confirm=fn};copy=async(s)=>{copied.push(s)};dm(o);assert.ok(body.includes('收款確認'));
+  d.orders[0]=structuredClone(o);d.orders[0].state='unpaid';let stale=false;try{await confirm({messageType:'收款確認',msg:'stale'})}catch(e){stale=/已更新/.test(e.message)}assert.equal(stale,true);assert.equal(copied.length,0);
+  return JSON.stringify({beforeNoReceipt:!before.includes('收款確認'),partialNoReceipt:!partial.includes('收款確認'),cancelledOnly:true,stale,noCopy:copied.length===0});
+ }finally{({d,modal,copy}=saved)}})()`);assert.deepEqual(JSON.parse(i12),{beforeNoReceipt:true,partialNoReceipt:true,cancelledOnly:true,stale:true,noCopy:true});console.log('PASS unpaid/partial/cancelled states never offer paid notification and stale message submit is rejected');
+
  run("session=null; d=blank('Report'); period='2026-12'; d.items=[{id:'s',name:'商品',sku:'S',stock:3,cost:0}]; d.orders=[{id:'o',state:'paid',total:600,fee:0,lines:[{...d.items[0],qty:2}]}]; d.money=[{date:'2026-12-14',order:'o',amount:600,method:'FPS'}]")
  assert.match(run("report()"),/貨品毛利<b>未能計算<\/b>.*2 件已售貨品.*3 件現貨/)
  run("d.items[0].cost=75; d.orders[0].lines[0].cost=50")
