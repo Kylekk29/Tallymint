@@ -404,6 +404,28 @@ async function test(){
  })()`));
  assert.deepEqual(quick,{common:true,recent:true,chip:true,scan:true,label:true});
  console.log('PASS quick Sale scan entry and frequent/recent product shortcuts');
+ const ordSort=JSON.parse(run(`(()=>{
+  const saved={d,orderSort,orderPage,orderQuery,stage,ordersFrom,ordersUntil};
+  try{
+   d=blank('OrderSort');upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:10,low:1,img:''},true);
+   const oa=place(d,{a:1},{ship:'自取',customer:'SortA',mode:'hold',hours:24,method:'待付款'},true);
+   const ob=place(d,{a:1},{ship:'自取',customer:'SortB',mode:'hold',hours:24,method:'待付款'},true);
+   const oc=place(d,{a:1},{ship:'自取',customer:'SortC',mode:'hold',hours:24,method:'待付款'},true);
+   oa.at=100;ob.at=200;oc.at=300;oa.total=100;ob.total=300;oc.total=200;
+   stage='all';ordersFrom='';ordersUntil='';orderPage=1;orderQuery='';
+   const html=()=>document.querySelector('#orders').innerHTML;
+   const before=(x,y)=>html().indexOf(x)<html().indexOf(y);
+   orderSort='recent';showOrders('');const recent=before('SortC','SortB')&&before('SortB','SortA');
+   orderSort='oldest';showOrders('');const oldest=before('SortA','SortB')&&before('SortB','SortC');
+   orderSort='amount';showOrders('');const amount=before('SortB','SortC')&&before('SortC','SortA');
+   orderSort='amountAsc';showOrders('');const amountAsc=before('SortA','SortC')&&before('SortC','SortB');
+   const sortControl=orders().includes('id="orderSort"');
+   const whole=html().includes('data-order-open="'+oa.id+'"')&&html().includes('role="link"');
+   return JSON.stringify({recent,oldest,amount,amountAsc,sortControl,whole,handler:typeof document.querySelector('#orders').onclick});
+  }finally{({d,orderSort,orderPage,orderQuery,stage,ordersFrom,ordersUntil}=saved)}
+ })()`));
+ assert.deepEqual(ordSort,{recent:true,oldest:true,amount:true,amountAsc:true,sortControl:true,whole:true,handler:'function'});
+ console.log('PASS order list sort modes, whole-row link semantics and click handler');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')

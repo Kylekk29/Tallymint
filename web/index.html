@@ -1376,7 +1376,7 @@ place(d,{[d.items[4].id]:1},{ship:'自取',customer:'@sample.02',hours:12,method
 const isHttp=()=>location.protocol==='https:'||location.protocol==='http:'
 const newOpId=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&3|8);return v.toString(16)})
 let d=demoShop(),session=null,pro=null,demoMeta=null,tab=5,cart={},selected={},q='',filter='all',stage='all',stockView='grid',catalogSort='recent',busy=false,dirty=false,toastTimer,period=day().slice(0,7),timer,videoStream,docTab=true
-let orderQuery='',customerQuery='',checkoutDraft={},modalOpener=null,submittingForm=null,reportRange=null;
+let orderQuery='',customerQuery='',checkoutDraft={},modalOpener=null,submittingForm=null,reportRange=null,orderSort='recent';
 const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAFE_INTEGER,limits:{items:10000,orders:-1}}:null;
 if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
@@ -1642,7 +1642,7 @@ function showEmailVerification(deliveryFailed=false){
   btn('out','登出','ghost wide'));
  if(session?.verifyRetryAt>Date.now())verificationCooldown(session,Math.ceil((session.verifyRetryAt-Date.now())/1000));
 }
-function reset(){groupFilters=[];catalogSort='recent';writeIntent=null;orderQuery=customerQuery=ordersFrom=ordersUntil='';orderPage=1;checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;stockView=session?.role==='viewer'?'list':'grid';cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
+function reset(){groupFilters=[];catalogSort='recent';writeIntent=null;orderQuery=customerQuery=ordersFrom=ordersUntil='';orderPage=1;orderSort='recent';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;stockView=session?.role==='viewer'?'list':'grid';cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
 function auth(mode='login'){
 if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
 let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&isHttp())return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。貨品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
@@ -1735,6 +1735,7 @@ $('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[s
 if(tab===0||tab===8){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()};const sortSelect=$('#catalogSort');if(sortSelect)sortSelect.onchange=e=>{catalogSort=e.target.value;showTiles()}}
 if(tab===1){
  $('#orderFind').oninput=e=>{orderPage=1;showOrders(orderQuery=e.target.value)};
+ const sortSelect=$('#orderSort');if(sortSelect)sortSelect.onchange=e=>{orderSort=e.target.value;orderPage=1;showOrders(orderQuery)};
  $('#ordersFrom').onchange=e=>{ordersFrom=e.target.value;orderPage=1;showOrders(orderQuery)};
  $('#ordersUntil').onchange=e=>{ordersUntil=e.target.value;orderPage=1;showOrders(orderQuery)};
  showOrders(orderQuery);
@@ -2612,6 +2613,7 @@ function preorderOrderDetails(o){
  return panel('<h3>預訂／代購</h3>'+sub(esc(b?.name||'批次'))+line('已分配到貨<b>'+o.preorderAllocated+' / '+o.lines[0].qty+' 件</b>')+(b?sub('預計到貨 '+dt(b.expectedAt))+btn('batchView:'+b.id,'查看批次','small'):''),'stack');
 }
 let ordersFrom='',ordersUntil='',orderPage=1;
+const orderSortOptions=[['recent','最近開單優先'],['oldest','最早開單優先'],['amount','金額高至低'],['amountAsc','金額低至高']];
 function orders(){
  return title('訂單管理','',(canManageSalesChannels()?btn('channelManagement','渠道管理','small'):'')+
   btn('prelist','到貨候補 '+d.pre.length,'small')+(preorderVisible()?btn('batchDesk','預訂批次','small'):'')+
@@ -2619,10 +2621,11 @@ function orders(){
   '<div class="order-search"><div class="search">'+icon('search')+'<input type="search" id="orderFind" aria-label="搜尋訂單" value="'+esc(orderQuery)+'" placeholder="單號、客人、經手人、貨品或運單"></div>'+
   '<label>開單日期由<input id="ordersFrom" type="date" value="'+esc(ordersFrom)+'"></label><label>至<input id="ordersUntil" type="date" value="'+esc(ordersUntil)+'"></label></div>'+
   '<div class="filters" role="group" aria-label="訂單狀態">'+Object.entries({all:'全部',...states}).map(([k,v])=>btn('stage:'+k,v,'small '+(stage===k?'active':''),'aria-pressed="'+(stage===k)+'"')).join('')+'</div>'+
-  '<div class="line"><small id="orderCount" role="status"></small>'+btn('orderReset','清除搜尋及篩選','ghost small')+'</div></section>'+
+  '<div class="line"><small id="orderCount" role="status"></small><label class="small">排序<select id="orderSort" aria-label="訂單排序">'+orderSortOptions.map(([k,l])=>'<option value="'+k+'"'+(orderSort===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+btn('orderReset','清除搜尋及篩選','ghost small')+'</div></section>'+
   '<div id="orders" class="order-list"></div><div id="orderPages" class="order-pages"></div></div>';
 }
 function showOrders(s){
+ const sorters={recent:(a,b)=>b.at-a.at||a.id.localeCompare(b.id),oldest:(a,b)=>a.at-b.at||a.id.localeCompare(b.id),amount:(a,b)=>b.total-a.total||b.at-a.at,amountAsc:(a,b)=>a.total-b.total||b.at-a.at};
  const words=s.trim().toLowerCase().split(/\s+/).filter(Boolean);
  const channelNames=salesChannelsEnabled()?new Map(salesChannels(d).map(channel=>[channel.id,channel.name])):null;
  const rows=d.orders.filter(o=>{
@@ -2633,17 +2636,23 @@ function showOrders(s){
   const channel=channelNames?(o.salesChannel?o.salesChannel.name+' '+(channelNames.get(o.salesChannel.id)||''):'未指定'):'';
   const searchable=[orderNo(o),...orderMemo(o).tags,o.id,o.tracking,o.customer,merchantActorLabel(o),o.address?.name,o.address?.tel,channel,...o.lines.flatMap(i=>[itemText(i),i.sku])].join(' ').toLowerCase();
   return words.every(word=>searchable.includes(word));
- }).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+ }).sort(sorters[orderSort]||sorters.recent);
  const pageSize=25,totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
  orderPage=Math.min(orderPage,totalPages);
  const dateError=ordersFrom&&ordersUntil&&ordersFrom>ordersUntil;
- $('#orderCount').textContent=dateError?'請將開始日期設於結束日期或之前。':rows.length+' 張訂單 · 最近開單優先';
+ const sortLabel=orderSortOptions.find(([k])=>k===orderSort)?.[1]||'最近開單優先';
+ $('#orderCount').textContent=dateError?'請將開始日期設於結束日期或之前。':rows.length+' 張訂單 · '+sortLabel;
  const visibleOrders=rows.slice((orderPage-1)*pageSize,orderPage*pageSize);
  $('#orders').innerHTML=(session?.managed&&visibleOrders.length?btn('batchTags','批量加標籤','small'):'')+visibleOrders.map(o=>
-  '<article class="order-list-row"><div class="order-identity">'+btn('order:'+o.id,esc(orderNo(o)),'order-number','aria-label="查看訂單 '+esc(orderNo(o))+'"')+
+  '<article class="order-list-row" data-order-open="'+o.id+'" tabindex="0" role="link" aria-label="打開訂單 '+esc(orderNo(o))+'"><div class="order-identity">'+btn('order:'+o.id,esc(orderNo(o)),'order-number','aria-label="查看訂單 '+esc(orderNo(o))+'"')+
   sub(esc(o.customer)+' · '+day(o.at))+sub('開單人：'+esc(merchantActorLabel(o)))+sub(orderMemo(o).tags.map(t=>'#'+esc(t)).join(' '))+'</div><div class="order-items">'+orderLines(o)+'<br>'+sub(esc(o.ship)+(o.state==='hold'?' · 留貨至 '+dt(o.until)+' HKT':''))+'</div>'+
   '<div class="order-total">'+pill(orderStatus(o),orderTone(o))+'<b>'+dollars(o.total)+'</b></div></article>').join('')||
   panel(empty(d.orders.length?'未有符合條件的訂單':'未有訂單，先選擇貨品開單。')+(d.orders.length?'':btn('tab:0','選擇貨品','primary wide')));
+ const orderList=$('#orders');
+ if(orderList){
+  orderList.onclick=e=>{if(e.target.closest?.('button,a,input,select,label'))return;const row=e.target.closest?.('[data-order-open]');if(row)dispatch('order:'+row.dataset.orderOpen,e.target)};
+  orderList.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches?.('[data-order-open]')){e.preventDefault();dispatch('order:'+e.target.dataset.orderOpen,e.target)}}
+ }
  const pager=$('#orderPages');
  if(pager)pager.innerHTML=totalPages>1?btn('orderPage:'+(orderPage-1),'上一頁','small',orderPage===1?'disabled':'')+
   sub('第 '+orderPage+' / '+totalPages+' 頁')+btn('orderPage:'+(orderPage+1),'下一頁','small',orderPage===totalPages?'disabled':''):'';
