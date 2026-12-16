@@ -393,6 +393,17 @@ async function test(){
  })()`));
  assert.deepEqual(searchUi,{hasCustomerReset:true,hasShippingReset:true,customerEmpty:true,customerNoMatch:true,shippingEmpty:true,shippingNoMatch:true});
  console.log('PASS customer/shipping search clear buttons and distinct empty states');
+ const quick=JSON.parse(run(`(()=>{
+  const saved={d,session};try{
+   d=blank('Shortcuts');session=null;
+   for(const id of ['a','b','c'])upsert(d,{id,sku:id.toUpperCase(),name:'Item '+id,specs:[],price:100,cost:0,stock:5,low:1,img:''},true);
+   place(d,{a:2,b:1},{ship:'自取',customer:'Guest',mode:'hold',hours:24,method:'待付款'},true);
+   const html=shortcutItems(),cat=catalog();
+   return JSON.stringify({common:html.includes('常用'),recent:html.includes('最近'),chip:html.includes('data-do="detail:a"'),scan:cat.includes('data-do="scan"'),label:cat.includes('常用及最近貨品')});
+  }finally{({d,session}=saved)}
+ })()`));
+ assert.deepEqual(quick,{common:true,recent:true,chip:true,scan:true,label:true});
+ console.log('PASS quick Sale scan entry and frequent/recent product shortcuts');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')

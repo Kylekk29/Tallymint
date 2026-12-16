@@ -2122,11 +2122,20 @@ function movementLog(i){
  }
  page(0);
 }
+function shortcutItems(){
+ const active=new Map(d.items.filter(i=>!i.archived).map(i=>[i.id,i]));
+ const frequent=new Map(),recent=[];
+ for(const o of [...(d.orders||[])].sort((a,b)=>b.at-a.at)){if(o.state==='cancelled')continue;for(const l of o.lines||[]){if(!active.has(l.id))continue;frequent.set(l.id,(frequent.get(l.id)||0)+(l.qty||0));if(!recent.includes(l.id))recent.push(l.id)}}
+ const chip=id=>btn('detail:'+id,esc(active.get(id).name),'small');
+ const top=[...frequent].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id])=>chip(id)).join('');
+ const last=recent.slice(0,3).map(chip).join('');
+ return top||last?'<div class="filters shortcut-items" role="group" aria-label="常用及最近貨品">'+(top?'<span class="sub">常用</span>'+top:'')+(last?'<span class="sub">最近</span>'+last:'')+'</div>':''
+}
 function catalog(){
  const stock=inventoryMode(),qty=sum(cartList(),x=>x.qty);
  const filters=[['all',stock?'全部款式':'全部上架款式'],...(stock?[['active','上架中']]:[]),['low','低庫存'],['sold','已售罄'],['held','已預留'],['noImage','未有相片'],...(stock?[['archived','已下架']]:[])];
  const tools='<div class="catalogue-tools"><div class="search">'+icon('search')+
-  '<input id="find" type="search" aria-label="搜尋庫存" placeholder="搜尋貨品、規格、貨號或條碼" value="'+esc(q)+'"></div>'+
+  '<input id="find" type="search" aria-label="搜尋庫存" placeholder="搜尋貨品、規格、貨號或條碼" value="'+esc(q)+'"></div>'+btn('scan',icon('search')+'掃描條碼','small')+shortcutItems()+
   '<div class="filters" role="group" aria-label="篩選貨品">'+filters.map(([k,l])=>btn('filter:'+k,l,'small '+(filter===k?'active':''),'aria-pressed="'+(filter===k)+'"')).join('')+'</div>'+
   groupFiltersPanel()+'<div class="line stock-summary"><small id="stockCount" role="status"></small><label class="small">排序<select id="catalogSort" aria-label="排序貨品" style="width:auto;display:inline-block;min-height:44px;margin-left:8px">'+[['recent','最近更新'],['name','名稱'],['stock','庫存（多至少）'],['price','價格（高至低）'],['created','建立日期']].map(([k,l])=>'<option value="'+k+'"'+(catalogSort===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+btn('stockReset','清除搜尋及篩選','ghost small')+
   '<div class="filters" role="group" aria-label="庫存顯示方式">'+[['list','清單'],['grid','相片']].map(([k,l])=>btn('stockView:'+k,l,'small '+(stockView===k?'active':''),'aria-pressed="'+(stockView===k)+'"')).join('')+'</div></div></div>';
