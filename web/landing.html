@@ -209,7 +209,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <footer class="wrap"><small>© Tallymint · 香港小店管家</small><span lang="en"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></span><a href="/app#login">商戶登入 →</a></footer>
 <script>
 const steps=[...document.querySelectorAll('[data-step]')]
-const states=['待收款','待寄件','已寄出']
+const states=['待收款','已付款待交收','已寄出']
 const messages=['已預留 1 件，仲有 4 件可以賣；交付時先扣現貨。','你已確認收款，帳簿記低咗 HK$268。','包裹已寄出，可以分享查單連結。']
 steps.forEach((step,index)=>step.onclick=()=>{
  steps.forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)))

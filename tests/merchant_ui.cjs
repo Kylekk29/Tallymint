@@ -528,6 +528,10 @@ async function test(){
  const imageZoom=JSON.parse(run(`(()=>{const s=session;try{session={role:'viewer'};const viewer=allowed('photo:x');session={role:'owner'};return JSON.stringify({viewer,owner:allowed('photo:x')})}finally{session=s}})()`));
  assert.deepEqual(imageZoom,{viewer:true,owner:true});
  console.log('PASS product large image is available to viewer and owner');
+ const wording=JSON.parse(run(`JSON.stringify({pickup:orderStatus({state:'paid',ship:'自取'}),ship:orderStatus({state:'paid',ship:'順豐送貨'}),state:states.paid})`));
+ assert.deepEqual(wording,{pickup:'已付款待交收',ship:'已付款待交收',state:'已付款待交收'});
+ for(const file of ['ui.js','web/landing.html']){const src=fs.readFileSync(file,'utf8');for(const term of ['待寄件','待交付','待自取'])assert.ok(!src.includes(term),file+' still has '+term)}
+ console.log('PASS paid-awaiting-delivery status terminology is unified');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')

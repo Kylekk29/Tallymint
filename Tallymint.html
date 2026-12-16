@@ -1763,7 +1763,7 @@ check(f.file.size<100000000,'備份檔案過大');let old=JSON.parse(await f.fil
 check(/^[a-z0-9_.-]{2,40}$/.test(user),'帳號格式不符');for(const o of opened.data.orders)delete o.portal;let file=await seal(opened.data,opened.key,old.salt,user)
 let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(),invite:f.invite.trim(),file});await enter(file,opened.key,opened.data,r)
 })}
-const labels=['開單','訂單','收支','報表','設定','總覽','客戶','寄件','庫存'],states={hold:'留貨中',unpaid:'待付款',paid:'待寄件／自取',sent:'已寄出／交收',expired:'已逾期',cancelled:'已取消',refunded:'已退款'}
+const labels=['開單','訂單','收支','報表','設定','總覽','客戶','寄件','庫存'],states={hold:'留貨中',unpaid:'待付款',paid:'已付款待交收',sent:'已寄出／交收',expired:'已逾期',cancelled:'已取消',refunded:'已退款'}
 function render(){
 const focused=document.activeElement,focusId=['find','orderFind','customerFind','shippingFind','period'].includes(focused?.id)?focused.id:null;
 const caret=focusId&&focused.type==='search'?[focused.selectionStart,focused.selectionEnd]:null;
@@ -1889,7 +1889,7 @@ function crmDetail(key,page=1){
   line('待收尾數<b>'+dollars(g.due)+'</b>');
  const dueByOrder=new Map(g.outstanding.map(({o,due})=>[o.id,due]));
  body+=line('累計實收<b>'+dollars(g.received)+'</b>')+line('淨實收<b>'+dollars(g.net)+'</b>')+line('已交付淨消費<b>'+dollars(g.spent)+'</b>');
- body+=sub('待收款 '+g.waiting+' 張 · 待交付 '+g.delivery+' 張');
+ body+=sub('待收款 '+g.waiting+' 張 · 已付款待交收 '+g.delivery+' 張');
  const history=[...g.orders].sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id)),pageSize=25,pages=Math.max(1,Math.ceil(history.length/pageSize));
  page=Math.min(pages,Math.max(1,Number.isSafeInteger(page)?page:1));
  const start=(page-1)*pageSize,visible=history.slice(start,start+pageSize);
@@ -1915,7 +1915,7 @@ function crmShippingCopy(id){
 function customerArchiveDialog(id,archived){
  check(crmEnabled(),'目前未開放客戶修改');const c=(d.customers||[]).find(x=>x.id===id);check(c,'找不到客戶');
  const pendingCount=d.orders.filter(o=>o.customerId===id&&pending(o)).length;
- if(archived&&pendingCount)return modal('封存客戶',sub('此客戶仍有 '+pendingCount+' 張未完成訂單（留貨、待付款或待交付），請先完成或取消訂單再封存。')+btn('crmDetail:'+id,'返回客戶','wide'));
+ if(archived&&pendingCount)return modal('封存客戶',sub('此客戶仍有 '+pendingCount+' 張未完成訂單（留貨、待付款或已付款待交收），請先完成或取消訂單再封存。')+btn('crmDetail:'+id,'返回客戶','wide'));
  modal(archived?'封存客戶':'恢復客戶',sub(archived?'封存後不能用於新訂單；舊訂單、交易紀錄及送貨資料會保留，可日後恢復。':'恢復後可再次用於新訂單及查詢；歷史訂單不會改變。')+submit(archived?'確認封存':'確認恢復'),async()=>{
   await update(n=>{check(mergeEqual((n.customers||[]).find(x=>x.id===id),c),'客戶檔案已更新，請重新核對');return setCustomerArchived(n,id,archived)},archived?'已封存客戶':'已恢復客戶',true,false);
  });
@@ -1963,7 +1963,7 @@ function showCrm(q){
 }
 function customers(){if(crmVisible())return crmPage();return title('客戶管理','')+panel(line('<h3>客戶紀錄</h3>'+pill(customerSummary(d).length+' 組'))+sub('按訂單上的稱呼或帳號分組，並非已核實的客戶身分。同名客人可能不同，請查看原單核對。'+(session?.managed?' 完整 CRM 尚未啟用，暫不可修改客戶檔案。':''))+'<input type="search" id="customerFind" aria-label="搜尋客戶" value="'+esc(customerQuery)+'" placeholder="搜尋客人稱呼或帳號"><button type="button" id="customerReset" class="small ghost">清除搜尋</button><small id="customerCount" role="status"></small><div id="customerRows" class="stack"></div>','stack')}
 function showCustomers(q){if(crmVisible())return showCrm(q);let groups=customerSummary(d).filter(g=>g.key.includes(q.trim().toLowerCase()));$('#customerCount').textContent=groups.length+' 組相符稱呼或帳號';$('#customerRows').innerHTML=groups.map(g=>line(grow('<b>'+esc(g.name)+'</b><br>'+sub(g.orders.length+' 張訂單 · 最近 '+day(g.latest)))+grow('<b>'+dollars(g.received)+'</b><br>'+sub('此稱呼下的已收款未退款訂單'))+btn('customer:'+g.orders[0].id,'查看紀錄','small'),'pad')).join('')||empty(customerSummary(d).length?'未有符合搜尋的客戶紀錄。請清除搜尋或再試另一個關鍵字。':'未有客戶紀錄。')}
-function shipping(){let paid=d.orders.filter(readyToDispatch),sent=d.orders.filter(o=>o.state==='sent');return title('寄件及交收','',btn('pickList:'+(['shipping','pickup'].includes(shippingFilter)?shippingFilter:'all'),'備貨清單','primary small')+((session?.managed||!session&&location.pathname==='/demo')&&shippingFilter!=='sent'&&paid.length?btn('bulkDispatch','批量登記交收','small'):''))+stats([['van','待寄件',paid.filter(o=>o.ship!=='自取').length,'shipfilter:shipping'],['clock','待自取／面交',paid.filter(o=>o.ship==='自取').length,'shipfilter:pickup'],['box','已交收',sent.length,'shipfilter:sent'],['orders','全部待處理',paid.length,'shipfilter:pending']])+panel('<div class="filters">'+[['pending','待處理'],['shipping','待寄件'],['pickup','待自取'],['sent','已寄出／交收']].map(([k,l])=>btn('shipfilter:'+k,l,shippingFilter===k?'active small':'small','aria-pressed="'+(shippingFilter===k)+'"')).join('')+'</div><input id="shippingFind" type="search" aria-label="搜尋交收訂單" value="'+esc(shippingQuery)+'" placeholder="搜尋訂單編號、客人、電話、運單或貨號"><button type="button" id="shippingReset" class="small ghost">清除搜尋</button><small role="status" id="shippingCount"></small><div id="shippingRows" class="stack"></div>','stack')}
+function shipping(){let paid=d.orders.filter(readyToDispatch),sent=d.orders.filter(o=>o.state==='sent');return title('寄件及交收','',btn('pickList:'+(['shipping','pickup'].includes(shippingFilter)?shippingFilter:'all'),'備貨清單','primary small')+((session?.managed||!session&&location.pathname==='/demo')&&shippingFilter!=='sent'&&paid.length?btn('bulkDispatch','批量登記交收','small'):''))+stats([['van','已付款待交收（寄件）',paid.filter(o=>o.ship!=='自取').length,'shipfilter:shipping'],['clock','已付款待交收（自取）',paid.filter(o=>o.ship==='自取').length,'shipfilter:pickup'],['box','已交收',sent.length,'shipfilter:sent'],['orders','全部待處理',paid.length,'shipfilter:pending']])+panel('<div class="filters">'+[['pending','待處理'],['shipping','已付款待交收（寄件）'],['pickup','已付款待交收（自取）'],['sent','已寄出／交收']].map(([k,l])=>btn('shipfilter:'+k,l,shippingFilter===k?'active small':'small','aria-pressed="'+(shippingFilter===k)+'"')).join('')+'</div><input id="shippingFind" type="search" aria-label="搜尋交收訂單" value="'+esc(shippingQuery)+'" placeholder="搜尋訂單編號、客人、電話、運單或貨號"><button type="button" id="shippingReset" class="small ghost">清除搜尋</button><small role="status" id="shippingCount"></small><div id="shippingRows" class="stack"></div>','stack')}
 let shippingFilter='pending',shippingQuery='';
 function trackingCopyButton(o){return o.ship!=='自取'&&o.tracking&&o.state==='sent'?btn('copyTracking:'+o.id,icon('copy')+' 複製運單','small'):''}
 function shippingRows(q){let needle=q.trim().toLowerCase();return d.orders.filter(o=>(shippingFilter==='sent'?o.state==='sent':readyToDispatch(o)&&(shippingFilter==='pending'||(shippingFilter==='pickup'?o.ship==='自取':o.ship!=='自取')))&&[orderNo(o),o.customer,o.tracking,o.ship,o.address?.name,o.address?.tel,...o.lines.flatMap(l=>[itemText(l),l.sku])].join(' ').toLowerCase().includes(needle)).sort((a,b)=>shippingFilter==='sent'?b.at-a.at:a.at-b.at)}
@@ -1972,7 +1972,7 @@ function bulkDispatch(){
  check(session?.managed||!session&&location.pathname==='/demo','目前店舖未支援批量交收');
  const matches=shippingRows(shippingQuery).filter(readyToDispatch),rows=matches.slice(0,100);
  check(rows.length,'未有可交付的訂單，請核對付款及到貨狀態');
- modal('批量登記交收',sub('只包括目前搜尋及篩選的已收款待交付訂單。請只勾選已實際寄出或交收的訂單。')+
+ modal('批量登記交收',sub('只包括目前搜尋及篩選的已付款待交收訂單。請只勾選已實際寄出或交收的訂單。')+
  (matches.length>100?sub('只顯示首 100 張，完成後可處理下一批。'):'')+
  '<p id="dispatchSelected" role="status">已選 0 / '+rows.length+' 張</p>'+'<label class="line"><input type="checkbox" id="dispatchAll"> 全選本表 '+rows.length+' 張（只限目前搜尋及篩選結果）</label>'+
  '<div class="stack" style="max-height:48vh;overflow:auto">'+rows.map(o=>panel('<label class="line"><input type="checkbox" name="dispatch_'+esc(o.id)+'" value="yes">'+grow('<b>'+esc(orderNo(o)+' · '+o.customer)+'</b><br>'+sub(esc(o.ship)) )+'</label>'+sub(orderLines(o))+
@@ -2002,8 +2002,8 @@ function dailyDesk(){
   group('快到期留貨',w.urgent.map(o=>orderItem(o,dt(o.until)+' HKT')),'dueDesk:urgent','work-attention')+
   group('待付款',w.unpaid.filter(o=>o.paymentVersion!==1).map(o=>orderItem(o,dollars(balance(o)))),'dueDesk:unpaid')+
   group('訂金尾數待收',w.unpaid.filter(o=>o.paymentVersion===1).map(o=>orderItem(o,'尚欠 '+dollars(balance(o)))),'dueDesk:balance')+
-  group('已付款待寄件',w.shipping.map(o=>orderItem(o,o.ship)),'shipfilter:shipping')+
-  group('已付款待自取／面交',w.pickup.map(o=>orderItem(o,'待交收')),'shipfilter:pickup')+
+  group('已付款待交收（寄件）',w.shipping.map(o=>orderItem(o,o.ship)),'shipfilter:shipping')+
+  group('已付款待交收（自取／面交）',w.pickup.map(o=>orderItem(o,'已付款待交收')),'shipfilter:pickup')+
   group('缺貨',products.filter(i=>i.available<=0).map(stockItem),'filter:sold','work-attention')+
   group('低庫存',products.filter(i=>i.available>0&&i.available<=i.low).map(stockItem),'filter:low');
  return '<section class="panel daily-workbench"><div class="work-header"><h2>今日工作台</h2>'+sub(w.today+' · 香港時間')+'</div>'+
@@ -2070,7 +2070,7 @@ function stockChart(low,sold){
  const ring=count?'conic-gradient(#00866c '+stop+'%,#efab59 '+stop+'% '+(100-sold*100/count)+'%,#c46264 0)':'#edf3f0'
  return panel(line('<h2>庫存概況</h2>'+btn('filter:low','查看低庫存','small ghost'))+
  '<div class="stock-chart"><div class="ring" style="background:'+ring+'"><div><b>'+count+'</b>款式</div></div><div class="breakdown">'+
- categories.map(([label,n,color])=>'<div style="--dot:'+color+'">'+label+'<b>'+n+'</b></div>').join('')+'</div></div>'+sub('可售庫存已扣除留貨及待交付數量。'),'stack')
+ categories.map(([label,n,color])=>'<div style="--dot:'+color+'">'+label+'<b>'+n+'</b></div>').join('')+'</div></div>'+sub('可售庫存已扣除留貨及已付款待交收數量。'),'stack')
 }
 const dailyMoney=n=>(n<0n?'−':'')+'HK$'+channelAmount(n<0n?-n:n);
 function dailySalesDialog(date=day()){
@@ -2576,7 +2576,7 @@ const orderLines=o=>o.lines.map(x=>esc(itemText(x)+' × '+x.qty)).join('<br>')
 function orderTone(o){return ['hold','unpaid'].includes(o.state)?'amber':['paid','sent'].includes(o.state)?'green':'quiet'}
 function orderStatus(o){
  if(o.state==='paid'&&o.kind==='preorder'&&!readyToDispatch(o))return '已付款 · 等到貨';
- if(o.state==='paid')return o.ship==='自取'?'待自取':'待寄件'
+ if(o.state==='paid')return '已付款待交收'
  if(o.state==='sent')return o.ship==='自取'?'已自取':'已寄出'
  return states[o.state]
 }
