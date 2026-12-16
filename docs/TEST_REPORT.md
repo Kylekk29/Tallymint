@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · R04 catalog sort and updatedAt tracking
+
+- Commit `e2eefd1b97f446a507569d86895cde57690e48d5`：ui.js 庫存排序 select（recent／name／stock／price／created）；core.js upsert 更新 updatedAt、保留 createdAt；build 重建 Tallymint.html／web/index.html。
+- `node --check` core/ui/sw PASS；`node test.cjs` 49 groups PASS；`tests/merchant_ui.cjs` PASS（五種 sort mode 及 updatedAt stamp 測試）；`tests/specs.cjs` exit 0；server managed_validation validate 接受 item updatedAt。browser／真機 NOT RUN；exact-commit CI NOT RUN ([skip ci])。
+
 ## 2026-12-16 · R04 formal UI wording 「貨品」 unification
 
 - Commit `827934659ec496e5e411a9fca1178eaeacbdc227`：ui.js 51、admin 5、landing 3、core 4 處使用者文字由「商品」改為「貨品」；保留兩個舊 CSV import aliases；PWA cache v36；生成 assets rebuilt。

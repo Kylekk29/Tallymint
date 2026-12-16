@@ -83,6 +83,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 F27：新增 `server/test_receipt_fencing_api.py` 1/1 PASS：兩個獨立 owner session、同一 operation 並行同 payload → 200/200 同一 revision、只有一次 commit；reconcile 都係 committed；同 op 改 payload 409；stale revision 409；新 op 後另一 session 見到更新（commit `a8af562`）。F27 仍 PARTIAL，欠真正多進程 worker／斷網重試／CI。
 - 2026-12-16 F28／OR-01：新增 `server/test_direct_hold_parity_api.py` 1/1 PASS：hold 佔用最後一件後，rebase 的 direct unpaid 回 400、revision 不變；取消 hold 釋放後同一 direct 單回 200（commit `d3adee4`）。仍 PARTIAL，欠批量衝突／其他 race／orphan ledger／真機。
 - 2026-12-16 UI 用語：R04「貨品」統一（commit `8279346`）— ui.js 51、admin 5、landing 3、core 4 處正式文字改為貨品；舊 CSV alias「商品編號／商品名稱」保留相容；PWA cache v36。`test.cjs` 49 groups、merchant_ui、specs exit 0、landing 5 widths PASS；browser.cjs 因其他 stale locator 未完成（owner 指示跳過）。UX-NAV-07／UX-VIS-10 → PARTIALLY IMPLEMENTED；未新增 VERIFIED。
+- 2026-12-16 R04 排序：`ui.js` 新增貨品排序（最近更新預設、名稱、庫存、價格、建立日期）；`core.js` upsert 新增 updatedAt 並保留 createdAt；`test.cjs` 49 groups、merchant_ui（五種 sort + updatedAt）PASS；PAGE-UX-10 更新證據（仍 PARTIAL）。commit `e2eefd1`。
 - 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
 - **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
 - F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。

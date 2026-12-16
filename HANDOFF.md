@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · R04 貨品排序及 updatedAt（最新）
+
+- Commit `e2eefd1b97f446a507569d86895cde57690e48d5`：`ui.js` 庫存列表新增排序 select（最近更新預設、名稱、庫存多至少、價格高至低、建立日期）；`core.js` upsert 新增/保留 `createdAt` 並在編輯時更新 `updatedAt`；`build_frontend.py` 重建生成檔。
+- 本機：`node --check` core/ui/sw PASS；`node test.cjs` 49 groups PASS；`tests/merchant_ui.cjs` PASS（新增五種排序 mode 及 updatedAt stamp 測試）；`tests/specs.cjs` exit 0；server `managed_validation.validate` 接受 item `updatedAt`。
+- Tracker：PAGE-UX-10 加入排序實作及測試證據，維持 PARTIALLY IMPLEMENTED；冇新增 VERIFIED。完整 viewport／角色／鍵盤／真機 browser 未跑（依 owner 指示跳過長 browser retry）。
+- 下一批：R04 catalogue 剩餘（SKU／圖片／庫存／匯入匯出）、ST-02／N19 invariants、F15 paid/preorder、UI/UX tokens/a11y。`[skip ci]` 生效。
+
 ## 2026-12-16 · R04「貨品」用語統一（UI/UX，最新）
 
 - Commit `827934659ec496e5e411a9fca1178eaeacbdc227`：`ui.js` 51、`web/admin.html` 5、`web/landing.html` 3、`core.js` 4 處正式介面文字統一由「商品」改為「貨品」；舊 CSV 匯入 alias「商品編號／商品名稱」保留向後相容；`build_frontend.py` 重建 `Tallymint.html`／`web/index.html`，PWA cache `tmshop-cloud-v36`。
