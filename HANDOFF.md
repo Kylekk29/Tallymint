@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-17 危險操作移入訂單次要區（最新，仍 PARTIAL）
+
+- Commit `56900201641d60349737888410a66e4d7dc909d2`：取消留貨、取消訂單（含退款並取消）、全額退款 warn buttons 由 orderView 主操作列移入「更多操作及歷史紀錄」details；主要編號、pagination／時間線等保留。PWA v48。
+- Tests: `tests/merchant_ui.cjs` 新 VM test 用 hold 單及 paid 單確認主區冇 `data-do="cancel:*"`／`refund:*`，details 內仍有，timeline 存在；node test.cjs 51 groups PASS；merchant_ui／specs PASS。
+- PAGE-UX-17 remains PARTIAL：itemChanges／holdExtensions／addressChanges timeline 未有 actor、所有狀態逐頁視覺／鍵盤 acceptance 未完成。Counts unchanged UI/UX 19／0／10／63；P0 37／5／89／69；overall 60／25／137／257／9。
+
 ## 2026-12-16 · PAGE-UX-21 本月／上月 quick controls + current browser PASS（最新）
 
 - Commit `2ace0c157ef5fb4725505b210da513a90882c438`：報表新增「本月」「上月」quick buttons；`shiftMonth(ym,delta)` 處理跨年；切換會 reset `reportRange`；原有月份 input／自訂日期保留。PWA v47。

@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-17 move dangerous order actions to secondary details
+
+- Commit `56900201641d60349737888410a66e4d7dc909d2`: cancel hold, cancel order, and refund warn buttons moved from primary order actions into 更多操作及歷史紀錄 details; PWA v48.
+- tests/merchant_ui.cjs VM test PASS（hold cancel + paid refund: absent main block, present details; timeline exists）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。PAGE-UX-17 remains PARTIAL.
+
 ## 2026-12-16 · PAGE-UX-21 quick month controls and current browser suite
 
 - Commit `2ace0c157ef5fb4725505b210da513a90882c438`: monthNow/monthPrev buttons and shiftMonth boundary helper; PWA v47.
