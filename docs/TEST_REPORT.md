@@ -1,5 +1,12 @@
 # V1.0 測試證據
 
+## 2026-12-16 · dev-only origin bypass (plain HTTP)
+
+- Cause: dev server ORIGIN `http://192.168.1.30:8000` rejected localhost/127.0.0.1 POST with 403 來源驗證失敗. Not CORS.
+- Fix (server/app.py:728): skip exact Origin guard only when INSECURE_HTTP=true (set by --plain-http; rejected in production config). Production still requires exact TALLY_ORIGIN.
+- Tests PASS: `server.test_app.ApiTests.test_origin_guard_rejects_missing_and_cross_site_origin` and `test_plain_http_dev_allows_local_alias_origins_only_when_enabled`.
+- Restarted 0.0.0.0:8000 dev server; probe POST /api/__origin_probe from 127.0.0.1 / localhost / 192.168.1.30 / https://tallymint.shop all returned 401 (guard passed) instead of 403.
+
 ## 2026-12-16 · PAGE-UX-16 per-tab scroll memory and pagination
 
 - Commit `bafeaeddc0ab46a5aecb0116cf44efa851f32c61`: pageScroll preserves and restores scroll per tab; reset clears; PWA v49.

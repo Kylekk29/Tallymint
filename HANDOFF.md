@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Dev-only plain-HTTP origin bypass（owner requested）
+
+- 原因：port 8000 dev server 以 `--lan-ip 192.168.1.30 --plain-http` 啟動，ORIGIN 係 `http://192.168.1.30:8000`；用 `http://127.0.0.1:8000`／`http://localhost:8000` 開 app 時，POST 被 exact-origin guard 403「來源驗證失敗」。
+- 修正（`server/app.py:728`，commit `5707b8a`）：只在 `INSECURE_HTTP`（由 `--plain-http` 設定，production `validate_production_config` 明確拒絕）時跳過 Origin 檢查；production 仍要 exact `TALLY_ORIGIN`。**冇加 CORS wildcard header**；錯誤係 origin guard，不是 CORS。
+- Restart：舊 duplicate listener 已 kill，現時 `main.py --host 0.0.0.0 --lan-ip 192.168.1.30 --plain-http` → 0.0.0.0:8000（parent 27980 → child 27680）。Probe `POST /api/__origin_probe`：127.0.0.1、localhost、192.168.1.30、https://tallymint.shop 全部 401（過 guard），之前係 403。
+- Tests：`server/test_app.py::test_plain_http_dev_allows_local_alias_origins_only_when_enabled` + existing production origin guard test PASS。Dev only；如要恢復，dev server 用返 HTTPS/移除 `--plain-http` 或 revert `server/app.py` 該 condition。
+
 ## 2026-12-16 · PAGE-UX-16 完成：排序／整列開啟／pagination／scroll memory（最新）
 
 - Commit `bafeaeddc0ab46a5aecb0116cf44efa851f32c61`：每 tab 記住 scroll（`pageScroll`），tab dispatch 儲存並還原；reset 會清空；保留 tab 切換 render 後焦點。VM scroll test 確認 5→8→5 返回 111，calls [0,111]，memory {5:111,8:222}。PWA v49。

@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · Dev plain-HTTP origin bypass
+
+- 只限 `--plain-http` dev：避免 localhost／127.0.0.1 同 configured LAN origin 不一致造成「來源驗證失敗」。Production 仍然 exact-origin 檢查；唔係 CORS wildcard。
+
 ## 2026-12-16 · 每頁 scroll 記憶
 
 - 切換主要頁面 tab 時記住上一頁的 scroll 位置，返回時還原；重建登入或 reset 會清空記憶。PWA cache v49。
