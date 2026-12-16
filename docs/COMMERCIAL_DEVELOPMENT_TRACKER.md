@@ -16,10 +16,10 @@
 |---|---|---|---|---|---|---|---|
 | 原始 P0–P2 | 170 | 54 | 29 | 17 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 78 | 20 | 12 | 7 | 0 | 2 | 119 |
+| 補充技術 | 77 | 21 | 12 | 7 | 0 | 2 | 119 |
 | UI/UX 微項 | 62 | 2 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 325 | 89 | 41 | 24 | 0 | 9 | 488 |
+| 合計 | 324 | 90 | 41 | 24 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -29,7 +29,7 @@
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 57 | 31 | 15 | 19 | 0 | 0 | 122 |
+| P0 | 56 | 32 | 15 | 19 | 0 | 0 | 122 |
 | P1 | 96 | 36 | 26 | 4 | 0 | 0 | 162 |
 | P2 | 95 | 7 | 0 | 1 | 0 | 0 | 103 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -121,7 +121,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E04 | P1 | 複製商品並建立新 SKU — 複製可選欄位，不複製庫存異動、舊成交或唯一 SKU；預設新現貨需確認，server 防重。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E05 | P2 | 商品規格批量生成 — 組合規格預覽、SKU 唯一、數量限制、價格/成本可分別調整；原子提交且可取消未確認預覽。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E06 | P2 | 批量修改售價及成本 — 核對已有批量改價；預覽原新值、所選範圍、權限、整數分，歷史成交/成本快照保持不變。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 下架商品的新單保存檢查已存在；新單折扣報價預覽補上 archived 拒絕，重新上架可再次報價。 | 批量上下架、角色、瀏覽器及庫存歷史端到端驗收仍未完成。 | — | server/order_pricing.py; server/test_quote_cart.py | — | 報價唯讀；不修改歷史訂單或庫存；既有角色及保存檢查不變 | python -m unittest -v test_quote_cart; python -m py_compile order_pricing.py test_quote_cart.py | 原碼新增兩例 FAIL；修正後 6/6 PASS，語法 PASS；本機測試 blob 與提交一致 | 61e65e8baa3388634aa353073aa9241ee8ac9104 | Exact-commit Actions pending | 完整批量上下架及實機驗收仍未執行 | PARTIALLY IMPLEMENTED |
+| E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 下架商品的新單保存檢查已存在；新單折扣報價預覽補上 archived 拒絕，重新上架可再次報價。；本次禁止同一提交解除下架並開單。 | 批量上下架、角色、瀏覽器及庫存歷史端到端驗收仍未完成。 | — | server/order_pricing.py; server/test_quote_cart.py; server/managed_validation.py; server/test_locked_catalogue.py | — | 報價唯讀；不修改歷史訂單或庫存；既有角色及保存檢查不變 | python -m unittest -v test_quote_cart; python -m py_compile order_pricing.py test_quote_cart.py; test_locked_catalogue（源碼片段） | 原碼新增兩例 FAIL；修正後 6/6 PASS，語法 PASS；本機測試 blob 與提交一致；新單源碼片段 13/13 PASS，完整 API 未執行 | 61e65e8baa3388634aa353073aa9241ee8ac9104 | 既有提交 Actions pending；本次 [skip ci]，未依賴 CI | 完整批量上下架及實機驗收仍未執行 | PARTIALLY IMPLEMENTED |
 | E08 | P2 | 批量增加庫存及到貨 — 指定批次及原因、增量/覆蓋分開，writer lock 與每 SKU movement；重試不重複入庫。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E09 | P2 | 獨立盤點模式 — DB 盤點 session、預期/實數、差異、草稿/確認；並行交易後需重新核對，允許 0。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E10 | P2 | 盤點差異及調整原因 — 原子記錄 before/after/delta、actor、reason、batch；不可將已預留量靜默降至非法，歷史可追查。 | upsert 支援盤點調整原因，UI 顯示 before→after、差額及預留影響，movement 記錄 delta/after/reason；server 只接受「盤點調整」或「盤點調整：原因(1-80字)」。 | movement 未記錄 actor 及 batch；未完成歷史截圖/實體裝置驗收。 | — | core.js; ui.js; server/managed_validation.py; tests/specs.cjs; server/test_ledger.py | — | — | tests/specs.cjs stock adjustment reason; server/test_ledger.py test_stock_balances_and_optional_return | 本機 JS 39 groups、specs、Python full 268 OK (61 skipped)；exact-commit CI success | 4b49e95e08acfedf6c47f2705fea9920d7e75200 | CI 49583599604 success + Security 49583599778 success | actor/batch 未實作；E21 匯出／對帳一致性未驗 | PARTIALLY IMPLEMENTED |
@@ -387,7 +387,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | ST-08 | P2 | Excel 直接匯入 — 先驗 CSV 支援成本；XLSX 解析限制、公式值、預覽、安全及錯誤匯出；不必阻試點。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | ST-09 | P1 | 圖片管理 — 壓縮、進度、取消、重試、替代圖、方向、圖片權限、容量；孤立檔案清理及 backup。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | ST-10 | P2 | 盤點與補貨 — 盤點差異、原因、批次調整、低庫存及缺貨列表；在途與現貨獨立；保留逐筆證據。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| OR-01 | P0 | 直接開單 vs 留貨 — 兩個清楚入口；直接單可待付款；留貨無須先畀錢，deadline；兩路分配庫存一致。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| OR-01 | P0 | 直接開單 vs 留貨 — 兩個清楚入口；直接單可待付款；留貨無須先畀錢，deadline；兩路分配庫存一致。 | 兩種新單共用 locked catalogue 守衛，拒絕同提交改價、改規格或解除下架；保留初次匯入相容。 | 完整庫存分配一致性、回執、兩入口及實機未驗。 | — | server/managed_validation.py; server/test_locked_catalogue.py | 無 | 不變更歷史訂單、權限或交易鎖 | test_locked_catalogue（源碼片段） | baseline 6/13 PASS；fixed 13/13 PASS；完整 API 未執行 | — | 本次 [skip ci]，未依賴 Actions | 全 API、並行及商戶瀏覽器待驗 | PARTIALLY IMPLEMENTED |
 | OR-02 | P0 | 轉單及到期 — 留貨轉正式單保 ID，無重入；伺服器到期，取消/延期 race；唔重複釋放。 | 新留貨期限及到期轉單防護；維持舊訂單及短期限相容。 | 完整轉單庫存、取消、延期 race 仍待驗。 | — | server/managed_validation.py; server/app.py; server/test_app.py; server/test_reservation_guard.py; server/test_public_link_guard.py | 無 | 保持歷史資料、transaction lock、Origin、cookie 及租戶守衛 | 隔離 deadline / token guard；新增 API rollback regression | 隔離修正前 13/20，修正後 20/20；完整 API 未執行 | — | 本次 [skip ci]，不依賴 Actions | 完整轉單庫存、取消、延期 race 仍待驗。 | PARTIALLY IMPLEMENTED |
 | OR-03 | P0 | 不確定提交恢復 — 凍結操作，查 receipt 再 retry；重整、斷網、雙擊、多裝置；不叫店主盲目再開單。 | 新提交明確要求 revision CAS 成功才回成功及保存 receipt；競爭測試新增原 operation ID 核對及 abandon 回歸。 | 重整、斷網、雙擊及真實商戶操作待驗；未修改既有恢復 UI。 | — | server/shop_commit.py; server/app.py; server/managed_validation.py; server/test_shop_commit.py; server/test_dispatch_cash.py; server/test_ledger.py; server/test_app.py | 無 schema 修改 | 保留既有交易鎖、權限、CSRF及帳簿歷史；不假稱銀行到帳 | test_shop_commit.py；test_app.py 新增操作核對 | SQLite 7/7 PASS；帳簿抽取函式 11/11 PASS；新增完整 API 未執行 | — | 本輪 [skip ci] | 重整、斷網、雙擊及真實商戶操作待驗；未修改既有恢復 UI。 | PARTIALLY IMPLEMENTED |
 | OR-04 | P1 | 快速購物籃 — 數量可直接輸入、+/-、移除、清晰已預留/可售；超限合理錯誤；保留草稿必要欄位。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

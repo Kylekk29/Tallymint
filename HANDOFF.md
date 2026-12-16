@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## Locked catalogue guard (2026-12-16)
+
+- Base `fd0fd7adb119bbf2cc395d6f1d5e4cc5241c1e9b`. New direct orders and reservations for existing items now require matching locked prior catalogue identity, price and cost, and must not restore an archived item in the same revision. Existing opening imports for previously unknown items remain compatible. No historical order, schema, payment or frontend changes.
+- Related IDs OR-01 (P0) and E07 (P1) are partial only; no new VERIFIED. This is one scoped fix, not 30 independent requirements.
+- Python 3.13.5: 13 focused unit cases exercised the exact new-order source excerpt; baseline 6 pass / 7 fail, fixed 13 pass / 0 fail. Isolated syntax check passed. Patch context checked against the reconstructed excerpt only. Full module, WSGI/API, stock allocation, concurrent writer, browser, canonical build and tracker validator not executed: full Git worktree unavailable (DNS failure).
+- Owner subsequently authorized commit/push. Existing CI and Static Security Checks use push/pull_request; commit uses [skip ci] to avoid push-triggered runs. No workflow configuration, billing or deployment changes. No CI evidence for this increment; full local tests remain required. Next P0: ST-02, N19, PAY-02; verify OR-01 inventory parity and E07 role/browser flows. No physical-device or commercial release approval.
+
 ## P0 revision/receipt and dispatch cash integrity (2026-12-16)
 
 - Base `b7e3156dc5289d69ed63cc0ac5af93f2dbff58f7`. Shop PUT checks affected revision row count before persisting committed operation receipt. A failed CAS rolls back the caller's transaction (including public projections), not a false success. Existing writer lock, receipt retention (30 days), authorization and HTTP upstream configuration retained.

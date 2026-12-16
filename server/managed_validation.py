@@ -323,6 +323,15 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
             return False
         allowed=(state in ("unpaid","paid") or (state=="sent" and order["ship"]=="自取")) if direct else (
             state=="hold" and order["until"]>order["at"] and order["until"]>now_ms)
+        # New legacy orders, like priced orders, must not bypass the locked
+        # catalogue by changing an existing SKU in the same revision. Keep
+        # opening imports of previously unknown items compatible.
+        if prior_items is not None:
+            for line in order["lines"]:
+                prior=prior_items.get(line["id"])
+                if prior is not None and (prior.get("archived",False) or any(
+                        prior.get(field)!=line.get(field) for field in (*VARIANT,"price","cost"))):
+                    return False
         return (allowed and not order["tracking"] and not order.get("addressChanges") and not order.get("itemChanges")
                 and all(line["id"] in items and not items[line["id"]].get("archived",False) and all(items[line["id"]].get(field)==line.get(field) for field in (*VARIANT,"price","cost"))
                         for line in order["lines"]))
