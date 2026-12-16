@@ -445,6 +445,27 @@ async function test(){
  })()`));
  assert.deepEqual(danger,{holdCancelMain:false,holdCancelDetail:true,refundMain:false,refundDetail:true,timeline:true});
  console.log('PASS dangerous cancel/refund actions live in order secondary details');
+ const scrollMem=JSON.parse(await run(`(async()=>{
+  const saved={tab,pageScroll,session,oldY:window.scrollY,oldTo:window.scrollTo};const calls=[];
+  try{
+   session=null;tab=5;pageScroll={};window.scrollTo=(x,y)=>{window.scrollY=y;calls.push(y)};
+   window.scrollY=111;await dispatch('tab:8');window.scrollY=222;await dispatch('tab:5');
+   return JSON.stringify({calls,restored:window.scrollY===111,mem:pageScroll});
+  }finally{({tab,pageScroll,session}=saved);window.scrollY=saved.oldY;window.scrollTo=saved.oldTo}
+ })()`));
+ assert.deepEqual(scrollMem,{calls:[0,111],restored:true,mem:{5:111,8:222}});
+ console.log('PASS per-tab scroll memory restores previous position');
+ const pages=JSON.parse(run(`(()=>{const saved={d,orderPage,orderQuery,stage,orderSort};try{
+  d=blank('Paging');upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:30,low:1,img:''},true);
+  for(let i=0;i<26;i++)place(d,{a:1},{ship:'自取',customer:'P'+i,mode:'hold',hours:24,method:'待付款'},true);
+  orderPage=1;orderQuery='';stage='all';orderSort='recent';showOrders('');
+  const first=(document.querySelector('#orders').innerHTML.match(/<article class="order-list-row"/g)||[]).length;
+  const pager=document.querySelector('#orderPages').innerHTML;
+  orderPage=2;showOrders('');const second=(document.querySelector('#orders').innerHTML.match(/<article class="order-list-row"/g)||[]).length;
+  return JSON.stringify({first,second,paged:pager.includes('第 1 / 2 頁')});
+ }finally{({d,orderPage,orderQuery,stage,orderSort}=saved)}})()`));
+ assert.deepEqual(pages,{first:25,second:1,paged:true});
+ console.log('PASS order list 25-row pagination page counts');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
