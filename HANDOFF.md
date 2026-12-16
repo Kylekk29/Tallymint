@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · R04-39 庫存調整原因分類（最新）
+
+- Commit `b16eed2a7b1385f63c7fffc54d64c8e729743ed5`：manual item edit 新增「庫存調整類別」select（盤點／補貨／損壞／遺失／退貨／其他）＋原因說明；`stockAdjustmentReason(reason,category)` 以 `類別：說明` 儲存，legacy `盤點調整`／`盤點調整：…` 保留；`upsert` 傳 category 到 movement。`server/managed_validation.valid_stock_adjustment_reason` 同步接受所有 categories。
+- Tests: `test.cjs` 51 groups PASS（stock reason categories）；Python `test_specs` 11 tests OK（StockReasonTests）；merchant_ui／specs PASS。PWA v40。
+- E10 remains PARTIAL（舊匯入及其他舊寫入途徑仍可能裸盤點調整／無操作人；匯入原因＆ batch linkage 未分流）。Counts unchanged P0 37／5／89／69；overall 41／25／144／269／9。
+
 ## 2026-12-16 · cycle_limit investigation：J07／J08 降回 PARTIAL（最新）
 
 - `cycle-limit-investigator` read-only finding: `cycle_limit` means the maximum number of discounted subscription billing periods, not a usage-count quota. But quote/consume only gate `max_uses`／`per_shop_limit`／`max_shops`; no per-cycle counting or future-period entitlement exists. UI still says「最多 N 期」；one claim discounts one billing request.

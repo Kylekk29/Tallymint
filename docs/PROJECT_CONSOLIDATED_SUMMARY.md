@@ -86,6 +86,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 排序：`ui.js` 新增貨品排序（最近更新預設、名稱、庫存、價格、建立日期）；`core.js` upsert 新增 updatedAt 並保留 createdAt；`test.cjs` 49 groups、merchant_ui（五種 sort + updatedAt）PASS；PAGE-UX-10 更新證據（仍 PARTIAL）。commit `e2eefd1`。
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
+- 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
 - 2026-12-16 本地驗證批次 4（p0 evidence audit）：J10、BIL-03、L02、CP-06 由 pending、DM-01、L01 由 partial 升為 VERIFIED；J13、J12 因 notification/manual_exception 及 image decode 真缺口降回 PARTIAL。browser.cjs full suite 本機 PASS。
 - 2026-12-16 R04-16 複製貨品：copyProduct 保留相片／extraImages／art／groupIds，duplicate UI 不再清除相片；test.cjs 50 groups PASS；E04 remains PARTIAL；PWA v39；commit `584f888`。
 - 2026-12-16 本地驗證批次 3：CP-03 名額原子預留、J14 管理員批准開通、J19 續費恢復、RD-01 Service Redemption DB 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED（test_commercial_codes 10/10、test_billing OK、code review）；冇新增 CI claim。

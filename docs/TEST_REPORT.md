@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · R04-39 categorized stock adjustment reasons
+
+- Commit `b16eed2a7b1385f63c7fffc54d64c8e729743ed5`: `stockAdjustmentReason(reason,category)` supports 盤點／補貨／損壞／遺失／退貨／其他 and legacy 盤點調整; UI select in item edit; server validation updated; PWA v40.
+- node test.cjs 51 groups PASS；Python test_specs 11 OK；merchant_ui/specs PASS. E10 remains PARTIAL (import/legacy write paths).
+
 ## 2026-12-16 · cycle_limit investigation and acceptance correction
 
 - Read-only investigation: cycle_limit stored/returned/displayed but never enforced; quote/consume only gate max_uses/per_shop_limit/max_shops; one claim discounts one request; no per-cycle entitlement ledger. No code/test run can claim cycle cap works.
