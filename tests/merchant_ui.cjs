@@ -309,7 +309,7 @@ async function test(){
  assert.deepEqual(skuh,{hist:['OLD-A'],dupSku:true,dupBarcode:true,historyUsesOther:true,malformed:true,dupHistory:true,mergeReject:true,found:['a'],count:1});
  console.log('PASS skuHistory blocks old-SKU/barcode reuse and remains exactly searchable');
  const redeemUi=JSON.parse(await run(`(async()=>{
-  const prev={d,session,modal,cloud};let m={},billingHas=false,redeemCopy=false,confirmTitle='',afterTitle='',afterHtml='';
+   const prev={d,session,modal,cloud};let m={},billingHas=false,redeemCopy=false,confirmTitle='',confirmHtml='',afterTitle='',afterHtml='';
   try{
    d=blank('RedeemUI');session={managed:true,role:'owner',user:'owner'};
    modal=(title,html,fn)=>{m={title,html,fn}};
@@ -324,12 +324,12 @@ async function test(){
     : (()=>{throw Error('unexpected '+path)})();
    await dispatch('billing');billingHas=m.html.includes('commercialAccount');
    await dispatch('redeemCode');redeemCopy=m.html.includes('兌換碼不是折扣碼');
-   await m.fn({code:'TMRD-TEST'});confirmTitle=m.title;
+    await m.fn({code:'TMRD-TEST'});confirmTitle=m.title;confirmHtml=m.html||'';
    await m.fn({});afterTitle=m.title;afterHtml=m.html||'';
-   return JSON.stringify({billingHas,redeemCopy,confirmTitle,afterTitle,grant:afterHtml.includes('服務兌換'),effective:afterHtml.includes('至 ')});
+    return JSON.stringify({billingHas,redeemCopy,confirmTitle,confirmCopy:confirmHtml.includes('目前 pro 至')&&confirmHtml.includes('兌換後至')&&!confirmHtml.includes('HK$'),afterTitle,grant:afterHtml.includes('服務兌換'),effective:afterHtml.includes('至 ')});
   }finally{({d,session,modal,cloud}=prev)}
  })()`));
- assert.deepEqual(redeemUi,{billingHas:true,redeemCopy:true,confirmTitle:'確認兌換',afterTitle:'我的兌換及權益',grant:true,effective:true});
+  assert.deepEqual(redeemUi,{billingHas:true,redeemCopy:true,confirmTitle:'確認兌換',confirmCopy:true,afterTitle:'我的兌換及權益',grant:true,effective:true});
  console.log('PASS redemption records reachable, not-a-discount copy, post-redeem account view');
  const cq=JSON.parse(await run(`(async()=>{
   const prev={d,session,modal,cloud,query:document.querySelector,get:document.getElementById};
