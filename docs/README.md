@@ -1,5 +1,7 @@
 # Tallymint 文件索引
 
+**快速接手：** [統一專案總覽及改善優先級](PROJECT_CONSOLIDATED_SUMMARY.md) — 整合目前產品、架構、驗收、商業限制、文件及下一階段工作；實際進度以最新 Tracker 為準。
+
 ## 店主及試用
 
 - [店主使用手冊](MERCHANT-GUIDE.md)涵蓋註冊、開單、庫存、寄件及訂閱付款。
