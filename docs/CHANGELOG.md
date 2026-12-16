@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G02 CRM 訂單返回 origin 持久化
+
+- 修改後 re-render 保留 CRM return key/page；direct reopen／reset 清空；加入 stale/deidentified/viewer VM assertions。PWA v65。
+
 ## 2026-12-17 · G13 客戶匯出 UI／審計驗收
 
 - 加 customer export server audit assert 及 browser 3/6 欄下載 acceptance。無產品程式變更。

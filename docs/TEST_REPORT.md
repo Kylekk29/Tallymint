@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G02 CRM order origin persistence acceptance
+
+- Commit `ddbf80a8e8117c005747b129c452aa62d121e7b6`: crmOrder returns to original page; same-order re-render after modifications retains origin; direct order clears; stale/deidentified membership and viewer blocked.
+- node test.cjs 58 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8966.
+- G02 → VERIFIED；P0 65/2/64/69；overall 111/22/107/239/9；UI/UX 42.
+
 ## 2026-12-17 · G13 customer export download, minimization and audit acceptance
 
 - Commit `8ea69aea7dab853abb5bf96952785293098482ea`: server audit asserts basic/contacts actor and detail, denied does not add; browser UI default 3-column download, contact opt-in 6-column download.

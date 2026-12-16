@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G02 CRM 訂單返回 origin 持久化 → VERIFIED（最新）
+
+- Commit `ddbf80a8e8117c005747b129c452aa62d121e7b6`：新增 `crmReturn` 記 CRM 來源 key/page；`orderView` 冇 explicit crmOrigin 時，同一個 order 的修改後 re-render（如 payment／amend 後）仍可用返回客戶紀錄 page；direct `order:` 開單及 reset 清空。PWA v65。
+- VM dispatch 驗：27 單 page2 → crmHistory 返回 button data-page2 + 正確 order title；afterModify 仍保留；direct order reopen 清除；customerId 改走／customer 已刪除舊 link 被拒；viewer allowed 被拒。
+- `node test.cjs` 58 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8966）。
+- Tracker：**G02 → VERIFIED**；P0 65 V／2 pending／64 partial／69 NR；overall 111／22／107／239／9；UI/UX 42。
+
 ## 2026-12-17 · G13 客戶 CSV 匯出（下載／最少欄位／審計）→ VERIFIED（最新）
 
 - Commit `8ea69aea7dab853abb5bf96952785293098482ea`：server `test_customer_export_scopes_and_minimizes_contacts` 加 `admin_audit` assert：basic、contacts 各一條 `customers.export`，target=`channel-shop`、detail=`basic`／`contacts`；cross-workspace denied 不新增。browser G13：dispatch customerExport UI，default dialog 3 欄（客戶編號／名稱／狀態）下載；勾 contact 後 6 欄（加 Instagram／電話／電郵）；檔名 `customers-YYYY-MM-DD.csv`。
