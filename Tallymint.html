@@ -1970,7 +1970,7 @@ function bulkDispatch(){
  check(rows.length,'未有可交付的訂單，請核對付款及到貨狀態');
  modal('批量登記交收',sub('只包括目前搜尋及篩選的已收款待交付訂單。請只勾選已實際寄出或交收的訂單。')+
  (matches.length>100?sub('只顯示首 100 張，完成後可處理下一批。'):'')+
- '<label class="line"><input type="checkbox" id="dispatchAll"> 選擇全部 '+rows.length+' 張</label>'+
+ '<p id="dispatchSelected" role="status">已選 0 / '+rows.length+' 張</p>'+'<label class="line"><input type="checkbox" id="dispatchAll"> 全選本表 '+rows.length+' 張（只限目前搜尋及篩選結果）</label>'+
  '<div class="stack" style="max-height:48vh;overflow:auto">'+rows.map(o=>panel('<label class="line"><input type="checkbox" name="dispatch_'+esc(o.id)+'" value="yes">'+grow('<b>'+esc(orderNo(o)+' · '+o.customer)+'</b><br>'+sub(esc(o.ship)) )+'</label>'+sub(orderLines(o))+
  (o.address?sub(esc(o.address.name+' · '+o.address.tel)+'<br>'+esc(o.address.where)):'')+
  (o.ship==='自取'?sub('已自取／面交'):input('tracking_'+o.id,'運單編號','','text','maxlength="80" autocomplete="off"')),'stack')).join('')+'</div>'+
@@ -1983,6 +1983,8 @@ function bulkDispatch(){
   });
  });
  $('#dispatchAll').onchange=e=>$$('dialog input[name^=dispatch_]').forEach(x=>x.checked=e.target.checked);
+ const dispatchCount=()=>{const n=$$('dialog input[name^=dispatch_]:checked').length;const out=$('#dispatchSelected'),all=$('#dispatchAll');if(out)out.textContent='已選 '+n+' / '+rows.length+' 張';if(all)all.checked=!!rows.length&&n===rows.length};
+ $('dialog form')?.addEventListener('change',dispatchCount);dispatchCount();
 }
 function dailyDesk(){
  const w=dailyWork(d),issues=w.discrepancies.length+w.orphan.length;
@@ -2186,7 +2188,7 @@ function catalog(){
 function bulkListing(){
  const rows=stockRows();check(rows.length,'沒有符合條件的貨品，請先搜尋或清除篩選');
  modal('批量上下架',sub('只列出目前搜尋及篩選結果。下架不會刪除庫存或舊訂單。')+
- '<label><input type="checkbox" id="listingAll"> 選擇全部 '+rows.length+' 款</label>'+
+ '<p id="listingSelected" role="status">已選 0 / '+rows.length+' 款</p>'+'<label><input type="checkbox" id="listingAll"> 全選本表 '+rows.length+' 款（只限目前搜尋及篩選結果）</label>'+
  '<div class="stack" style="max-height:45vh;overflow:auto">'+rows.map(({i})=>'<label class="line pad"><input type="checkbox" name="listing_'+esc(i.id)+'" value="yes">'+grow(esc(itemText(i))+'<br>'+sub(esc(i.sku)+' · '+(i.archived?'已下架':'上架中')) )+'</label>').join('')+'</div>'+
  select('listingStatus','新狀態',['已下架','上架中'],'已下架')+submit('確認更新'),async f=>{
   const ids=rows.filter(({i})=>f['listing_'+i.id]==='yes').map(({i})=>i.id),archived=f.listingStatus==='已下架';
@@ -2195,6 +2197,8 @@ function bulkListing(){
   filter='all';render();
  });
  $('#listingAll').onchange=e=>$$('dialog input[name^=listing_]').forEach(x=>x.checked=e.target.checked);
+ const listingCount=()=>{const n=$$('dialog input[name^=listing_]:checked').length;const out=$('#listingSelected'),all=$('#listingAll');if(out)out.textContent='已選 '+n+' / '+rows.length+' 款';if(all)all.checked=!!rows.length&&n===rows.length};
+ $('dialog form')?.addEventListener('change',listingCount);listingCount();
 }
 function bulkPrices(){
  const rows=stockRows().map(r=>r.i);
@@ -2760,9 +2764,9 @@ function batchTagsDialog(){
  const ids=$$('#orders .order-number').map(b=>b.dataset.do.slice(6));
  const orders=ids.map(id=>d.orders.find(o=>o.id===id)).filter(o=>o&&o.customer!=='已刪除');
  check(orders.length,'本頁沒有可加標籤的訂單');
- modal('批量加標籤',input('tag','新標籤','','text','required maxlength="24"')+
+ modal('批量加標籤',sub('只包括目前訂單清單本頁 '+orders.length+' 張；切換頁面或篩選後請重新核對。')+'<label class="line"><input type="checkbox" id="tagAll"> 全選本頁 '+orders.length+' 張</label>'+input('tag','新標籤','','text','required maxlength="24"')+
   orders.map((o,i)=>'<label><input type="checkbox" name="pick'+i+'"> '+esc(orderNo(o))+' · '+esc(o.customer)+'</label>').join('')+
-  submit('加入所選訂單'),f=>update(n=>{
+  '<p id="tagSelected" role="status">已選 0 / '+orders.length+' 張</p>'+submit('加入所選訂單'),f=>update(n=>{
    const tag=clean(f.tag,24);check(!/[,，]/.test(tag),'每次請加一個標籤');
    let count=0;
    orders.forEach((o,i)=>{
@@ -2775,6 +2779,9 @@ function batchTagsDialog(){
    });
    check(count,'請選擇未有此標籤的訂單');
   },'已加入標籤',true,false));
+ const tagCount=()=>{const n=$$('dialog input[name^=pick]:checked').length;const out=$('#tagSelected'),all=$('#tagAll');if(out)out.textContent='已選 '+n+' / '+orders.length+' 張';if(all)all.checked=!!orders.length&&n===orders.length};
+ $('#tagAll').onchange=e=>$$('dialog input[name^=pick]').forEach(x=>x.checked=e.target.checked);
+ $('dialog form')?.addEventListener('change',tagCount);tagCount();
 }
 function orderEvents(o){
  const events=[];

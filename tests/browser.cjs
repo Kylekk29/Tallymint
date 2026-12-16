@@ -220,8 +220,10 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.deepEqual(saved.orders.find(o=>o.customer==='@desktop-last').salesChannel,{id:'instagram',name:'Instagram'});
  await otherDevice.close();await p.locator('dialog [data-do=close]').click();
  await p.getByRole('button',{name:'批量加標籤',exact:true}).click();
+ assert.match(await p.locator('#tagSelected').innerText(),/^已選 0 \/ \d+ 張$/);
  await fill(p,'tag','需跟進');
- await p.locator('dialog input[type=checkbox]').first().check();
+ await p.locator('dialog input[name^=pick]').first().check();
+ assert.match(await p.locator('#tagSelected').innerText(),/^已選 1 \/ \d+ 張$/);
  await p.getByRole('button',{name:'加入所選訂單'}).click();
  await p.locator('dialog').waitFor({state:'hidden'});
  await p.locator('#orderFind').fill('需跟進');
