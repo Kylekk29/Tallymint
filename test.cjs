@@ -268,6 +268,16 @@ await test('forecast uses paid demand, excludes refunds and accounts for inbound
  let x=inventoryInsights(s,now)[0];assert.equal(x.sold,54);assert.equal(x.forecast,14);assert.equal(x.suggested,13);assert.equal(x.cost,1300);
  s.money=[];x=inventoryInsights(s,now)[0];assert.equal(x.forecast,null);assert.equal(x.suggested,0);
 });
+await test('restock insight handles short history, partial refunds, full refunds and returns',()=>{
+ const now=Date.now(),item={id:'x',sku:'X',name:'X',color:'Black',size:'M',stock:0,cost:0,price:300,low:4,createdAt:now-5*86400000,leadDays:7,bufferDays:3,inbound:0},s=blank('Insight edge');s.items.push(item);
+ let x=inventoryInsights(s,now)[0];assert.equal(x.forecast,null);assert.equal(x.confidence,'insufficient');assert.equal(x.suggested,4);assert.equal(x.cost,null);
+ item.stock=1;const o=place(s,{x:1},{mode:'direct',directState:'unpaid',ship:'自取',customer:'@refund-insight',method:'現金'},true);
+ recordOrderPayment(s,o.id,'payment',300,'現金',day(now),'INS-PAY');transition(s,o.id,'send');
+ x=inventoryInsights(s,now)[0];assert.equal(x.sold,1);assert.equal(x.forecast,null);
+ recordOrderPayment(s,o.id,'refund',100,'現金',day(now),'INS-REF1');x=inventoryInsights(s,now)[0];assert.equal(x.sold,1);assert.equal(o.state,'sent');
+ recordOrderPayment(s,o.id,'refund',200,'現金',day(now),'INS-REF2');assert.equal(o.state,'refunded');x=inventoryInsights(s,now)[0];assert.equal(x.sold,0);
+ transition(s,o.id,'return',{x:1});x=inventoryInsights(s,now)[0];assert.equal(x.sold,0);assert.equal(item.stock,1);
+});
 await test('merge validation rejects overselling',()=>{
  const s=blank('Shop');s.items=[{id:'x',sku:'X',stock:1}];s.orders=[{id:'a',state:'hold',lines:[{id:'x',qty:1}]},{id:'b',state:'hold',lines:[{id:'x',qty:1}]}];assert.throws(()=>validateMergedShop(s),/庫存不足/);
 });
