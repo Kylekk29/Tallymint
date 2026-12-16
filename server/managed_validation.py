@@ -44,7 +44,7 @@ def valid_address_changes(rows):
     if not isinstance(rows,list) or len(rows)>100:return False
     previous=0
     for row in rows:
-        if not isinstance(row,dict) or set(row)!={"at","reason","fields"}:return False
+        if not isinstance(row,dict) or not {"at","reason","fields"}<=set(row)<= {"at","reason","fields","actor"} or ("actor" in row and not text(row["actor"],128)):return False
         if not integer(row["at"],previous,MAX_TIMESTAMP) or row["reason"] not in ADDRESS_REASONS:return False
         fields=row["fields"]
         if not isinstance(fields,list) or not fields or fields!=[k for k in ADDRESS_FIELDS if k in fields]:return False
@@ -86,7 +86,7 @@ def valid_extensions(order):
         return False
     previous, last = None, 0
     for entry in rows:
-        if not isinstance(entry, dict) or set(entry) != {"at", "before", "until", "reason"}:
+        if not isinstance(entry, dict) or not {"at","before","until","reason"} <= set(entry) <= {"at","before","until","reason","actor"} or ("actor" in entry and not text(entry["actor"],128)):
             return False
         if (entry["reason"] not in HOLD_REASONS
                 or not integer(entry["before"], order["at"] + 1, MAX_TIMESTAMP)
@@ -102,7 +102,7 @@ def valid_item_changes(rows):
     if not isinstance(rows,list) or len(rows)>50:return False
     previous=0
     for row in rows:
-        if not isinstance(row,dict) or set(row)!={"at","reason","lines","fee","total"}:return False
+        if not isinstance(row,dict) or not {"at","reason","lines","fee","total"}<=set(row)<= {"at","reason","lines","fee","total","actor"} or ("actor" in row and not text(row["actor"],128)):return False
         if not integer(row["at"],previous,MAX_TIMESTAMP) or row["reason"] not in AMENDMENT_REASONS:return False
         if not integer(row["fee"],0,MAX_MONEY) or not integer(row["total"],1,MAX_MONEY):return False
         if not isinstance(row["lines"],list) or not 1<=len(row["lines"])<=100:return False

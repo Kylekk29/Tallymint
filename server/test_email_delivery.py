@@ -26,13 +26,14 @@ class EmailDeliveryTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.enterContext(patch.object(app, "mail_ready", return_value=True))
         self.mail = self.enterContext(patch.object(app, "send_email"))
+        self.password = secrets.token_hex(16)
 
     def register(self):
         data = dict(v=1, id="A"*16, name="Shop", serial=0, items=[], orders=[], money=[],
                     methods=[], pre=[], moves=[])
         doc = dict(format="Tallymint-2", user="shop", data=data)
         result = self.call("/api/register", "POST", dict(
-            user="shop", email=self.email, password=secrets.token_hex(16), file=doc))
+            user="shop", email=self.email, password=self.password, file=doc))
         self.assertEqual(result["status"], "201 Created")
         self.cookie = result["headers"]["Set-Cookie"].split(";", 1)[0]
         return result["json"]
@@ -111,3 +112,39 @@ class EmailDeliveryTests(unittest.TestCase):
         self.assertEqual(self.reset(self.token("reset")), "400 Bad Request")
         self.assertEqual(self.reset(first), "200 OK")
         self.assertEqual(self.reset(first), "400 Bad Request")
+
+    def test_email_change_requires_current_password_and_confirms_via_new_address(self):
+        self.register()
+        self.assertEqual(self.verify(self.token()), "200 OK")
+        new_email = "new-owner@example.com"
+        before = self.mail.call_count
+        bad = self.call("/api/auth/email/change/request", "POST", {
+            "email": new_email, "password": "wrong-password-123"}, self.cookie)
+        self.assertEqual(bad["status"].split()[0], "403")
+        malformed = self.call("/api/auth/email/change/request", "POST", {
+            "email": "not-an-email", "password": self.password}, self.cookie)
+        self.assertEqual(malformed["status"].split()[0], "400")
+        self.assertEqual(self.mail.call_count, before)
+        result = self.call("/api/auth/email/change/request", "POST", {
+            "email": new_email, "password": self.password}, self.cookie)
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(result["json"]["pending_email"], new_email)
+        self.assertGreater(self.mail.call_count, before)
+        self.assertIn("舊登入電郵仍然有效", self.mail.call_args.args[2])
+        with app.db() as c:
+            row = c.execute("SELECT email,email_verified FROM shops WHERE user='shop'").fetchone()
+            self.assertEqual(row["email"], self.email)
+            self.assertEqual(row["email_verified"], 1)
+        self.assertEqual(self.call("/api/login", "POST", {
+            "user": self.email, "password": self.password})["status"], "200 OK")
+        token = self.token()
+        self.assertEqual(self.verify(token), "200 OK")
+        with app.db() as c:
+            row = c.execute("SELECT email,email_verified FROM shops WHERE user='shop'").fetchone()
+            self.assertEqual(row["email"], new_email)
+            self.assertEqual(row["email_verified"], 1)
+        self.assertEqual(self.verify(token), "400 Bad Request")
+        self.assertEqual(self.call("/api/login", "POST", {
+            "user": self.email, "password": self.password})["status"].split()[0], "401")
+        self.assertEqual(self.call("/api/login", "POST", {
+            "user": new_email, "password": self.password})["status"], "200 OK")

@@ -202,7 +202,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await otherPage.locator('dialog').waitFor({state:'hidden'});
  const extended=await snapshot(otherPage),afterHold=extended.orders.find(o=>o.id===mobileHold.id);
  assert.equal(afterHold.until,mobileHold.until+7200000);
- assert.equal(afterHold.holdExtensions[0].before,mobileHold.until);
+ assert.equal(afterHold.holdExtensions[0].before,mobileHold.until);assert.ok(afterHold.holdExtensions[0].actor);
  assert.deepEqual(extended.money,saved.money);assert.deepEqual(extended.items,saved.items);
  console.log('PASS mobile hold extension records original deadline without changing cash or inventory');
  await p.reload();await heading(p,'營運總覽');await otherPage.reload();await heading(otherPage,'營運總覽');
@@ -388,11 +388,10 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal((await staff.request.post(base+'/api/auth/verify/confirm',{headers,data:{token}})).status(),200)
  await p.locator('nav [data-do="tab:4"]').click()
  await p.locator('[data-do=workspaces]').click()
- await p.locator('[data-do=teamMember]').click()
- await fill(p,'user',user)
- await fill(p,'password','BrowserNewPass456!')
- await p.locator('dialog button[type=submit]').click()
- await p.locator('[data-do="teamMember:browser-worker"]').waitFor()
+ assert.equal(await p.locator('[data-do=teamMember]').count(),0)
+ assert.equal(await p.getByText('其他店舖帳號').count(),0)
+ const granted=await p.evaluate(async(user)=>{const r=await fetch('/api/workspaces',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user,role:'viewer',password:'BrowserNewPass456!'})});return {status:r.status,body:await r.text()}},user)
+ assert.equal(granted.status,200,granted.body)
  await p.locator('dialog [data-do=close]').click()
  await worker.goto(base+'/app')
  await heading(worker,'營運總覽')

@@ -190,3 +190,25 @@ class StockReasonTests(unittest.TestCase):
         for reason in ("", "補貨：", "損壞： ", "盤點：" + "x" * 81, "未知：x", None, 3):
             with self.subTest(reason=reason):
                 self.assertFalse(ledger.valid_stock_adjustment_reason(reason))
+
+
+class OrderChangeActorValidationTests(unittest.TestCase):
+    def test_optional_actor_is_validated_without_accepting_other_fields(self):
+        address = dict(at=1, reason="客人要求更改", fields=["where"])
+        self.assertTrue(ledger.valid_address_changes([address]))
+        self.assertTrue(ledger.valid_address_changes([dict(address, actor="Owner A")]))
+        self.assertFalse(ledger.valid_address_changes([dict(address, actor="")]))
+        self.assertFalse(ledger.valid_address_changes([dict(address, extra="x")]))
+        from managed_validation import line_snapshot
+        lines = [line_snapshot(dict(id="A", sku="A", name="Bag", color="", size="",
+                                    specs=[], price=1000, cost=200, qty=1))]
+        change = dict(at=1, reason="客人要求更改", lines=lines, fee=0, total=1000)
+        self.assertTrue(ledger.valid_item_changes([change]))
+        self.assertTrue(ledger.valid_item_changes([dict(change, actor="Owner A")]))
+        self.assertFalse(ledger.valid_item_changes([dict(change, actor="")]))
+        extension = dict(at=2500000, before=3000000, until=4000000, reason="客人要求")
+        order = dict(at=1000, until=4000000, holdExtensions=[extension])
+        self.assertTrue(ledger.valid_extensions(order))
+        self.assertTrue(ledger.valid_extensions(dict(order, holdExtensions=[dict(extension, actor="Owner A")])))
+        self.assertFalse(ledger.valid_extensions(dict(order, holdExtensions=[dict(extension, actor="")])))
+        self.assertFalse(ledger.valid_extensions(dict(order, holdExtensions=[dict(extension, extra="x")])))

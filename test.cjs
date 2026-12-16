@@ -30,8 +30,8 @@ await test('pending shipment correction, bulk listing and customer CSV preserve 
  const shop=blank('Fixture'),item={id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:3,low:1,img:''};upsert(shop,item,true);
  const o=place(shop,{A:1},{ship:'順豐送貨',customer:'Old',receiver:'Name',tel:'91234567',where:'Old address',mode:'direct',directState:'unpaid',method:'現金'},true);
  const before=JSON.stringify([o.lines,o.total,shop.money,shop.moves,shop.items]);
- correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'New address',reason:'客人要求更改'});
- assert.equal(o.address.where,'New address');assert.deepEqual(o.addressChanges[0].fields,['where']);assert.equal(JSON.stringify([o.lines,o.total,shop.money,shop.moves,shop.items]),before);
+ correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'New address',reason:'客人要求更改'},'Owner Test');
+ assert.equal(o.address.where,'New address');assert.deepEqual(o.addressChanges[0].fields,['where']);assert.equal(o.addressChanges[0].actor,'Owner Test');assert.equal(JSON.stringify([o.lines,o.total,shop.money,shop.moves,shop.items]),before);
  assert.throws(()=>correctOrderAddress(shop,o.id,{receiver:'Name',tel:'91234567',where:'New address',reason:'客人要求更改'}),/沒有變更/);
  assert.throws(()=>setProductListing(shop,['A','missing'],true));assert.equal(shop.items[0].archived,undefined);
  setProductListing(shop,['A'],true);assert.equal(shop.items[0].archived,true);assert.equal(shop.items[0].stock,3);assert.equal(o.state,'unpaid');
@@ -50,8 +50,8 @@ await test('custom dates, bulk price changes and customer profile cleanup',()=>{
 await test('unpaid order amendments preserve prices, reserve stock and reject paid changes',()=>{
  const shop=blank('Fixture');for(const id of ['A','B'])upsert(shop,{id,sku:id,name:'Bag '+id,specs:[],price:1000,cost:200,stock:3,low:1,img:''},true);
  const o=place(shop,{A:2},{customer:'Guest',ship:'自取',mode:'direct',directState:'unpaid',method:'現金'},true);shop.items[0].price=2000;
- const before=JSON.stringify([shop.items,shop.moves,shop.money]);amendOrder(shop,o.id,{A:1,B:2},'5','客人要求更改');
- assert.equal(o.total,3500);assert.equal(o.lines[0].price,1000);assert.equal(o.itemChanges[0].lines[0].qty,2);assert.equal(free(shop,shop.items[0]),2);assert.equal(free(shop,shop.items[1]),1);assert.equal(JSON.stringify([shop.items,shop.moves,shop.money]),before);
+ const before=JSON.stringify([shop.items,shop.moves,shop.money]);amendOrder(shop,o.id,{A:1,B:2},'5','客人要求更改','Owner Test');
+ assert.equal(o.total,3500);assert.equal(o.lines[0].price,1000);assert.equal(o.itemChanges[0].lines[0].qty,2);assert.equal(o.itemChanges[0].actor,'Owner Test');assert.equal(free(shop,shop.items[0]),2);assert.equal(free(shop,shop.items[1]),1);assert.equal(JSON.stringify([shop.items,shop.moves,shop.money]),before);
  assert.throws(()=>amendOrder(shop,o.id,{A:4},'0','客人要求更改'),/可售/);assert.throws(()=>amendOrder(shop,o.id,{A:0,B:0},'0','客人要求更改'),/至少/);
  transition(shop,o.id,'pay','現金');assert.throws(()=>amendOrder(shop,o.id,{A:1},'0','客人要求更改'),/未收款/);
 });

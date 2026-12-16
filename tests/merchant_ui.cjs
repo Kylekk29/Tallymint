@@ -140,7 +140,7 @@ async function test(){
  run("session={user:'owner',managed:true,role:'owner',entitlement:{active:true}}")
  context.response={user:'owner',workspaces:[{user:'owner',role:'owner'},{user:'away',role:'editor'}],members:[{user:'reader',role:'viewer'}]}
  await run("dispatch('workspaces')")
- assert.match(run("$('dialog').innerHTML"),/teamMember:reader/)
+ assert.doesNotMatch(run("$('dialog').innerHTML"),/teamMember|其他店舖帳號|授權其他店主/)
  assert.match(run("$('dialog').innerHTML"),/switch:away/)
  assert.equal(calls[0].headers['X-Tally-Workspace'],undefined)
  run("clearImageCache=async()=>{};const awayData=blank('Away')")
@@ -483,6 +483,25 @@ async function test(){
  assert.deepEqual(vt,{raw:'Abc_123-x',hash:'abc_123-X',query:'querytok',bad:''});
  assert.ok(!fs.readFileSync('ui.js','utf8').includes('Stripe 訂閱'));
  console.log('PASS email verification settings entry, token dialog and Stripe wording');
+ const emailChangeUi=JSON.parse(await run(`(async()=>{const saved={d,session,pro,cloud};try{
+  d=blank('Email Change UI');session={user:'v',role:'owner',staff:false,managed:true,actor:'v',displayName:'V',entitlement:{active:true,plan:'trial',until:Date.now()+86400000,email_verified:true,limits:{}}};
+  cloud=async path=>path==='/api/auth/session'?{user:'v',account_email:'old@example.com'}:(()=>{throw Error('unexpected '+path)})();
+  const h=settings();await emailChangeDialog();const dlg=document.querySelector('dialog').innerHTML;
+  return JSON.stringify({button:h.includes('data-do="emailChange"'),dialog:dlg.includes('name="email"')&&dlg.includes('name="password"'),old:dlg.includes('old@example.com'),handler:typeof emailChangeDialog==='function'});
+ }finally{({d,session,pro,cloud}=saved)}})()`));
+ assert.deepEqual(emailChangeUi,{button:true,dialog:true,old:true,handler:true});
+ console.log('PASS settings email-change entry and new-address confirmation dialog');
+ const actorTimeline=JSON.parse(run(`(()=>{const saved={d,session};try{
+  d=blank('Actor Timeline');upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:8,low:1,img:''},true);session={managed:true,role:'owner',user:'actor-owner',actor:'Owner A'};
+  const o=place(d,{a:1},{ship:'順豐送貨',customer:'Actor Guest',receiver:'Guest',tel:'91234567',where:'Old',mode:'hold',hours:24,method:'待付款'},true);
+  correctOrderAddress(d,o.id,{receiver:'Guest',tel:'91234567',where:'New',reason:'客人要求更改'},'Owner A');
+  extendHold(o,1,'客人要求','Owner A');
+  amendOrder(d,o.id,{a:2},'0','客人要求更改','Owner A');
+  const ev=orderEvents(o);
+  return JSON.stringify({addr:o.addressChanges[0].actor,hold:o.holdExtensions[0].actor,items:o.itemChanges[0].actor,text:['更改交收資料 · Owner A','延長留貨 · 客人要求 · Owner A','修改貨品及運費 · 客人要求更改 · Owner A'].every(x=>ev.includes(x))});
+ }finally{({d,session}=saved)}})()`));
+ assert.deepEqual(actorTimeline,{addr:'Owner A',hold:'Owner A',items:'Owner A',text:true});
+ console.log('PASS order change actors are stored and shown in timeline');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')

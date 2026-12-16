@@ -799,8 +799,16 @@ def application(e,start):
    if path=="/api/auth/verify/confirm" and method=="POST":
     token=p.get("token")
     if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
-    c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='verify' AND expires>?",(digest(token),now())).fetchone()
+    c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user,kind FROM email_tokens WHERE hash=? AND (kind='verify' OR kind LIKE 'email_change:%') AND expires>?",(digest(token),now())).fetchone()
     if not row:c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    if row["kind"].startswith("email_change:"):
+     new_email=row["kind"][len("email_change:"):]
+     if not EMAIL.fullmatch(new_email) or any(x["user"]!=row["user"] for x in email_accounts(c,new_email)):
+      c.rollback();return send("409 Conflict",{"error":"此電郵已被使用或資料已變更，請重新申請"})
+     c.execute("UPDATE shops SET email=?,email_verified=1 WHERE user=?",(new_email,row["user"]))
+     c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(row["user"],))
+     audit(c,"email.changed",row["user"],"login email changed");c.commit()
+     return send("200 OK",{"ok":True,"email_changed":True})
     repeated=False
     if not postgres_runtime.configured():
      repeated=trials.confirm(c,row["user"],now(),os.environ.get("TALLY_MFA_KEY","").encode())
@@ -1222,6 +1230,26 @@ def application(e,start):
     if not deliver_email_link(c,"verify",verify_token,previous,current["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}"):
      return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True})
+   if path=="/api/auth/email/change/request" and method=="POST":
+    if e.get("tally.role","owner")!="owner" or e.get("tally.staff"):return send("403 Forbidden",{"error":"只有店主可更改登入電郵"})
+    new_email=p.get("email");pw=p.get("password")
+    if not isinstance(new_email,str) or len(new_email)>254:return send("400 Bad Request",{"error":"請輸入新登入電郵"})
+    new_email=new_email.strip().lower()
+    if not EMAIL.fullmatch(new_email):return send("400 Bad Request",{"error":"請輸入有效電郵"})
+    if not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"請輸入目前密碼"})
+    if not r["email_verified"]:return send("409 Conflict",{"error":"請先驗證目前電郵"})
+    if new_email==r["email"].strip().lower():return send("400 Bad Request",{"error":"新電郵與目前登入電郵相同"})
+    if not rate(c,"email-change:"+r["user"],3):return send("429 Too Many Requests",{"error":"更改電郵要求太頻繁，請稍後再試"})
+    if not mail_ready():return send("503 Service Unavailable",{"error":"電郵服務暫時未能使用"})
+    if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
+    c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
+    if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if any(x["user"]!=r["user"] for x in email_accounts(c,new_email)):c.rollback();return send("409 Conflict",{"error":"此電郵已被其他帳戶使用"})
+    c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(r["user"],))
+    change_token,previous=prepare_email_link(c,r["user"],"email_change:"+new_email);c.commit()
+    if not deliver_email_link(c,"email_change",change_token,previous,new_email,"確認你的 Tallymint 新登入電郵",f"請開啟以下連結確認更改 Tallymint 登入電郵（24 小時內有效）：\n\n{verify_url(change_token)}\n\n確認前舊登入電郵仍然有效。如非本人操作，請忽略此郵件。"):
+     return send("503 Service Unavailable",{"error":"確認電郵未能寄出，請稍後重試"})
+    return send("200 OK",{"ok":True,"pending_email":new_email})
    if path=="/api/auth/migrate" and method=="POST":
     if not account_v2_enabled():return send("409 Conflict",{"error":"資料升級尚未啟用"})
     pw,rev=p.get("password"),p.get("revision")

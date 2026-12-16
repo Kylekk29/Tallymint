@@ -540,7 +540,7 @@ const addressReasons=['客人要求更改','修正輸入錯誤'];
 function canCorrectAddress(o,now=Date.now()){
  return !!(o&&pending(o)&&o.customer!=='已刪除'&&o.ship!=='自取'&&(o.state!=='hold'||o.until>now));
 }
-function correctOrderAddress(shop,id,fields,now=Date.now()){
+function correctOrderAddress(shop,id,fields,actor='',now=Date.now()){
  const o=shop.orders.find(x=>x.id===id);check(canCorrectAddress(o,now),'訂單已交付、取消或逾期，不能修改寄件資料');
  const address={name:clean(fields.receiver,80),tel:clean(fields.tel,24),where:clean(fields.where,240)};
  check(/^\+?[\d() -]{8,24}$/.test(address.tel)&&address.tel.replace(/\D/g,'').length>=8,'請核對電話號碼');
@@ -548,7 +548,7 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  const changed=Object.keys(address).filter(k=>address[k]!==o.address?.[k]);
  check(changed.length,'寄件資料沒有變更');
  const history=o.addressChanges||[];check(history.length<100,'修改紀錄已達上限，請聯絡支援');
- o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed}];
+ o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed,actor}];
  return o;
 }
 const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨','部分取消'];
@@ -575,12 +575,12 @@ function repeatBasket(shop,order){
  return draft;
 }
 const holdReasons=['客人要求','等待確認交收','店舖安排'];
-function extendHold(o,hours,reason,now=Date.now()){
+function extendHold(o,hours,reason,actor='',now=Date.now()){
  check(o?.state==='hold'&&o.until>now&&o.customer!=='已刪除','留貨已失效，請重新核對庫存');
  const rows=o.holdExtensions||[],until=o.until+integer(hours,1,720)*3600000;
  check(until<=o.at+720*3600000,'由開單起計，留貨不可超過 720 小時');
  check(rows.length<50&&now>=(rows.at(-1)?.at||0)&&holdReasons.includes(reason),'請核對延長原因、次數及裝置時間');
- o.holdExtensions=[...rows,{at:now,before:o.until,until,reason}];
+ o.holdExtensions=[...rows,{at:now,before:o.until,until,reason,actor}];
  o.until=until;
 }
 function orderAmendmentBlockReason(shop,o,now=Date.now()){
@@ -601,7 +601,7 @@ function orderLineSnapshot(line){
  const {id,qty,sku,name,color,size,price,cost}=line;
  return {id,qty,sku,name,color,size,price,cost,...(line.costKnown===true?{costKnown:true}:{}),...(Object.hasOwn(line,'specs')?{specs:structuredClone(line.specs)}:{})};
 }
-function amendOrder(shop,id,quantities,feeValue,reason,now=Date.now()){
+function amendOrder(shop,id,quantities,feeValue,reason,actor='',now=Date.now()){
  const o=shop.orders.find(x=>x.id===id);check(canAmendOrder(shop,o,now),'只可修改未收款、未逾期且沒有折扣或預訂的訂單');
  check(quantities&&typeof quantities==='object'&&!Array.isArray(quantities)&&amendmentReasons.includes(reason),'請核對貨品及修改原因');
  const old=new Map(o.lines.map(l=>[l.id,l])),lines=[];
@@ -618,7 +618,7 @@ function amendOrder(shop,id,quantities,feeValue,reason,now=Date.now()){
  if(reason==='部分取消')check(fee===o.fee&&lines.length<=o.lines.length&&lines.every(l=>old.has(l.id)&&l.qty<=old.get(l.id).qty)&&total<o.total,'請減少至少一件貨品並保留原運費');
  check(fee!==o.fee||!mergeEqual(lines,o.lines),'訂單沒有變更');
  const history=o.itemChanges||[];
- o.itemChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason,lines:o.lines.map(orderLineSnapshot),fee:o.fee,total:o.total}];
+ o.itemChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason,lines:o.lines.map(orderLineSnapshot),fee:o.fee,total:o.total,actor}];
  o.lines=lines;o.fee=fee;o.total=total;return o;
 }
 function setProductListing(shop,ids,archived){
