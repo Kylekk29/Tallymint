@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-15 order success available stock
+
+- Commit `546a9ab09829aaadc6b6912431885a67e047d6fe`: order success panel now shows 可售更新 per line; only created order; PWA v43.
+- tests/merchant_ui.cjs new VM test PASS（hold qty2 from stock5 → 可售3；created=false no panel）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。PAGE-UX-15 VERIFIED; UI/UX 15／0／10／67；overall 56／25／137／261／9.
+
 ## 2026-12-16 · PAGE-UX-23 coupon quote UI fixes
 
 - Commit `3d54feb1bf5393759f3d36275db6690b652b0fe1`: fixed stale quote closure (`attempt===quoteVersion`), added remaining_total/remaining_shop copy and explicit remove button; invalid code retains plan summary; PWA v42.

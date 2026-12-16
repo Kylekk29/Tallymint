@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-15 成功頁「可售更新」（最新）
+
+- Commit `546a9ab09829aaadc6b6912431885a67e047d6fe`：`orderQuickActions(o,created)` 在 `created=true` 時加「可售更新」panel，逐行顯示貨品×數量及最新 `free(d,item)` 可售數；只喺 server receipt 確認後 orderView 成功畫面出現。PWA v43。
+- Tests: `tests/merchant_ui.cjs` 新 VM test 用 hold 單 qty2 from stock5 確認「可售更新」「可售 3」，created=false 唔顯示；node test.cjs 51 groups PASS；merchant_ui／specs PASS。
+- Tracker: PAGE-UX-15 PARTIAL → **VERIFIED**（owner CI waiver）；UI/UX 15 VERIFIED／0 pending／10 partial／67 NOT REVIEWED；P0 37／5／89／69；overall 56／25／137／261／9。
+
 ## 2026-12-16 · PAGE-UX-23 優惠碼 quote UI 修正（最新）
 
 - Commit `3d54feb1bf5393759f3d36275db6690b652b0fe1`：修好 quote closure 真正 bug（`attempt===quoteVersion`，之前誤寫未定義 `version`，令有效 quote 永遠被當 stale）；成功訊息加 `remaining_total`／`remaining_shop`；加獨立「移除優惠碼」button；無效碼保留目前方案應付摘要。PWA v42。
