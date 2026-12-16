@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 設定頁電郵驗證入口及文案修正
+
+- 未驗證店主的設定頁新增「帳戶電郵」區塊，可重寄電郵、查看 dev 指示，或貼上驗證連結／代碼完成驗證；刪除帳戶文案唔再提 Stripe，改為「停止仍有效的訂閱（如有）」。PWA cache v50。
+
 ## 2026-12-16 · Dev plain-HTTP origin bypass
 
 - 只限 `--plain-http` dev：避免 localhost／127.0.0.1 同 configured LAN origin 不一致造成「來源驗證失敗」。Production 仍然 exact-origin 檢查；唔係 CORS wildcard。

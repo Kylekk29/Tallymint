@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · settings email-verification entry and Stripe wording
+
+- Commit `d8bb22b077b7a4c9e0215dfdb4c29cb12dc12586`: settings email verification section for unverified owners; resend guidance + paste link/token dialog; token parser accepts raw/query/hash; hides onboarding until verified; PWA v50.
+- Removed "Stripe 訂閱" from delete-account confirmation; wording now "會停止仍有效的訂閱（如有）".
+- tests/merchant_ui.cjs new VM test PASS; tests/browser.cjs full suite exit 0 after it opens 更多操作及歷史紀錄 before the now-secondary refund button; node test.cjs 51 groups PASS; specs PASS.
+
 ## 2026-12-16 · dev-only origin bypass (plain HTTP)
 
 - Cause: dev server ORIGIN `http://192.168.1.30:8000` rejected localhost/127.0.0.1 POST with 403 來源驗證失敗. Not CORS.

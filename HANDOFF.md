@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · 設定頁電郵驗證入口 + 移除 Stripe 字眼（最新）
+
+- Commit `d8bb22b077b7a4c9e0215dfdb4c29cb12dc12586`：未驗證 owner 的店舖設定新增「帳戶電郵」section（未驗證 badge）；有「重新寄出驗證電郵」及「貼上驗證連結／代碼」。`verificationToken()` 接受 raw token、`?verify=`、`#verify=`；`verifyTokenDialog()` POST `/api/auth/verify/confirm`，成功 refresh `/api/entitlement`、apply、render、toast。`showEmailVerification()` modal 亦加 paste button。未驗證時隱藏 `/api/onboarding` 的「查看開店指引」按鈕避免 403。PWA v50。
+- 刪除帳戶確認文案由「會取消仍有效的 Stripe 訂閱」改為「會停止仍有效的訂閱（如有）」（現時冇用 Stripe）。
+- Tests: merchant_ui 新 VM test（settings 未驗證入口、popup/dialog、token parser、無 Stripe 字眼）；browser e2e 退款步驟改為先開「更多操作及歷史紀錄」再 click，full suite exit 0；node test.cjs 51 groups PASS；merchant_ui/specs PASS。
+- Counts unchanged: UI/UX 20／0／9／63；P0 37／5／89／69；overall 61／25／136／257／9。
+
 ## 2026-12-16 · Dev-only plain-HTTP origin bypass（owner requested）
 
 - 原因：port 8000 dev server 以 `--lan-ip 192.168.1.30 --plain-http` 啟動，ORIGIN 係 `http://192.168.1.30:8000`；用 `http://127.0.0.1:8000`／`http://localhost:8000` 開 app 時，POST 被 exact-origin guard 403「來源驗證失敗」。
