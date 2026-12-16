@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 統一「已付款待交收」狀態用語
+
+- 全站 paid 狀態統一用「已付款待交收」；需要區分時加（寄件）／（自取／面交）；移除待寄件／待交付／待自取字眼。PWA cache v57。
+
 ## 2026-12-16 · 視覺 review：降低陰影、任務優先密度
 
 - 以 current overview screenshot 及 CSS review 確認主要 surface 無陰影、工作台先於 charts；tracker UX-VIS-04 及 UX-VIS-06 升 VERIFIED（no code change）。

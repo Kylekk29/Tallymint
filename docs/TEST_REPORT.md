@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-NAV-07 unified paid awaiting-delivery wording
+
+- Commit `cda6d7a30d15322b8ea16f305ab0cd001bd5082a`: paid state/orderStatus/overview grouping/shipping stats/CRM/landing now use 已付款待交收 (qualifiers only where needed); no 待寄件／待交付／待自取; PWA v57.
+- tests/merchant_ui.cjs VM test PASS; node test.cjs 51 groups PASS; merchant_ui/specs/landing PASS; browser full suite exit 0.
+- UX-NAV-07 → VERIFIED；UI/UX 41/0/5/46；overall 82/25/132/240/9；P0 37/5/89/69.
+
 ## 2026-12-16 · UX-VIS-04/06 visual density review
 
 - Current 1366 overview screenshot (audit-1366-tab-5.png) reviewed: task workbench dense rows before charts; panel/tile/stat/stock-row shadow removed via final page.html rule; only dialogs/control states retain shadows.

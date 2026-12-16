@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 7 | 15 | 0 | 2 | 119 |
-| UI/UX 微項 | 36 | 3 | 0 | 25 | 0 | 0 | 64 |
+| UI/UX 微項 | 36 | 2 | 0 | 26 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 240 | 133 | 25 | 81 | 0 | 9 | 488 |
+| 合計 | 240 | 132 | 25 | 82 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 46 | 6 | 0 | 40 | 0 | 0 | 92 |
+| UI | 46 | 5 | 0 | 41 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -452,7 +452,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-NAV-04 | UI | 電腦 Sidebar 可收合 — 收合後保留 tooltip/鍵盤及當前頁，偏好跨裝置如需保留則落 DB。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-NAV-05 | UI | 返回列表時保留搜尋、篩選及捲動位置 — 返回原列表不跳頂；換店/登出清除舊店狀態。 | pageScroll 按 tab 儲存／還原；reset() 清空；order／customer／shipping query/filter 跨 render 保存；switch/logout 經 enterLogin→reset 清舊店狀態。 | 2026-12-16 VM 確認 tab 5→8→5 還原 111，memory {5:111,8:222}；reset/switch/logout 會清空；冇 blocking acceptance gap。 | — | ui.js; tests/merchant_ui.cjs; tests/browser.cjs | — | 沿用現有 role／tenant／origin／CSRF 守衛；本次只係 UI／evidence 審查，冇新增資料權限。 | tests/merchant_ui.cjs per-tab scroll memory restores previous position; browser.cjs navigation/search regression; code review pageScroll/reset | 2026-12-16 fast suites PASS: node test.cjs 51 groups, merchant_ui, specs, landing; tests/browser.cjs full suite exit 0（all 9 pages, mobile widths, checkout/refund flows）; owner local-verification acceptance. | c93788324e31cce843357479b442011812090185 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-NAV-06 | UI | 避免開啟不必要嘅多層彈窗 — 單一 modal/drawer 流程，Escape 返回正確層，敏感確認不省略。 | 單一 <dialog>；modal 重用／replace 內容並保留 opener；closeBox 還原焦點；Escape／oncancel 返回當前層；敏感確認（取消、清除、退款等）保留獨立 modal。 | 2026-12-16 重審：code review 及 modal/focus tests PASS；冇 blocking acceptance gap。 | — | ui.js; tests/merchant_ui.cjs; tests/browser.cjs | — | 敏感操作 confirmation 保留；單一 dialog 防止層疊；server 授權不變。 | tests/merchant_ui.cjs modal lifecycle/focus tests; tests/browser.cjs modal interactions; ui.js modal/closeBox review | 2026-12-16 fast suites PASS: node test.cjs 51 groups, merchant_ui, specs, landing; tests/browser.cjs full suite exit 0（all 9 pages, mobile widths, checkout/refund flows）; owner local-verification acceptance. | c93788324e31cce843357479b442011812090185 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
-| UX-NAV-07 | UI | 同一功能避免使用不同名稱 — 全站一致用開單、留貨、可售、已付款待交收；查找舊文案。 | 全站正式介面用語統一：ui.js（51）、web/admin.html（5）、web/landing.html（3）、core.js（4）使用者文字由「商品」改為「貨品」；舊 CSV 匯入 alias「商品編號／商品名稱」保留相容；重建 Tallymint.html／web/index.html／License-Desk.html，PWA cache v36。 | 「貨品」用詞已統一並通過 JS tests 及 landing browser；browser.cjs 因其他 stale locator／長等時未完成（owner 指示先跳過）；逐頁視覺、鍵盤、真機及其他 zh-HK 用詞未全面審查。 | — | ui.js; core.js; web/admin.html; web/landing.html; Tallymint.html; web/index.html; web/sw.js; tests/browser.cjs; tests/merchant_ui.cjs; tests/specs.cjs | — | 保留舊 CSV alias 向後相容；未改交易邏輯、權限、租戶或 server 驗證規則。 | node test.cjs（49 groups）；tests/merchant_ui.cjs；tests/specs.cjs；tests/landing.cjs（320/390/768/1024/1440）；browser.cjs 只行到部分（stale locators） | 2026-12-16 node test.cjs 49 groups PASS；merchant_ui、specs exit 0；landing 5 widths PASS；browser.cjs 部分運行，owner 指示跳過長 retry；exact-commit CI NOT RUN ([skip ci])。 | 827934659ec496e5e411a9fca1178eaeacbdc227 | NOT RUN [skip ci] | 逐頁視覺／鍵盤／真機、完整 browser regression 及其他 zh-HK 用詞審查未完成。 | PARTIALLY IMPLEMENTED |
+| UX-NAV-07 | UI | 同一功能避免使用不同名稱 — 全站一致用開單、留貨、可售、已付款待交收；查找舊文案。 | 全站用「貨品」等 canonical 用語；paid 狀態統一用「已付款待交收」：states.paid、orderStatus（自取／寄件同一 label）、overview 分組（加了寄件／自取 qualifier）、shipping stats／filters、stockChart 說明、CRM counts、封存客戶提示及 landing demo 全部一致；保留 CSV 舊 alias。 | 2026-12-17 已清除剩餘待寄件／待交付／待自取字眼並加 VM/static test；browser full suite exit 0；冇 blocking acceptance gap。 | — | ui.js; tests/merchant_ui.cjs; web/landing.html; Tallymint.html; web/index.html; web/sw.js | — | 只改顯示文案；權限、交易邏輯、狀態值、CSV alias 及 server validation 不變。 | tests/merchant_ui.cjs paid-awaiting-delivery status terminology VM test + static scan ui.js/landing.html for old terms; existing browser full suite | 2026-12-17 node test.cjs 51 groups PASS；merchant_ui／specs／landing PASS；browser full suite exit 0；owner local-verification acceptance。 | cda6d7a30d15322b8ea16f305ab0cd001bd5082a | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-NAV-08 | UI | 新增快捷鍵及快速搜尋 — 可發現且不覆蓋瀏覽器/輸入快捷鍵，鍵盤及讀屏驗收。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-BTN-01 | UI | 統一主要、次要及危險按鈕樣式 — 用語義樣式及一致高度，刪除使用明確文字而非只紅色。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-BTN-02 | UI | 主要操作一眼可見 — 每個工作區明確主 CTA，優先低點擊核心流程。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-NAV-07 狀態用語統一（最新）
+
+- Commit `cda6d7a30d15322b8ea16f305ab0cd001bd5082a`：paid 狀態統一用「已付款待交收」：`states.paid`、`orderStatus`（自取／寄件同一 label）、overview 分組加（寄件）／（自取／面交）qualifier、shipping stats／filters、stockChart 說明、CRM counts、封存提示及 landing demo；無待寄件／待交付／待自取。保留 CSV alias；PWA v57。
+- Tests：merchant_ui VM test（orderStatus 兩個 ship 都係已付款待交收＋static scan）PASS；node test.cjs 51 groups；merchant_ui／specs／landing PASS；browser full suite exit 0。
+- Tracker：**UX-NAV-07 → VERIFIED**；UI/UX 41 V／0 pending／5 partial／46 NR；overall 82／25／132／240／9；P0 37／5／89／69。
+
 ## 2026-12-16 · UX-VIS-04／06 視覺 review → VERIFIED（最新）
 
 - 以 current 1366 browser screenshot（audit-1366-tab-5.png）＋ CSS 規則 review：`page.html` final `.panel,.tile,.stats .stat,.stock-row{box-shadow:none}`，大 shadow 只用 auth dialog 等；overview 先顯示每日工作台（密集 work-item list、min 46px、每行狀態金額）＋最近訂單 list，再 analytics/charts；browser 有 workbench top < analytics top assertion。
