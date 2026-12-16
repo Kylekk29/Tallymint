@@ -1,5 +1,9 @@
 # V1.0 測試證據
 
+## 2026-12-16 · 商品、客戶及報表
+
+78bc2c2 至 6eadbf0 分批執行 workbook.cjs、CRM 及權限、鎖定目錄、定價、規格、圖像及備份測試。最終 JS 45 組 PASS。首次單獨跑工作區測試時載入 WSGI 早於測試 Origin 設定，已更正載入次序，11 項圖片及規格相關測試通過。此批未重跑完整瀏覽器及 PostgreSQL 套件。
+
 ## 2026-12-16 · 訂單與庫存
 
 84a9a45 至 5ea7ff0 分批測試見 P0_COMMERCIAL_ACCEPTANCE_REPORT.md。訂單階段 Chromium 覆蓋手機延長、標籤及內部備註。之後商品修改執行 43 JS groups、merchant_ui 及 test_specs、test_staff 共 15 項。商品新增流程的真機及完整瀏覽器驗收 NOT RUN。

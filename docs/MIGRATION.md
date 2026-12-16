@@ -1,5 +1,9 @@
 # V1 資料相容與還原
 
+## 2026-12-16 · 商品、客戶及報表
+
+新欄位 extraImages、importReceipts、customers[].tags、costKnown 及 expenseCategory 由店舖文件保存。原有成本 0 不自動核實。圖片備份驗證需使用支援附圖的版本，切勿用舊寫入端回滾新文件。
+
 ## 2026-12-16 · 訂單與庫存
 
 店舖文件增加選填 holdExtensions、internalHistory、catalogGroups、groupIds、stockCount 及異動批次資料。毋須回填歷史交易。前後端需同步更新。升級前請先備份，避免以舊寫入端覆蓋新欄位。

@@ -1,5 +1,9 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · 商品、客戶及報表
+
+6eadbf0 已包括 Excel、客戶、報表及多圖。詳見 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md。下一批 F14 付款更正及 F15 部分取消。F11 已付款改單政策未批。保持 NO-GO。
+
 ## 2026-12-16 · 訂單與庫存
 
 84a9a45 至 5ea7ff0 已推送。已加入留貨延長、內部紀錄、複製訂單、商品批量操作、盤點、分類及供應商。下一項 E13。詳見 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md。仍有 180 項 P0 未正式驗收。

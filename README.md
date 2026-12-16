@@ -1,5 +1,9 @@
 # Tallymint Cloud · IG 小店管家
 
+## 2026-12-16 · 商品、客戶及報表
+
+Product imports accept UTF-8 CSV and single-sheet XLSX with literal values. For the local Chromium worksheet check run node tests/workbook.cjs. See docs/MERCHANT-GUIDE.md for limitations.
+
 ## 2026-12-16 · P0
 
 See the [P0 acceptance report](docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md) for local evidence and outstanding checks. Production release remains on hold.
