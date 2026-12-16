@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-11 商品大圖＋圖片 fallback（最新）
+
+- Commit `3c4754dac8fdc562f87fd212dc3f7f0ba3561f00`：商品 detail hero／extraImages 變成可點擊 `photo:` button（data-index），開「商品大圖」modal 可返回詳情；viewer 亦 allowed；全部 `<img>` 加 data-fallback，error listener 隱藏爛圖並加 container `.img-broken` placeholder。PWA v56。
+- Tests：browser detail→zoom→返回、404 img probe 確認 `.img-broken`＋img hidden；merchant_ui viewer/owner allowed photo；node test.cjs 51 groups；merchant_ui／specs PASS；browser full exit 0。
+- Tracker：**PAGE-UX-11 → VERIFIED**；UI/UX 38 V／0 pending／6 partial／48 NR；overall 79／25／133／242／9；P0 37／5／89／69。
+
 ## 2026-12-16 · UX-FEED-08 role-aware empty-state CTAs（最新）
 
 - Commit `b3ad5a236aa05169048970608bc3368e12a407e4`：`stockEmptyActions()` 加 stock list／grid 空狀態 CTA（filter 無結果→清除；無貨品→新增＋匯入，quick-sale→前往庫存；viewer 只有查看冇寫入）；shipping 空→選擇貨品開單、搜尋無結果→清除搜尋、其他 filter→查看待處理；CRM 無結果→清除搜尋、無客戶→新增客戶＋owner 匯入 CSV。PWA v55。

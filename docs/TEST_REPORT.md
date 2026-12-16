@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-11 image zoom and fallback
+
+- Commit `3c4754dac8fdc562f87fd212dc3f7f0ba3561f00`: detail hero images clickable to 商品大圖 (owner+viewer); all img get data-fallback and error handler hides broken image/adds .img-broken placeholder; PWA v56.
+- tests/browser.cjs detail→photo→返回商品詳情 PASS; 404 image probe gives .img-broken and img hidden; merchant_ui viewer/owner photo allowed VM PASS; fast suites and browser full exit 0.
+- PAGE-UX-11 → VERIFIED；UI/UX 38/0/6/48；overall 79/25/133/242/9；P0 37/5/89/69.
+
 ## 2026-12-16 · UX-FEED-08 role-aware empty-state CTAs
 
 - Commit `b3ad5a236aa05169048970608bc3368e12a407e4`: stock list/grid filters, shipping, CRM empty states now expose role-aware CTAs (add/import/reset); viewer sees no write CTA; PWA v55.
