@@ -33,6 +33,8 @@ class SalesChannelTests(unittest.TestCase):
             self.assertEqual(basic["json"]["rows"][1],["C1","Amy","使用中"])
             contacts=self.call(url,"POST",dict(contact=True),owner)
             self.assertIn("12345678",contacts["json"]["rows"][1])
+            self.assertEqual(contacts["json"]["rows"][1],["C1","Amy","使用中","@amy","12345678",""])
+            self.assertNotIn("@amy",str(basic["json"]))
             self.assertNotIn("private",str(contacts["json"]))
             denied=self.call(url,"POST",dict(contact=True),owner,{"HTTP_X_TALLY_WORKSPACE":"another"})
             self.assertFalse(denied["status"].startswith("2"))

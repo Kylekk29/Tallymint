@@ -74,6 +74,12 @@ await test('CRM same names stay distinct and historical snapshots do not follow 
  saveCustomer(shop,a.id,{name:'New name',shippingAddress:'Locker B'});assert.equal(shop.customers[0].note,'Original');assert.equal(first.address.where,'Locker A');assert.equal(first.customer,'Same');assert.equal(first.customerId,a.id);assert.equal(crmGroups(shop).length,3);
  saveCustomer(shop,b.id,{name:'Same',archived:true});assert.throws(()=>place(shop,{a:1},{...base,customerId:b.id},true),/封存/);
 });
+await test('IG and WhatsApp fields stay optional, validated, exportable and cleared without external linkage',()=>{
+ const shop=blank('Contact fields');assert.throws(()=>saveCustomer(shop,null,{name:'Bad IG',instagram:'x'.repeat(81)}),/請核對客戶資料/);assert.throws(()=>saveCustomer(shop,null,{name:'Bad phone',phone:'abc'}),/請核對電話/);assert.throws(()=>saveCustomer(shop,null,{name:'Bad newline',instagram:'line\nbreak'}),/請核對客戶資料/);assert.throws(()=>saveCustomer(shop,null,{name:'Bad email',email:'not-an-email'}),/請核對電郵/);
+ const c=saveCustomer(shop,null,{name:'Contact OK',instagram:'@valid',phone:'+852 9123 4567'}),minimal=saveCustomer(shop,null,{name:'No contacts'});assert.equal(c.instagram,'@valid');assert.equal(c.phone,'+852 9123 4567');assert.equal(minimal.instagram,'');assert.equal(minimal.phone,'');const csvRows=customerCSV(shop),cc=csvRows.find(r=>r[0]===c.id);assert.equal(cc[2],'@valid');assert.equal(cc[3],'+852 9123 4567');
+ const cleared=clearCustomerProfile(shop,c.id);assert.equal(cleared.id,c.id);assert.equal(cleared.name,'已清除客戶');assert.equal(cleared.instagram,'');assert.equal(cleared.phone,'');assert.equal(cleared.email,'');assert.equal(cleared.note,'');assert.equal(cleared.shippingName,'');assert.equal(cleared.shippingAddress,'');assert.equal((cleared.tags||[]).length,0);assert.equal(cleared.archived,true);
+ const old=session;try{session={role:'viewer'};assert.equal(crmEnabled(),false);assert.equal(allowed('crmEdit'),false)}finally{session=old}
+});
 await test('event-based deposits, balance, refunds and monthly recognition',()=>{
  const shop=blank('Payments');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const o=place(shop,{a:1},{ship:'自取',customer:'Guest',mode:'direct',directState:'unpaid',method:'現金'},true);
