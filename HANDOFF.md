@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · P0 evidence audit batch：6 more VERIFIED；J13／J12 降回 PARTIAL（最新）
+
+- `p0-evidence-auditor` local rerun: `test_billing` 11 OK、`test_commercial_codes` 10 OK、`test_policy_v2` 11 OK、`test_sales_channels` 5 OK、`node test.cjs` 50 groups PASS，**`tests/browser.cjs` full suite exit 0，全部 PASS**（incl. channelPicker、demo、signin、admin、mobile）。
+- 按 owner CI waiver：**J10、BIL-03、L02、CP-06、DM-01、L01 → VERIFIED**（local tests＋code review；DM-01/L01 由 PARTIAL 升）。
+- 按 audit 真缺口：**J13、J12 → PARTIALLY IMPLEMENTED**（J13：冇 approve/reject notification，manual_exception 終止冇 resolution path；J12：只驗 base64＋magic bytes＋8MB，未真正 decode 圖片，17-byte 假 PNG 也可接受，商戶上載 UI 未有 repo browser test）。
+- **未 promote CP-02**：audit 提出 `cycle_limit` 有 stored/returned/displayed（UI「最多 N 期」）但 quote/consume 未見 enforcement；要 clarify owner 語義，CP-01/J07/J08 也可能受影響，暫不改其 status，記錄為 follow-up。
+- 最新：**P0 39 VERIFIED／5 pending／87 PARTIAL／69 NOT REVIEWED（200）**；全部 **43 VERIFIED／25 pending／142 PARTIAL／269 NOT REVIEWED／9 deferred（488）**；UI/UX 0／0／17／75。
+
 ## 2026-12-16 · E15 SKU-history uniqueness integrity fix（最新）
 
 - R04 gap audit found a real ambiguity: a newly renamed item could leave old SKU in `skuHistory`, then a new item could reuse that old SKU/barcode and make exact search match two items; server also accepted malformed `skuHistory`.

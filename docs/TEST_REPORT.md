@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · P0 evidence audit batch (browser full suite PASS)
+
+- Audit local rerun: test_billing 11 OK、test_commercial_codes 10 OK、test_policy_v2 11 OK、test_sales_channels 5 OK、node test.cjs 50 groups PASS；tests/browser.cjs full suite exit 0 all PASS（channelPicker、demo、signin、admin flows、mobile）。
+- Promoted under owner CI waiver: J10、BIL-03、L02、CP-06、DM-01、L01 → VERIFIED。Downgraded with real gaps: J13（notification、manual_exception resolution）、J12（no full image decode、no merchant upload browser test）→ PARTIAL。
+- CP-02 not promoted: cycle_limit stored/returned/displayed but no enforcement observed; owner semantics needed. P0 → 39／5／87／69；overall → 43／25／142／269／9.
+
 ## 2026-12-16 · E15 SKU-history uniqueness integrity follow-up
 
 - Commit `acb8b119e12e84f5ae1df4a8f2d8e427d9d27fb3`：`skuHistory` shape validation + canonical uppercase; shop-wide uniqueness across sku/barcode/history in client upsert/validateMergedShop and server managed_validation; duplicate barcode-validation fragment removed; PWA v38.
