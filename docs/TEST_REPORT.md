@@ -1,5 +1,15 @@
 # V1.0 測試證據
 
+## P0 revision/receipt and dispatch cash integrity (2026-12-16)
+
+- Base `b7e3156dc5289d69ed63cc0ac5af93f2dbff58f7`. Shop PUT checks affected revision row count before persisting committed operation receipt. A failed CAS rolls back the caller's transaction (including public projections), not a false success. Existing writer lock, receipt retention (30 days), authorization and HTTP upstream configuration retained.
+- Legacy paid-to-sent transitions now require exact existing linked cash total and no prior linked refund; any failing order rejects the entire proposed batch. New collected sale and event-payment branches unchanged. Historic discrepancies remain readable and unrelated edits allowed. No automatic cash adjustment or stock mutation outside the existing transaction. Existing frontend may display generic rejection; targeted merchant guidance is still needed.
+- F28, ST-01, DB-03, PAY-01, F27, OR-03 advanced, all remain PARTIALLY IMPLEMENTED. P0 19 VERIFIED / 15 pending / 31 partial / 57 not reviewed. P1/P2 unchanged. Six related requirements, not six independent features; 30-ID target unmet.
+- Actual local Python 3.13.5: `test_shop_commit.py` 7/7 PASS using independent SQLite connections (including same-revision competition, stale/missing rows, rollback, receipt collision); exact source/test Git blobs 94bac5569bb22e74d57888b299e1390e83c1250d / fcf5a455fcc833b2237d7f9a71482c21c6128cc6. Extracted real legacy _cash_changes function: baseline 5/11 PASS, fixed 11/11 PASS (event-payment branch not exercised); fixed excerpt hash e8fba36d217dd239dbca38a269de2f8d226514b9, test blob 03d60874780f03b28b4f8d61ad3bc138bc6d27ea. py_compile of isolated source/test files PASS. Full new ledger and API last-unit/rebase/receipt tests NOT RUN. Updated expired fixed-date new-hold fixture in test_ledger.py to clock-relative dates; historical fixtures otherwise preserved.
+- Canonical Git clone still blocked by DNS; no complete worktree, full Python/JS/API suite, canonical validator/build, PostgreSQL, staging/mobile or load test. Structural 488 IDs checked; no new VERIFIED. No frontend assets/schema/production/billing changes. [skip ci] only; no Actions used as acceptance.
+- Next P0: ST-02 inventory invariant and preorder allocation; N19 genuine concurrent business/load tests; PAY-02 refund/return; finish actual browser/API validation and clear historical discrepancies without rewriting the ledger. Continue P0 before P1/P2.
+
+
 ## P0 retained-shop access and locked writer safety (2026-12-16)
 
 - Base `fefe9339a8ed81b6de72b8e1d90a32bb6a9421e6`. Account deletion now revokes owner/staff sessions, email tokens and public tracking projections atomically with scheduling; existing retained deleted shops are denied by central auth, staff eligibility and public lookup. No physical deletion or policy change: retained business documents and other tenants remain intact; expired subscriptions remain readable.

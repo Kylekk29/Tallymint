@@ -464,6 +464,21 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(len(committed["file"]["data"]["orders"]),1)
    self.assertEqual(len(committed["file"]["data"]["money"]),int(winner==0))
    self.assertTrue(self.call("/api/shop","PUT",bodies[winner],cookie)["json"]["duplicate"])
+   loser=1-winner
+   def receipt(index,abandon=False):
+    return self.call("/api/shop/reconcile","POST",dict(operation_id=bodies[index]["operation_id"],abandon=abandon),second)["json"]
+   self.assertEqual(receipt(winner),{"state":"committed","revision":3})
+   self.assertEqual(receipt(loser),{"state":"unknown","revision":None})
+   # Rebasing the losing order onto the fresh revision must not permit overselling.
+   rebased=deepcopy(committed["file"]);next_data=rebased["data"]
+   losing_data=bodies[loser]["file"]["data"];new_order=deepcopy(losing_data["orders"][0])
+   new_order["number"]="TM-00002"
+   next_data["serial"]=2;next_data["orders"].insert(0,new_order)
+   next_data["money"]+=deepcopy(losing_data["money"])
+   retry=dict(file=rebased,revision=3,operation_id=bodies[loser]["operation_id"])
+   self.assertEqual(self.call("/api/shop","PUT",retry,second)["status"].split()[0],"400")
+   self.assertEqual(receipt(loser,True),{"state":"abandoned","revision":None})
+   self.assertEqual(self.call("/api/shop","PUT",bodies[loser],cookie)["status"].split()[0],"409")
    self.assertEqual(self.call("/api/shop",cookie=cookie)["json"],committed)
 
  def test_reconcile_receipt_and_abandon_fences_delayed_write(self):

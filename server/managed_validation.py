@@ -410,6 +410,9 @@ def _cash_changes(previous, data, old_orders, orders, now_ms, payments_enabled=F
         before=old_orders.get(key,{}).get("state")
         expected=[]
         if before!=order["state"]:
+            if before=="paid" and order["state"]=="sent":
+                # A paid label alone is not proof of a reconciled receipt.
+                if balance[key]!=order["total"] or key in prior_refunds:return False
             if order["state"]=="paid" or (before is None and order["state"]=="sent"):
                 # The current lifecycle supports a single full payment only.
                 # Do not add a second receipt to ambiguous legacy cash history,

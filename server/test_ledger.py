@@ -122,6 +122,26 @@ class LedgerTests(unittest.TestCase):
         refund["money"].append(dict(receipt,id="new-refund",amount=-24200))
         self.check(old,refund)
 
+    def test_dispatch_requires_reconciled_linked_cash(self):
+        for received in (0,100,24400):
+            with self.subTest(received=received):
+                paid=shop("paid")
+                income=paid["money"][0]
+                paid["money"]=[dict(income,id="manual",order=None)]
+                if received:
+                    paid["money"].append(dict(income,amount=received))
+                self.check(paid,paid,True)
+                sent=shop("sent")
+                sent["money"]=deepcopy(paid["money"])
+                self.check(paid,sent)
+        paid=shop("paid")
+        sent=shop("sent")
+        self.check(paid,sent,True)
+        paid["money"][0]["amount"]=24400
+        paid["money"].append(dict(paid["money"][0],id="prior-refund",amount=-200))
+        sent["money"]=deepcopy(paid["money"])
+        self.check(paid,sent)
+
     def test_legacy_refund_can_record_cash_without_unverified_restock(self):
         sent=shop("sent")
         sent["moves"]=[]
@@ -248,6 +268,8 @@ class LedgerApiTests(unittest.TestCase):
             token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
             self.call("/api/auth/verify/confirm","POST",dict(token=token))
             opened=shop()
+            at=app.now()*1000
+            opened["orders"][0].update(at=at,until=at+3600000)
             opened["orders"][0]["portal"]=dict(token="e"*64,expires=(app.now()+3600)*1000)
             opening=dict(file=dict(doc,data=opened),revision=1,operation_id=str(uuid.uuid4()),public_orders=[])
             self.assertEqual(self.call("/api/shop","PUT",opening,cookie)["json"]["revision"],2)
@@ -258,6 +280,7 @@ class LedgerApiTests(unittest.TestCase):
             def put(data):
                 return self.call("/api/shop","PUT",dict(file=dict(doc,data=data),revision=2,operation_id=op),cookie)
             paid=shop("paid")
+            paid["orders"][0].update(at=at,until=at+3600000)
             self.assertTrue(put(dict(paid,money=[]))["status"].startswith("400"))
             self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["revision"],2)
             self.assertEqual(track()["json"]["state"],"hold")

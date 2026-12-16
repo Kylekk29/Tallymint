@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
@@ -1356,8 +1356,9 @@ def application(e,start):
       if public_link_conflict(existing,r["user"],expiry,body):c.rollback();return send("409 Conflict",{"error":"查單連結衝突，請重新產生"})
      c.execute("DELETE FROM public_orders WHERE user=?",(r["user"],))
      c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
-    c.execute("UPDATE shops SET document=?,iv=?,revision=revision+1 WHERE user=? AND revision=?",(json.dumps(f,separators=(",",":")),file_iv(f),r["user"],rev))
-    c.execute("INSERT INTO operations(user,op_id,created,committed_revision,request_hash) VALUES(?,?,?,?,?)",(r["user"],op,now(),rev+1,fingerprint));c.execute("DELETE FROM operations WHERE created<?",(now()-30*86400,));c.commit()
+    if not shop_commit.write_revision(c,r["user"],rev,json.dumps(f,separators=(",",":")),file_iv(f),op,fingerprint,now()):
+     c.rollback();return send("409 Conflict",{"error":"資料版本已變更，請重新載入並核對原提交"})
+    c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1})
    if path=="/api/images" and method=="POST":
     if not entitlement(r,c)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
