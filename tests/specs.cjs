@@ -53,7 +53,7 @@ corrupt.orders[0].lines[1].color='invalid'
 assert.throws(()=>validateMergedShop(corrupt),/規格/)
 const doubled=structuredClone(d)
 doubled.items.push({...doubled.items[1],id:'new',sku:'NEW'})
-assert.throws(()=>validateMergedShop(doubled),/重複商品/)
+assert.throws(()=>validateMergedShop(doubled),/重複貨品/)
 
 const legacyRows=productCSV([legacy])
 assert.equal(legacyRows[0].length,8)

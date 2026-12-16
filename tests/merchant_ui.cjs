@@ -102,7 +102,7 @@ async function test(){
  assert.doesNotMatch(run('settings()'),/deleteAccount|billing|data-do="mfa"/)
  assert.doesNotMatch(run('catalog()'),/data-do="new"/)
  assert.equal(run("allowed('more')"),false)
- assert.match(run("staffRoles()"),/唯讀只可查商品/)
+ assert.match(run("staffRoles()"),/唯讀只可查貨品/)
  assert.doesNotMatch(run("staffRoles()"),/兩種權限均可查看/)
  assert.equal(run("orderTone({state:'unpaid'})"),'amber')
  assert.equal(run("orderTone({state:'cancelled'})"),'quiet')

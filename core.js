@@ -558,7 +558,7 @@ function repeatBasket(shop,order){
  const draft={id:uid(),cart:Object.create(null),total:0};
  for(const line of order.lines){
   const i=shop.items.find(item=>item.id===line.id);
-  check(i&&!i.archived&&i.price>0,'部分商品已下架或未定價，請重新揀貨');
+  check(i&&!i.archived&&i.price>0,'部分貨品已下架或未定價，請重新揀貨');
   const qty=(draft.cart[i.id]||0)+line.qty;
   check(qty<=free(shop,i)&&qty<=9999,'現貨不足，請重新揀貨');
   draft.cart[i.id]=qty;draft.total+=i.price*line.qty;
@@ -615,7 +615,7 @@ function amendOrder(shop,id,quantities,feeValue,reason,now=Date.now()){
 }
 function setProductListing(shop,ids,archived){
  check(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&typeof archived==='boolean','請選擇貨品及上架狀態');
- const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分商品已變更，請重新選擇');
+ const rows=ids.map(id=>shop.items.find(i=>i.id===id));check(rows.every(Boolean),'部分貨品已變更，請重新選擇');
  for(const item of rows)item.archived=archived;
  return rows.length;
 }
@@ -713,7 +713,7 @@ function productCSV(items){
 function loadCSV(d,text,pro){
 let rows=readCSV(text),columns=rows.shift()
 const hasListing=columns?.at(-1)===listingHeader,base=hasListing?columns.slice(0,-1):columns;
-check((mergeEqual(base,header)||mergeEqual(base,specHeader))&&rows.length,'請使用下載的商品 CSV 格式')
+check((mergeEqual(base,header)||mergeEqual(base,specHeader))&&rows.length,'請使用下載的貨品 CSV 格式')
 let used=new Set()
 for(let r of rows){
  check(r.length===columns.length,'每行欄數須與標題相同')
@@ -895,7 +895,7 @@ function validateMergedShop(d){
   check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')
   validateVariant(i)
   const key=variantKey(i)
-  check(!items.has(i.id)&&!skus.has(i.sku)&&!variants.has(key),'合併後出現重複商品')
+  check(!items.has(i.id)&&!skus.has(i.sku)&&!variants.has(key),'合併後出現重複貨品')
   items.set(i.id,i);skus.add(i.sku);variants.add(key)
  }
  for(const o of d.orders){

@@ -261,13 +261,13 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <p class="muted">修改會建立新政策版本；舊有授權期限、舊報價及舊收據不會改變。此頁只處理方案、價格及試用政策，不會收款。</p>
   <div class="formgrid">
    <label>新試用日數<input id="policy-trial-days" type="number" min="1" max="365"></label>
-   <label>Trial 商品上限<input id="policy-trial-products" type="number" min="1" max="1000000"></label>
+   <label>Trial 貨品上限<input id="policy-trial-products" type="number" min="1" max="1000000"></label>
    <label>每期日數<input id="policy-period-days" type="number" min="1" max="3660"></label>
   </div>
   <div class="formgrid">
-   <label>Pro 商品上限<input id="policy-pro-products" type="number" min="1" max="1000000"></label>
+   <label>Pro 貨品上限<input id="policy-pro-products" type="number" min="1" max="1000000"></label>
    <label>Pro 月費 HK$<input id="policy-pro-price" type="number" min="1" step="0.01"></label>
-   <label>Max 商品上限<input id="policy-max-products" type="number" min="1" max="1000000"></label>
+   <label>Max 貨品上限<input id="policy-max-products" type="number" min="1" max="1000000"></label>
    <label>Max 月費 HK$<input id="policy-max-price" type="number" min="1" step="0.01"></label>
   </div>
   <label><input id="policy-pricing-approved" type="checkbox"> 已批准對外顯示正式價格</label>
@@ -695,7 +695,7 @@ $('#payment-dialog').onclose=clearPaymentReview;
 $('#payment-dialog').oncancel=event=>{if(busy)event.preventDefault()};
 
 $('#billing-reload').onclick=()=>run(loadBillingQueue);
-async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy,pl=p.plans||{};const price=k=>pl[k]&&!pl[k].contact_sales?('HK$'+(pl[k].price_minor/100)):k==='ultra'?'聯絡銷售':'—';$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；每期 '+(p.billing_period_days||31)+' 日；Pro '+price('pro')+'／'+((pl.pro&&pl.pro.products)||'—')+' 商品；Max '+price('max')+'／'+((pl.max&&pl.max.products)||'—')+' 商品；Ultra 聯絡銷售'+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
+async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy,pl=p.plans||{};const price=k=>pl[k]&&!pl[k].contact_sales?('HK$'+(pl[k].price_minor/100)):k==='ultra'?'聯絡銷售':'—';$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；每期 '+(p.billing_period_days||31)+' 日；Pro '+price('pro')+'／'+((pl.pro&&pl.pro.products)||'—')+' 貨品；Max '+price('max')+'／'+((pl.max&&pl.max.products)||'—')+' 貨品；Ultra 聯絡銷售'+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
 let couponCache=[],couponClaims=[];
 function couponCsvCell(value){let text=String(value??'');if(/^[=+\-@]/.test(text))text="'"+text;return /[",\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text}
 function renderCoupons(){

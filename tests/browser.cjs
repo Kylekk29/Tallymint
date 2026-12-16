@@ -123,7 +123,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('Browser Shop',{exact:true}).waitFor();
  await heading(p,'開始營運');
  await p.screenshot({path:path.join(artifacts,'first-product.png')});
- await p.getByRole('button',{name:'已有 Excel？匯入商品 CSV'}).waitFor();
+ await p.getByRole('button',{name:'已有 Excel？匯入貨品 CSV'}).waitFor();
  await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'電郵通知設定'}).click()
  assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),true)
  await updates.uncheck();await p.getByRole('button',{name:'儲存通知設定'}).click()
@@ -146,7 +146,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'新增貨品',exact:true}).click();
  await p.locator('#addSpec').click();await p.locator('.spec-label').fill('物料');await p.locator('.spec-value').fill('帆布');
  await p.locator('.product-details summary').click();
- for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:8"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:8"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
+ for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
  await p.getByRole('button',{name:'查看 測試帆布袋',exact:true}).click();
  await p.getByRole('button',{name:'新增同款規格'}).click();
  assert.equal(await p.locator('.spec-label').inputValue(),'物料');
@@ -227,7 +227,7 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('#orderFind').fill('需跟進');
  assert.equal(await p.locator('#orders .order-number').count(),1);
  await p.locator('#orders .order-number').click();
- await p.getByRole('button',{name:'內部備註及標籤'}).click();
+ await p.locator('dialog .shop-details summary').filter({hasText:'更多操作及歷史紀錄'}).click();await p.getByRole('button',{name:'內部備註及標籤'}).click();
  await fill(p,'note','<b>內部備註</b>');
  await p.getByRole('button',{name:'儲存備註及標籤'}).click();
  await p.locator('dialog').waitFor({state:'hidden'});
