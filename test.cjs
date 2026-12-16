@@ -103,6 +103,19 @@ await test('discount integer quote parity and immutable checkout cash',()=>{
  transition(shop,o.id,'refund');assert.equal(shop.money[0].amount,-549);assert.equal(shop.items[0].stock,5);
 });
 
+await test('pending balance recomputes after deposits, reversed receipts, refunds and cancellation without other-shop money',()=>{
+ const shop=blank('Due correction'),item={id:'d',sku:'DUE',name:'Due item',specs:[],price:1000,cost:100,stock:2,low:0};upsert(shop,item,true);
+ const o=place(shop,{d:1},{customer:'C',ship:'自取',mode:'direct',directState:'unpaid',method:'現金',fee:0},true);assert.equal(paymentSummary(shop,o).due,1000);
+ const p1=recordOrderPayment(shop,o.id,'payment',300,'現金',day());assert.equal(paymentSummary(shop,o).due,700);assert.equal(o.state,'unpaid');
+ const p2=recordOrderPayment(shop,o.id,'payment',200,'現金',day());assert.equal(paymentSummary(shop,o).due,500);
+ const other=blank('Other shop');other.orders=[o];other.money=[{order:o.id,date:day(),amount:999}];assert.equal(paymentSummary(shop,o).due,500);
+ reverseReceipt(shop,p1.id,'更正入帳','owner');assert.equal(paymentSummary(shop,o).due,800);assert.equal(o.state,'unpaid');
+ reverseReceipt(shop,p2.id,'更正入帳','owner');assert.equal(paymentSummary(shop,o).due,1000);
+ recordOrderPayment(shop,o.id,'payment',1000,'現金',day());assert.equal(paymentSummary(shop,o).due,0);assert.equal(o.state,'paid');transition(shop,o.id,'send');
+ recordOrderPayment(shop,o.id,'refund',200,'現金',day());assert.equal(o.state,'sent');assert.equal(paymentSummary(shop,o).due,0);
+ recordOrderPayment(shop,o.id,'refund',800,'現金',day());assert.equal(o.state,'refunded');assert.equal(paymentSummary(shop,o).due,0);
+ const s2=blank('Due cancellation'),i2={id:'e',sku:'DUE2',name:'Cancel deposit',specs:[],price:500,cost:100,stock:1,low:0};upsert(s2,i2,true);const o2=place(s2,{e:1},{customer:'D',ship:'自取',mode:'direct',directState:'unpaid',method:'現金',fee:0},true);recordOrderPayment(s2,o2.id,'payment',300,'現金',day());assert.equal(paymentSummary(s2,o2).due,200);recordOrderPayment(s2,o2.id,'refund',300,'現金',day());assert.equal(o2.state,'cancelled');assert.equal(paymentSummary(s2,o2).due,0);
+});
 await test('daily desk uses HKT, excludes expired holds, separates cash and checks ledger',()=>{
  let now=Date.UTC(2026,11,13,16,30),s=blank('Test');
  let o=(id,state,total,until,ship='自取')=>({id,number:'TM-'+id,state,total,at:now-1000,until,ship});
