@@ -78,11 +78,14 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - Chromium（Playwright、loopback HTTPS）：`tests/p2_browser.cjs` 兩條 flow PASS，包括 admin 優惠碼修訂→v2→版本紀錄→CSV。只因最新 main 行為更新過時測試假設（登入導覽 race、預設散客「散客」、相似客戶 keepDistinct、merchantActorV1 比較、Windows SQLite 連線清理），冇放寬 coupon assertions。
 - 2026-12-16 F14／PAY-04：`server/test_payment_reversal_api.py` 2/2 PASS（owner 沖銷、editor 同 wrong actor 被拒、原款不可改、同 operation replay、第二個 operation 重複沖銷被拒、兩個並行沖銷只有一個 200）；相關 Python 33/33 PASS；`test.cjs` 49 groups PASS（加跨月沖銷報表：原款及沖銷都由 `effectiveMoney` 排除，重新收款才計入）。仍欠完整 UI dialog browser、真機及 exact-commit CI。
 - 2026-12-16 F15／OR-06：`server/test_partial_cancel_api.py` 1/1 PASS（hold 單 quantity-only 部分取消、itemChanges snapshot、replay duplicate、stale 409、quantity increase／paid 400）；F15／OR-06 維持 PARTIALLY IMPLEMENTED，paid／preorder／expiry race、browser／真機未驗。
+- 2026-12-16 F15／OR-06 並行：`test_partial_cancel_api` 2/2 PASS；兩個並行 partial cancel 同 revision 只有一個 200、一個 409，最終只有一個 itemChanges、stock 不變（commit `458b410`）；仍維持 PARTIALLY IMPLEMENTED。
 - 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
 - **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
 - F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。
 
 ## 6. 下一步（依賴順序；P0 未完成前唔擅自做 P1/P2/P3）
+
+**Owner 2026-12-16 澄清：冇固定日期；工作會持續直到全部 P0 及 92 個 UI/UX（64 微項 + 28 PAGE-UX）完成。** Timeline 已加 `uiux-system-language`、`uiux-screens-mobile-a11y` 及完成路線圖。按實際測試記錄進度；`[skip ci]` 期間唔會虛報 VERIFIED。次序：F15 remaining → F27/F28/OR-01 → ST-02/N19 → R04 catalogue／圖片／庫存／匯入匯出 → 報表／CRM → UI/UX 92 項 → backup/security → full regression。
 
 1. 完成 v3.1 §0.1 文件治理（本摘要、docs/README 完整索引、HANDOFF／DEEPSEEK_HANDOFF 去重、歷史文件標示、R01–R04 → Tracker ID 對照）。
 2. 依 owner 2026-12-16 指示（**經手人閉環不是本輪焦點**）：F14／PAY-04 本機測試已完成、待 browser／CI；F15／OR-06 已有 hold partial-cancel WSGI 證據，接續 **paid／preorder／expiry race**、並行 rollback 及逐筆對帳。F11 只記錄政策門檻，不實作。

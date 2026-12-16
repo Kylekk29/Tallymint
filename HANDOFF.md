@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F15／OR-06 並行 partial-cancel 測試及持續完成計劃（最新）
+
+- Commit `458b41063fe2944539dd44393cc53e60156d14d2`：`server/test_partial_cancel_api.py` 加第二個 WSGI test（冇改產品程式）：兩個並行 hold partial cancel（qty 3→2 與 3→1）同 revision、不同 operation；只有一個 200、另一個 409；最終 revision +1、只有一個 itemChanges、state 仍 hold、total 與 winning qty 一致、stock 5 不變。
+- 本機：`test_partial_cancel_api` 2/2 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS；`validate_tracker.py` PASS。
+- F15／OR-06 仍 PARTIALLY IMPLEMENTED：paid 部分取消／獨立退款、preorder allocation、expiry race、完整 browser／真機及 exact-commit CI 未驗。
+- **Owner 2026-12-16 澄清：之前「兩日」係筆誤；工作會持續直到全部 P0 同 92 個 UI/UX（64 微項 + 28 PAGE-UX）完成，冇固定日期。** Timeline 加咗 `uiux-system-language`、`uiux-screens-mobile-a11y` 及完成路線圖；按實際測試記錄進度，`[skip ci]` 期間唔會虛報 CI/P0 完成。下一批：F15 remaining、F27/F28/OR-01、ST-02/N19、R04 catalogue；之後 catalogue／圖片／庫存／匯入匯出／報表／CRM、UI/UX、backup/security、full regression。
+
 ## 2026-12-16 · F15／OR-06 部分取消 WSGI 測試（最新）
 
 - Commit `01e4b77b7a782b60aa7d004e6dd0247c7ad0826b`：新增 `server/test_partial_cancel_api.py`（1 WSGI test），冇改產品程式。

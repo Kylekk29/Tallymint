@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F15／OR-06 parallel partial-cancellation WSGI test
+
+- Commit `458b41063fe2944539dd44393cc53e60156d14d2`：`server/test_partial_cancel_api.py` 第二個 test。
+- 兩個並行 hold partial cancel（同一 revision、不同 operation，3→2 與 3→1）：只有一個 200、另一個 409；最終 revision +1、只有一個 `itemChanges`、state 仍 hold、total 與 winning qty 一致、stock 5 不變。
+- 本機：`test_partial_cancel_api` 2/2 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS。exact-commit CI NOT RUN (`[skip ci]`)；paid／preorder／expiry race、browser／真機未驗。
+
 ## 2026-12-16 · F15／OR-06 hold partial cancellation WSGI test
 
 - Commit `01e4b77b7a782b60aa7d004e6dd0247c7ad0826b`：新增 `server/test_partial_cancel_api.py`（1 test）。
