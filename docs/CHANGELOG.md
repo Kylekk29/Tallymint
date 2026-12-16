@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · RD-02 兌換服務 browser acceptance
+
+- 新增 admin 建碼 → merchant 兌換輸入／預覽／返回／確認／記錄 E2E；plan_days 確認頁 assert 目前及新到期日。P0 RD-02 升 VERIFIED。
+
 ## 2026-12-16 · Icon 線條粗幼統一
 
 - Merchant／admin／landing 可用 outline icons 統一 1.8 stroke，裝飾 icon 保留 aria-hidden。PWA cache v58。

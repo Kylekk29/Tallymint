@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · RD-02 merchant redemption browser flow
+
+- Commit `e074b33d36d1ab15a7ebd0731bedfd7180f9f60b`: p2 browser admin creates one-time service redemption code; merchant input → preview service×3/no price → back to subscription → re-enter → confirm → grant record used 0/3; original P2 flow continues and exits 0.
+- merchant_ui plan_days confirm asserts current/until and new-until copy and no HK$; p2 exit 0 port 8919 after scoping duplicate crmEdit from CRM empty CTA.
+- RD-02 → VERIFIED；P0 38/4/89/69；overall 84/24/132/239/9；UI/UX 42.
+
 ## 2026-12-16 · UX-VIS-05 unified icon stroke
 
 - Commit `19a0283408070f85ac7493997edc09d0e18fd59c`: outline icons unified to 1.8 (ui.js, admin .ico, landing five icons); aria-hidden retained; decorative artwork unchanged; PWA v58.

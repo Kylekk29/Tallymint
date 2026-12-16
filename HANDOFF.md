@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · RD-02 merchant 兌換 E2E → VERIFIED（最新）
+
+- Commit `e074b33d36d1ab15a7ebd0731bedfd7180f9f60b`（tests only）：p2 browser 新增 admin UI 建一次性 service redemption code → merchant 設定「輸入兌換碼」→不折扣 copy→確認頁顯示「服務 browser-test-service × 3」且冇 HK$／應付／付款要求→「返回訂閱」→再輸入→確認兌換→「我的兌換及權益」見服務兌換及已用 0/3；之後原 P2 flow 繼續完成。
+- 原有 merchant_ui plan_days preview test 再加 assert「目前 pro 至」「兌換後至」及冇 HK$。
+- 修 test strict-mode：上一輪 CRM 空狀態 CTA 令 `[data-do=crmEdit]` 有兩個，p2 改 `.first()` 後 full p2 exit 0（port 8919）。沒有 product code change。
+- Tracker：**RD-02 → VERIFIED**；P0 38 V／4 pending／89 partial／69 NR；overall 84／24／132／239／9；UI/UX 42。
+
 ## 2026-12-16 · UX-VIS-05 Icon stroke 統一（最新）
 
 - Commit `19a0283408070f85ac7493997edc09d0e18fd59c`：可用 outline icons 統一 1.8（ui.js 本來 1.8；admin `.ico` 1.7→1.8；landing 五個 1.9→1.8），保留 aria-hidden；品牌 mark／插畫 artwork stroke 不變。PWA v58。
