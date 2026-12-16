@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 7 | 15 | 0 | 2 | 119 |
-| UI/UX 微項 | 42 | 3 | 0 | 19 | 0 | 0 | 64 |
+| UI/UX 微項 | 41 | 3 | 0 | 20 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 11 | 4 | 0 | 13 | 0 | 0 | 28 |
-| 合計 | 247 | 134 | 25 | 73 | 0 | 9 | 488 |
+| 合計 | 246 | 134 | 25 | 74 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 53 | 7 | 0 | 32 | 0 | 0 | 92 |
+| UI | 52 | 7 | 0 | 33 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -478,7 +478,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-TBL-04 | UI | 表格欄位寬度合理 — 重要 SKU、數量、金額及按鈕可見，手機轉卡片。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-TBL-05 | UI | 數字及金額右對齊 — tabular nums、HKD 格式，未知不當零。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-TBL-06 | UI | 長商品名不擠壓操作按鈕 — 換行/截斷有完整查看方法，長中英文測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-TBL-07 | UI | 批量選取顯示已選數量 — 全選範圍清楚，跨頁選擇及 filter 變動需覆核。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-TBL-07 | UI | 批量選取顯示已選數量 — 全選範圍清楚，跨頁選擇及 filter 變動需覆核。 | 三個批量 modal 加 live count：bulkDispatch #dispatchSelected 已選 N／總張數（全選本表，只限目前搜尋及篩選結果）；bulkListing #listingSelected 已選 N／總款數；batchTags #tagSelected 已選 N／本頁張數（copy 說明只限目前本頁，filter／頁面改後重新核對）。全選 checkbox 只作用本表／本頁；select-all 與 change listener 更新 count 及 all state。 | 2026-12-16 加入三個 batch UI 的 live selected count、全選範圍 label 及 change wiring；browser 斷言 dispatch、listing、tag counts 皆 PASS；冇 blocking acceptance gap。 | — | ui.js; tests/browser.cjs; tests/p2_browser.cjs; Tallymint.html; web/index.html; web/sw.js | — | 只加選取顯示，實際批量操作仍由原有 server validation、role 及 confirmation 控制；跨頁／filter 不會隱式合併選取。 | tests/browser.cjs batch tag live count (0→1); tests/p2_browser.cjs bulkDispatch count 0→2 and bulkListing count assertions; fast suites | 2026-12-16 node test.cjs 51 groups PASS；merchant_ui／specs／landing PASS；browser full suite exit 0；p2_browser full suite exit 0；owner local-verification acceptance。 | b29c46249dd4253e32d6437937b2a6a2bceb284b | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-TBL-08 | UI | 表頭適當固定 — 不遮第一筆及手機工具列，鍵盤/滾動仍可操作。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-TBL-09 | UI | 清楚區分零庫存同已下架 — 全部款式包含下架，零可售與實物分開。 | filter all/active/low/sold/held/noImage/archived；可售=archived?0:stock-hold；清單顯示可售／已預留／現貨及已下架；grid pill 已下架 vs 可售／已售罄。 | Owner CI waived；merchant_ui、test.cjs、browser 320px 已涵蓋 archived vs 0 stock、全部包括已下架；冇 blocking gap。 | — | ui.js; page.html; web/admin.html; tests/browser.cjs; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 沿用既有角色、tenant、origin 及交易限制；只改導覽、顯示或提交狀態語義，未放寬權限。 | tests/merchant_ui.cjs stock list/grid archived/protected viewer；test.cjs list+grid；tests/browser.cjs 320px inventory | 2026-12-16 browser full suite PASS；merchant_ui、test.cjs 50 groups PASS；owner local-verification acceptance。 | 922b72a38e1b78d592965125284197d21b77d047 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; local verification accepted; optional follow-up noted in Actual gap. | VERIFIED |
 | UX-TBL-10 | UI | 分頁及大型列表效能改善 — 穩定排序、分頁、索引及 p95 實測，不遺漏重複列。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

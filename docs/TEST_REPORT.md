@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-TBL-07 bulk selection live counts
+
+- Commit `b29c46249dd4253e32d6437937b2a6a2bceb284b`: bulk dispatch (orders), bulk listing (products), batch tags all show live 已選 N／total and scoped select-all; batch tags adds select-all checkbox; PWA v52.
+- tests/browser.cjs batch-tag count 0→1 PASS; tests/p2_browser.cjs bulkDispatch 0→2 and bulkListing updates PASS; node test.cjs 51 groups PASS; merchant_ui/specs/landing PASS; both browser suites exit 0.
+- UX-TBL-07 → VERIFIED；UI/UX 33/0/7/52；overall 74/25/134/246/9；P0 37/5/89/69.
+
 ## 2026-12-16 · account email change, order actors, teamMember UI removal
 
 - Commit `d7163087cd607063a029a7e9504ce567283d44ce`.

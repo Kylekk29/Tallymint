@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-TBL-07 live bulk selection counts（最新）
+
+- Commit `b29c46249dd4253e32d6437937b2a6a2bceb284b`：bulkDispatch／bulkListing／batchTags 加 live「已選 N／總數」、全選只限本表或本頁（copy 說明 filter／頁面改動後重新核對）；`change` listener 更新 count + select-all state；batchTags 加全選 checkbox。PWA v52。
+- 舊 `tests/p2_browser.cjs` refund step 已跟 earlier change 先開「更多操作及歷史紀錄」；browser.cjs batch-tag step 改為選 `pick*` 而唔係 #tagAll。
+- Tests：node test.cjs 51 groups PASS、merchant_ui／specs／landing PASS；tests/browser.cjs full exit 0；tests/p2_browser.cjs full exit 0。
+- Tracker：**UX-TBL-07 → VERIFIED**；UI/UX 33 V／0 pending／7 partial／52 NR；P0 37／5／89／69；overall 74／25／134／246／9。
+
 ## 2026-12-16 · Account email change + order actors + remove teamMember UI（最新）
 
 - Commit `d7163087cd607063a029a7e9504ce567283d44ce`：
