@@ -797,12 +797,15 @@ function bulkPrices(){
  const rows=stockRows().map(r=>r.i);
  check(rows.length,'請先搜尋貨品');
  modal('批量修改售價及成本',sub('留空表示不更改。成本填 0 表示未確認，舊訂單不會更改。')+
+  select('adjustMode','售價調整方式',['指定新價','固定差額','百分比'],'指定新價')+input('adjustValue','調整幅度（固定差額 HK$／百分比；可負，例如 -5 或 10）','','text','maxlength="16" placeholder="指定新價模式請填下面各款新售價"')+
   rows.map((i,j)=>panel('<b>'+esc(itemText(i))+'</b> · '+esc(i.sku)+pair(
-   input('p'+j,'售價 HK$','','number','min="0.01" max="999999.99" step="0.01" placeholder="'+i.price/100+'"')+
+   input('p'+j,'新售價 HK$（指定新價模式）','','number','min="0.01" max="999999.99" step="0.01" placeholder="'+i.price/100+'"')+
    input('c'+j,'成本 HK$','','number','min="0" max="999999.99" step="0.01" placeholder="'+(i.cost?i.cost/100:'未確認')+'"')))).join('')+
   submit('預覽改價'),f=>{
-   const changed=rows.map((i,j)=>({i,price:f['p'+j]?cents(f['p'+j]):i.price,cost:f['c'+j]?cents(f['c'+j],true):i.cost}))
+   const mode=f.adjustMode||'指定新價';
+   const changed=rows.map((i,j)=>({i,price:mode==='指定新價'?(f['p'+j]?cents(f['p'+j]):i.price):(String(f.adjustValue||'').trim()?bulkPriceAfter(i.price,mode,f.adjustValue):i.price),cost:f['c'+j]?cents(f['c'+j],true):i.cost}))
     .filter(x=>x.price!==x.i.price||x.cost!==x.i.cost);
+   check(changed.every(x=>Number.isSafeInteger(x.price)&&x.price>0&&x.price<=99999999),'調整後售價必須為正整數港仙且不超過上限');
    check(changed.length,'請先輸入新的售價或成本');
    const costText=v=>v?dollars(v):'未確認';
    modal('確認批量改價',changed.map(({i,price,cost})=>panel(esc(itemText(i))+' · '+esc(i.sku)+
@@ -812,7 +815,7 @@ function bulkPrices(){
       const item=n.items.find(x=>x.id===i.id);
       check(mergeEqual(item,i),'貨品已更新，請重新預覽');
       if(cost!==item.cost)delete item.costKnown;
-      Object.assign(item,{price,cost});
+      Object.assign(item,{price,cost,updatedAt:Math.max(Date.now(),item.updatedAt||0,item.createdAt||0)});
      }
     },'售價及成本已更新',true,false));
   });

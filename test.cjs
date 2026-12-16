@@ -491,5 +491,13 @@ await test('merchant daily excludes unpaid holds, preserves physical stock and u
  assert.equal(shop.items[0].stock,9);shop.money.unshift({id:'manual',date:day(),amount:-100});
  const x=merchantDay(shop,day());assert.equal(x.groups.length,1);assert.equal(x.groups[0].id,'unknown');assert.equal(x.manualOut,100n);assert.equal(x.received,1000n);assert.equal(order.lines[0].price,1000);
 });
+await test('bulk price adjustment modes keep integer cents and reject invalid values',()=>{
+ assert.equal(bulkPriceAfter(1000,'指定新價','12.50'),1250);
+ assert.equal(bulkPriceAfter(1000,'固定差額','-2.50'),750);
+ assert.equal(bulkPriceAfter(1000,'固定差額','2.50'),1250);
+ assert.equal(bulkPriceAfter(1000,'百分比','12.5'),1125);
+ assert.equal(bulkPriceAfter(999,'百分比','-10'),899);
+ for(const [mode,value] of [['固定差額','0'],['固定差額','abc'],['百分比','-100'],['百分比','0'],['指定新價','-1']])assert.throws(()=>bulkPriceAfter(1000,mode,value));
+});
 console.log(checks+' test groups passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
