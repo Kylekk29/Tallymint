@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 92 | 18 | 38 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 91 | 18 | 39 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 120 | 22 | 98 | 0 | 9 | 488 |
+| 合計 | 239 | 119 | 22 | 99 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 61 | 0 | 34 | 0 | 0 | 123 |
+| P0 | 28 | 60 | 0 | 35 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 77 | 2 | 52 | 0 | 0 | 200 |
+| P0 | 69 | 76 | 2 | 53 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -166,7 +166,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | F28 | P0 | 同一貨品並行訂單防止超賣 — 兩獨立登入同 SKU 最後一件、直接單/留貨/批量衝突；只一張有效分配、失敗方無孤兒付款/異動。 | Two signed-in browser contexts prepared the final unit. The stale hold was refused after the direct order. A separate API test uses a barrier for simultaneous submit.；提交修訂版更新必須影響恰好一行，否則回滾且不寫 receipt；新增最後一件競爭失敗後重提交及無孤兒收支核對案例。 | 本機既有 paid direct vs hold 最後一件並行只有一個 200；新增 WSGI：hold 佔用最後一件後，已 rebase 的 direct unpaid 單仍 400、revision 不變；取消 hold 釋放可售後同一 direct 單 200。批量衝突、其他 race 組合、跨 worker 及 orphan ledger 全面核對仍待驗。 | — | core.js; server/app.py; server/managed_validation.py; server/shop_commit.py; server/test_app.py; server/test_shop_commit.py; server/test_dispatch_cash.py; server/test_ledger.py; server/test_direct_hold_parity_api.py; tests/browser.cjs | 無 schema 修改 | Transaction/revision boundaries already enforced; race retested in-browser；保留既有交易鎖、權限、CSRF及帳簿歷史；不假稱銀行到帳 | test_direct_hold_parity_api（WSGI hold last unit → direct unpaid 400 → cancel 後 200）；test_app::test_managed_simultaneous_direct_paid_and_hold_last_unit；test_shop_commit；tests/browser.cjs last-unit scenario | 2026-12-16 本機 test_direct_hold_parity_api 1/1 PASS；test_shop_commit 7/7 PASS；相關 Python 33/33 PASS；test.cjs 49 groups PASS；exact-commit CI NOT RUN ([skip ci])。 | d2a92722ce063cf8dbb5f0af09f4184593f1a26d / d3adee4a91e27a5ef42418b1e1555f5b054de545 | NOT RUN [skip ci]；前輪 CI 49557001693 failed at browser locator / Security 49557001894 success（非此增量） | 批量衝突、其他 race 組合、跨 worker、orphan ledger 全面核對及 exact-commit CI 待驗。 | PARTIALLY IMPLEMENTED |
 | G01 | P0 | 客戶檔案直接顯示所有歷史訂單 — 沿用穩定 customer ID，分頁、排序、封存及歷史狀態；不以同名自動關聯。 | 現有 customer ID 歷史關聯加入最新優先排序、總數、每頁25張及上下頁；封存客戶保留原有歷史。 | Owner 2026-12-16 waived exact-head CI and accepted deep local verification: merchant_ui crmDetail 以相同名字不同 customer ID 建立 26 張訂單，每頁 25 張、上下頁及排序／歷史狀態測過；封存、角色及店舖重核對亦覆蓋；不靠同名 automatic join。 | — | ui.js; generated HTML; web/sw.js；tests/merchant_ui.cjs | — | 沿用 shop-scoped CRM；唯讀員工不可進入；不修改歷史關聯。 | tests/merchant_ui.cjs crmDetail（同名 ID 分離、26 張訂單、25/page、分頁、封存及 permission checks） | 2026-12-16 tests/merchant_ui.cjs PASS（same-name history pagination…）；owner local-verification acceptance；browser 電話／鍵盤未另跑。 | d711fd9bfbd9f61d43291c9a699da4046d95f38a / af8bab51e5fdcfb282c18924e0c6fefa5561d99e | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; 實機鍵盤／手機 UX optional follow-up，非 blocking acceptance gap。 | VERIFIED |
 | G02 | P0 | 點擊歷史訂單直接進入原單 — 按 order ID 導覽、權限及返回位置；刪除/去識別後安全處理。 | 客戶歷史按穩定 order ID 開啟原單，核對當前 group membership；可返回原客戶歷史頁碼。 | 待測權限、去識別、返回位置；訂單內其他修改流程後的返回位置仍需逐項處理。 | — | ui.js; generated HTML; web/sw.js | — | 不從其他店舖讀資料；不繞過現有訂單權限或交易驗證。 | 待執行：相關 JS、browser E2E 及角色/裝置驗收 | 本輪按使用者要求沒有手動執行測試；僅核對生成規則及提交內容 | d711fd9bfbd9f61d43291c9a699da4046d95f38a | Exact-commit Actions pending | 待測權限、去識別、返回位置；訂單內其他修改流程後的返回位置仍需逐項處理。 | PARTIALLY IMPLEMENTED |
-| G03 | P0 | 最後購買日期 — 定義有效購買日期及取消/退款處理，按 HKT 真實歷史計算；無記錄顯示未有購買。 | 最後收齊款項日排除全退 | 舊單缺收款日期 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs CRM 日期 PASS | 本機 test.cjs CRM 日期 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 舊單缺收款日期 | PARTIALLY IMPLEMENTED |
+| G03 | P0 | 最後購買日期 — 定義有效購買日期及取消/退款處理，按 HKT 真實歷史計算；無記錄顯示未有購買。 | crmGroups 只用 recognitionDates(effectiveMoney) 的實際 positive payment date 設定 lastPurchase；state paid/sent + cash.net>0 + received>=total 才會計 purchase；無收款日期／legacy 無 money row 唔會用 order.at 猜。UI 顯示『最後收齊款項日（香港）未有購買』。 | 2026-12-17 加 unit：legacy paid 無收款 row → lastPurchase null／purchaseDates 空；HKT 2027-01-01 收款 → lastPurchase 該日；全退後 state refunded → null。VM crmDetail 顯示『最後收齊款項日（香港）未有購買』；冇 blocking acceptance gap。 | — | test.cjs; tests/merchant_ui.cjs; core.js; ui.js | — | 只使用實際 effectiveMoney 收款日期，不用 order 建立日期／虛構日期；退款單按 state/cash 剔除；沿用 HKT day 及客戶 role 權限。 | test.cjs CRM legacy payment-date assertions；merchant_ui crmDetail 未有購買 label | 2026-12-17 node test.cjs 52 groups PASS；merchant_ui PASS；owner local-verification acceptance。 | 5ede23b06b49e210143581aef06ea4ee5a2fd016 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | G04 | P0 | 累計消費及訂單數量 — 分開實收、退款後淨額與單數；按穩定 ID 計算，未連結舊單不猜測，與報表對帳。 | 已收齊單數、淨額及已交付消費 | 跨期核數 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 淨額 PASS | 本機 test.cjs 淨額 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 跨期核數 | PARTIALLY IMPLEMENTED |
 | G05 | P0 | 待付款金額 — 按有效訂單餘額、訂金/取消/退款重算，點入明細；不能將不同幣別或不同店混合。 | 扣訂金待收及歷史明細入口 | 更正及退款規則 | — | Tallymint.html、core.js、server/app.py、server/customer_records.py、server/test_sales_channels.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 訂金 PASS | 本機 test.cjs 訂金 PASS。未涵蓋全部驗收 | 0160fa25800ddac10a4a3309e09f0e24eac07730 | NOT RUN [skip ci] | 更正及退款規則 | PARTIALLY IMPLEMENTED |
 | G06 | P0 | 客戶常用交收資料 — 驗收既有常用收件人/電話/地址，明確選用，切換客人不殘留；原單快照不自動更新。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

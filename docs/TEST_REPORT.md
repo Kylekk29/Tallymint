@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · G03 CRM legacy last-purchase date acceptance
+
+- Commit `5ede23b06b49e210143581aef06ea4ee5a2fd016`: unit legacy paid with no money row → lastPurchase null; HKT 2027-01-01 payment row → date; full refund → null. VM crmDetail label shows 未有購買.
+- node test.cjs 52 groups PASS; merchant_ui PASS.
+- G03 → VERIFIED；P0 53/2/76/69；overall 99/22/119/239/9；UI/UX 42.
+
 ## 2026-12-16 · L10 comparison zero denominator and HKT boundary
 
 - Commit `17594ac54be641479b3192ba083722c36af2fb76`: day(UTC) boundary units; browser comparison shows 未有可比較基數 with no NaN/Infinity; temporary Date.now 2026-12-31T16:30Z produces 2027-01 vs 2026-12 labels.

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · G03 最後購買日期 legacy 處理 → VERIFIED（最新）
+
+- Commit `5ede23b06b49e210143581aef06ea4ee5a2fd016`（tests only）：legacy paid order 冇 effectiveMoney 收款 row → `lastPurchase` null／`purchaseDates` 空；UI `crmDetail` 顯示「最後收齊款項日（香港）未有購買」。加 HKT 2027-01-01 收款 row → lastPurchase 該日；全退（state refunded + 負數）→ null，唔會用 order.at 猜日期。
+- `node test.cjs` 52 groups PASS；`merchant_ui` PASS。本輪冇產品 code 改變，所以冇重跑 browser（上一次 browser full suite exit 0 port 8951）。
+- Tracker：**G03 → VERIFIED**；P0 53 V／2 pending／76 partial／69 NR；overall 99／22／119／239／9；UI/UX 42。
+
 ## 2026-12-16 · L10 本月與上月比較／HKT 新曆年 → VERIFIED（最新）
 
 - Commit `17594ac54be641479b3192ba083722c36af2fb76`：unit `day(UTC)` 15:59:59 仍 2026-12-31、16:00→2027-01-01。browser 開本月與上月比較見到「未有可比較基數」且無 NaN／Infinity；暫把 `Date.now` 設 2026-12-31T16:30Z（HKT 2027-01）再開比較，顯示 2027-01 HK$0 對 2026-12 HK$，之後 restore Date.now。
