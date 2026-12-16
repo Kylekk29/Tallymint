@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L09 自訂日期範圍／跨年匯出 → VERIFIED（最新）
+
+- Commit `8372e13735c0aaaab7bf16e7ec8a2a3133c4e2b3`：core 加 cross-year boundary 及日期格式 unit；browser 設 2020-12-31..2021-01-01 空 range，主報表 label／empty、channel dialog 空且無 export button；analytics export 檔名 `analytics-2020-12-31_2021-01-01.csv`，CSV 有同一 range label 及實收 0。再設 2020-01-01..today 跨年有資料 range，channel export 檔名及 CSV 均有同一 range。
+- `node test.cjs` 52 groups PASS；browser full suite exit 0（port 8950）。
+- Tracker：**L09 → VERIFIED**；P0 51 V／2 pending／78 partial／69 NR；overall 97／22／121／239／9；UI/UX 42。
+
 ## 2026-12-16 · F24 訂單收據／A4 print acceptance → VERIFIED（最新）
 
 - Commit `cbafc3b724ea53b65118c05a8d8e446effd4c18b`（test only）：paid order 產生「收款收據」＋已收；non-receipt order 唔係收據並有「此文件不代表已收齊款項」。Capture `.print-report`：HKD／HK$ 存在，但無內部備註／地址／時間線／客戶自助／按鈕／input；print media `display:block`、`.line break-inside:avoid`；Playwright `page.pdf({format:'A4'})` 成功；390px print 無 horizontal overflow。

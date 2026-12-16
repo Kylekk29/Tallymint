@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 94 | 18 | 36 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 93 | 18 | 37 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 122 | 22 | 96 | 0 | 9 | 488 |
+| 合計 | 239 | 121 | 22 | 97 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 63 | 0 | 32 | 0 | 0 | 123 |
+| P0 | 28 | 62 | 0 | 33 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 79 | 2 | 50 | 0 | 0 | 200 |
+| P0 | 69 | 78 | 2 | 51 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -255,7 +255,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | L06 | P0 | 暢銷及滯銷商品 — 明確期間、銷售件數/收入及取消退款規則；零銷量不等於有庫存，提供原 SKU 明細。 | 銷量排行、未售出有貨商品及 CSV | 部分退貨淨件數及期間收入排名 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 未售出 PASS | 本機 test.cjs 未售出 PASS。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 部分退貨淨件數及期間收入排名 | PARTIALLY IMPLEMENTED |
 | L07 | P0 | 商品規格銷量排名 — 按穩定 SKU/規格快照、退貨與取消定義，並列同名；報表、CSV 一致。 | 按款式 ID、SKU 及規格快照排名 | 退貨及規格變更驗收 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，逐規格清單 NOT RUN | 本機 建置 PASS，逐規格清單 NOT RUN。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 退貨及規格變更驗收 | PARTIALLY IMPLEMENTED |
 | L08 | P0 | 回購客戶統計 — 沿用穩定 customer ID，分母與回購定義、期間、未知歷史；只聚合有權店舖資料。 | 已識別買家分母及期間回購率 | 邊界客戶及匯出比對 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs advanced analytics PASS | 本機 test.cjs advanced analytics PASS。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 邊界客戶及匯出比對 | PARTIALLY IMPLEMENTED |
-| L09 | P0 | 自訂日期範圍 — 驗收已有首尾日包含及 HKT，跨月/跨年、無效範圍、空結果；渠道及匯出一致。 | 香港跨年及同日首尾包含 | 跨年匯出、空期間介面 | — | core.js、test.cjs、tests/browser.cjs、生成 HTML、web/sw.js、ui.js、server/test_sales_channels.py | — | — | test.cjs reportDateRange | 本機 PASS（限所列情境） 香港跨年及同日首尾包含 | 81896b45bd951f420f554671f52077338fb09e50 | NOT RUN [skip ci] | 跨年匯出、空期間介面 | PARTIALLY IMPLEMENTED |
+| L09 | P0 | 自訂日期範圍 — 驗收已有首尾日包含及 HKT，跨月/跨年、無效範圍、空結果；渠道及匯出一致。 | reportDateRange 嚴格 YYYY-MM-DD 驗證＋from<=to；dateInPeriod 首尾包含並按字串 HKT 日期。report / channelReport / advancedStats / analyticsExport 全部 activePeriod=reportRange。跨年及同日首尾已有 unit 覆蓋。 | 2026-12-17 加 cross-year boundary unit 及 browser L09：空跨年 range 2020-12-31..2021-01-01 主報表 empty、channel dialog 空且無 export 按鈕、analytics CSV 檔名帶 range 且實收 0；broad 2020-01-01..today 有資料，channel CSV 檔名及 row label 同 range 一致；冇 blocking acceptance gap。 | — | test.cjs; tests/browser.cjs; core.js; ui.js; Tallymint.html; web/index.html; web/sw.js | — | 沿用自身資料、owner/editor report 權限及 HKT dateInPeriod；日期驗證拒絕無效曆日／reverse range。 | test.cjs reportDateRange cross-year boundary；browser L09 cross-year empty state and analytics/channel exports use same range | 2026-12-17 node test.cjs 52 groups PASS；browser full suite exit 0（port 8950）；owner local-verification acceptance。 | 8372e13735c0aaaab7bf16e7ec8a2a3133c4e2b3 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | L10 | P0 | 本月與上月比較 — 定義完整月或同期比較，HKT、零分母顯示不適用，實收/營業額各自比較。 | 本月至今日與上月全月差額及比例 | 零分母及時區實機核對 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，跨年介面 NOT RUN | 本機 建置 PASS，跨年介面 NOT RUN。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 零分母及時區實機核對 | PARTIALLY IMPLEMENTED |
 | L11 | P0 | 年度營運總結 — 由同一報表引擎聚合月份與全年、退款及支出，未知毛利明確，無虛構預測。 | 按年列出各月收入、現金、支出及 CSV | 歷史退款及全年對帳 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 年度跨月訂金 PASS | 本機 test.cjs 年度跨月訂金 PASS。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 歷史退款及全年對帳 | PARTIALLY IMPLEMENTED |
 | L12 | P0 | PDF 營運報告 — 篩選期間與畫面一致，生成時間/口徑、HKD、分頁，敏感資料按權限控制。 | 按畫面列印及系統另存 PDF | 多頁內容及實體裝置 | — | Tallymint.html、core.js、page.html、server/managed_validation.py、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，PDF NOT RUN | 本機 建置 PASS，PDF NOT RUN。未涵蓋全部驗收 | 2c9cb804a557f08b563eaec5823686f95f91cb2c | NOT RUN [skip ci] | 多頁內容及實體裝置 | PARTIALLY IMPLEMENTED |

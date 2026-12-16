@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L09 跨年自訂日期／匯出驗收
+
+- 新增 cross-year boundary unit 及 browser 空期間／analytics／channel export 同 range acceptance。無產品程式變更。
+
 ## 2026-12-16 · F24 收據／A4 print browser 驗收
 
 - 新增 browser print acceptance：收款收據 vs non-receipt、HKD、私隱 minimal DOM、break-inside:avoid、A4 page.pdf 同 390px print layout。無產品程式變更。

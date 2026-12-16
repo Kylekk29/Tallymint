@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L09 cross-year custom range and export acceptance
+
+- Commit `8372e13735c0aaaab7bf16e7ec8a2a3133c4e2b3`: core cross-year boundary assertions; browser empty 2020-12-31..2021-01-01 range (main/channel empty, no channel export), analytics CSV filename+range+zero; broad 2020-01-01..today channel CSV filename+range+data.
+- node test.cjs 52 groups PASS; browser full suite exit 0 port 8950.
+- L09 → VERIFIED；P0 51/2/78/69；overall 97/22/121/239/9；UI/UX 42.
+
 ## 2026-12-16 · F24 receipt and A4 print acceptance
 
 - Commit `cbafc3b724ea53b65118c05a8d8e446effd4c18b`: paid receipt vs non-receipt document; print DOM has HKD/HK$, no internal memo/address/timeline/customer self-service/controls; print media display block and break-inside avoid; A4 PDF generated via page.pdf; 390px print no horizontal overflow.
