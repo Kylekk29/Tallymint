@@ -458,5 +458,27 @@ await test('customer grouping and shipping queues derive from existing orders',a
 await test('merge treats prototype-like keys as ordinary own properties',()=>{const base=JSON.parse('{"name":"x"}'),local=JSON.parse('{"name":"x","__proto__":{"polluted":true}}'),remote={name:'y'};const m=merge3(base,local,remote);assert.equal(m.name,'y');assert.ok(Object.prototype.hasOwnProperty.call(m,'__proto__'));assert.equal({}.polluted,undefined)});
 await test('stock list and image grid are both available',async()=>{await dispatch('tab:0');q='';await dispatch('filter:all');await dispatch('stockView:list');assert.ok($('#tiles').innerHTML.includes('已預留'));assert.equal(stockRows().length,d.items.length);q='M SD-01-1';showTiles();assert.equal(stockRows().length,1);await dispatch('filter:held');assert.equal(q,'M SD-01-1');await dispatch('stockView:grid');q='';await dispatch('filter:all')});
 await test('separate checkout and inventory workspaces and delisting',async()=>{await dispatch('tab:8');assert.ok($('main').innerHTML.includes('庫存管理'));assert.ok(!$('#tiles').innerHTML.includes('data-do="plus:'));assert.ok($('#tiles').innerHTML.includes('data-do="edit:'));await dispatch('tab:0');assert.ok($('main').innerHTML.includes('快速開單'));assert.ok(!$('#tiles').innerHTML.includes('data-do="edit:'));assert.ok($('#tiles').innerHTML.includes('data-do="plus:'));const s=blank('Delist');upsert(s,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:'',archived:true},true);assert.throws(()=>place(s,{a:1},{ship:'自取',customer:'Guest',hours:24,method:'現金'},true),/下架/);});
+await test('merchant daily reconciles creator and collector separately without merging same names',()=>{
+ const shop=blank('Merchant'),actor={id:'staff:a',name:'阿明'},collector={id:'staff:b',name:'阿明'};
+ upsert(shop,{id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:10,low:1,img:''},true);
+ const o=place(shop,{A:2},{ship:'自取',customer:'散客',method:'現金',mode:'direct',directState:'unpaid'},true);
+ applyMerchantStamp(shop,{actor,orders:[o.id],money:[],moves:0});
+ const p=recordOrderPayment(shop,o.id,'payment',1000,'現金',day(),'A');
+ applyMerchantStamp(shop,{actor:collector,orders:[],money:[p.id],moves:0});
+ let x=merchantDay(shop,day());assert.equal(x.created,1);assert.equal(x.revenue,0n);assert.equal(x.received,1000n);
+ const p2=recordOrderPayment(shop,o.id,'payment',1000,'現金',day(),'B');
+ applyMerchantStamp(shop,{actor:collector,orders:[],money:[p2.id],moves:0});
+ x=merchantDay(shop,day());assert.equal(x.groups.length,2);assert.equal(x.groups.find(g=>g.id===actor.id).revenue,2000n);assert.equal(x.groups.find(g=>g.id===collector.id).received,2000n);assert.equal(x.units,2);
+ shop.items[0].price=2500;assert.equal(merchantDay(shop,day()).revenue,2000n);
+});
+await test('merchant daily excludes unpaid holds, preserves physical stock and unknown history',()=>{
+ const shop=blank('Merchant');upsert(shop,{id:'A',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:10,low:1,img:''},true);
+ const hold=place(shop,{A:3},{ship:'自取',customer:'客人',method:'現金',mode:'hold',hours:24},true);
+ assert.equal(shop.items[0].stock,10);assert.equal(held(shop,'A'),3);assert.equal(free(shop,shop.items[0]),7);assert.equal(shop.money.length,0);assert.equal(merchantDay(shop,day()).created,0);
+ transition(shop,hold.id,'cancel');assert.equal(free(shop,shop.items[0]),10);
+ const order=place(shop,{A:1},{ship:'自取',customer:'散客',method:'現金',mode:'direct',directState:'sent'},true);
+ assert.equal(shop.items[0].stock,9);shop.money.unshift({id:'manual',date:day(),amount:-100});
+ const x=merchantDay(shop,day());assert.equal(x.groups.length,1);assert.equal(x.groups[0].id,'unknown');assert.equal(x.manualOut,100n);assert.equal(x.received,1000n);assert.equal(order.lines[0].price,1000);
+});
 console.log(checks+' test groups passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -25,7 +25,7 @@ def migrate(c):
 
 
 def list_staff(c, shop):
-    rows = c.execute("""SELECT a.login AS user,a.role,a.paused,a.last_login,p.display_name FROM staff_accounts a JOIN staff_profiles p ON p.login=a.login
+    rows = c.execute("""SELECT a.login AS user,a.role,a.paused,a.last_login,COALESCE(p.display_name,a.login) AS display_name FROM staff_accounts a LEFT JOIN staff_profiles p ON p.login=a.login
                         WHERE a.shop=? ORDER BY a.login""", (shop,))
     return [dict(row, paused=bool(row["paused"])) for row in rows]
 
@@ -68,21 +68,24 @@ def login(app, c, e, u, pw, send):
     c.execute("UPDATE staff_accounts SET last_login=? WHERE login=?", (now, u))
     shop,_=app.expire_locked(c,shop,app.now()*1000)
     app.audit(c, "staff.login", shop["user"], u)
+    profile = c.execute("SELECT display_name FROM staff_profiles WHERE login=?", (u,)).fetchone()
     c.commit()
-    return send("200 OK", {"staff": True, "actor": u, "role": current["role"], "user": shop["user"],
+    return send("200 OK", {"staff": True, "actor": u, "display_name": profile[0] if profile else u, "role": current["role"], "user": shop["user"],
                            "file": app.shop_document(shop, current["role"]), "revision": shop["revision"],
                            "entitlement": app.entitlement(shop, c)}, [app.cookie(token, 43200)])
 
 
 def select(app, c, e, token):
-    account = c.execute("""SELECT a.login,a.shop,a.role FROM staff_sessions t
+    account = c.execute("""SELECT a.login,a.shop,a.role,COALESCE(p.display_name,a.login) AS display_name FROM staff_sessions t
                            JOIN staff_accounts a ON a.login=t.login
+                           LEFT JOIN staff_profiles p ON p.login=a.login
                            WHERE t.hash=? AND t.expires>? AND a.paused=0""",
                         (app.digest(token), app.now())).fetchone()
     if not account:
         return None
     shop = account["shop"]
     e["tally.actor"] = account["login"]
+    e["tally.display_name"] = account["display_name"]
     e["tally.role"] = account["role"]
     e["tally.staff"] = True
     if e.get("HTTP_X_TALLY_WORKSPACE", shop) != shop:

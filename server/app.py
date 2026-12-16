@@ -146,7 +146,7 @@ def auth(c,e):
  return (r if access_guards.shop_accessible(r) else None),token
 def staff_info(e,r):
  if not e.get("tally.staff"):return {}
- return {"staff":True,"actor":e["tally.actor"],"role":e["tally.role"],"user":r["user"]}
+ return {"staff":True,"actor":e["tally.actor"],"display_name":e.get("tally.display_name",e["tally.actor"]),"role":e["tally.role"],"user":r["user"]}
 def shop_document(r, role="owner"):
  """Viewer responses are an inventory projection, not an editable snapshot."""
  f=json.loads(r["document"])

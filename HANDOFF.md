@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Merchant Workflow Refinement — 經手人及日結首批實作
+
+- 基準 8102cc5。候選 c08f8fc：SQLite staff_profiles（穩定隨機 ID、可修改顯示名稱、舊登入名預設、刪除後重建不同身份）；受鎖 managed PUT 通過原驗證後寫入新訂單、收款/退款/手動收支及庫存異動的 merchantActorV1；拒前端偽造、保存舊快照、舊客戶端省略欄位仍可操作；舊無資料不推測；legacy migration 清除不可信快照。原回執、revision、金額、庫存、權限與公開投影保留。
+- 候選 00ed3e8 及本批：前端接收伺服器快照（保留原凍結提交 payload），員工中英文顯示名及登入名稱分開；訂單搜尋/清單/詳情、時間線、CSV 顯示經手人；首頁/報表日結、香港日期、穩定 ID 聚合、同名分開、開單歸屬與收款歸屬分開、金額 BigInt；直接單預設散客（轉新客清除）、無付款留貨文案、庫存清單三數字合計及訂單摘要優先，次要操作摺疊。PWA v35。
+- 真實證據：Python 3.13.5 隔離 8/8 PASS、py_compile PASS；source/test exact Git blobs 2d6b9b3ad8422388ff1cbb66bf354ecc6e972f48 / e0af2f332404d6c4f281baf5cefc46b3da6bd02d。Node v22 隔離 JS helper PASS（依賴 stub）；完整候選 core.js 於 V8 以 deterministic crypto/TextEncoder/structuredClone 測試替身跑即場銷售、無付款留貨取消、同名及分次收款、歷史成交價、未知經手人與手動支出 5/5 PASS；core/ui/test 完整 JS 語法 parse PASS。新增 test.cjs 兩組 regression，完整 Node harness NOT RUN。現行 canonical build_frontend.py 的 HTML 生成算法於 connector 重建，基準兩 HTML 逐字相同，更新 source + 兩 HTML + SW 同批提交；Python canonical build 命令及其他資產完整 diff NOT RUN（GitHub DNS 阻止 clone）。
+- F19/F05/F01/F04/ST-02/PAGE-UX-16/21 記錄局部證據，488 IDs / 優先級 / 狀態不變，P0 20/200 VERIFIED。未將本批視作全面修復。尚欠完整 WSGI API 及 staff route、PostgreSQL 真 DB（既有 staff path 僅 SQLite）、備份/restore、新舊客戶端/replay/concurrency、瀏覽器及真機；舊資料不補造。非金流/庫存的訂單修改、延期、取消/交收無 movement 的事件尚未完整具名，日結跨期沖銷按現行 effectiveMoney 口徑，未擅改會計政策。待完成真實商戶任務測試，保留 [skip ci]、production NO-GO。
+- 下一批 F19/OR-01/ST-02/N19：以完整 worktree 跑 canonical build、全 API/SQLite/PG/staff/role 及既有 browser suite；驗新單、付款、交付、跨店/重試/併發、姓名變更、同名、CSV/日結及 rollback，修正所有回歸；再補其餘事件具名與流程驗收。不以提交數或局部測試升 VERIFIED。
+
 ## 2026-12-16 · 店主日常營運體驗審查
 
 - Kyle 認同應以完整商戶工作流程及真正驗收為主，不以功能或 Commit 數量代替完成度。見 [MERCHANT_WORKFLOW_AUDIT.md](docs/MERCHANT_WORKFLOW_AUDIT.md)（基準 bec4f4a，審查文件 f8303d9）。確認新單無開單人、普通收款/交付缺 actor、員工名稱與登入 ID 未適當分離、列表/報表/CSV 無完整經手人維度、留貨文案矛盾。
