@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · Remote continuation and backup status correction
+
+- Starting exact main `8d92cf2a0ae66f3c68866e405b129032c907c0b4` (10:13:37 HKT). Reviewed payment reversal `5627e48`, partial cancellation/scanner/restock `683da68`, private operations overview `8d92cf2`. Codex Cloud task attribution not independently available. Open PR #17, release/pre-launch-trial, was diverged (ahead 2, behind 148 at tracker commit) and not mergeable; do not merge wholesale.
+- `b85c84b`: backup status requires a bounded, structurally valid .last-success marker for the exact archive in the latest completed job; absent/previous/malformed marker no longer yields recent. Archive size/mtime, missing/changed/stale checks preserved. No backup key added to app; worker's authenticated health check remains authoritative. This is not a cryptographic verification or restore result. No generated assets or schema changed.
+- `cf06843`: eight isolated regression tests, Python 3.13.5 baseline 5/8, fixed 8/8 PASS; py_compile PASS. Verified exact local and remote source/test blob SHAs (5babe8dfa8548294ef1fd3bf255d3bff0aad7f71 / 9752617bdb1cd19f8dfc01bdc97cf3c546dde2aa). Complete repository clone unavailable (GitHub DNS failure). Full Python/API/JS/browser, actual backup/restore, S3 and staging NOT RUN.
+- `2ea737f`: reconciled E16 E20 F14 F15 N05 N06 N10 OR-06 PAY-04 OPS-02 to PARTIALLY IMPLEMENTED with individual gaps. Independent register check found 488 matching unique IDs, priorities and nonempty fields, regenerated counts; canonical Python validator NOT RUN. P0 20 verified / 21 pending / 88 partial / 71 not reviewed. All 488: 24 verified / 41 pending / 141 partial / 273 not reviewed / 9 deferred. No new VERIFIED. [skip ci] quota restriction maintained, production NO-GO.
+- Next executable P0: F14/PAY-04 API owner/staff, replay and cross-month reversal reconciliation; F15/OR-06 unpaid cancellation stock/expiry race tests; ST-02 inventory parity, N19 concurrent checkout; then N05/N06/N07 integrated backup and isolated restore. F11 paid-order amendment remains policy-gated. Continue P0 before P1/P2. Use the complete worktree for builds and broader tests.
+
 ## 2026-12-16 · 商品、客戶及報表
 
 6eadbf0 已包括 Excel、客戶、報表及多圖。詳見 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md。下一批 F14 付款更正及 F15 部分取消。F11 已付款改單政策未批。保持 NO-GO。
