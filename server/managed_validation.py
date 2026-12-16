@@ -52,7 +52,7 @@ def valid_address_changes(rows):
     return True
 
 
-AMENDMENT_REASONS=("客人要求更改","修正輸入錯誤","貨品缺貨")
+AMENDMENT_REASONS=("客人要求更改","修正輸入錯誤","貨品缺貨","部分取消")
 LINE_FIELDS=("id","qty","sku","name","color","size","price","cost","costKnown","specs")
 
 
@@ -388,6 +388,10 @@ def _amend_order(old, order, items, prior_items, now_ms, has_cash):
         return False
     if old["lines"]==order["lines"] and old["fee"]==order["fee"]:return False
     old_lines={line["id"]:line for line in old["lines"]}
+    if entry["reason"]=="部分取消":
+        if (order["fee"]!=old["fee"] or order["total"]>=old["total"]
+                or any(l["id"] not in old_lines or l["qty"]>old_lines[l["id"]]["qty"] for l in order["lines"])):
+            return False
     for line in order["lines"]:
         key=line["id"];item=items.get(key);prior_item=prior_items.get(key);prior=old_lines.get(key)
         if not item or not prior_item:return False

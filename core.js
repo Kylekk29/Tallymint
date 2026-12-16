@@ -543,7 +543,7 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  o.address=address;o.addressChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason:fields.reason,fields:changed}];
  return o;
 }
-const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨'];
+const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨','部分取消'];
 function orderMemo(o){return o.internalHistory?.at(-1)||{note:'',tags:[]}}
 function recordMemo(o,note,labels,actor,at=Date.now()){
  check(o&&o.customer!=='已刪除'&&(o.internalHistory||[]).length<100,'訂單不可再加備註或標籤');
@@ -607,6 +607,7 @@ function amendOrder(shop,id,quantities,feeValue,reason,now=Date.now()){
  check(lines.length>0&&lines.length<=100,'至少保留一款貨品（最多100款）；如不再購買請取消訂單');
  const fee=cents(feeValue||'0',true),total=lines.reduce((n,l)=>n+l.qty*l.price,fee);
  check(Number.isSafeInteger(total)&&total>0&&total<=99999999999,'請核對訂單金額');
+ if(reason==='部分取消')check(fee===o.fee&&lines.length<=o.lines.length&&lines.every(l=>old.has(l.id)&&l.qty<=old.get(l.id).qty)&&total<o.total,'請減少至少一件貨品並保留原運費');
  check(fee!==o.fee||!mergeEqual(lines,o.lines),'訂單沒有變更');
  const history=o.itemChanges||[];
  o.itemChanges=[...history,{at:Math.max(now,history.at(-1)?.at||0),reason,lines:o.lines.map(orderLineSnapshot),fee:o.fee,total:o.total}];
@@ -819,15 +820,14 @@ function publicOrders(d,now=Date.now()){
  return d.orders.filter(o=>o.portal&&o.portal.expires>now&&o.customer!=='已刪除').map(o=>({token:o.portal.token,expires:Math.floor(o.portal.expires/1000),order:orderNo(o),shop:d.name,state:o.state,until:Math.floor(o.until/1000),ship:o.ship,total:o.total,tracking:o.state==='sent'?o.tracking||'':'',lines:o.lines.map(l=>({name:l.name,color:l.color,size:l.size,qty:l.qty,price:l.price}))}));
 }
 function inventoryInsights(d,now=Date.now()){
- const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=new Map();
- for(const m of effectiveMoney(d))if(m.order&&m.amount>0&&!paid.has(m.order))paid.set(m.order,m.date);
+ const dates=Array.from({length:28},(_,i)=>day(now-(27-i)*86400000)),idx=new Map(dates.map((x,i)=>[x,i])),series=new Map(),paid=recognitionDates(d);
  for(const o of d.orders)if(['paid','sent'].includes(o.state)&&idx.has(paid.get(o.id)))for(const l of o.lines){let a=series.get(l.id);if(!a)series.set(l.id,a=Array(28).fill(0));a[idx.get(paid.get(o.id))]+=l.qty;}
  const shopStart=d.orders.reduce((v,o)=>Math.min(v,o.at||now),now);
  return d.items.filter(i=>!i.archived).map(i=>{
   const a=series.get(i.id)||Array(28).fill(0),observed=Math.max(1,Math.min(28,Math.floor((now-(i.createdAt||shopStart))/86400000)+1)),sold=a.reduce((x,y)=>x+y,0),daysSold=a.filter(x=>x>0).length;
   const lead=i.leadDays??7,buffer=i.bufferDays??3,inbound=i.inbound??0,available=Math.max(0,free(d,i)),reliable=observed>=14&&daysSold>=3;
   const daily=reliable?sold/observed:null,forecast=daily===null?null:Math.ceil(daily*7),target=Math.max(i.low||0,daily===null?0:Math.ceil(daily*(lead+buffer))),suggested=Math.max(0,target-available-inbound),cover=daily>0?available/daily:null;
-  return {id:i.id,sold,observed,daysSold,daily,forecast,target,suggested,cover,available,inbound,lead,buffer,cost:suggested*i.cost,confidence:reliable?'rule-based':'insufficient',slow:observed>=28&&sold===0&&available>0};
+  return {id:i.id,sold,observed,daysSold,daily,forecast,target,suggested,cover,available,inbound,lead,buffer,cost:suggested&&!confirmedCost(i)?null:suggested*i.cost,confidence:reliable?'rule-based':'insufficient',slow:observed>=28&&sold===0&&available>0};
  }).sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0)||(a.cover??Infinity)-(b.cover??Infinity)||b.cost-a.cost);
 }
 function dailyWork(shop,now=Date.now()){

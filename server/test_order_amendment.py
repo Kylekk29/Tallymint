@@ -22,6 +22,16 @@ def changed(old):
 
 
 class OrderAmendmentTests(unittest.TestCase):
+    def test_partial_cancel_only_reduces_quantities(self):
+        old=fixture()
+        new=changed(old)
+        new["itemChanges"][0]["reason"]="部分取消"
+        self.assertFalse(self.allowed(old,new))
+        new.update(lines=new["lines"][:1],fee=0,total=1000)
+        self.assertTrue(self.allowed(old,new))
+        self.assertFalse(self.allowed(old,new,has_cash=True))
+        self.assertFalse(self.allowed(old,dict(new,fee=100,total=1100)))
+
     def allowed(self,old,new,items=None,has_cash=False):
         return _order_change(old,new,items if items is not None else ITEMS,{},NOW,
                              prior_items=ITEMS,has_cash=has_cash)
