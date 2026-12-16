@@ -166,6 +166,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('.product-details summary').click();
  for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
  await p.getByRole('button',{name:'查看 測試帆布袋',exact:true}).click();
+ await p.locator('dialog [data-do^="photo:"]').first().click();
+ await p.getByRole('heading',{name:'商品大圖'}).waitFor();
+ await p.getByRole('button',{name:'返回商品詳情'}).click();
+ await p.getByRole('button',{name:'新增同款規格'}).waitFor();
+ await p.evaluate(()=>{const box=document.createElement('div');box.className='hero';box.id='imgFallbackProbe';const im=document.createElement('img');im.dataset.fallback='1';im.src='/api/images/does-not-exist';box.append(im);document.body.append(box)});
+ await p.locator('#imgFallbackProbe.img-broken').waitFor({state:'attached'});
+ assert.equal(await p.locator('#imgFallbackProbe img').isHidden(),true);
+ await p.evaluate(()=>document.getElementById('imgFallbackProbe')?.remove());
+ console.log('PASS product image zooms and broken images show fallback');
  await p.getByRole('button',{name:'新增同款規格'}).click();
  assert.equal(await p.locator('.spec-label').inputValue(),'物料');
  await p.locator('.spec-value').fill('棉');await fill(p,'stock','5');

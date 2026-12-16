@@ -525,6 +525,9 @@ async function test(){
  }finally{({d,session,signupOptions,tab,q,filter,stockView,groupFilters,shippingQuery,shippingFilter,customerQuery}=saved)}})()`));
  assert.deepEqual(emptyCtas,{stockOwner:true,stockFilter:true,shipEmpty:true,shipReset:true,crmOwner:true,viewerNoWrite:true});
  console.log('PASS empty states offer role-aware add/import/clear-search CTAs');
+ const imageZoom=JSON.parse(run(`(()=>{const s=session;try{session={role:'viewer'};const viewer=allowed('photo:x');session={role:'owner'};return JSON.stringify({viewer,owner:allowed('photo:x')})}finally{session=s}})()`));
+ assert.deepEqual(imageZoom,{viewer:true,owner:true});
+ console.log('PASS product large image is available to viewer and owner');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
