@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F14／PAY-04 收款沖銷 API、並行及跨月報表測試（最新）
+
+- Commit `a8016ab20222c985e2f9c7122aed71db2874fb99`：新增 `server/test_payment_reversal_api.py`（2 個 WSGI tests）及 `test.cjs` 跨月 reversal report test（49 groups）。**冇改產品程式**；驗證既有 `5627e48` 實作。
+- 證實：owner 可經 `/api/shop` PUT 沖銷 linked receipt（append-only reversal，原 payment 不變，伺服器加 `merchantActorV1`）；editor 或 wrong actor 被拒；原款金額修改被拒；同一 operation replay 回原結果且 revision 不變；新 operation 重複沖銷同一原款被拒；兩個並行、不同 operation 的沖銷只有一個 200、另一個 409，帳簿只有一筆 reversal；跨月報表原款及沖銷都由 `effectiveMoney` 排除，重新收款才計入。
+- 本機：`test_payment_reversal_api` 2/2 PASS；`test_payment_ledger`＋`test_order_amendment`＋`test_dispatch_cash`＋`test_ledger` 33/33 PASS；`test.cjs` 49 groups PASS；`node --check test.cjs` PASS。
+- Tracker：F14、PAY-04 由 PARTIALLY IMPLEMENTED 轉 **IMPLEMENTED — TESTS PENDING**；P0 變 20 VERIFIED／23 pending／87 partial／70 not reviewed（全部 24／43／140／272／9；488 IDs）。仍未有新 VERIFIED；exact-commit CI NOT RUN（`[skip ci]`）。
+- 下一批 P0：**F15／OR-06** 部分取消及 expiry race；之後 F27／F28／OR-01／ST-02／N19。完整 reversal UI browser／真機／PostgreSQL 仍未驗。
+
 ## 2026-12-16 · v3.1 §0.1 文件治理（最新）
 
 - 依 v3.1 指示先完成文件盤點及整合：收入 owner 原文 `Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md`、`Tallymint_Product_Owner_Decisions_R01–R04.md`（169 項方向；R04 五項覆蓋 R03 衝突；非實作／驗收證據），加 `docs/WORKING_STATUS.html` 狀態快照。

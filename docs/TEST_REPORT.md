@@ -1,5 +1,13 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F14／PAY-04 receipt reversal API, race and cross-month reports
+
+- Commit `a8016ab20222c985e2f9c7122aed71db2874fb99`（base `2ca8892`；產品 code 仍為 `7e2dc67`）。
+- 新增 `server/test_payment_reversal_api.py`（2 WSGI tests）：owner-only reversal through `/api/shop` PUT；editor 及 wrong actor 被拒；原款不可改；同 operation replay 不新增 reversal；新 operation 重複沖銷被拒；兩個並行不同 operation 只有一個 200、一個 409、只有一筆 reversal。
+- 新增 `test.cjs` 跨月 reversal 報表 case：2026-11-30 原收款沖銷後，`effectiveMoney` 及 11／12 月 reports 都排除原款及 reversal；新收款才计入。
+- 本機命令／結果：`cd server && ..\.venv\Scripts\python.exe -m unittest test_payment_reversal_api -v` → 2/2 PASS；`test_payment_ledger test_order_amendment test_dispatch_cash test_ledger` → 33/33 PASS；`node test.cjs` → 49 groups PASS；`node --check test.cjs` PASS。
+- exact-commit Actions NOT RUN（`[skip ci]`）；完整 reversal UI dialog／browser role flow、WebKit、實體裝置、PostgreSQL 未跑。F14／PAY-04 → IMPLEMENTED — TESTS PENDING；冇新增 VERIFIED。
+
 ## 2026-12-16 · Coupon version revision and latest-main regression pass
 
 - Commit `7e2dc674c69b08f12cdab619d43ece501fa58ee0`（base `dc3ddce73775422f8ed1823496fba9fca983cd98`）。

@@ -1,6 +1,6 @@
 # Tallymint — 統一專案總覽及改善優先級
 
-更新：2026-12-16｜最近 code baseline `7e2dc67`（coupon revision + latest-main regression repairs）｜本文件係快速總覽，**不是**需求或狀態 register。
+更新：2026-12-16｜code baseline `7e2dc67`（coupon revision + latest-main regression repairs）；後續測試 commit `a8016ab`（F14／PAY-04 reversal）｜本文件係快速總覽，**不是**需求或狀態 register。
 權威次序：Kyle 最新指示及 [AGENTS](../AGENTS.md) → [Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) 需求 → [Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) 逐 ID 證據 → [HANDOFF](../HANDOFF.md) 最新交接 → 本摘要及歷史文件。完整文件索引見 [docs/README.md](README.md)。
 
 ## 1. 產品定位
@@ -13,16 +13,16 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 20 | 21 | 89 | 70 | 0 | 200 |
+| P0 | 20 | 23 | 87 | 70 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 0 | 0 | 15 | 77 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 24 | 41 | 142 | 272 | 9 | 488 |
+| 合計 | 24 | 43 | 140 | 272 | 9 | 488 |
 
 479 個適用 ID 中 24 正式驗收（5.0%）；P0 20/200（10%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
-2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字；**沒有新增 VERIFIED**。上一批 `[skip ci]` push 冇 exact-head Actions，不能以歷史綠燈代替。
+2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS，兩列轉為 IMPLEMENTED — TESTS PENDING；**沒有新增 VERIFIED**。所有 `[skip ci]` push 都冇 exact-head Actions，不能以歷史綠燈代替。
 
 ## 3. 已有能力及驗收缺口（以程式、實際測試及 Tracker 為據）
 
@@ -76,6 +76,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 - 2026-12-16 Stage A（code `7e2dc67`）：`test_commercial_codes` 10/10 PASS；完整 Python suite 376 tests OK (skipped=61)；`node test.cjs` 48 groups PASS；`merchant_ui.cjs`、`specs.cjs`、`workbook.cjs` exit 0；`build_frontend.py` 無 generated diff。
 - Chromium（Playwright、loopback HTTPS）：`tests/p2_browser.cjs` 兩條 flow PASS，包括 admin 優惠碼修訂→v2→版本紀錄→CSV。只因最新 main 行為更新過時測試假設（登入導覽 race、預設散客「散客」、相似客戶 keepDistinct、merchantActorV1 比較、Windows SQLite 連線清理），冇放寬 coupon assertions。
+- 2026-12-16 F14／PAY-04：`server/test_payment_reversal_api.py` 2/2 PASS（owner 沖銷、editor 同 wrong actor 被拒、原款不可改、同 operation replay、第二個 operation 重複沖銷被拒、兩個並行沖銷只有一個 200）；相關 Python 33/33 PASS；`test.cjs` 49 groups PASS（加跨月沖銷報表：原款及沖銷都由 `effectiveMoney` 排除，重新收款才計入）。仍欠完整 UI dialog browser、真機及 exact-commit CI。
 - 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
 - **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
 - F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。
@@ -83,7 +84,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 ## 6. 下一步（依賴順序；P0 未完成前唔擅自做 P1/P2/P3）
 
 1. 完成 v3.1 §0.1 文件治理（本摘要、docs/README 完整索引、HANDOFF／DEEPSEEK_HANDOFF 去重、歷史文件標示、R01–R04 → Tracker ID 對照）。
-2. 依 owner 2026-12-16 指示（**經手人閉環不是本輪焦點**）優先：**F14／PAY-04** 款項更正及跨期、**F15／OR-06** 部分取消及 expiry race；保持原帳、原子 rollback、逐筆對帳。F11 只記錄政策門檻，不實作。
+2. 依 owner 2026-12-16 指示（**經手人閉環不是本輪焦點**）：F14／PAY-04 本機測試已完成、待 browser／CI；接續 **F15／OR-06** 部分取消及 expiry race；保持原帳、原子 rollback、逐筆對帳。F11 只記錄政策門檻，不實作。
 3. 核心交易安全回歸：**F27、F28、OR-01、ST-02、N19**——跨裝置／worker、最後一件並行、重複提交、留貨到期競爭、無孤兒 ledger、庫存三數一致；`[skip ci]` 期間用本機實測，待 quota 恢復再要 exact-head CI。
 4. 按 R04 落實貨品／SKU／圖片／庫存／搜尋／批量／匯入匯出（映射現有 P0 IDs）；再做工作台、CRM、寄件、日結報表、Onboarding。
 5. 最後：N05–N07 備份還原、安全／效能／staging 及正式放行檢查。Kyle 未獨立批准前唔部署、唔收費。
@@ -101,6 +102,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 | [UI/UX Standard](UI_UX_DESIGN_STANDARD.md) | Owner 批准設計方向；未代表功能完成 |
 | [UI Audit（2026-12-14）](UI_UX_AUDIT.md)／[Workflow Audit（2026-12-16）](MERCHANT_WORKFLOW_AUDIT.md)／[P0 Acceptance（6a88905）](P0_COMMERCIAL_ACCEPTANCE_REPORT.md) | **歷史快照**；文字可能已被及後批次取代，現況以 Tracker 為準 |
 | [Test Report](TEST_REPORT.md)／[Changelog](CHANGELOG.md) | 累積測試證據／版本歷史（歷史紀錄） |
+| [Working Status](WORKING_STATUS.html) | 2026-12-16 HKT 開發狀態快照（非驗收證明） |
 | [Merchant Guide](MERCHANT-GUIDE.md)／[Pilot](../PILOT.md)／[Email Guide](EMAIL-GUIDE.html) | 店主手冊、試點安排、電郵操作 |
 | [Architecture](../CLOUD_ARCHITECTURE.md)／[Migration](MIGRATION.md)／[Rollback](ROLLBACK.md)／[PG Recovery](POSTGRES_RECOVERY.md) | 系統架構、資料相容、回退及實驗 PostgreSQL 演練 |
 | [VPS](VPS.md)／[Deployment Checklist](DEPLOYMENT_CHECKLIST.md)／[V1 Release Acceptance](V1_RELEASE_ACCEPTANCE.md) | 上線手冊、部署演練／放行條件；目前 NO-GO |
