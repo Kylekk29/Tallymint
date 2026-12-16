@@ -2770,7 +2770,8 @@ function extensionPanel(o){
    rows.map(r=>sub(dt(r.at)+' · '+esc(r.reason)+' · '+dt(r.before)+' → '+dt(r.until))).join('')+'</details>':'');
 }
 function orderQuickActions(o,created){
- return (created?'<p class="order-saved" role="status">'+(o.state==='hold'?'留貨單已儲存':'訂單已儲存')+'</p>':'')+
+ const availability=created?panel('<h3>可售更新</h3>'+o.lines.map(l=>{const item=d.items.find(x=>x.id===l.id);return line(grow(esc(itemText(l))+' × '+l.qty)+'<b>可售 '+(item?free(d,item):'—')+'</b>')}).join(''),'stack'):'';
+ return (created?'<p class="order-saved" role="status">'+(o.state==='hold'?'留貨單已儲存':'訂單已儲存')+'</p>':'')+availability+
   row(btn('copyOrderNumber:'+o.id,'複製單號','small')+
   (created&&orderMessageOptions(o).length?btn('dm:'+o.id,icon('copy')+' 預覽及複製回覆','small'):'')+
   (created?btn('tab:0','開下一張單','small primary'):''),'order-quick-actions');

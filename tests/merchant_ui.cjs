@@ -365,6 +365,17 @@ async function test(){
  assert.match(cq.quoteText,/減免 HK\$14\.50/);assert.match(cq.quoteText,/可用次數 49（本店剩 2）/);
  assert.equal(cq.cleared,true);assert.match(cq.badText,/優惠碼未能套用/);assert.match(cq.badText,/應付 HK\$29/);
  console.log('PASS coupon quote closure, remaining count, explicit remove, invalid code keeps quote');
+ const avail=JSON.parse(run(`(()=>{
+  const saved=d;
+  try{
+   d=blank('Available');upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:5,low:1,img:''},true);
+   const o=place(d,{a:2},{ship:'自取',customer:'Guest',mode:'hold',hours:24,method:'待付款'},true);
+   const on=orderQuickActions(o,true),off=orderQuickActions(o,false);
+   return JSON.stringify({on:on.includes('可售更新'),after:on.includes('可售 3'),off:off.includes('可售更新')});
+  }finally{d=saved}
+ })()`));
+ assert.deepEqual(avail,{on:true,after:true,off:false});
+ console.log('PASS order success page shows updated available stock');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
