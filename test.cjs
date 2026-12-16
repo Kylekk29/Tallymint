@@ -174,6 +174,9 @@ await test('CRM separates outstanding deposits, refunded purchases, similar name
  shop.money=shop.orders.map(o=>({order:o.id,amount:o.state==='unpaid'?30:100,date:'2026-12-0'+(+o.id+1)}));
  shop.money.push({order:'3',amount:-100,date:'2026-12-05'});
  const g=crmGroups(shop)[0];assert.equal(g.due,70);assert.equal(g.lastPurchase,'2026-12-02');assert.equal(g.paidCount,2);assert.equal(g.net,230);
+ const legacy=blank('Legacy');const old=saveCustomer(legacy,null,{name:'Old'});legacy.orders=[{id:'paidOld',state:'paid',total:100,customer:'Old',customerId:old.id,at:1000},{id:'refundedOld',state:'refunded',total:50,customer:'Old',customerId:old.id,at:900}];
+ const legacyG=()=>crmGroups(legacy).find(row=>row.profile?.id===old.id);assert.equal(legacyG().lastPurchase,null);assert.equal(legacyG().purchaseDates.length,0);
+ legacy.money=[{order:'paidOld',amount:100,date:day(Date.UTC(2026,11,31,16,30))}];assert.equal(legacyG().lastPurchase,'2027-01-01');assert.equal(legacyG().purchaseDates.length,1);legacy.money.push({order:'paidOld',amount:-100,date:'2027-01-02'});legacy.orders[0].state='refunded';assert.equal(legacyG().lastPurchase,null);assert.equal(legacyG().purchaseDates.length,0);
 });
 await test('annual cash and revenue separate months, expenses, explicit zero and unknown costs',()=>{
  const shop=blank('Annual');

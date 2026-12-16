@@ -53,6 +53,11 @@ async function test(){
  assert.deepEqual([...crm.clipboard],['收件人：同名\n電話：12345678\n地址／取件點：<門市>'])
  assert.deepEqual([...crm.denied],Array(6).fill(true))
  console.log('PASS same-name history pagination and shipping copy role, archive, edit and shop checks')
+ const lastPurchaseUi=run(`(()=>{const saved={d,session,signupOptions,modal};try{
+  session={managed:true,role:'owner'};signupOptions={customers:true};d=blank('LastPurchase');const c=saveCustomer(d,null,{name:'No purchase'});let body='';modal=(_,html)=>{body=html};crmDetail(c.id);return body;
+ }finally{({d,session,signupOptions,modal}=saved)}})()`);
+ assert.match(lastPurchaseUi,/最後收齊款項日（香港）<b>未有購買<\/b>/);
+ console.log('PASS CRM shows 未有購買 when a legacy paid order has no recognized payment date');
  const fallback=await run(`(async()=>{
   const nav=navigator.clipboard,query=document.querySelector,oldModal=modal;let body='';
   try{
