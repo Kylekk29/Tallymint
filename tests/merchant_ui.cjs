@@ -299,6 +299,20 @@ async function test(){
  run("recordMemo(messageOrder,'<b>memo</b>','VIP,內部','owner')");assert.doesNotMatch(run("orderMessage(messageOrder,'訂單確認')"),/memo|VIP|內部/)
  const backupAccess=JSON.parse(run(`(()=>{const s=session;try{const out={};for(const role of ['owner','editor','viewer']){session={role};out[role]=allowed('backup')}return JSON.stringify(out)}finally{session=s}})()`));assert.deepEqual(backupAccess,{owner:true,editor:false,viewer:false});
  console.log('PASS memo stays out of replies and backup action is owner-only');
+ const i11=run(`(()=>{const saved={d};try{
+  d=blank('I11 message privacy');d.methods=[{type:'FPS',label:'測試'}];d.preorderBatches=[{id:'b1',name:'Batch One',expectedAt:Date.now()+86400000}];d.money=[];
+  const today=day(),line=(id,qty=1)=>({id:'l'+id,sku:'S'+id,name:'Item '+id,qty,price:1000,cost:998877,costKnown:true});
+  const base=(id,state,extra={})=>({id,number:'I-'+id,state,total:1000,fee:0,method:'FPS · 測試',customer:'PUBLIC CUSTOMER',lines:[line(id)],address:{name:'RECIPIENT_SECRET',tel:'PHONE_SECRET',where:'ADDRESS_SECRET'},internalHistory:[{note:'NOTE_SECRET',tags:['TAG_SECRET'],at:1,actor:'owner'}],proof:'PROOF_SECRET',...extra});
+  const cases=[base('hold','hold',{until:Date.now()+86400000}),base('unpaid','unpaid'),base('unpaidDeposit','unpaid',{paymentVersion:1}),base('paidSelf','paid',{ship:'自取'}),base('sentPickup','sent',{ship:'自取'}),base('sentShip','sent',{ship:'順豐送貨',tracking:'TRACK-OK'}),base('sentPartial','sent',{ship:'自取',paymentVersion:1}),base('expired','expired'),base('cancelled','cancelled'),base('refunded','refunded'),base('preUnpaid','unpaid',{kind:'preorder',preorderBatchId:'b1',preorderAllocated:0,lines:[line('preUnpaid',2)]}),base('preArrived','unpaid',{kind:'preorder',preorderBatchId:'b1',preorderAllocated:2,lines:[line('preArrived',2)]})];
+  d.money.push({order:'paidSelf',amount:1000,date:today},{order:'sentPartial',amount:1000,date:today},{order:'sentPartial',amount:-100,date:today},{order:'preArrived',amount:300,date:today});
+  const seen=new Set(),secrets=['RECIPIENT_SECRET','PHONE_SECRET','ADDRESS_SECRET','NOTE_SECRET','TAG_SECRET','PROOF_SECRET','998877','TAG_SECRET'];
+  for(const o of cases)for(const type of orderMessageOptions(o)){const msg=orderMessage(o,type);seen.add(type);for(const secret of secrets)assert.ok(!msg.includes(secret),type+' leaked '+secret)}
+  for(const k of Object.keys(orderTemplateIds))assert.ok(seen.has(k),'missing template '+k);
+  for(const key of ['address','phone','note','cost','proof'])assert.throws(()=>checkOrderTemplate('{{'+key+'}}'),/不支援/);
+  assert.equal(orderTemplateFields.some(k=>['address','phone','note','cost','proof'].includes(k)),false);
+  return JSON.stringify({count:seen.size,types:[...seen].sort()});
+ }finally{d=saved.d}})()`);
+ const i11Result=JSON.parse(i11);assert.equal(i11Result.count,18);assert.ok(i11Result.types.includes('部分退款通知')&&i11Result.types.includes('運單號碼通知')&&i11Result.types.includes('等待到貨通知'));console.log('PASS all 18 order reply templates exclude address phone note proof and cost, reject custom variables');
  run("session=null; d=blank('Report'); period='2026-12'; d.items=[{id:'s',name:'商品',sku:'S',stock:3,cost:0}]; d.orders=[{id:'o',state:'paid',total:600,fee:0,lines:[{...d.items[0],qty:2}]}]; d.money=[{date:'2026-12-14',order:'o',amount:600,method:'FPS'}]")
  assert.match(run("report()"),/貨品毛利<b>未能計算<\/b>.*2 件已售貨品.*3 件現貨/)
  run("d.items[0].cost=75; d.orders[0].lines[0].cost=50")
