@@ -116,7 +116,7 @@ function allocatePreorder(shop,id,qty){
 function held(d,id){if(d.viewerInventory)return d.items.find(i=>i.id===id)?.reserved||0;const orders=d.orders.reduce((n,o)=>n+(pending(o)?o.lines.reduce((a,l)=>a+(l.id===id?(o.kind==='preorder'?o.preorderAllocated:l.qty):0),0):0),0);return orders+(d.preorderBatches||[]).filter(b=>b.itemId===id&&!b.completed).reduce((n,b)=>n+batchAvailable(d,b),0)}
 const free=(d,i)=>i.stock-held(d,i.id)
 function movement(d,i,delta,reason){d.moves.unshift({at:Date.now(),itemId:i.id,sku:i.sku,delta,after:i.stock,reason})}
-function stockAdjustmentReason(reason){const r=typeof reason==='string'?reason.trim():'';if(!r)return '盤點調整';check([...r].length<=80&&!/[\x00-\x1f\x7f-\x9f]/.test(r),'請填寫有效的庫存調整原因（最多 80 字）');return '盤點調整：'+r}
+function stockAdjustmentReason(reason,category='盤點調整'){const c=typeof category==='string'&&category.trim()?category.trim():'盤點調整';check(['盤點調整','補貨','盤點','損壞','遺失','退貨','其他'].includes(c),'請選擇有效的庫存調整原因類別');const r=typeof reason==='string'?reason.trim():'';check([...r].length<=80&&!/[\x00-\x1f\x7f-\x9f]/.test(r),'請填寫有效的庫存調整原因（最多 80 字）');return r?c+'：'+r:c}
 function specFields(specs){
  check(Array.isArray(specs)&&specs.length<=6,'每款貨品最多可設定 6 項規格')
  const seen=new Set(),pairs=[],display=[]
@@ -172,7 +172,7 @@ function variantGrid(source,prefix,axes){
  check(grid[0].length,'請至少填寫一項規格');
  return grid.map((specs,index)=>({...copyProduct(source),...specFields(specs),sku:base+'-'+String(index+1).padStart(2,'0')}));
 }
-function upsert(d,i,pro,stockReason){
+function upsert(d,i,pro,stockReason,stockReasonType){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
 i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');i.skuHistory=cleanSkuHistory(i.skuHistory);const ownCodes=skuCodeSet(i);check(new Set(ownCodes).size===ownCodes.length,'貨號、條碼及舊貨號紀錄不可重複');const usedCodes=new Set(d.items.filter(v=>v.id!==i.id).flatMap(skuCodeSet));check(!ownCodes.some(code=>usedCodes.has(code)),'此貨號、條碼或舊貨號與其他貨品重複')
@@ -183,7 +183,7 @@ const key=variantKey(i)
 check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同名及相同規格的貨品已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)
 check(i.stock>=held(d,i.id),'現貨不可少於留貨及待出貨數量')
-if(old){if(held(d,i.id)){check(sameVariant(old,i),'未完成訂單的貨號及規格不可修改；名稱修正仍可儲存')}if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,stockAdjustmentReason(stockReason));if(!Object.hasOwn(i,'specs'))delete old.specs;i.createdAt=old.createdAt??i.createdAt;i.updatedAt=Math.max(Date.now(),old.updatedAt||0,i.createdAt||0);Object.assign(old,i)}
+if(old){if(held(d,i.id)){check(sameVariant(old,i),'未完成訂單的貨號及規格不可修改；名稱修正仍可儲存')}if(i.stock!==old.stock)movement(d,i,i.stock-old.stock,stockAdjustmentReason(stockReason,stockReasonType));if(!Object.hasOwn(i,'specs'))delete old.specs;i.createdAt=old.createdAt??i.createdAt;i.updatedAt=Math.max(Date.now(),old.updatedAt||0,i.createdAt||0);Object.assign(old,i)}
 else{let rawLimit=pro&&typeof pro==='object'?pro.limits?.items:(pro?500:30);let limit=rawLimit===-1?Infinity:(rawLimit||(pro&&typeof pro==='object'?500:30));check(d.items.length<limit,'已達款式上限，請到授權頁查看');i.createdAt??=Date.now();i.updatedAt=i.createdAt;movement(d,i,i.stock,'初始庫存');d.items.push(i)}}
 function expire(d,now=Date.now()){let n=0;for(let o of d.orders)if(o.state==='hold'&&o.until<=now){o.state='expired';n++}return n}
 function bulkPriceAfter(price,mode,value){check(price>0&&mode,'請核對原售價及調價方式');const raw=String(value??'').trim();if(mode==='指定新價')return cents(raw);if(mode==='固定差額'){check(/^-?\d{1,6}(\.\d\d?)?$/.test(raw)&&Number(raw)!==0,'請輸入非零港元差額，最多兩位小數');return price+Math.round(Number(raw)*100)}if(mode==='百分比'){check(/^-?\d{1,4}(\.\d+)?$/.test(raw)&&Number(raw)>-100&&Number(raw)!==0,'請輸入有效百分比（大於 -100）');return Math.round(price*(100+Number(raw))/100)}check(false,'請選擇調價方式')}

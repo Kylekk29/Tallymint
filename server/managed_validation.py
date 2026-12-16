@@ -660,11 +660,18 @@ def valid_stock_batch(previous,data,actor,now_ms):
     return count<=100
 
 
+STOCK_ADJUSTMENT_CATEGORIES=("盤點調整","補貨","盤點","損壞","遺失","退貨","其他")
+
+
 def valid_stock_adjustment_reason(reason):
-    if reason=="盤點調整":return True
-    if not isinstance(reason,str) or not reason.startswith("盤點調整："):return False
-    detail=reason[len("盤點調整："):]
-    return bool(detail) and detail==detail.strip() and len(detail)<=80 and all(not (ord(c)<32 or 127<=ord(c)<=159) for c in detail)
+    if not isinstance(reason,str):return False
+    for category in STOCK_ADJUSTMENT_CATEGORIES:
+        if reason==category:return True
+        prefix=category+"："
+        if reason.startswith(prefix):
+            detail=reason[len(prefix):]
+            return bool(detail) and detail==detail.strip() and len(detail)<=80 and all(not (ord(c)<32 or 127<=ord(c)<=159) for c in detail)
+    return False
 
 def _stock_changes(previous, data, old_orders, orders, items):
     old_items={i["id"]:i for i in previous["items"]}

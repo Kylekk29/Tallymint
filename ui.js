@@ -980,7 +980,7 @@ function edit(i,variant=false,duplicate=false){
   (session?.managed?'<label><input type="checkbox" id="squareCrop"> 新相片置中裁成正方形</label>'+sub('最多 6 張。第一張為主圖，儲存款式後才上載。移除只解除貨品連結。')+'<div id="photoList"></div>':'')+
   groupFields(x)+input('name','貨品名稱',x.name,'text','required maxlength="60"')+
   pair(price('price','售價 HK$',x.price/100||'')+input('stock','現貨數量',duplicate?'':x.stock,'number','required min="'+minimum+'" max="999999"'))+
-  (i&&!variant?input('stockReason','庫存調整原因',x.stockAdjustmentReason||'','text','maxlength="80" placeholder="例如 盤點、收貨、損耗；現貨有變時必填"'):'')+
+  (i&&!variant?select('stockReasonType','庫存調整類別',['盤點','補貨','損壞','遺失','退貨','其他'],'盤點')+input('stockReason','原因說明（現貨有變時必填）',x.stockAdjustmentReason||'','text','maxlength="80" placeholder="例如：盤點發現少兩件"'):'')+
   '<small id="availableStock" role="status"></small>'+select('listingStatus','上架狀態',['上架中','已下架'],x.archived?'已下架':'上架中')+sub('下架不會刪除庫存或歷史訂單，已開立的訂單仍可完成。')+
   '<div class="spec-editor"><div id="specRows"></div><datalist id="specLabels">'+[...suggestions].map(s=>'<option value="'+esc(s)+'"></option>').join('')+'</datalist>'+
   (locked?sub('已預留或已加入本張訂單，暫時不能更改規格及貨號；名稱修正仍可儲存。'):'<button type="button" id="addSpec" class="small">'+icon('plus')+'新增規格</button>')+'</div>'+
@@ -990,9 +990,10 @@ function edit(i,variant=false,duplicate=false){
    const stock=integer(f.stock),archived=f.listingStatus==='已下架';
    check(!archived||!cart[x.id],'請先從未完成訂單移除此貨品');
    check(stock>=held(d,x.id)+(cart[x.id]||0),'請先移除本張訂單內超額的貨品')
-   const reason=(f.stockReason||'').trim()
+   const reason=(f.stockReason||'').trim(),reasonType=f.stockReasonType||'盤點'
    if(i&&!variant&&stock!==x.stock)check(reason,'現貨數量有變，請填寫庫存調整原因')
    check([...reason].length<=80&&!/[\x00-\x1f\x7f-\x9f]/.test(reason),'庫存調整原因最多 80 字，且不可包含控制字元')
+   stockAdjustmentReason(reason,reasonType)
    const pairs=$$('#specRows .spec-row').map(el=>({label:el.querySelector('.spec-label').value.trim(),value:el.querySelector('.spec-value').value.trim()}))
    const unchanged=!variant&&!x.specs&&JSON.stringify(pairs)===JSON.stringify(initial)
    const fields=unchanged?{}:specFields(pairs)
@@ -1002,7 +1003,7 @@ function edit(i,variant=false,duplicate=false){
    if(f.zeroCost){check(cents(f.cost||'0',true)===0,'已勾選零成本，請將成本填為 0');x.costKnown=true}
    const skuHistory=Array.isArray(x.skuHistory)?[...x.skuHistory]:[]
    if(i&&x.sku&&sku!==x.sku&&!skuHistory.includes(x.sku))skuHistory.push(x.sku)
-   await update(n=>upsert(n,{...x,...fields,archived,sku,skuHistory,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),barcode:f.barcode||'',supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro,reason),'貨品已儲存')
+   await update(n=>upsert(n,{...x,...fields,archived,sku,skuHistory,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),barcode:f.barcode||'',supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro,reason,reasonType),'貨品已儲存')
    q='';filter=archived?'archived':'all';selected[f.name.trim()]=x.id;if(tab===0)tab=8;render()
   })
  const list=$('#specRows'),add=$('#addSpec')

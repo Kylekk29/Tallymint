@@ -179,3 +179,14 @@ class SkuHistoryTests(unittest.TestCase):
         reuse=shop(product(sku="NEW-A",skuHistory=["OLD-A"]),
                    product(id="B",sku="OLD-A",name="Other",color="Blue",size="L"))
         self.assertFalse(ledger.valid_transition(old,reuse,1000,actor="owner"))
+
+
+class StockReasonTests(unittest.TestCase):
+    def test_category_labels_are_validated_without_losing_legacy_reason(self):
+        for reason in ("補貨：收貨", "盤點：少了", "損壞：破損", "遺失：不見",
+                       "退貨：客人退回", "其他：更正", "盤點調整", "盤點調整：盤點發現少兩件"):
+            with self.subTest(reason=reason):
+                self.assertTrue(ledger.valid_stock_adjustment_reason(reason))
+        for reason in ("", "補貨：", "損壞： ", "盤點：" + "x" * 81, "未知：x", None, 3):
+            with self.subTest(reason=reason):
+                self.assertFalse(ledger.valid_stock_adjustment_reason(reason))

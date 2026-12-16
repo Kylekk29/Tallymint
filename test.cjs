@@ -499,5 +499,16 @@ await test('bulk price adjustment modes keep integer cents and reject invalid va
  assert.equal(bulkPriceAfter(999,'百分比','-10'),899);
  for(const [mode,value] of [['固定差額','0'],['固定差額','abc'],['百分比','-100'],['百分比','0'],['指定新價','-1']])assert.throws(()=>bulkPriceAfter(1000,mode,value));
 });
+await test('stock adjustment reason categories preserve audit labels and validation',()=>{
+ assert.equal(stockAdjustmentReason('缺一件','損壞'),'損壞：缺一件');
+ assert.equal(stockAdjustmentReason('收貨','補貨'),'補貨：收貨');
+ assert.equal(stockAdjustmentReason(''),'盤點調整');
+ assert.equal(stockAdjustmentReason('盤點發現少兩件'),'盤點調整：盤點發現少兩件');
+ assert.throws(()=>stockAdjustmentReason('x','未知'),/類別/);
+ const shop=blank('Reason');
+ upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:5,low:1,img:''},true);
+ upsert(shop,{...shop.items[0],stock:3},true,'破損','損壞');
+ assert.equal(shop.moves[0].reason,'損壞：破損');
+});
 console.log(checks+' test groups passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
