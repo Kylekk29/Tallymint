@@ -512,6 +512,19 @@ async function test(){
  assert.equal(syncUi.offline,'離線 · 未同步');assert.equal(syncUi.flagged,'離線 · 未同步');
  assert.equal(syncUi.syncAt,1765880000000);assert.equal(syncUi.syncRevision,9);
  console.log('PASS sync status shows confirmed time and refuses to claim sync while offline');
+ const emptyCtas=JSON.parse(run(`(()=>{const saved={d,session,signupOptions,tab,q,filter,stockView,groupFilters,shippingQuery,shippingFilter,customerQuery};try{
+  d=blank('Empty CTAs');session={managed:true,role:'owner',user:'owner',entitlement:{active:true,email_verified:true}};signupOptions={customers:true};q='';filter='all';groupFilters=[];shippingQuery='';shippingFilter='pending';customerQuery='';tab=8;
+  stockView='list';showTiles();const stockOwner=document.querySelector('#tiles').innerHTML;
+  showShipping('');const shipEmpty=document.querySelector('#shippingRows').innerHTML;
+  upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:2,low:1,img:''},true);place(d,{a:1},{ship:'自取',customer:'Guest',mode:'direct',directState:'paid',method:'現金'},true);
+  shippingFilter='pending';showShipping('zzz');const shipReset=document.querySelector('#shippingRows').innerHTML;
+  q='zzz';stockView='list';showTiles();const stockFilter=document.querySelector('#tiles').innerHTML;
+  d=blank('Empty CRM');showCrm('');const crmOwner=document.querySelector('#customerRows').innerHTML;
+  d=blank('Viewer empty');session={managed:true,role:'viewer',user:'owner',entitlement:{active:true,email_verified:true}};q='';filter='all';stockView='list';showTiles();const stockViewer=document.querySelector('#tiles').innerHTML;
+  return JSON.stringify({stockOwner:stockOwner.includes('data-do=\"new\"')&&stockOwner.includes('data-do=\"import\"'),stockFilter:stockFilter.includes('data-do=\"stockReset\"'),shipEmpty:shipEmpty.includes('data-do=\"tab:0\"'),shipReset:shipReset.includes('data-do=\"shippingReset\"'),crmOwner:crmOwner.includes('data-do=\"crmEdit\"')&&crmOwner.includes('data-do=\"customerImport\"'),viewerNoWrite:!stockViewer.includes('data-do=\"new\"')&&!stockViewer.includes('data-do=\"import\"')&&stockViewer.includes('data-do=\"tab:0\"')});
+ }finally{({d,session,signupOptions,tab,q,filter,stockView,groupFilters,shippingQuery,shippingFilter,customerQuery}=saved)}})()`));
+ assert.deepEqual(emptyCtas,{stockOwner:true,stockFilter:true,shipEmpty:true,shipReset:true,crmOwner:true,viewerNoWrite:true});
+ console.log('PASS empty states offer role-aware add/import/clear-search CTAs');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
