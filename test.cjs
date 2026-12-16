@@ -302,7 +302,7 @@ assert.throws(()=>place(s,{b:1},f));assert.throws(()=>upsert(s,{...x,stock:1}))
 transition(s,o.id,'pay','FPS');assert.equal(s.money.length,1);assert.throws(()=>transition(s,o.id,'pay','FPS'));upsert(s,{...x,price:1700});assert.equal(o.lines[0].price,1550)
 transition(s,o.id,'send');assert.equal(x.stock,0);assert.equal(free(s,x),0)
 transition(s,o.id,'refund','yes');assert.equal(x.stock,2);assert.equal(sum(s.money,x=>x.amount),0);assert.throws(()=>transition(s,o.id,'refund','yes'))
-transition(s,o.id,'erase');assert.equal(o.customer,'已刪除')})
+recordMemo(o,'私密 note','tag','owner');assert.ok(o.internalHistory.length);transition(s,o.id,'erase');assert.equal(o.customer,'已刪除');assert.equal(Object.hasOwn(o,'internalHistory'),false)})
 await test('direct orders, converted reservations and atomic pickup',()=>{
  const s=blank('Direct'),i={id:'x',sku:'X',name:'Bag',color:'Red',size:'M',stock:3,cost:100,price:500,low:0};upsert(s,i,true);
  const f={mode:'direct',directState:'unpaid',ship:'自取',customer:'@sale',method:'現金'};

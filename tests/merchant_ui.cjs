@@ -281,6 +281,9 @@ async function test(){
  assert.doesNotMatch(run("orderMessage(messageOrder,'付款通知')"),/PRIVATE/)
  assert.equal(run("orderMessageOptions({...messageOrder,state:'sent',ship:'順豐送貨',tracking:''}).includes('運單號碼通知')"),false)
  assert.throws(()=>run("checkOrderTemplate('{{address}}')"),/不支援/)
+ run("recordMemo(messageOrder,'<b>memo</b>','VIP,內部','owner')");assert.doesNotMatch(run("orderMessage(messageOrder,'訂單確認')"),/memo|VIP|內部/)
+ const backupAccess=JSON.parse(run(`(()=>{const s=session;try{const out={};for(const role of ['owner','editor','viewer']){session={role};out[role]=allowed('backup')}return JSON.stringify(out)}finally{session=s}})()`));assert.deepEqual(backupAccess,{owner:true,editor:false,viewer:false});
+ console.log('PASS memo stays out of replies and backup action is owner-only');
  run("session=null; d=blank('Report'); period='2026-12'; d.items=[{id:'s',name:'商品',sku:'S',stock:3,cost:0}]; d.orders=[{id:'o',state:'paid',total:600,fee:0,lines:[{...d.items[0],qty:2}]}]; d.money=[{date:'2026-12-14',order:'o',amount:600,method:'FPS'}]")
  assert.match(run("report()"),/貨品毛利<b>未能計算<\/b>.*2 件已售貨品.*3 件現貨/)
  run("d.items[0].cost=75; d.orders[0].lines[0].cost=50")

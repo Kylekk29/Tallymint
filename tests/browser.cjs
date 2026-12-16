@@ -261,6 +261,16 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.getByRole('button',{name:'儲存備註及標籤'}).click();
  await p.locator('dialog').waitFor({state:'hidden'});
  assert.equal((await snapshot(p)).orders.find(o=>o.internalHistory).internalHistory.at(-1).note,'<b>內部備註</b>');
+ const memoPrivacy=await p.evaluate(async()=>{
+  const o=d.orders.find(x=>x.internalHistory?.some(e=>e.note==='<b>內部備註</b>'));if(!o)throw Error('memo order missing');
+  const replies=orderMessageOptions(o).map(t=>orderMessage(o,t)).join('\n');
+  const pub=JSON.stringify(publicOrders(d));
+  const basic=JSON.stringify(await cloud('/api/customers/export','POST',{contact:false}));
+  const contact=JSON.stringify(await cloud('/api/customers/export','POST',{contact:true}));
+  return {pub:!pub.includes('內部備註'),replies:!replies.includes('內部備註'),basic:!basic.includes('內部備註'),contact:!contact.includes('內部備註')};
+ });
+ assert.deepEqual(memoPrivacy,{pub:true,replies:true,basic:true,contact:true});
+ console.log('PASS private order memo does not leak to public query, default replies, or customer exports');
  console.log('PASS batch tag filter and private order note persistence');
  await p.locator('#orderFind').fill('Instagram');
  assert.match(await p.locator('#orderCount').innerText(),/^1 張訂單/);
