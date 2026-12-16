@@ -51,7 +51,7 @@ class ApiTests(unittest.TestCase):
     self.assertEqual(result["json"]["quote"]["total"],151)
     self.assertEqual(result["json"]["quote"]["originalSubtotal"],202)
     self.assertEqual(result["json"]["revision"],2)
-    self.assertEqual(self.call("/api/shop",cookie=ck)["json"],before)
+    now=self.call("/api/shop",cookie=ck)["json"];now.pop("server_time",None);before.pop("server_time",None);self.assertEqual(now,before)
  def test_discounted_order_snapshot_gate_and_locked_history(self):
   from unittest.mock import patch
   from copy import deepcopy
@@ -270,15 +270,23 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(r["status"].split()[0],"403")
    self.assertEqual(r["json"]["error"],"來源驗證失敗")
   self.register()
- def test_plain_http_dev_allows_local_alias_origins_only_when_enabled(self):
+ def test_plain_http_dev_allows_lan_alias_only_when_enabled(self):
   from unittest.mock import patch
   body={"user":"merchant","password":"CorrectHorseBattery1!"}
   with patch.object(app,"INSECURE_HTTP",True):
    for origin in ("http://127.0.0.1:8000","http://localhost:8000","http://192.168.1.30:8000"):
     r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
     self.assertNotEqual(r["status"].split()[0],"403")
-  r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://127.0.0.1:8000"})
+  r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://192.168.1.30:8000"})
   self.assertEqual(r["status"].split()[0],"403")
+ def test_exact_origin_allowlist_accepts_public_and_loopback_defaults(self):
+  body={"user":"merchant","password":"CorrectHorseBattery1!"}
+  for origin in ("https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"):
+   r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
+   self.assertNotEqual(r["status"].split()[0],"403",origin)
+  for origin in ("https://tallymint.shop.evil.example","http://localhost.evil.example:5555","http://127.0.0.1.evil.example:5555","http://localhost:5556","http://tallymint.shop"):
+   r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
+   self.assertEqual(r["status"].split()[0],"403",origin)
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
@@ -317,7 +325,7 @@ class ApiTests(unittest.TestCase):
   original={"file":first,"revision":1,"operation_id":str(uuid.uuid4()),"public_orders":[]}
   self.assertEqual(self.call("/api/shop","PUT",original,self.cookie)["json"]["revision"],2)
   self.assertEqual(self.call("/api/shop","PUT",{"file":second,"revision":2,"operation_id":str(uuid.uuid4())},self.cookie)["json"]["revision"],3)
-  self.assertEqual(self.call("/api/shop","PUT",original,self.cookie)["json"],{"ok":True,"revision":2,"duplicate":True})
+  duplicate=self.call("/api/shop","PUT",original,self.cookie)["json"];self.assertEqual((duplicate["ok"],duplicate["revision"],duplicate["duplicate"]),(True,2,True));self.assertIsInstance(duplicate["server_time"],int)
   self.assertEqual(self.call("/api/shop","PUT",dict(original,file=second),self.cookie)["status"].split()[0],"409")
   self.assertEqual(self.call("/api/shop","PUT",dict(original,public_orders=[{}]),self.cookie)["status"].split()[0],"409")
   stale=self.call("/api/shop","PUT",{"file":first,"revision":2,"operation_id":str(uuid.uuid4())},self.cookie)
@@ -495,7 +503,7 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/shop","PUT",retry,second)["status"].split()[0],"400")
    self.assertEqual(receipt(loser,True),{"state":"abandoned","revision":None})
    self.assertEqual(self.call("/api/shop","PUT",bodies[loser],cookie)["status"].split()[0],"409")
-   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"],committed)
+   now=self.call("/api/shop",cookie=cookie)["json"];now.pop("server_time",None);committed.pop("server_time",None);self.assertEqual(now,committed)
 
  def test_reconcile_receipt_and_abandon_fences_delayed_write(self):
   self.register()

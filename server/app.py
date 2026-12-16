@@ -14,6 +14,19 @@ try:
 except ImportError:
  import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
+def _allowed_origin_set():
+ values={ORIGIN,"https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"}
+ values.update(x.strip().rstrip("/") for x in os.environ.get("TALLY_ALLOWED_ORIGINS","").split(",") if x.strip())
+ values.discard("")
+ return frozenset(values)
+ALLOWED_ORIGINS=_allowed_origin_set()
+def _valid_extra_origin(value):
+ if not isinstance(value,str):return False
+ label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+ origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",value)
+ if origin:return not(origin[1] and (int(origin[1])>65535 or origin[1]=="443"))
+ local=re.fullmatch(r"(http|https)://(?:localhost|127\.0\.0\.1)(?::([1-9][0-9]{0,4}))?",value)
+ return bool(local and not(local[2] and (int(local[2])>65535 or (local[1]=="https" and local[2]=="443"))))
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
  # Only the web service receives production credentials. Offline workers and
@@ -25,6 +38,9 @@ def validate_production_config():
  origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",ORIGIN)
  if not origin or (origin[1] and (int(origin[1])>65535 or origin[1]=="443")):
   raise ValueError("TALLY_ORIGIN must be a lowercase HTTPS origin without a path or default port")
+ for allowed in ALLOWED_ORIGINS:
+  if allowed==ORIGIN:continue
+  if not _valid_extra_origin(allowed):raise ValueError("TALLY_ALLOWED_ORIGINS must contain exact lowercase origins without paths or wildcards")
  token=os.environ.get("TALLY_ADMIN_TOKEN","")
  if not re.fullmatch(r"[!-~]{32,200}",token) or token.startswith("replace-with-") or len(set(token))<8:
   raise ValueError("Generate a random TALLY_ADMIN_TOKEN with openssl rand -hex 32")
@@ -724,8 +740,8 @@ def application(e,start):
  if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
  # Plain-HTTP mode is explicit dev-only (production rejects TALLY_DEV_INSECURE_HTTP=1),
  # and may be reached through localhost, 127.0.0.1 or the configured LAN IP. Do not
- # let that local alias mismatch block dev writes; production keeps exact ORIGIN.
- if method!="GET" and not INSECURE_HTTP and (not ORIGIN or e.get("HTTP_ORIGIN")!=ORIGIN):return send("403 Forbidden",{"error":"來源驗證失敗"})
+ # let that local alias mismatch block dev writes; production keeps its exact allowlist.
+ if method!="GET" and not INSECURE_HTTP and (not ORIGIN or e.get("HTTP_ORIGIN") not in ALLOWED_ORIGINS):return send("403 Forbidden",{"error":"來源驗證失敗"})
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:

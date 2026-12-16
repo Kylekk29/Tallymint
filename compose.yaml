@@ -14,6 +14,7 @@ services:
     environment:
       TALLY_PRODUCTION: "1"
       TALLY_ORIGIN: https://${TALLY_DOMAIN:?set TALLY_DOMAIN}
+      TALLY_ALLOWED_ORIGINS: "${TALLY_ALLOWED_ORIGINS:-}"
       TALLY_DB: /data/tallymint.sqlite3
       TALLY_DATA: /data
       TALLY_ADMIN_TOKEN: ${TALLY_ADMIN_TOKEN:?set TALLY_ADMIN_TOKEN}

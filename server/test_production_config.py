@@ -40,6 +40,18 @@ class ProductionConfigTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "TALLY_ORIGIN"):
                     app.validate_production_config()
 
+    def test_extra_allowed_origins_are_validated(self):
+        for value in ("https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"):
+            with self.subTest(value=value), patch.object(app,"ALLOWED_ORIGINS",frozenset({app.ORIGIN,value})):
+                app.validate_production_config()
+        for value in ("*","https://*.tallymint.shop","http://shop.example.com","https://shop.example.com/path","https://shop.example.com:443","https://user@shop.example.com","http://localhost:65536","http://localhost.evil.example","https://localhost:443"):
+            with self.subTest(value=value), patch.object(app,"ALLOWED_ORIGINS",frozenset({app.ORIGIN,value})):
+                with self.assertRaisesRegex(ValueError,"TALLY_ALLOWED_ORIGINS"):
+                    app.validate_production_config()
+    def test_allowed_origin_env_adds_extra_exact_origins(self):
+        with patch.dict(os.environ, {"TALLY_ALLOWED_ORIGINS":"https://staging.example.com, http://localhost:9000"}):
+            origins = app._allowed_origin_set()
+        self.assertTrue({"https://staging.example.com","http://localhost:9000","https://tallymint.shop","http://localhost:5555","http://127.0.0.1:8000"} <= origins)
     def test_reject_insecure_configuration_without_disclosing_values(self):
         for name, value in (
             ("TALLY_PRODUCTION", "yes"),
