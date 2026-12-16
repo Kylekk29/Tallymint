@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · 店主日常營運體驗審查
+
+- Kyle 認同應以完整商戶工作流程及真正驗收為主，不以功能或 Commit 數量代替完成度。見 [MERCHANT_WORKFLOW_AUDIT.md](docs/MERCHANT_WORKFLOW_AUDIT.md)（基準 bec4f4a，審查文件 f8303d9）。確認新單無開單人、普通收款/交付缺 actor、員工名稱與登入 ID 未適當分離、列表/報表/CSV 無完整經手人維度、留貨文案矛盾。
+- F19/F05 既有缺口已修正描述，未改 488 IDs、優先級或狀態。維持 P0 20/200 VERIFIED。僅文件變更，未跑新 unit/API/browser/CI，不計完成。
+- 下一批在原 P0 safety guard 優先下，F19 經手人閉環（先核對 staff/workspaces/owner 身份及資料 schema，服務端可信 actor，歷史未知不推測），配合 F05/OR-01、ST-02 等開單/留貨驗收；同一工作流程內處理 UI、報表和匯出。保留原先付款沖銷/並行/備份未完成項及政策 gate。不得為追求易用而移除安全保護。無正式部署。
+
 ## 2026-12-16 · Remote continuation and backup status correction
 
 - Starting exact main `8d92cf2a0ae66f3c68866e405b129032c907c0b4` (10:13:37 HKT). Reviewed payment reversal `5627e48`, partial cancellation/scanner/restock `683da68`, private operations overview `8d92cf2`. Codex Cloud task attribution not independently available. Open PR #17, release/pre-launch-trial, was diverged (ahead 2, behind 148 at tracker commit) and not mergeable; do not merge wholesale.
