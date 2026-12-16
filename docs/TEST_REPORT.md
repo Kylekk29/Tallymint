@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-24 redemption records UI fix
+
+- Commit `fe6f2b9a6955e82ce08e094fd003df7731e4e890`: add『我的兌換及權益』entries to settings/billing; open commercialAccount after redeem/license success; add not-a-discount copy; PWA v41.
+- tests/merchant_ui.cjs VM test PASS（entry present, redeem copy, confirm title, post-redeem records view with grant/effective date）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。PAGE-UX-24 VERIFIED under owner waiver; UI/UX → 13／0／12／67；overall → 54／25／139／261／9.
+
 ## 2026-12-16 · UI/UX evidence audit (12 VERIFIED)
 
 - Audit re-ran at 778f0c3: test.cjs 50 groups PASS, merchant_ui/specs/landing 5 widths PASS, validate_tracker PASS. Full browser PASS recorded at 5bb9460, source lines unchanged.

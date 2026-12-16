@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-24 兌換紀錄入口修正（最新）
+
+- Commit `fe6f2b9a6955e82ce08e094fd003df7731e4e890`：之前 `commercialAccount` handler 存在但冇任何按鈕可去（dead code）。已加 settings 訂閱 row 及 billing modal 的「我的兌換及權益」button；redeem／授權碼成功後自動 dispatch 該 records view；redeem modal 加「兌換碼不是折扣碼／優惠碼，唔會改訂閱應付價」copy。PWA cache v41。
+- Tests: `tests/merchant_ui.cjs` 新 VM test 驗證 billing 有 entry、redeem copy、確認兌換後 last modal 為「我的兌換及權益」且有服務兌換及生效日；`node test.cjs` 51 groups PASS；merchant_ui／specs PASS。
+- Tracker: PAGE-UX-24 PARTIAL → **VERIFIED**（owner CI waiver）；UI/UX 13 VERIFIED／0 pending／12 partial／67 NOT REVIEWED；P0 37／5／89／69；overall 54／25／139／261／9。
+
 ## 2026-12-16 · UI/UX evidence audit：12 個 UI/UX IDs 升 VERIFIED（最新）
 
 - `uiux-evidence-auditor` final read-only audit: browser full suite PASS recorded at 5bb9460；source unchanged for cited lines；fast suites re-passed at 778f0c3。
