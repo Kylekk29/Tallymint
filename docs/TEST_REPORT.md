@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L08 repeat customer and analytics CSV acceptance
+
+- Commit `aadde8e54b1bd8423276a56e26a15c8faa6d7113`: stable-ID period boundaries (known/repeat/unknown/deleted); browser analytics values equal CSV rows.
+- node test.cjs 54 groups PASS; browser full suite exit 0 port 8956 after one earlier F20 toast wait timeout retry.
+- L08 → VERIFIED；P0 58/2/71/69；overall 104/22/114/239/9；UI/UX 42.
+
 ## 2026-12-16 · L16 inventory valuation CSV and preorder reservation acceptance
 
 - Commit `8eb89fc002bd76eadea76742e0f04c2eb6bf6b6d`: unit preorder reservation totals; browser valuation CSV every row equals currentValuation, includes reservation and blank unknown cost.

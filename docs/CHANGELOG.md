@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L08 回購客戶統計／匯出比對驗收
+
+- 加 stable-ID period boundary unit 及 browser analytics CSV 對帳。無產品程式變更。
+
 ## 2026-12-16 · L16 庫存估值預留／CSV 驗收
 
 - 加 preorder reservation valuation fixture 及 browser valuation CSV 逐行 reconciliation assertions。無產品程式變更。

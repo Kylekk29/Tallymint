@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L08 回購客戶統計／匯出比對 → VERIFIED（最新）
+
+- Commit `aadde8e54b1bd8423276a56e26a15c8faa6d7113`：unit fixture 同名不同 ID、same ID 多單跨月、單一客戶、缺 ID、已刪除 → Dec known3/repeat1/unknown2/recognized6；Nov known1/repeat0/unknown0。browser 進階分析同 analytics CSV 的「已識別買家／重複購買買家／未識別訂單」都等於 `advancedStats`。
+- `node test.cjs` 54 groups PASS；browser full suite exit 0（port 8956）。第一次 browser run timeout 在早前 F20 的 toast wait，立即重跑完整 suite 通過（L08 assertion 第二次有跑到）。
+- Tracker：**L08 → VERIFIED**；P0 58 V／2 pending／71 partial／69 NR；overall 104／22／114／239／9；UI/UX 42。
+
 ## 2026-12-16 · L16 庫存估值預訂預留／CSV 逐項 → VERIFIED（最新）
 
 - Commit `8eb89fc002bd76eadea76742e0f04c2eb6bf6b6d`：unit preorder fixture（hold 2＋preorderAllocated1＋batchAvailable3）→ reserved6（唔重複計）、physical18、available12、unknown5、value2000n；known zero amount 0、unknown null。browser `valuationReport` 匯出 CSV header 6 欄，逐行 CSV 等於 `currentValuation` rows；包含 reserved row、unknown 空白；檔名 `valuation-YYYY-MM-DD.csv`。
