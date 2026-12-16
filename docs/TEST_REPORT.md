@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · RD-04 admin redemption copy/search/CSV
+
+- Commit `171751ec8baa6e3ae13c1c48a49f704c95674a77`: admin redemption search/filter/count, metadata CSV export (no one-time plaintext), copy button enabled after code creation, logout sanitization; PWA v59.
+- p2 browser clipboard stub copy equality, search count, CSV download check; full p2 suite exit 0 port 8920.
+- RD-04 → VERIFIED；P0 39/3/89/69；overall 85/23/132/239/9；UI/UX 42.
+
 ## 2026-12-16 · RD-02 merchant redemption browser flow
 
 - Commit `e074b33d36d1ab15a7ebd0731bedfd7180f9f60b`: p2 browser admin creates one-time service redemption code; merchant input → preview service×3/no price → back to subscription → re-enter → confirm → grant record used 0/3; original P2 flow continues and exits 0.

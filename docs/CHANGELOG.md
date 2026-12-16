@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · Admin 兌換碼管理：複製、搜尋及 CSV
+
+- 服務兌換碼可一次性複製明碼，列表可搜尋／顯示 count，並匯出 metadata CSV（不包含明碼）；登出會清空。PWA cache v59。
+
 ## 2026-12-16 · RD-02 兌換服務 browser acceptance
 
 - 新增 admin 建碼 → merchant 兌換輸入／預覽／返回／確認／記錄 E2E；plan_days 確認頁 assert 目前及新到期日。P0 RD-02 升 VERIFIED。

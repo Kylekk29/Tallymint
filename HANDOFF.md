@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · RD-04 admin 兌換碼 copy／搜尋／CSV → VERIFIED（最新）
+
+- Commit `171751ec8baa6e3ae13c1c48a49f704c95674a77`：admin 兌換碼列表加搜尋（hint／方案／服務／狀態／指定店舖）、count、CSV（metadata only，無明碼）、一次性明碼「複製兌換碼」button（建立後先 enable）、logout 清 search／count／disable copy。PWA v59。
+- p2 browser：clipboard stub copy 相等、search 1/N、CSV filename + content（含 browser-test-service、未含 redeemCode）；原有 RD-02 merchant preview／confirm／record 及 P2 full flow 全 PASS。
+- Tracker：**RD-04 → VERIFIED**；P0 39 V／3 pending／89 partial／69 NR；overall 85／23／132／239／9；UI/UX 42。
+
 ## 2026-12-16 · RD-02 merchant 兌換 E2E → VERIFIED（最新）
 
 - Commit `e074b33d36d1ab15a7ebd0731bedfd7180f9f60b`（tests only）：p2 browser 新增 admin UI 建一次性 service redemption code → merchant 設定「輸入兌換碼」→不折扣 copy→確認頁顯示「服務 browser-test-service × 3」且冇 HK$／應付／付款要求→「返回訂閱」→再輸入→確認兌換→「我的兌換及權益」見服務兌換及已用 0/3；之後原 P2 flow 繼續完成。
