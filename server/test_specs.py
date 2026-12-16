@@ -111,3 +111,18 @@ class StockBatchTests(unittest.TestCase):
         self.assertFalse(ledger.valid_transition(draft,done,1000,actor="owner"))
         second=dict(shop(product(stock=10)),moves=[dict(event,before=0,after=10,delta=10),event])
         self.assertFalse(ledger.valid_transition(done,second,1000,actor="owner"))
+
+
+class CatalogGroupTests(unittest.TestCase):
+    def test_scoped_associations_and_retirement(self):
+        category=dict(id="bags",type="category",name="Bags",contact="",archived=False)
+        tag=dict(id="blue",type="tag",name="Blue",contact="",archived=False)
+        data=dict(shop(product(groupIds=["bags","blue"])),catalogGroups=[category,tag])
+        self.assertTrue(ledger.validate(data,"merchant"))
+        self.assertFalse(ledger.validate(shop(product(groupIds=["bags"])),"another"))
+        retired=deepcopy(data)
+        retired["catalogGroups"][0]["archived"]=True
+        self.assertTrue(ledger.valid_catalog_groups(retired,data))
+        self.assertFalse(ledger.valid_catalog_groups(retired,shop(product())))
+        self.assertFalse(ledger.valid_catalog_groups(data,retired))
+        self.assertFalse(ledger.valid_catalog_groups(dict(data,catalogGroups=[tag]),data))

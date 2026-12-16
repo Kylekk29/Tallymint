@@ -179,6 +179,36 @@ def variant_key(row):
     return name,frozenset(pairs.items())
 
 
+def valid_catalog_groups(data, previous=None):
+    groups=data.get("catalogGroups",[])
+    if not isinstance(groups,list) or len(groups)>500:return False
+    by_id={}
+    names=set()
+    for g in groups:
+        if not isinstance(g,dict) or set(g)!={"id","name","type","archived","contact"}:return False
+        if (not ident(g["id"]) or g["id"] in by_id or g["type"] not in ("tag","category","supplier")
+                or type(g["archived"]) is not bool or not text(g["name"],60) or g["name"].strip()!=g["name"]
+                or not text(g["contact"],120,True) or (g["type"]!="supplier" and g["contact"])):return False
+        key=(g["type"],g["name"].casefold())
+        if not g["archived"]:
+            if key in names:return False
+            names.add(key)
+        by_id[g["id"]]=g
+    if previous is not None:
+        for old in previous.get("catalogGroups",[]):
+            g=by_id.get(old["id"])
+            if not g or g["type"]!=old["type"] or (old["archived"] and old!=g):return False
+    prior={i["id"]:i.get("groupIds",[]) for i in previous["items"]} if previous else {}
+    for item in data["items"]:
+        keys=item.get("groupIds",[])
+        if not isinstance(keys,list) or len(keys)>22 or any(not ident(k) or k not in by_id for k in keys):return False
+        if len(keys)!=len(set(keys)):return False
+        for kind in ("supplier","category"):
+            if sum(by_id[k]["type"]==kind for k in keys)>1:return False
+        if previous is not None and any(by_id[k]["archived"] and k not in prior.get(item["id"],[]) for k in keys):return False
+    return True
+
+
 def validate(d,user):
     if not safe_tree(d):return False
     if type(d.get("v")) is not int or d["v"]!=1:return False
@@ -286,6 +316,7 @@ def validate(d,user):
     for p in d["pre"]:
         if not ident(p.get("id")) or p["id"] in pre_ids or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
         pre_ids.add(p["id"])
+    if not valid_catalog_groups(d):return False
     if "stockCount" in d and not valid_count(d["stockCount"],items):return False
     for m in d["moves"]:
         if not integer(m.get("at"),0,MAX_TIMESTAMP) or not integer(m.get("delta"),-999999,999999) or not integer(m.get("after"),0,999999) or not text(m.get("sku"),40) or not text(m.get("reason"),240):return False
@@ -688,7 +719,7 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
-    if not old_orders.keys()<=orders.keys():return False
+    if not old_orders.keys()<=orders.keys() or not valid_catalog_groups(data,previous):return False
     if "stockCount" in data and data["stockCount"]!=previous.get("stockCount"):
         if not valid_count(data["stockCount"],items,fresh=True) or data["items"]!=previous["items"]:return False
     if not valid_stock_batch(previous,data,actor,now_ms):return False
