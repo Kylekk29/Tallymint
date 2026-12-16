@@ -429,6 +429,22 @@ async function test(){
  const monthUi=JSON.parse(run(`JSON.stringify({jan:shiftMonth('2026-01',-1),dec:shiftMonth('2025-12',1),mar:shiftMonth('2024-03',-1),buttons:month().includes('monthNow')&&month().includes('monthPrev')})`));
  assert.deepEqual(monthUi,{jan:'2025-12',dec:'2026-01',mar:'2024-02',buttons:true});
  console.log('PASS report quick current/previous month buttons and shiftMonth boundaries');
+ const danger=JSON.parse(run(`(()=>{
+  const saved={d,session,modal};let body='';
+  try{
+   d=blank('Danger');session={managed:true,role:'owner',user:'owner'};modal=(_,html)=>{body=html};
+   upsert(d,{id:'a',sku:'A',name:'Bag',specs:[],price:100,cost:0,stock:20,low:1,img:''},true);
+   const hold=place(d,{a:1},{ship:'自取',customer:'H',mode:'hold',hours:24,method:'待付款'},true);
+   orderView(hold);const hh=body,hi=hh.indexOf('更多操作及歷史紀錄'),hm=hi>=0?hh.slice(0,hi):'',hd=hh.slice(hi);
+   const holdCancelMain=hm.includes('data-do="cancel:'+hold.id+'"'),holdCancelDetail=hd.includes('data-do="cancel:'+hold.id+'"');
+   const paid=place(d,{a:1},{ship:'自取',customer:'P',mode:'direct',directState:'paid',method:'現金'},true);
+   orderView(paid);const ph=body,pi=ph.indexOf('更多操作及歷史紀錄'),pm=pi>=0?ph.slice(0,pi):'',pd=ph.slice(pi);
+   const refundMain=pm.includes('data-do="refund:'+paid.id+'"'),refundDetail=pd.includes('data-do="refund:'+paid.id+'"');
+   return JSON.stringify({holdCancelMain,holdCancelDetail,refundMain,refundDetail,timeline:hh.includes('訂單時間線')});
+  }finally{({d,session,modal}=saved)}
+ })()`));
+ assert.deepEqual(danger,{holdCancelMain:false,holdCancelDetail:true,refundMain:false,refundDetail:true,timeline:true});
+ console.log('PASS dangerous cancel/refund actions live in order secondary details');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
