@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · cycle_limit investigation：J07／J08 降回 PARTIAL（最新）
+
+- `cycle-limit-investigator` read-only finding: `cycle_limit` means the maximum number of discounted subscription billing periods, not a usage-count quota. But quote/consume only gate `max_uses`／`per_shop_limit`／`max_shops`; no per-cycle counting or future-period entitlement exists. UI still says「最多 N 期」；one claim discounts one billing request.
+- Therefore **J07、J08 → PARTIALLY IMPLEMENTED**（previous VERIFIED overclaimed）；**CP-02 stays IMPLEMENTED — TESTS PENDING**；CP-01 remains VERIFIED only for DB schema/version storage, not enforcement.
+- **Owner clarification needed before code**: for `cycle_limit=N`, should one approved use (A) lock discounted price for the next N consecutive 31-day periods without re-entering code, or (B) allow at most N separate discounted billing requests, each manually initiated? If A, consecutive vs eligible-only periods; if B, confirm cap=min(per_shop_limit, cycle_limit) and max_uses counting. Do not implement until answered.
+- Latest: P0 **37 VERIFIED／5 pending／89 partial／69 NOT REVIEWED**；overall **41／25／144／269／9**；UI/UX unchanged 0／0／17／75.
+
 ## 2026-12-16 · R04-16 複製貨品保留相片／art／分類（最新）
 
 - Commit `584f888e8874a9901baae9aec38732f10bdb5c79`：`copyProduct()` 現在保留 `img`、`extraImages`、`art`、`groupIds`（及原本的 price/cost/low/supplier/leadDays/bufferDays/costKnown），仍不繼承 `sku`、`barcode`、`skuHistory`、stock、inbound／舊異動或成交；`edit(copyProduct(i),true,true)` 的 duplicate 分支不再刪 `extraImages`／`groupIds`／`art`／`img`（真正「新增同款規格」branch 維持清空）。

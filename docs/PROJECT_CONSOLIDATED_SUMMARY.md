@@ -13,14 +13,14 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 39 | 5 | 87 | 69 | 0 | 200 |
+| P0 | 37 | 5 | 89 | 69 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 0 | 0 | 17 | 75 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 43 | 25 | 142 | 269 | 9 | 488 |
+| 合計 | 41 | 25 | 144 | 269 | 9 | 488 |
 
-479 個適用 ID 中 43 正式驗收（9.0%）；P0 39/200（19.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 41 正式驗收（8.6%）；P0 37/200（18.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -85,6 +85,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 UI 用語：R04「貨品」統一（commit `8279346`）— ui.js 51、admin 5、landing 3、core 4 處正式文字改為貨品；舊 CSV alias「商品編號／商品名稱」保留相容；PWA cache v36。`test.cjs` 49 groups、merchant_ui、specs exit 0、landing 5 widths PASS；browser.cjs 因其他 stale locator 未完成（owner 指示跳過）。UX-NAV-07／UX-VIS-10 → PARTIALLY IMPLEMENTED；未新增 VERIFIED。
 - 2026-12-16 R04 排序：`ui.js` 新增貨品排序（最近更新預設、名稱、庫存、價格、建立日期）；`core.js` upsert 新增 updatedAt 並保留 createdAt；`test.cjs` 49 groups、merchant_ui（五種 sort + updatedAt）PASS；PAGE-UX-10 更新證據（仍 PARTIAL）。commit `e2eefd1`。
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
+- 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 本地驗證批次 4（p0 evidence audit）：J10、BIL-03、L02、CP-06 由 pending、DM-01、L01 由 partial 升為 VERIFIED；J13、J12 因 notification/manual_exception 及 image decode 真缺口降回 PARTIAL。browser.cjs full suite 本機 PASS。
 - 2026-12-16 R04-16 複製貨品：copyProduct 保留相片／extraImages／art／groupIds，duplicate UI 不再清除相片；test.cjs 50 groups PASS；E04 remains PARTIAL；PWA v39；commit `584f888`。
 - 2026-12-16 本地驗證批次 3：CP-03 名額原子預留、J14 管理員批准開通、J19 續費恢復、RD-01 Service Redemption DB 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED（test_commercial_codes 10/10、test_billing OK、code review）；冇新增 CI claim。

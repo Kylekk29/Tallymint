@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · cycle_limit investigation and acceptance correction
+
+- Read-only investigation: cycle_limit stored/returned/displayed but never enforced; quote/consume only gate max_uses/per_shop_limit/max_shops; one claim discounts one request; no per-cycle entitlement ledger. No code/test run can claim cycle cap works.
+- Correction: J07、J08 VERIFIED → PARTIALLY IMPLEMENTED；CP-02 remains pending; CP-01 VERIFIED limited to DB schema/version storage. Owner must choose cycle model A vs B before implementation. P0 → 37 VERIFIED／5 pending／89 partial／69 NOT REVIEWED；overall → 41／25／144／269／9.
+
 ## 2026-12-16 · R04-16 copyProduct preserves photos/art/groups
 
 - Commit `584f888e8874a9901baae9aec38732f10bdb5c79`：copyProduct keeps img/extraImages/art/groupIds, excludes sku/barcode/skuHistory/stock/inbound; duplicate edit no longer strips images; PWA v39.
