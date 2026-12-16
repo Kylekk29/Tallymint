@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G06 客戶常用交收資料切換 → VERIFIED（最新）
+
+- Commit `6bfb76258becb9a16bf0f7d587f335df10d34dfa`：browser temporary form＋`bindCustomerPicker` — 選 G06 Alice 後 receiver／tel／where 為 A；切 G06 Bob 全部變 B（無 A 殘留）；選空客戶全部清空、name 空。finally restore d／signupOptions。原單 snapshot 既有 test.cjs CRM snapshot assertion 保留。
+- 同時移除 F20 reload 後 ephemeral toast wait（多次 flaky）；仍保留 reload 後 cart strip 恢復／basket dialog／390px overflow assertions。Browser full suite exit 0（port 8971，TALLY_TEST_CUSTOMERS=1）。
+- Tracker：**G06 → VERIFIED**（原 NOT REVIEWED）；P0 69 V／2 pending／63 partial／66 NR；overall 115／22／106／236／9；UI/UX 42。
+
 ## 2026-12-17 · I12 未付款狀態訊息 guard／stale 提交 → VERIFIED（最新）
 
 - Commit `cd877d6a9369e199692099d51164e637aa80b4ae`（test only）：merchant_ui 驗 unpaid 唔出收款確認／自取通知；部分付款 300 後 pv1 只出訂金通知／尾數提醒；cancelled 只取消訂單通知；full pay 後才有收款確認。`dm` 開住時如 `d.orders` 變成 unpaid clone，舊 messageType「收款確認」confirm 會被 /已更新/ 拒，copy 0 次。

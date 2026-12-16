@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G06 customer shipping defaults switch acceptance
+
+- Commit `6bfb76258becb9a16bf0f7d587f335df10d34dfa`: temporary form picks customer A then B then blank; receiver/tel/where follow selected profile and clear on switch; old order snapshot test retained. F20 toast wait removed as flaky, cart-strip restore assertion kept.
+- browser full suite exit 0 port 8971 (TALLY_TEST_CUSTOMERS=1).
+- G06 → VERIFIED；P0 69/2/63/66；overall 115/22/106/236/9；UI/UX 42.
+
 ## 2026-12-17 · I12 unpaid message guard and stale submit acceptance
 
 - Commit `cd877d6a9369e199692099d51164e637aa80b4ae`: unpaid/partial/cancelled states exclude 收款確認; full paid includes; dm stale messageType rejected without copying.

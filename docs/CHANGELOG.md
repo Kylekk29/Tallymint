@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G06 客戶常用交收資料切換驗收
+
+- 加 browser picker A→B→blank 的 receiver／tel／where 切換無殘留 acceptance；移除 F20 flaky toast wait。無產品程式變更。
+
 ## 2026-12-17 · I12 未付款訊息狀態 guard 驗收
 
 - 加 unpaid／partial／cancelled 唔出收款通知及 dm stale messageType 拒絕 assertions。無產品程式變更。
