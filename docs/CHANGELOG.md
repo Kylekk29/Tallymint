@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 離線狀態及最後同步時間
+
+- Header 顯示由 server_time 確認的最後同步時間；離線時顯示離線 banner、header「未同步」、暫停修改及 sync poll，重新連線提示核對未確認提交。PWA cache v53。
+
 ## 2026-12-16 · 批量選取即時數量
 
 - 批量交收、批量上下架、批量加標籤而家即時顯示「已選 N／總數」，全選只限本表或本頁；標籤 modal 新增全選 checkbox。PWA cache v52。

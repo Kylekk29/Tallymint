@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-FEED-05/06 offline state and last sync time
+
+- Commit `d3bbce57673da90ed1ca241427ab2188a003029a`: server_time added to login/register/GET shop/PUT shop; header shows confirmed 最後同步 HKT, switches to 離線 · 未同步 when offline; offline banner and update guard; online reminder; PWA v53.
+- tests/merchant_ui.cjs sync status VM test PASS; tests/browser.cjs setOffline online cycle PASS; full browser and p2 browser exit 0; server unittest test_email_delivery/test_specs 18 tests OK; node test.cjs 51 groups PASS.
+- UX-FEED-05, UX-FEED-06 → VERIFIED；UI/UX 35/0/7/50；overall 76/25/134/244/9；P0 37/5/89/69.
+
 ## 2026-12-16 · UX-TBL-07 bulk selection live counts
 
 - Commit `b29c46249dd4253e32d6437937b2a6a2bceb284b`: bulk dispatch (orders), bulk listing (products), batch tags all show live 已選 N／total and scoped select-all; batch tags adds select-all checkbox; PWA v52.

@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 7 | 15 | 0 | 2 | 119 |
-| UI/UX 微項 | 41 | 3 | 0 | 20 | 0 | 0 | 64 |
+| UI/UX 微項 | 39 | 3 | 0 | 22 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 11 | 4 | 0 | 13 | 0 | 0 | 28 |
-| 合計 | 246 | 134 | 25 | 74 | 0 | 9 | 488 |
+| 合計 | 244 | 134 | 25 | 76 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 52 | 7 | 0 | 33 | 0 | 0 | 92 |
+| UI | 50 | 7 | 0 | 35 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -486,8 +486,8 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-FEED-02 | UI | 成功提示講清楚實際完成咗乜 — 顯示真 ID、操作結果及下一步，等待 receipt。 | Merchant workspace removes large headers, moves work above charts, simplifies checkout and groups Settings. Billing has three entries and a compact quote. | Remaining individual criteria and real devices pending | — | ui.js; page.html; web/sw.js | — | Existing permissions, server quotes, receipt and checkout semantics preserved | Responsive Chromium review; merchant UI smoke; local JS | Chromium reviewed ten viewport widths; 39 JS groups passed | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | Exact-commit Actions pending | Remaining individual criteria and real devices pending | PARTIALLY IMPLEMENTED |
 | UX-FEED-03 | UI | 失敗提示提供可行下一步 — 按 401/403/409/429/500 指示登入、核對、重試、支援。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-FEED-04 | UI | Loading Skeleton 避免畫面跳動 — 合理 placeholder、超時、空狀態分開，reduce motion。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-FEED-05 | UI | 顯示最後成功同步時間 — 由已確認 server revision/time，斷網不誤稱已同步。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-FEED-06 | UI | 斷網顯示清楚狀態 — 不承諾離線安全交易，重新連線先核對原提交。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-FEED-05 | UI | 顯示最後成功同步時間 — 由已確認 server revision/time，斷網不誤稱已同步。 | server login／register／GET shop／PUT shop 回傳 ms server_time；enter 由 meta.server_time 設 session.syncAt；finishIntent 由已確認 PUT、recovered GET、periodic GET、手動 refresh 更新 syncAt／syncRevision；header #syncState 顯示「最後同步 YYYY-MM-DD HH:mm HKT」；offline 轉「離線 · 未同步」。 | 2026-12-16 已加 server_time 同 confirmed-sync timestamp 顯示，VM＋browser 測試 PASS；冇 blocking acceptance gap。 | — | ui.js; server/app.py; tests/merchant_ui.cjs; tests/browser.cjs; server/test_email_delivery.py; Tallymint.html; web/index.html; web/sw.js | — | syncAt 只由已確認 server response 更新；離線或未確認時唔會顯示同步；沿用原有 revision／operation_id／租戶驗證。 | tests/merchant_ui.cjs sync status VM test（online 最後同步／offline 未同步／noteSynced）；tests/browser.cjs 登入後 #syncState 最後同步→offline 未同步→online 最後同步；server/test_email_delivery.py server_time assertion | 2026-12-16 node test.cjs 51 groups PASS；merchant_ui／specs／landing PASS；browser full + p2_browser exit 0；server unittest test_email_delivery/test_specs 18 tests OK；owner local-verification acceptance。 | d3bbce57673da90ed1ca241427ab2188a003029a | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
+| UX-FEED-06 | UI | 斷網顯示清楚狀態 — 不承諾離線安全交易，重新連線先核對原提交。 | window online／offline listeners 設 session.offline 並 render；離線時 main 顯示 #offlineBanner「離線 · 未連接到伺服器」＋『目前不接受交易修改…重新連線後請先核對未確認提交』；update() 在離線時拒絕修改；30 秒 sync poll 暫停；online 顯示 toast 要求先核對未確認提交。 | 2026-12-16 已加清楚的 offline banner、header 狀態、修改阻擋、online 提示；browser 實測 offline→online PASS；冇 blocking acceptance gap。 | — | ui.js; server/app.py; tests/merchant_ui.cjs; tests/browser.cjs; server/test_email_delivery.py; Tallymint.html; web/index.html; web/sw.js | — | 離線只暫停修改，不會承諾交易安全或假裝同步；重新連線由原 pending receipt／operation id 流程核對；server 仍係唯一業務權威。 | tests/browser.cjs context.setOffline(true) → #offlineBanner 可見＋#syncState 離線 · 未同步 → online 後 banner detach＋最後同步；tests/merchant_ui.cjs syncStatusText offline/flagged；code review update guard | 2026-12-16 browser full suite exit 0；merchant_ui／specs／landing PASS；node test.cjs 51 groups PASS；owner local-verification acceptance。 | d3bbce57673da90ed1ca241427ab2188a003029a | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-FEED-07 | UI | 未確認交易不可誤顯示成功 — 持久 receipt/fence，雙擊與遺失回應測試。 | modal guard busy／submittingForm、aria-busy、button disabled 處理中；只在 ok／revision 確認後 toast 成功；sessionStorage 只存 opaque marker；遺失 response 顯示未確認，重試不重複。 | Owner CI waived；merchant_ui 遺失 response 及 submittingForm 測試、browser commit-then-abort/reload/retry 測試 PASS；literal rapid double-click 未有獨立斷言，由 guard code review 支持。 | — | ui.js; page.html; web/admin.html; tests/browser.cjs; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 沿用既有角色、tenant、origin 及交易限制；只改導覽、顯示或提交狀態語義，未放寬權限。 | tests/merchant_ui.cjs lost response/submittingForm；tests/browser.cjs 260-293 lost response/reload | 2026-12-16 browser full suite PASS；merchant_ui PASS；owner local-verification acceptance。 | 922b72a38e1b78d592965125284197d21b77d047 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; local verification accepted; optional follow-up noted in Actual gap. | VERIFIED |
 | UX-FEED-08 | UI | 空狀態提供直接新增入口 — 按角色提供新增、匯入或清 filter，唯讀不見寫入入口。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-MOB-01 | UI | 320px 窄屏幕無橫向溢出 — 全頁及 modal 自動回歸，長文字與 200% zoom 另測。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |

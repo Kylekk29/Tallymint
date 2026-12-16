@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-FEED-05/06 offline state + last sync time（最新）
+
+- Commit `d3bbce57673da90ed1ca241427ab2188a003029a`：server login／register／GET shop／PUT shop 回傳 `server_time`（ms）；UI `syncStatusText()`／`noteSynced()`，header `#syncState` 顯示「最後同步 YYYY-MM-DD HH:mm HKT」；offline 時 header 轉「離線 · 未同步」、main 顯示 `#offlineBanner` 說明目前不接受交易修改；online toast 提醒核對未確認提交。
+- `update()` 離線時拒絕修改；30 秒 sync poll 離線時 pause；online/offline listeners 更新 session.offline＋render。PWA v53。
+- Tests：merchant_ui sync status VM test PASS；tests/browser.cjs 加 setOffline(true)→banner／離線 header→online→最後同步 assertion，full exit 0；p2_browser full exit 0；server unittest test_email_delivery/test_specs 18 tests OK；node test.cjs 51 groups PASS。
+- Tracker：**UX-FEED-05 及 UX-FEED-06 → VERIFIED**；UI/UX 35 V／0 pending／7 partial／50 NR；P0 37／5／89／69；overall 76／25／134／244／9。
+
 ## 2026-12-16 · UX-TBL-07 live bulk selection counts（最新）
 
 - Commit `b29c46249dd4253e32d6437937b2a6a2bceb284b`：bulkDispatch／bulkListing／batchTags 加 live「已選 N／總數」、全選只限本表或本頁（copy 說明 filter／頁面改動後重新核對）；`change` listener 更新 count + select-all state；batchTags 加全選 checkbox。PWA v52。
