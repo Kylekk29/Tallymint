@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · I11 訊息模板私隱驗收
+
+- 加全部 18 個預設回覆 template 的私隱欄位 allowlist／custom variable 拒絕 assertions。無產品程式變更。
+
 ## 2026-12-17 · G12 客戶 CSV 匯入 UI 驗收
 
 - 加 browser 上傳／mapping／consent／二次重複提示／owner-only 驗收；browser test server 多了 TALLY_TEST_CUSTOMERS=1 opt-in（default 不變）。無產品程式改動。

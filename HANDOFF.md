@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · I11 訊息模板私隱欄位 allowlist → VERIFIED（最新）
+
+- Commit `037b05af36bdfddd0cd854f6e59e2d9f5838f0c2`（test only）：merchant_ui fixture 以 12 個 state／payment／preorder cases 覆蓋全部 18 個 `orderTemplateIds`；逐 template assert `orderMessage` 冇 RECIPIENT／PHONE／ADDRESS／NOTE／TAG／PROOF／cost secret；custom `{{address}}`／`{{phone}}`／`{{note}}`／`{{cost}}`／`{{proof}}` 全部 reject，「不支援」；allowlist 不含敏感欄。
+- `node test.cjs` 58 groups PASS；merchant_ui PASS；本輪冇產品 code 改動。
+- Tracker：**I11 → VERIFIED**（原 NOT REVIEWED）；P0 67 V／2 pending／63 partial／68 NR；overall 113／22／106／238／9；UI/UX 42。
+
 ## 2026-12-17 · G12 客戶 CSV 匯入 UI／二次重複提示／角色 → VERIFIED（最新）
 
 - Commit `007832b9a74576d5e4b37d815d56b2cdbafc653f`：browser 真 UI 上傳 `名稱,電話,標籤` 2 rows → auto mapping → preview 新增2／錯誤0 → required consent → 確認後 server `customers` +2，IDs 不同、phone/tags 正確。同名檔第二次 preview 顯示「疑似重複 2 位」且 consent unchecked；viewer／editor dispatch 被 owner-only 拒。`tests/browser_server.py` 加 opt-in `TALLY_TEST_CUSTOMERS=1`（default 不變）。

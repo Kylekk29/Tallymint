@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · I11 reply template privacy allowlist acceptance
+
+- Commit `037b05af36bdfddd0cd854f6e59e2d9f5838f0c2`: 18 reply templates covered; assert no address/phone/note/proof/cost secrets; custom variables address/phone/note/cost/proof rejected.
+- node test.cjs 58 groups PASS; merchant_ui PASS.
+- I11 → VERIFIED；P0 67/2/63/68；overall 113/22/106/238/9；UI/UX 42.
+
 ## 2026-12-17 · G12 customer CSV import UI acceptance
 
 - Commit `007832b9a74576d5e4b37d815d56b2cdbafc653f`: browser upload→mapping→preview→consent→confirm imports 2 customers with unique IDs; second run marks suspected duplicate 2; viewer/editor blocked; test-server TALLY_TEST_CUSTOMERS opt-in.

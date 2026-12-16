@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 78 | 18 | 52 | 0 | 0 | 270 |
+| 原始 P0–P2 | 121 | 78 | 18 | 53 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 106 | 22 | 112 | 0 | 9 | 488 |
+| 合計 | 238 | 106 | 22 | 113 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 47 | 0 | 48 | 0 | 0 | 123 |
+| P0 | 27 | 47 | 0 | 49 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 63 | 2 | 66 | 0 | 0 | 200 |
+| P0 | 68 | 63 | 2 | 67 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -202,7 +202,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | I08 | P1 | 寄件及面交通知 — 運單、方法、時間及已確認交收資料正確，缺值清楚；避免預設完整地址。 | 寄件及交收完成訊息列已保存方式及運單；只有原單全部貨品的唯一匹配交付 movement 可核對時才顯示 HKT 登記時間，缺資料明示未能核實；不預設完整地址。 | 待驗收直接自取、批量寄件、舊 SKU／歷史、部分退款及缺 movement。 | — | ui.js | — | 顯示系統登記時間而非推測實際寄件時間；不披露完整地址。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | 81cab0bee1ebe17917a27c34bb9f53d101a6c3fe | Exact-commit Actions pending | 待驗收直接自取、批量寄件、舊 SKU／歷史、部分退款及缺 movement。 | IMPLEMENTED — TESTS PENDING |
 | I09 | P2 | 店舖自訂語氣及簽名 — 沿用純文字模板 DB、變數 allowlist、長度、預覽/重設、角色限制；不允許 HTML 或執行碼。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | I10 | P2 | 繁體中文及英文範本 — 以同一真實狀態和欄位產生兩語，HKT/HKD 一致；店主可選，未翻譯有安全 fallback。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| I11 | P0 | 訊息預設不包含完整地址及內部備註 — 逐模板驗證私隱欄位 allowlist，避免電話、付款證明及內部成本；測自訂變數拒絕。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| I11 | P0 | 訊息預設不包含完整地址及內部備註 — 逐模板驗證私隱欄位 allowlist，避免電話、付款證明及內部成本；測自訂變數拒絕。 | orderMessage 只由 allowlist fields（shop/order/items/customer/total/deadline/payment_method/tracking/received/refunded/due/allocated/expected/batch）代入；default body 唔含 address、phone、internalHistory note、cost/proof。orderTemplateFields 不含 address/phone/note/cost/proof；checkOrderTemplate 拒 unknown variables。 | 2026-12-17 加 merchant_ui fixture：12 states cover 全部 18 個 orderTemplateIds，逐個 orderMessage assert 無 RECIPIENT/PHONE/ADDRESS/NOTE/TAG/PROOF/998877cost secrets；custom {{address}}/{{phone}}/{{note}}/{{cost}}/{{proof}} 全部 throws /不支援/；allowlist excludes them；冇 blocking acceptance gap。 | — | tests/merchant_ui.cjs; ui.js | — | Template variable allowlist; default bodies don't interpolate address/phone/note/cost/proof; unknown variable rejected at save。 | merchant_ui all 18 order reply templates exclude private fields and reject custom variables | 2026-12-17 merchant_ui PASS；node test.cjs 58 groups PASS；owner local-verification acceptance。 | 037b05af36bdfddd0cd854f6e59e2d9f5838f0c2 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | I12 | P0 | 防止未付款訂單生成已付款通知 — 狀態 guard 前後一致，重整、取消、部分付款及 stale revision 均不能生成錯誤預設文案。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | J01 | P0 | 新試用由 60 日調整為 14 日 — 新增版本化 14 日 policy，核准啟用條件後才啟用；server 測新舊帳戶及時間邊界。 | 新公開試用由註冊起 14 日；舊 60 日／已儲存 until 不變；政策版本化。 | CI pending。 | — | server/commercial_policy.py; server/test_policy_v2.py | commercial_policy_versions；trial_records | 政策由 server 決定；不縮短舊期限。 | server/test_policy_v2.py::test_default_policy_plans_prices_period_and_limits; test_commercial_codes::test_new_public_trial_policy_is_14_days_and_legacy_until_is_preserved | 本機 pass；CI pending；exact-commit CI 通過 | 1599ec02cb488e5f533889b4b9d5921a74063a23 | CI 49579199717 success + Security 49579199819 success | CI | VERIFIED |
 | J02 | P0 | 保留已發出嘅舊試用期限 — migration 對帳舊 60 日、付費、邀請及人工授權；不覆寫 until；備份前後逐店核對。 | init/migration 不覆寫舊 shops.until；重複 init 安全 | 見備註 | — | server/commercial_policy.py; server/app.py | 新增表不改 shops 舊欄位 | 測試保留 legacy 60 日 shop until | test_new_public_trial_policy_is_14_days_and_legacy_until_is_preserved | 見 docs/TEST_REPORT.md（本機：Python 241 項 OK／60 skip；JS 39 組＋merchant_ui＋specs PASS） | fb64011 | CI 49540485679 + Security 49540485651 success | 生產資料備份對帳仍待 staging | VERIFIED |
