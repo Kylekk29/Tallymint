@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 118 | 78 | 18 | 56 | 0 | 0 | 270 |
+| 原始 P0–P2 | 117 | 78 | 18 | 57 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 235 | 106 | 22 | 116 | 0 | 9 | 488 |
+| 合計 | 234 | 106 | 22 | 117 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 24 | 47 | 0 | 52 | 0 | 0 | 123 |
+| P0 | 23 | 47 | 0 | 53 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 65 | 63 | 2 | 70 | 0 | 0 | 200 |
+| P0 | 64 | 63 | 2 | 71 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -301,7 +301,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | N21 | P1 | PWA 更新及 Cache 版本相容性 — service worker cache version、API/schema 相容、登入/登出清理敏感 cache、舊價格不殘留；離線未知交易安全提示。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N22 | P0 | 依賴漏洞掃描 — exact-commit dependency audit、靜態安全及鎖版本；記錄漏洞/例外/跳過，不關掃描求通過。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N23 | P1 | Safari/WebKit 自動回歸 — 新增 WebKit 核心流程、clipboard、表單及 responsive；真 iPhone/iPad 與 Android 實機另驗。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| N24 | P0 | CSV Formula Injection 防護審查 — 所有 CSV 匯出危險前綴及控制字元安全處理，保留原資料不覆寫；Excel/Sheets 合成惡意欄位測試。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| N24 | P0 | CSV Formula Injection 防護審查 — 所有 CSV 匯出危險前綴及控制字元安全處理，保留原資料不覆寫；Excel/Sheets 合成惡意欄位測試。 | csv() 對每格加雙引號、escape 內部雙引號、輸出 BOM；string 以 /^'*\s*[=+\-@]/ 開始時在最前加 apostrophe prefix；數字值保持 numeric 不加 prefix。UI 所有 text/csv download（daily sales／movement／channel／annual／valuation／analytics／pick／forecast／supplier／customer／csvOut）都經 csv()；兩個 JSON backup 唔係 CSV。 | 2026-12-17 test.cjs：惡意 =1+1／+1／-1／@SUM／leading space／tab／newline／leading apostrophe 全部出 '＋原值；safe comma／quote／newline round-trip 精確保留；source rows 不變；BOM present；numeric -5 不加 apostrophe。來源審查 all CSV download 呼叫全部經 csv()；冇 blocking acceptance gap。 | — | test.cjs; core.js; ui.js | — | Formula-injection 前置 apostrophe；quoted newline/comma/quote 保留資料；source data 唔改；數字值唔當 string 改寫；UI CSV downloads 全部經統一 csv()。 | test.cjs CSV exports neutralize spreadsheet formulas without altering stored source data | 2026-12-17 node test.cjs 60 groups PASS；owner local-verification acceptance。 | 0a5a163ca99a9909fb21c69be54cc785300947af | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；真 Excel／Sheets 實機未另做（沿用 CSV safety tests）。 | VERIFIED |
 | N25 | P0 | 資料匯出及帳戶恢復測試 — 到期、owner/員工、legacy/managed、密碼重設，核對完整資料與圖片限制、私隱；不可清除原帳戶。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N26 | P0 | Session 撤銷及密碼重設後驗收 — server 持久化 session/revocation，跨 worker/裝置立即拒舊 token，CSRF、MFA 恢復與 idle timeout。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | N27 | P0 | 帳戶刪除與備份保留政策 — 批准後版本化規則、確認、依法保留必要交易、附件與備份到期清理；只合成刪除測試，不動真資料。 | 帳戶刪除即停用及刪 session／email tokens，資料保留 90 日後由 purge_due_accounts（app init／expiry worker）刪除 shop、image、proof、consents 等；備份 30 日清理。 | CI pending；實體資料刪除只合成測試。 | — | server/app.py; server/expiry.py; server/backup.py; server/test_app.py; server/test_billing.py; server/test_backup.py | account_deletions；trial_records；shop_entitlement_snapshots；legal_consents | 登入被拒；purge 需檔案刪除成功；備份 30 日。 | server/test_app.py::test_account_deletion_removes_sessions_and_local_images; server/test_billing.py::test_account_deletion_retains_then_purges_private_billing_proof; server/test_backup.py | 本機 pass；CI pending；exact-commit CI 通過 | 1599ec02cb488e5f533889b4b9d5921a74063a23 | CI 49579199717 success + Security 49579199819 success | CI；正式政策記錄 | VERIFIED |

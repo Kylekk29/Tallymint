@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · N24 CSV formula-injection 防護 → VERIFIED（最新）
+
+- Commit `0a5a163ca99a9909fb21c69be54cc785300947af`（test only）：dangerous prefix `=1+1`、`+1`、`-1`、`@SUM(A1)`、leading space／tab／newline、leading apostrophe 都加 `'`；safe comma／quote／newline round-trip 保留；source rows 不變；BOM 存在；numeric -5 不加 apostrophe。Review 確認所有 UI text/csv download 都經統一 `csv()`；兩個 JSON backup 唔係 CSV。
+- `node test.cjs` 60 groups PASS；本輪只改 test.cjs，冇產品 code 改動。
+- Tracker：**N24 → VERIFIED**（原 NOT REVIEWED）；P0 71 V／2 pending／63 partial／64 NR；overall 117／22／106／234／9；UI/UX 42。
+
 ## 2026-12-17 · G07 IG／WhatsApp 聯絡欄位 validation／權限／匯出／清理 → VERIFIED（最新）
 
 - Commit `b004d775170e70385869a233d7e71ed3a1aedd76`（tests only）：test.cjs 驗 IG >80、newline、phone `abc`、bad email reject；合法 `@valid`／`+852 9123 4567` 保存；minimal customer 兩欄空；`customerCSV` 有 IG／phone；`clearCustomerProfile` 清空全部聯絡／常用／tags 並 archived；viewer `crmEnabled` false、`allowed('crmEdit')` false。server export contact row exact 有 `@amy`／phone，basic 不含 `@amy`；audit tests 保持。

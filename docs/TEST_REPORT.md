@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · N24 CSV formula-injection protection acceptance
+
+- Commit `0a5a163ca99a9909fb21c69be54cc785300947af`: dangerous formula prefixes incl. whitespace/newline/apostrophe get apostrophe prefix; safe quoted values round-trip; source rows unchanged; BOM; numeric negative unchanged.
+- node test.cjs 60 groups PASS.
+- N24 → VERIFIED；P0 71/2/63/64；overall 117/22/106/234/9；UI/UX 42.
+
 ## 2026-12-17 · G07 IG / WhatsApp contact field acceptance
 
 - Commit `b004d775170e70385869a233d7e71ed3a1aedd76`: optional field boundary validation, saved valid contacts, CSV contains contacts, clear wipes all contact fields, viewer crmEnabled/edit denied; server contact export row includes @amy/phone only with opt-in.

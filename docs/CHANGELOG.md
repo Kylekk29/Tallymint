@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · N24 CSV formula-injection 防護驗收
+
+- 加惡意 prefix／控制 whitespace／quote round-trip 測試及全部 CSV download 經 csv() 的 source review。無產品程式變更。
+
 ## 2026-12-17 · G07 IG／WhatsApp 聯絡欄位驗收
 
 - 加選填 validation、contact export、clear 及 viewer 權限 tests。無產品程式變更。
