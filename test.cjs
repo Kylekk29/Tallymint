@@ -80,6 +80,13 @@ await test('IG and WhatsApp fields stay optional, validated, exportable and clea
  const cleared=clearCustomerProfile(shop,c.id);assert.equal(cleared.id,c.id);assert.equal(cleared.name,'已清除客戶');assert.equal(cleared.instagram,'');assert.equal(cleared.phone,'');assert.equal(cleared.email,'');assert.equal(cleared.note,'');assert.equal(cleared.shippingName,'');assert.equal(cleared.shippingAddress,'');assert.equal((cleared.tags||[]).length,0);assert.equal(cleared.archived,true);
  const old=session;try{session={role:'viewer'};assert.equal(crmEnabled(),false);assert.equal(allowed('crmEdit'),false)}finally{session=old}
 });
+await test('CSV exports neutralize spreadsheet formulas without altering stored source data',()=>{
+ const dangerous=['=1+1','+1','-1','@SUM(A1)','  =cmd','\t=cmd','\n=cmd',"'=safe"];
+ const safe=['plain','a,b','say "hi"','line1\nline2','中文 = ok'];const rows=[...dangerous,...safe].map(v=>[v]),before=JSON.stringify(rows),out=csv(rows);
+ assert.equal(JSON.stringify(rows),before);assert.ok(out.startsWith('\ufeff'));
+ assert.deepEqual(readCSV(out).flat(),[...dangerous.map(v=>"'"+v),...safe]);for(const v of dangerous)assert.ok(out.includes('"' + ("'"+v).replaceAll('"','""') + '"'));
+ assert.ok(csv([[-5]]).includes('"-5"'));
+});
 await test('event-based deposits, balance, refunds and monthly recognition',()=>{
  const shop=blank('Payments');upsert(shop,{id:'a',sku:'A',name:'Bag',specs:[],price:1000,cost:200,stock:5,low:1,img:''},true);
  const o=place(shop,{a:1},{ship:'自取',customer:'Guest',mode:'direct',directState:'unpaid',method:'現金'},true);
