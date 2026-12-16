@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-FEED-08 role-aware empty-state CTAs（最新）
+
+- Commit `b3ad5a236aa05169048970608bc3368e12a407e4`：`stockEmptyActions()` 加 stock list／grid 空狀態 CTA（filter 無結果→清除；無貨品→新增＋匯入，quick-sale→前往庫存；viewer 只有查看冇寫入）；shipping 空→選擇貨品開單、搜尋無結果→清除搜尋、其他 filter→查看待處理；CRM 無結果→清除搜尋、無客戶→新增客戶＋owner 匯入 CSV。PWA v55。
+- Tests：merchant_ui 新 empty-state VM test（owner／viewer role gate）PASS；node test.cjs 51 groups；browser full suite exit 0（port 8910；8907 被 Windows reserved 拒絕 bind，屬環境）。
+- Tracker：**UX-FEED-08 → VERIFIED**；UI/UX 37 V／0 pending／6 partial／49 NR；overall 78／25／133／243／9；P0 37／5／89／69。
+
 ## 2026-12-16 · PAGE-UX-21 手機圖表可讀性（最新）
 
 - Commit `55ff452b3b4dda4d2885ffb00355056a4d59b841`：390px 以下 chart ticks／dates 由 10px 改 12px；tests/browser.cjs 390px report 頁加 computed font-size >=12 及標籤唔超出 viewport assertion。

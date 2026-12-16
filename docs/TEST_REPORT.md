@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-FEED-08 role-aware empty-state CTAs
+
+- Commit `b3ad5a236aa05169048970608bc3368e12a407e4`: stock list/grid filters, shipping, CRM empty states now expose role-aware CTAs (add/import/reset); viewer sees no write CTA; PWA v55.
+- tests/merchant_ui.cjs new VM test PASS; node test.cjs 51 groups PASS; merchant_ui/specs/landing PASS; browser full suite exit 0.
+- UX-FEED-08 → VERIFIED；UI/UX 37/0/6/49；overall 78/25/133/243/9；P0 37/5/89/69.
+
 ## 2026-12-16 · PAGE-UX-21 mobile chart readability
 
 - Commit `55ff452b3b4dda4d2885ffb00355056a4d59b841`: media <=500px chart ticks/dates 12px; browser audit at 390px asserts visible chart labels have computed font-size >=12 and do not overflow viewport.
