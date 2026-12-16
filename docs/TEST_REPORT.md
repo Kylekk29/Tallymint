@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · current p2_browser PASS and PAGE-UX-18
+
+- `tests/p2_browser.cjs` on current code (port 8898) exit 0, 2 PASS: partner campaign; CRM create/edit/search/archive/restore, customer picker/autocomplete/new clearing, legacy order→customer keepDistinct, customer CSV, bulk dispatch, deposit/balance/refund/templates/channel/analytics.
+- PAGE-UX-18 → VERIFIED under owner CI waiver; UI/UX 18/0/10/64；overall 59/25/137/258/9.
+
 ## 2026-12-16 · UX-TBL-01/02 search clear and empty states
 
 - Commit `cb5969a12bf43fbf8c8690546863826392b03f2b`: added customerReset/shippingReset buttons and render wiring; distinct no-data/no-match empty states.

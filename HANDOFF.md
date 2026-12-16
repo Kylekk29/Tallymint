@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · current p2_browser PASS；PAGE-UX-18 CRM VERIFIED（最新）
+
+- 重跑 `tests/p2_browser.cjs`（port 8898，current code）：**exit 0，2 個 PASS**。包括 partner campaign verified trial；CRM create/edit/search/archive/restore、customer picker existing/new clearing、legacy unlinked order→customer keepDistinct、customer CSV、批量交收、訂單修改／訂金／退款／模板／channel／analytics。
+- 用 current evidence 將 **PAGE-UX-18 → VERIFIED**（owner CI waiver）：CRM 新客／舊客／散客、選客 autocomplete、客戶歷史訂單直接開原單、同名以 ID 分、舊單不強制連結、跨店限制。
+- Latest: UI/UX 18 VERIFIED／0 pending／10 partial／64 NOT REVIEWED；P0 37／5／89／69；overall 59／25／137／258／9。
+
 ## 2026-12-16 · UX-TBL-01／02 搜尋清除及空狀態（最新）
 
 - Commit `cb5969a12bf43fbf8c8690546863826392b03f2b`：客戶（CRM／非 CRM）及寄件交收搜尋新增「清除搜尋」button；render tab 6／7 將 handler 設為清空 query／input、重算 rows、focus 搜尋框。空狀態分開 no-data 同 search/filter no-match：CRM 無資料提示按新增客戶，非 CRM 提示建立客戶資料，shipping 無資料／filter 無結果提示切換或清除。
