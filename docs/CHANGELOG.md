@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L11 年度總結／歷史退款驗收
+
+- 加全年 12 月 totals 對 advancedStats、跨年退款 year split 及 annual CSV reconciliation assertions。無產品程式變更。
+
 ## 2026-12-16 · G03 legacy 最後購買日期驗收
 
 - 加 legacy 無收款日期、HKT 跨年收款及全退 handling CRM assertions；UI 未有購買 label。無產品程式變更。

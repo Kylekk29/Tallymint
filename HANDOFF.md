@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L11 年度營運總結／歷史退款 → VERIFIED（最新）
+
+- Commit `505eb7d130cdc1e1e09b6932df40e115051b3a4b`：unit 12-month cash/revenue/expenses totals == full-year `advancedStats`，跨年 fully refunded order 於退款年有 refunds、原本收入年 revenue 0。browser 撳「進階分析」→「年度總結」，見 12 個月 label，匯出 `annual-YYYY.csv`（12 行），逐欄 sum 對 `advancedStats` full-year；檔名正確。
+- `node test.cjs` 52 groups PASS；browser full suite exit 0（port 8952）。
+- Tracker：**L11 → VERIFIED**；P0 54 V／2 pending／75 partial／69 NR；overall 100／22／118／239／9；UI/UX 42。
+
 ## 2026-12-16 · G03 最後購買日期 legacy 處理 → VERIFIED（最新）
 
 - Commit `5ede23b06b49e210143581aef06ea4ee5a2fd016`（tests only）：legacy paid order 冇 effectiveMoney 收款 row → `lastPurchase` null／`purchaseDates` 空；UI `crmDetail` 顯示「最後收齊款項日（香港）未有購買」。加 HKT 2027-01-01 收款 row → lastPurchase 該日；全退（state refunded + 負數）→ null，唔會用 order.at 猜日期。

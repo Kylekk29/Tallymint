@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L11 annual summary and historic refund acceptance
+
+- Commit `505eb7d130cdc1e1e09b6932df40e115051b3a4b`: unit 12-month totals/refund-year split; browser annual report 12 months, annual-YYYY.csv parse sums reconcile with full-year advancedStats.
+- node test.cjs 52 groups PASS; browser full suite exit 0 port 8952.
+- L11 → VERIFIED；P0 54/2/75/69；overall 100/22/118/239/9；UI/UX 42.
+
 ## 2026-12-16 · G03 CRM legacy last-purchase date acceptance
 
 - Commit `5ede23b06b49e210143581aef06ea4ee5a2fd016`: unit legacy paid with no money row → lastPurchase null; HKT 2027-01-01 payment row → date; full refund → null. VM crmDetail label shows 未有購買.
