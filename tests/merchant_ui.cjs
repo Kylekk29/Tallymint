@@ -20,6 +20,23 @@ const read=file=>fs.readFileSync(file,'utf8')
 vm.runInContext((read('core.js')+'\n'+read('ui.js')).replace('__PUBLIC__',read('public.json')),context)
 const run=code=>vm.runInContext(code,context)
 async function test(){
+ const start=performance.now()
+ const matches=run(`(()=>{
+  const saved={d,q,filter,tab};
+  try{
+   tab=8;filter='all';d=blank('Search');
+   d.items=Array.from({length:5000},(_,i)=>({id:String(i),name:'帆布袋',sku:'BAG-'+i,stock:1,color:'藍色',size:'M'}));
+   d.items[4999].skuHistory=['OLD-999'];d.items[4999].supplier='HK';
+   d.items.reverse();
+   q='ＢＡＧ-１';const first=stockRows()[0].i.sku;
+   q='藍色  hk 帆布';const multi=stockRows().length;
+   q='old-999';const previous=stockRows()[0].i.sku;
+   q='missing';const empty=stockRows().length;
+   q='';return [first,multi,previous,empty,stockRows().length];
+  }finally{({d,q,filter,tab}=saved)}
+ })()`)
+ assert.deepEqual([...matches],['BAG-1',1,'BAG-4999',0,5000])
+ console.log('PASS 5000 SKU search, history, multiple terms, reset in',Math.round(performance.now()-start),'ms')
  const series=run(`cashSeries({money:[
   {date:'2026-12-13',amount:1200},{date:'2026-12-13',amount:-350},
   {date:'2026-12-12',amount:800},{date:'2026-12-11',amount:200}

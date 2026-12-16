@@ -317,6 +317,15 @@ assert.throws(()=>loadCSV(s,r+'\n'+r.split('\n')[1]));assert.throws(()=>cents('0
 for(let j=1;j<30;j++)upsert(s,{...s.items[0],id:uid(),sku:'sku'+j,name:'sku'+j})
 assert.throws(()=>upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'}));s.serial=30;assert.throws(()=>place(s,{[s.items[0].id]:1},{customer:'x',ship:'自取',hours:1}))
 upsert(s,{...s.items[0],id:uid(),sku:'Z',name:'z'},true);assert.equal(s.items.length,31)})
+await test('import error download preserves physical lines and escapes unsafe cells',()=>{
+ const source=parseImportCSV('SKU,Product,Stock,Price\n\nA,"Bag\nBlue",wrong,10\nB,@name,2,=1+2\nC,short');
+ const shop=blank('CSV'),result=previewImport(shop,source,guessImportMapping(source.columns),true);
+ assert.equal(result.data,null);assert.equal(shop.items.length,0);
+ const rows=importErrorCSV(source,result);
+ assert.deepEqual(rows.slice(1).map(r=>r[0]),[3,5,6]);
+ assert.match(rows[1][2],/現貨（第 3 欄）/);assert.match(rows[2][2],/售價（第 4 欄）/);
+ assert.match(rows[3][2],/欄數/);assert.ok(csv(rows).includes(`"'@name","2","'=1+2"`));
+});
 await test('CSV mapping previews 20 rows, blocks duplicate and invalid stock, preserves old fields',()=>{
  const shop=blank('Import');upsert(shop,{id:'existing',sku:'OLD',name:'Existing',specs:[],price:1000,cost:400,stock:5,low:2,img:'data:image/png;base64,AA=='},true);
  const rows=Array.from({length:20},(_,i)=>[i===0?'OLD':'SKU-'+i,'Product '+i,'25',i===4?'wrong':'10']);

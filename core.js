@@ -632,11 +632,15 @@ function previewImport(d,source,mapping,pro,stockMode='replace'){
   try{
    check(row.length===source.columns.length,'欄數與標題不同');check(sku,'貨號不可留空');
    if(counts.get(sku)>1){result.status='duplicate';result.error='匯入檔案內重複貨號；請保留一筆';continue}
-   const inputStock=integer(value(row,6));
+   const numberField=(index,parse,fallback)=>{
+    try{return parse(value(row,index)??fallback)}
+    catch(e){throw Error(header[index]+'（第 '+(mapping[index]+1)+' 欄）：'+e.message)}
+   };
+   const inputStock=numberField(6,integer);
    const stock=before&&stockMode==='add'?before.stock+inputStock:inputStock;
    check(stock<=999999,'匯入後的現貨不可超過 999,999 件');
-   const item={...(before||{}),id:before?.id||uid(),sku,name,price:cents(value(row,4)),stock,
-    cost:cents(value(row,5)??String((before?.cost||0)/100),true),low:integer(value(row,7)??String(before?.low||0)),img:before?.img||''};
+   const item={...(before||{}),id:before?.id||uid(),sku,name,price:numberField(4,cents),stock,
+    cost:numberField(5,v=>cents(v,true),String((before?.cost||0)/100)),low:numberField(7,integer,String(before?.low||0)),img:before?.img||''};
    const listing=value(row,specHeader.length);
    if(listing)item.archived=parseListing(listing);
    const variantMapped=mapping[2]>=0||mapping[3]>=0||mapping.slice(8,specHeader.length).some(i=>i>=0);

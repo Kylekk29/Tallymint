@@ -310,7 +310,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
   await p.getByLabel('現有貨號的庫存更新方式').selectOption(stockMode);
   await p.getByRole('button',{name:'預覽匯入'}).click();await heading(p,'預覽匯入');
  }
+ importRows[4][1]='=1+2';
  await uploadImport(importRows);
+ const [errorFile]=await Promise.all([p.waitForEvent('download'),p.locator('#downloadImportErrors').click()]);
+ const importErrors=fs.readFileSync(await errorFile.path(),'utf8');
+ assert.match(importErrors,/"6","5","現貨（第 4 欄）/);
+ assert.ok(importErrors.includes(`"'=1+2"`));
+ assert.equal(importErrors.split('重複貨號').length,3);
+ assert.ok(!importErrors.includes('BAG-001'));
+ importRows[4][1]='匯入測試商品 4';
  assert.match(await p.locator('dialog').innerText(),/新增 16 · 更新 1 · 重複 2 · 錯誤 1/);
  assert.ok(await p.getByRole('button',{name:'確認套用'}).isDisabled());assert.deepEqual(await snapshot(p),beforeImport);
  await p.getByRole('button',{name:'重新選擇 CSV'}).click();importRows[4][3]='20';importRows[6][0]='IMPORT-6';
