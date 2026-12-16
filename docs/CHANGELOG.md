@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · E04 複製貨品 browser 驗收
+
+- 新增 browser flow：複製貨品唔繼承 SKU／stock／barcode，重複 SKU 有提示，390px dialog 可操作，新 SKU 建立成功。無產品程式變更。
+
 ## 2026-12-16 · Admin 優惠碼建立前預覽
 
 - 新增只讀 `/api/admin/coupons/preview` 及 admin「預覽（唔建立）」panel：顯示 Pro／Max 原價、整數減免、應付，警告零元／固定價不可用及重複 code；不扣名額。PWA cache v60。

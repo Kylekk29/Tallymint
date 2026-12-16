@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E04 copied-product browser acceptance
+
+- Commit `718a68225658d5ddaa9fdf7f1086f4ee97501b81`: browser detail → 複製貨品; blank inherited sku/stock/barcode, retains name/price; fill required spec row; duplicate source SKU shows 重複; 390px dialog no overflow; new SKU creation success; new id not referenced by old orders.
+- Full browser suite exit 0 port 8928; existing test.cjs copyProduct invariants remain PASS.
+- E04 → VERIFIED；P0 41/2/88/69；overall 87/22/131/239/9；UI/UX 42.
+
 ## 2026-12-16 · CP-04 admin coupon creation preview
 
 - Commit `38ebac57353b8c9eb977b66bdcdeb3f5de602d53`: read-only POST /api/admin/coupons/preview; server validates payload/duplicate and computes Pro/Max integer-minor quotes, zero-due/fixed-price warnings; admin form preview button/panel; PWA v60.

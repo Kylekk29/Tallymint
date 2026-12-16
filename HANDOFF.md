@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E04 複製貨品 browser acceptance → VERIFIED（最新）
+
+- Commit `718a68225658d5ddaa9fdf7f1086f4ee97501b81`（test only）：browser flow 由「折扣驗收貨品」→「複製貨品」→ 確認 SKU／stock／barcode 空白、名稱／價錢保留 → 填 required spec row「版本／複本」→ 填回原 SKU＋stock 2 提交 →「重複」錯誤 → 390px dialog 無 overflow → 改新 SKU／名稱提交成功；new id 不被舊訂單引用。PWA 仍 v60。
+- 注意 copy variant 初始會自動加 required spec row；如果唔填，HTML constraint 會阻止 submit。E04 test 已照 UI prompt 填。
+- Tracker：**E04 → VERIFIED**；P0 41 V／2 pending／88 partial／69 NR；overall 87／22／131／239／9；UI/UX 42。
+
 ## 2026-12-16 · CP-04 admin 建立前優惠碼預覽 → VERIFIED（最新）
 
 - Commit `38ebac57353b8c9eb977b66bdcdeb3f5de602d53`：新增 server-side 只讀 `POST /api/admin/coupons/preview`（重用 `_coupon_values`、duplicate code 檢查、Pro／Max 原價／減免／應付、零元及固定價高於 plan price 警告）；admin coupon form 加「預覽（唔建立）」＋結果 panel，與建立共用 payload。PWA v60。

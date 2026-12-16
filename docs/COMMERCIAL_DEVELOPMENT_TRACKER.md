@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 103 | 18 | 27 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 132 | 22 | 86 | 0 | 9 | 488 |
+| 合計 | 239 | 131 | 22 | 87 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 73 | 0 | 22 | 0 | 0 | 123 |
+| P0 | 28 | 72 | 0 | 23 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 89 | 2 | 40 | 0 | 0 | 200 |
+| P0 | 69 | 88 | 2 | 41 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -118,7 +118,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E01 | P0 | 商品分類及自訂標籤 — 持久 shop-scoped category/tag ID、改名/封存及多選篩選；不改歷史 SKU，跨店拒絕。 | 商品分類及標籤可改名封存及篩選 | 多選組合及手機實測 | — | Tallymint.html、server/managed_validation.py、server/test_specs.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_specs 跨店無效參照及封存 PASS | 本機 test_specs 跨店無效參照及封存 PASS。未涵蓋全部驗收 | 5ea7ff05e1b92564a16a51ca11978211dbfcc86b | NOT RUN [skip ci] | 多選組合及手機實測 | PARTIALLY IMPLEMENTED |
 | E02 | P0 | 商品主圖及多張圖片 — DB 管理圖片關聯、排序與主圖；依核准 blob 政策持久化，權限、容量、刪除/還原一致。 | 主圖及五張附圖、排序、店舖 hash 校驗及備份引用 | 真機上載、配額及孤立檔清理 | — | Tallymint.html、server/app.py、server/backup.py、server/managed_validation.py、server/test_specs.py、server/test_workspaces.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_specs、test_backup、test_workspaces 圖片測試 PASS | 本機 test_specs、test_backup、test_workspaces 圖片測試 PASS。未涵蓋全部驗收 | 6eadbf046ec79a7d504215e4a072f33d51084501 | NOT RUN [skip ci] | 真機上載、配額及孤立檔清理 | PARTIALLY IMPLEMENTED |
 | E03 | P0 | 相片排序、裁剪及壓縮 — 上載前預覽、方向、裁剪、壓縮，保存合法格式與 hash；測取消、超限、失敗、手機 HEIC 可理解備案。 | 置中方裁、相片方向、JPEG 壓縮、HEIC 提示 | 多機型方向、取消及手動選區 | — | Tallymint.html、server/app.py、server/backup.py、server/managed_validation.py、server/test_specs.py、server/test_workspaces.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，裁剪真機 NOT RUN | 本機 建置 PASS，裁剪真機 NOT RUN。未涵蓋全部驗收 | 6eadbf046ec79a7d504215e4a072f33d51084501 | NOT RUN [skip ci] | 多機型方向、取消及手動選區 | PARTIALLY IMPLEMENTED |
-| E04 | P0 | 複製商品並建立新 SKU — 複製可選欄位，不複製庫存異動、舊成交或唯一 SKU；預設新現貨需確認，server 防重。 | 複製貨品可保留名稱、售價、成本、低庫存線、供應商、補貨設定、主圖／額外圖片、art 及分類；不繼承 SKU、barcode、skuHistory、庫存、庫存異動或成交；新現貨及條碼仍須確認。 | 2026-12-16 fix: copyProduct 保留圖片／art／groups，duplicate UI 不再刪除相片；test.cjs PASS。Remaining: 手機建立、重複 SKU 的 server 防重 UI／browser acceptance 未逐項。 | — | Tallymint.html; core.js; test.cjs; ui.js; web/index.html; web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs product copies never inherit existing stock or historical identifiers（copyProduct 保留 img／extraImages／art／groupIds，不繼承 skuHistory／barcode／stock／inbound） | 2026-12-16 node test.cjs 50 groups PASS；merchant_ui／specs PASS；copy photo preservation test PASS。 | 06a8afd025ac4ea98b9eb9967fec36fa6c738650 / 584f888e8874a9901baae9aec38732f10bdb5c79 | NOT RUN [skip ci] | 手機建立、重複 SKU UI／browser acceptance；owner CI waiver 仍需套用。 | PARTIALLY IMPLEMENTED |
+| E04 | P0 | 複製商品並建立新 SKU — 複製可選欄位，不複製庫存異動、舊成交或唯一 SKU；預設新現貨需確認，server 防重。 | 複製貨品可保留名稱、售價、成本、低庫存線、供應商、補貨設定、主圖／額外圖片、art、分類同規格；不繼承 SKU、barcode、skuHistory、庫存、庫存異動或成交；copy dialog 初始 SKU／stock／barcode 空白，新 SKU 同 stock 須確認；重複 SKU 有明確 client 錯誤；390px dialog 無 overflow。 | 2026-12-17 加 browser acceptance：copy dialog 初始 SKU／stock／barcode 空白、原名稱及價錢保留、填回原 SKU 提交見「重複」錯、390px dialog 無 overflow、改新 SKU 後成功建立、新 id 無舊訂單引用；冇 blocking acceptance gap。 | — | tests/browser.cjs; core.js; test.cjs; ui.js; Tallymint.html; web/index.html; web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 複製只產生新 item id；唔繼承 SKU／barcode／skuHistory／庫存／成交；角色、revision、租戶 lock 不變。 | test.cjs product copies never inherit existing stock or historical identifiers；tests/browser.cjs duplicated product starts without SKU/stock/barcode, rejects duplicate SKU and works on mobile；new id not in old orders | 2026-12-17 browser full suite exit 0（port 8928；E04 assertions PASS）；node test.cjs 51 groups PASS；owner local-verification acceptance。 | 718a68225658d5ddaa9fdf7f1086f4ee97501b81 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | E05 | P0 | 商品規格批量生成 — 組合規格預覽、SKU 唯一、數量限制、價格/成本可分別調整；原子提交且可取消未確認預覽。 | 最多三軸五十款組合，預覽可調個別價錢及成本 | 手機、大批並行及取消 | — | Tallymint.html、core.js、test.cjs、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs 組合、限制及重複 PASS | 本機 test.cjs 組合、限制及重複 PASS。未涵蓋全部驗收 | 06a8afd025ac4ea98b9eb9967fec36fa6c738650 | NOT RUN [skip ci] | 手機、大批並行及取消 | PARTIALLY IMPLEMENTED |
 | E06 | P0 | 批量修改售價及成本 — 核對已有批量改價；預覽原新值、所選範圍、權限、整數分，歷史成交/成本快照保持不變。 | 售價及成本獨立預覽與同次提交；批量售價支援指定新價、固定差額（可負）、百分比（可負）；結果以整數港仙驗證、預覽原→新價，成本每款可改；bulk 修改亦更新 updatedAt，舊成交價與成本 snapshot 不變。 | 指定／差額／百分比、無效輸入 rejection 已加 pure-function tests PASS；成本改價 UI、手機、改價對開單並行競爭、完整 browser／真機及 exact CI 未驗。 | — | Tallymint.html; server/app.py; server/managed_validation.py; server/test_specs.py; ui.js; web/index.html; web/sw.js; core.js; test.cjs | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test.cjs bulk price adjustment modes（指定新價／固定差額正負／百分比正負／無效 input throws）；既有序號與改價 API tests | 2026-12-16 node test.cjs 50 groups PASS；tests/merchant_ui.cjs、tests/specs.cjs exit 0；node --check core/ui PASS；exact-commit CI NOT RUN ([skip ci])。 | 753d10cde1483e955bc6659b3e1a2d94e7e0db93 / ec3b3fb8de2a840c4bae78024ba3d60ad26dd0fe | NOT RUN [skip ci]；前輪 CI 未對應此增量 | 手機及改價對開單並行競爭、成本改價 UI、完整 browser／真機及 exact-commit CI 待驗。 | PARTIALLY IMPLEMENTED |
 | E07 | P1 | 批量上下架 — 驗收已有搜尋結果批量操作；下架禁止新單、保留原單及庫存，重上架不重建 SKU。 | 下架商品的新單保存檢查已存在；新單折扣報價預覽補上 archived 拒絕，重新上架可再次報價。；本次禁止同一提交解除下架並開單。 | 批量上下架、角色、瀏覽器及庫存歷史端到端驗收仍未完成。 | — | server/order_pricing.py; server/test_quote_cart.py; server/managed_validation.py; server/test_locked_catalogue.py | — | 報價唯讀；不修改歷史訂單或庫存；既有角色及保存檢查不變 | python -m unittest -v test_quote_cart; python -m py_compile order_pricing.py test_quote_cart.py; test_locked_catalogue（源碼片段） | 原碼新增兩例 FAIL；修正後 6/6 PASS，語法 PASS；本機測試 blob 與提交一致；新單源碼片段 13/13 PASS，完整 API 未執行 | 61e65e8baa3388634aa353073aa9241ee8ac9104 | 既有提交 Actions pending；本次 [skip ci]，未依賴 CI | 完整批量上下架及實機驗收仍未執行 | PARTIALLY IMPLEMENTED |
