@@ -355,9 +355,16 @@ class ApiTests(unittest.TestCase):
    with ThreadPoolExecutor(max_workers=2) as executor:results=list(executor.map(submit,range(2)))
    self.assertEqual(sorted(x["status"].split()[0] for x in results),["200","409"])
    latest=self.call("/api/shop",cookie=cookie)["json"];self.assertEqual(latest["revision"],6)
-   self.assertEqual(latest["file"]["data"],both);self.assertEqual(latest["file"]["data"]["money"],data["money"])
+   # The server adds immutable attribution; all original business fields must match.
+   stored=latest["file"]["data"]
+   actor=stored["orders"][0]["merchantActorV1"]
+   self.assertEqual(actor["name"],user)
+   expected=deepcopy(both)
+   for key in ("orders","money","moves"):
+    for row in expected[key]:row["merchantActorV1"]=actor
+   self.assertEqual(stored,expected)
    self.assertEqual(put(returned(both,1),6)["status"].split()[0],"400")
-   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["file"]["data"],both)
+   self.assertEqual(self.call("/api/shop",cookie=cookie)["json"]["file"]["data"],expected)
 
  def test_reservation_expiry_read_write_and_idle_sweep(self):
   from unittest.mock import patch

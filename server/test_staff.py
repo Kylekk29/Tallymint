@@ -141,6 +141,42 @@ class StaffTests(unittest.TestCase):
         self.assertEqual(self.success(self.call("/api/shop", cookie=self.owner))["revision"], 2)
         self.assertEqual(self.success(self.call("/api/shop", cookie=other))["revision"], 1)
 
+    def test_merchant_attribution_is_server_owned_and_survives_rename(self):
+        from copy import deepcopy
+        self.success(self.call("/api/staff","POST",dict(action="create",username="alex",
+                     display_name="阿明",role="editor",new_password=self.password),self.owner))
+        staff_cookie=self.employee(role="editor")
+        doc=self.success(self.call("/api/shop",cookie=self.owner))["file"]
+        data=doc["data"]
+        item=dict(id="A",sku="A",name="Bag",color="Black",size="M",price=100,cost=0)
+        data["items"]=[dict(item,stock=3,low=0)]
+        def put(file,revision,cookie):
+            return self.call("/api/shop","PUT",dict(file=file,revision=revision,operation_id=str(uuid.uuid4())),cookie)
+        self.success(put(doc,1,self.owner))
+        t=app.now()*1000
+        order=dict(id="O",number="TM-00001",kind="direct",state="unpaid",at=t,until=0,
+                   customer="散客",ship="自取",address=None,fee=0,total=100,tracking="",method="現金",lines=[dict(item,qty=1)])
+        data["serial"]=1;data["orders"]=[order]
+        forged=deepcopy(doc);forged["data"]["orders"][0]["merchantActorV1"]={"id":"fake","name":"假名"}
+        self.assertEqual(put(forged,2,staff_cookie)["status"].split()[0],"400")
+        saved=self.success(put(doc,2,staff_cookie))
+        actor=saved["actor_stamp"]["actor"];self.assertEqual(actor["name"],"阿明")
+        self.assertTrue(actor["id"].startswith("staff:"))
+        self.success(self.manage("role",role="editor",display_name="阿琪"))
+        latest=self.success(self.call("/api/shop",cookie=self.owner))["file"]
+        self.assertEqual(latest["data"]["orders"][0]["merchantActorV1"],actor)
+        latest["data"]["orders"][0]["merchantActorV1"]["name"]="假名"
+        self.assertEqual(put(latest,3,staff_cookie)["status"].split()[0],"400")
+        data["orders"][0]["state"]="paid"
+        from datetime import datetime, timezone, timedelta
+        today=datetime.fromtimestamp(app.now(),timezone(timedelta(hours=8))).date().isoformat()
+        data["money"]=[dict(id="M",order="O",amount=100,note="收款",method="現金",date=today)]
+        receipt=self.success(put(doc,3,staff_cookie))
+        self.assertEqual(receipt["actor_stamp"]["actor"],dict(actor,name="阿琪"))
+        stored=self.success(self.call("/api/shop",cookie=self.owner))["file"]["data"]
+        self.assertEqual(stored["orders"][0]["merchantActorV1"],actor)
+        self.assertEqual(stored["money"][0]["merchantActorV1"],dict(actor,name="阿琪"))
+
     def test_deleted_shop_rejects_staff_login_and_sessions(self):
         self.success(self.create(role="editor"))
         employee = self.employee(role="editor")
@@ -167,8 +203,10 @@ class StaffTests(unittest.TestCase):
                                    until=app.now()*1000+3600000, fee=0, total=500,
                                    lines=[dict(id="sku", sku="A", name="Bag", color="Black", size="M", qty=1, price=500, cost=100)]))
         data["serial"]=1
-        self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=2,
+        saved=self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=2,
                           operation_id=str(uuid.uuid4())), self.owner))
+        self.assertEqual(saved["actor_stamp"]["actor"]["name"],"PRIVATE_OWNER")
+        data["orders"][0]["merchantActorV1"]=saved["actor_stamp"]["actor"]
         self.success(self.create())
         logged=self.login()
         cookie=logged["headers"]["Set-Cookie"].split(";")[0]
@@ -209,8 +247,12 @@ class StaffTests(unittest.TestCase):
             income = dict(id="income", order="order", date="2026-12-14", amount=500,
                           note=f"{label}_PAYMENT", method="現金")
             doc["data"].update(items=[item], orders=[order], money=[income], serial=1)
-            self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=snapshot["revision"],
+            saved=self.success(self.call("/api/shop", "PUT", dict(file=doc, revision=snapshot["revision"],
                                   operation_id=str(uuid.uuid4())), cookie))
+            actor=saved["actor_stamp"]["actor"]
+            self.assertTrue(actor["id"].startswith("account:"))
+            order["merchantActorV1"]=actor
+            income["merchantActorV1"]=actor
             return doc
 
         owner_image, raw = upload(self.owner, "icon-192.png")
