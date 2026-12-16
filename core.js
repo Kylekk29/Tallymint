@@ -168,10 +168,10 @@ function variantGrid(source,prefix,axes){
 function upsert(d,i,pro,stockReason){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
-i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60)
+i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');check(!i.barcode||!d.items.some(v=>v.id!==i.id&&(v.barcode===i.barcode||v.sku===i.barcode))&&i.barcode!==i.sku,'此條碼與其他貨號或條碼重複');i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');check(!i.barcode||!d.items.some(v=>v.id!==i.id&&(v.barcode===i.barcode||v.sku===i.barcode))&&i.barcode!==i.sku,'此條碼與其他貨號或條碼重複')
 if(Object.hasOwn(i,'specs'))Object.assign(i,specFields(i.specs))
 else{i.color=clean(i.color,40);i.size=clean(i.size,30)}
-check(!d.items.some(v=>v.id!==i.id&&v.sku===i.sku),'此貨號已使用')
+check(!d.items.some(v=>v.id!==i.id&&(v.sku===i.sku||v.barcode===i.sku)),'此貨號已使用')
 const key=variantKey(i)
 check(!d.items.some(v=>v.id!==i.id&&v.name===i.name&&variantKey(v)===key),'同名及相同規格的貨品已存在，請修改原貨品')
 check(Number.isSafeInteger(i.price)&&i.price>0&&Number.isSafeInteger(i.cost)&&i.cost>=0);integer(i.stock);integer(i.low)

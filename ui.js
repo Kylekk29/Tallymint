@@ -871,13 +871,13 @@ function stockRows(){const reserved=new Map();for(const o of d.orders){if(!pendi
 for(const b of d.preorderBatches||[])if(!b.completed)reserved.set(b.itemId,(reserved.get(b.itemId)||0)+batchAvailable(d,b));
 const normalized=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
 const needle=normalized(q),words=needle.split(/\s+/).filter(Boolean);
-const exact=i=>[i.sku,...(Array.isArray(i.skuHistory)?i.skuHistory:[])].some(code=>normalized(code)===needle);
+const exact=i=>[i.sku,...(Array.isArray(i.skuHistory)?i.skuHistory:[]),i.barcode].some(code=>normalized(code)===needle);
 const rows=d.items.map(i=>{const hold=d.viewerInventory?held(d,i.id):reserved.get(i.id)||0;return {i,hold,available:i.archived?0:i.stock-hold}}).filter(({i,hold,available})=>{
 if(groupFilters.length&&!groupFilters.every(id=>i.groupIds?.includes(id)))return false;
 if(filter==='archived'&&!i.archived)return false;
 if(i.archived&&(!inventoryMode()||['active','low','sold'].includes(filter)))return false;
 if(filter==='low'&&available>i.low||filter==='sold'&&available>0||filter==='held'&&!hold||filter==='noImage'&&(i.img||i.art))return false;
-const key=normalized([i.name,i.sku,...(Array.isArray(i.skuHistory)?i.skuHistory:[]),i.color,i.size,i.supplier,...(i.groupIds?groupsFor(i).map(g=>g.name):[]),...attributeRows(i).flatMap(a=>[a.label,a.value])].join(' '));return words.every(w=>key.includes(w))});const by=({recent:(a,b)=>(b.i.updatedAt??b.i.createdAt??0)-(a.i.updatedAt??a.i.createdAt??0)||String(a.i.sku).localeCompare(String(b.i.sku)),name:(a,b)=>String(itemText(a.i)).localeCompare(String(itemText(b.i)),'zh-HK')||String(a.i.sku).localeCompare(String(b.i.sku)),stock:(a,b)=>b.available-a.available||String(a.i.sku).localeCompare(String(b.i.sku)),price:(a,b)=>b.i.price-a.i.price||String(a.i.sku).localeCompare(String(b.i.sku)),created:(a,b)=>(b.i.createdAt??0)-(a.i.createdAt??0)||String(a.i.sku).localeCompare(String(b.i.sku))})[catalogSort]||(()=>0);return rows.sort((a,b)=>needle?Number(exact(b.i))-Number(exact(a.i))||by(a,b):by(a,b))}
+const key=normalized([i.name,i.sku,...(Array.isArray(i.skuHistory)?i.skuHistory:[]),i.barcode||'',i.color,i.size,i.supplier,...(i.groupIds?groupsFor(i).map(g=>g.name):[]),...attributeRows(i).flatMap(a=>[a.label,a.value])].join(' '));return words.every(w=>key.includes(w))});const by=({recent:(a,b)=>(b.i.updatedAt??b.i.createdAt??0)-(a.i.updatedAt??a.i.createdAt??0)||String(a.i.sku).localeCompare(String(b.i.sku)),name:(a,b)=>String(itemText(a.i)).localeCompare(String(itemText(b.i)),'zh-HK')||String(a.i.sku).localeCompare(String(b.i.sku)),stock:(a,b)=>b.available-a.available||String(a.i.sku).localeCompare(String(b.i.sku)),price:(a,b)=>b.i.price-a.i.price||String(a.i.sku).localeCompare(String(b.i.sku)),created:(a,b)=>(b.i.createdAt??0)-(a.i.createdAt??0)||String(a.i.sku).localeCompare(String(b.i.sku))})[catalogSort]||(()=>0);return rows.sort((a,b)=>needle?Number(exact(b.i))-Number(exact(a.i))||by(a,b):by(a,b))}
 function stockList(rows){return rows.map(({i,hold,available})=>'<article class="stock-row">'+btn('detail:'+i.id,thumb(i)+'<span class="stock-name-text"><strong>'+esc(i.name)+(i.archived?' · 已下架':'')+'</strong>'+sub(esc([visibleCode(i),specText(i)].filter(Boolean).join(' · ')))+'<b class="amount">'+dollars(i.price)+'</b></span>','stock-name')+'<dl class="stock-counts"><div class="stock-available'+(available<=i.low?' stock-low':'')+'"><dt>可售</dt><dd>'+available+'</dd></div><div><dt>已預留</dt><dd>'+hold+'</dd></div><div><dt>現貨</dt><dd>'+i.stock+'</dd></div></dl><div class="stock-actions">'+(inventoryMode()?btn('edit:'+i.id,'補貨／修改','small'):btn('plus:'+i.id,icon('plus')+'加入訂單','primary small',(available<=(cart[i.id]||0)?'disabled ':'')+'aria-label="加入訂單"'))+'</div></article>').join('')}
 function variantChoice(x,current,rows){
  const label=esc((specText(x)||visibleCode(x)||'標準款')+(x.archived?' · 已下架':''))
@@ -961,13 +961,14 @@ function gridDialog(i){
 }
 function edit(i,variant=false,duplicate=false){
  const x=i?structuredClone(i):{id:uid(),name:'',sku:'',specs:[],stock:0,low:3,cost:0,price:0,img:''}
- if(variant){delete x.extraImages;delete x.groupIds;delete x.skuHistory;delete x.stockAdjustmentReason;x.id=uid();x.sku='';x.archived=false;x.stock=0;x.inbound=0;x.img='';delete x.art}
+ if(variant){delete x.extraImages;delete x.groupIds;delete x.skuHistory;delete x.stockAdjustmentReason;x.id=uid();x.sku='';x.archived=false;x.stock=0;x.inbound=0;x.img='';delete x.art;delete x.barcode}
+ if(duplicate)delete x.barcode
  let promise=Promise.resolve()
  const reserved=held(d,x.id),minimum=reserved+(cart[x.id]||0)
  const existing=i&&!variant&&d.orders.some(o=>o.lines.some(l=>l.id===x.id))
  const locked=minimum>0,initial=attributeRows(x)
  const suggestions=new Set(d.items.slice(-100).flatMap(item=>attributeRows(item).map(a=>a.label)))
- const details=input('sku','貨號或條碼',x.sku,'text','maxlength="40" placeholder="留空自動產生"'+(locked?' readonly':''))+
+ const details=input('sku','貨號',x.sku,'text','maxlength="40" placeholder="留空自動產生"'+(locked?' readonly':''))+input('barcode','條碼（選填）',x.barcode||'','text','maxlength="64" autocomplete="off" placeholder="獨立於貨號；店內不可重複"')+
  '<label><input type="checkbox" name="zeroCost" '+(x.costKnown===true?'checked':'')+'> 已核實成本為零（例如贈品）</label>'+
  pair(price('cost','每件成本 HK$',x.cost/100)+input('low','低庫存提示線',x.low,'number','required min="0" max="999999"'))+
  input('supplier','供應商',x.supplier,'text','maxlength="80"')+
@@ -1001,7 +1002,7 @@ function edit(i,variant=false,duplicate=false){
    if(f.zeroCost){check(cents(f.cost||'0',true)===0,'已勾選零成本，請將成本填為 0');x.costKnown=true}
    const skuHistory=Array.isArray(x.skuHistory)?[...x.skuHistory]:[]
    if(i&&x.sku&&sku!==x.sku&&!skuHistory.includes(x.sku))skuHistory.push(x.sku)
-   await update(n=>upsert(n,{...x,...fields,archived,sku,skuHistory,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro,reason),'貨品已儲存')
+   await update(n=>upsert(n,{...x,...fields,archived,sku,skuHistory,name:f.name,price:cents(f.price),cost:cents(f.cost||'0',true),stock,low:integer(f.low),barcode:f.barcode||'',supplier:f.supplier.trim(),leadDays:integer(f.leadDays,1,180),bufferDays:integer(f.bufferDays,0,90),inbound:integer(f.inbound)},pro,reason),'貨品已儲存')
    q='';filter=archived?'archived':'all';selected[f.name.trim()]=x.id;if(tab===0)tab=8;render()
   })
  const list=$('#specRows'),add=$('#addSpec')

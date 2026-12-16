@@ -88,6 +88,24 @@ async function test(){
  const stamps=run(`(()=>{const s=blank('Stamp');const row={id:'x',name:'Stamped',sku:'ST-1',stock:1,price:100,cost:0,low:0,color:'黑',size:'M'};upsert(s,row,null);const created=s.items[0].createdAt;const original=s.items[0].updatedAt;const savedNow=Date.now;Date.now=()=>created+1000;try{upsert(s,{...s.items[0],name:'Stamped 2'},null)}finally{Date.now=savedNow}const updated=s.items[0];return JSON.stringify({created:created>0,originalCreated:updated.createdAt===created,stamp:original===created,after:updated.updatedAt===created+1000})})()`);
  assert.deepEqual(JSON.parse(stamps),{created:true,originalCreated:true,stamp:true,after:true});
  console.log('PASS item updatedAt stamp on edit while createdAt stays stable');
+ const bc=JSON.parse(run(`(()=>{
+  const saved={d,q,filter,tab,catalogSort};
+  try{
+   tab=8;filter='all';q='';catalogSort='recent';d=blank('Barcode');
+   const base={price:100,cost:0,low:0,stock:1,color:'黑',size:'M'};
+   upsert(d,{...base,id:'a',sku:'SKU-A',name:'Bag A',barcode:'471000111'},null);
+   upsert(d,{...base,id:'b',sku:'SKU-B',name:'Bag B',barcode:'471000222'},null);
+   q='471000222';const byBarcode=stockRows().map(r=>r.i.id);
+   q='sku-a';const bySku=stockRows().map(r=>r.i.id);
+   let dupBarcode=false,skuUsedAsBarcode=false,barcodeUsedAsSku=false;
+   try{upsert(d,{...base,id:'c',sku:'SKU-C',name:'Bag C',barcode:'471000222'},null)}catch(e){dupBarcode=/重複/.test(e.message)}
+   try{upsert(d,{...base,id:'e',sku:'SKU-E',name:'Bag E',barcode:'SKU-A'},null)}catch(e){skuUsedAsBarcode=/重複/.test(e.message)}
+   try{upsert(d,{...base,id:'d',sku:'471000222',name:'Bag D',barcode:''},null)}catch(e){barcodeUsedAsSku=/已使用/.test(e.message)}
+   return JSON.stringify({byBarcode,bySku,dupBarcode,skuUsedAsBarcode,barcodeUsedAsSku,barcode:d.items[0].barcode})
+  }finally{({d,q,filter,tab,catalogSort}=saved)}
+ })()`));
+ assert.deepEqual(bc,{byBarcode:['b'],bySku:['a'],dupBarcode:true,skuUsedAsBarcode:true,barcodeUsedAsSku:true,barcode:'471000111'});
+ console.log('PASS optional independent barcode, unique against SKU/barcode, exact-search priority');
  const series=run(`cashSeries({money:[
   {date:'2026-12-13',amount:1200},{date:'2026-12-13',amount:-350},
   {date:'2026-12-12',amount:800},{date:'2026-12-11',amount:200}
