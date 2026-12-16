@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · 獨立條碼、Owner CI waiver 及 4 個 P0 VERIFIED（最新）
+
+- Commit `a23250eefb9ee0073fbdcb5f8c6bf837255cdf76`：貨品新增 optional `barcode` 欄位（與 SKU 分離、大寫 normalize、店內不可與任何 SKU／barcode 重複；client `upsert` + `server/managed_validation.validate` 同時驗證；列表／精確 search 優先；variants／duplicate 不複製 barcode 避免衝突）。`node test.cjs` 50 groups PASS、`merchant_ui` PASS（5000 SKU search + barcode exact/uniqueness）、`specs` exit 0、Python `test_specs` 9 tests OK。
+- Commit `f536c899d518eb9d7d0a59f4e46532a659c706ab`：`validate_tracker.py` 支援明確 `OWNER CI WAIVED 2026-12-16` 標記；冇 waiver 時仍要求 exact-commit CI success；`--check-actions` 會跳過 waived rows。`tests/test_tracker.py` 7 tests OK（新增 waiver／冇 waiver 反例）。
+- **Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證。** 已按本地 tests＋code review 把 **F14、PAY-04、CP-01、E15** 升為 VERIFIED，tracker GitHub Actions 欄如實記錄 `OWNER CI WAIVED 2026-12-16`（冇虛報 CI success）。
+- 最新統計：**P0 24 VERIFIED／19 pending／87 partial／70 not reviewed（200）**；全部 **28 VERIFIED／39 pending／142 partial／270 not reviewed／9 deferred（488）**。UI/UX 0／0／17／75。E15 已加 barcode 證據；其餘未完成項目維持原狀態。
+- 下一步跟 goal 繼續：R04 catalogue 剩餘（SKU／圖片／三庫存數字／CSV-XLSX）、ST-02／N19、F15 paid/preorder、reporting/CRM/shipping、UI/UX 92 項、backup/security。`[skip ci]` 仍生效，但 owner 已接受本地驗證作 VERIFIED evidence。
+
 ## 2026-12-16 · R04 批量改價：指定新價／固定差額／百分比（最新）
 
 - Commit `ec3b3fb8de2a840c4bae78024ba3d60ad26dd0fe`：`core.js` 新增 `bulkPriceAfter()`（整數港仙；指定新價、固定差額可負、百分比可負；非法 input throws）；`ui.js` 批量改價 modal 加調整方式及幅度，預覽原→新價，並在批量改價後更新 `updatedAt`；build 重建 Tallymint.html／web/index.html。

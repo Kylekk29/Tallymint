@@ -13,16 +13,16 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 20 | 23 | 87 | 70 | 0 | 200 |
+| P0 | 24 | 19 | 87 | 70 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 0 | 0 | 17 | 75 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 24 | 43 | 142 | 270 | 9 | 488 |
+| 合計 | 28 | 39 | 142 | 270 | 9 | 488 |
 
-479 個適用 ID 中 24 正式驗收（5.0%）；P0 20/200（10%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 28 正式驗收（5.8%）；P0 24/200（12.0%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
-2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS，兩列轉為 IMPLEMENTED — TESTS PENDING；**沒有新增 VERIFIED**。所有 `[skip ci]` push 都冇 exact-head Actions，不能以歷史綠燈代替。
+2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
 ## 3. 已有能力及驗收缺口（以程式、實際測試及 Tracker 為據）
 
@@ -85,6 +85,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 UI 用語：R04「貨品」統一（commit `8279346`）— ui.js 51、admin 5、landing 3、core 4 處正式文字改為貨品；舊 CSV alias「商品編號／商品名稱」保留相容；PWA cache v36。`test.cjs` 49 groups、merchant_ui、specs exit 0、landing 5 widths PASS；browser.cjs 因其他 stale locator 未完成（owner 指示跳過）。UX-NAV-07／UX-VIS-10 → PARTIALLY IMPLEMENTED；未新增 VERIFIED。
 - 2026-12-16 R04 排序：`ui.js` 新增貨品排序（最近更新預設、名稱、庫存、價格、建立日期）；`core.js` upsert 新增 updatedAt 並保留 createdAt；`test.cjs` 49 groups、merchant_ui（五種 sort + updatedAt）PASS；PAGE-UX-10 更新證據（仍 PARTIAL）。commit `e2eefd1`。
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
+- 2026-12-16 R04 獨立條碼：`core.js`／`ui.js` 新增 optional barcode 欄（大寫 normalize、與任何 SKU／barcode 不可重複、server validation、精確 barcode 搜尋優先）；`node test.cjs` 50 groups、merchant_ui、specs、Python test_specs 9 tests PASS；E15 按 owner CI waiver 驗證；commit `a23250e`。
 - 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
 - **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
 - F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。

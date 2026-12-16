@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · Independent barcode + owner CI waiver + local VERIFIED promotions
+
+- Commit `a23250eefb9ee0073fbdcb5f8c6bf837255cdf76`：可選獨立 `barcode`（normalize uppercase、不可與任何 SKU／barcode 重複、server validation、精確搜尋優先、variant／duplicate 清除）。`node test.cjs` 50 groups PASS；`merchant_ui.cjs` PASS（5000 SKU + barcode exact／uniqueness）；`specs` exit 0；`test_specs.py` 9 tests OK；server validate 接受有效 barcode、拒絕重複／等於 SKU／lowercase。
+- Commit `f536c899d518eb9d7d0a59f4e46532a659c706ab`：validator 支援 `OWNER CI WAIVED 2026-12-16`（`tests/test_tracker.py` 7 tests OK，冇 waiver 時仍要求 CI）。
+- Owner 2026-12-16 明確指示唔需要 CI verification，接受深入本地驗證。按本地 WSGI／JS tests＋code review 將 F14、PAY-04、CP-01、E15 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED，並在 tracker 記錄 waiver（未聲稱任何新 CI run）。P0 → 24 VERIFIED／19 pending／87 partial／70 NR；全部 → 28／39／142／270／9。
+
 ## 2026-12-16 · R04 bulk price adjustment modes
 
 - Commit `ec3b3fb8de2a840c4bae78024ba3d60ad26dd0fe`：core.js `bulkPriceAfter()` 支援指定新價、固定差額（可負）、百分比（可負），整數港仙及非法 input rejection；ui.js 批量改價 modal 新增模式／幅度控制及預覽，更新 updatedAt。
