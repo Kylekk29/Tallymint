@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-21 mobile chart readability
+
+- Commit `55ff452b3b4dda4d2885ffb00355056a4d59b841`: media <=500px chart ticks/dates 12px; browser audit at 390px asserts visible chart labels have computed font-size >=12 and do not overflow viewport.
+- Combined with existing boundary/cross-month refund tests and month quick controls. node test.cjs 51 groups PASS; merchant_ui/specs PASS; browser full suite exit 0; PWA v54.
+- PAGE-UX-21 → VERIFIED；UI/UX 36/0/6/50；overall 77/25/133/244/9；P0 37/5/89/69.
+
 ## 2026-12-16 · UX-FEED-05/06 offline state and last sync time
 
 - Commit `d3bbce57673da90ed1ca241427ab2188a003029a`: server_time added to login/register/GET shop/PUT shop; header shows confirmed 最後同步 HKT, switches to 離線 · 未同步 when offline; offline banner and update guard; online reminder; PWA v53.

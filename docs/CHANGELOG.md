@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 手機圖表細字可讀性
+
+- 500px 以下 report chart ticks／dates 由 10px 調至 12px，避免手機預覽太細；PWA cache v54。
+
 ## 2026-12-16 · 離線狀態及最後同步時間
 
 - Header 顯示由 server_time 確認的最後同步時間；離線時顯示離線 banner、header「未同步」、暫停修改及 sync poll，重新連線提示核對未確認提交。PWA cache v53。

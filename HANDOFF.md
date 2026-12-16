@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-21 手機圖表可讀性（最新）
+
+- Commit `55ff452b3b4dda4d2885ffb00355056a4d59b841`：390px 以下 chart ticks／dates 由 10px 改 12px；tests/browser.cjs 390px report 頁加 computed font-size >=12 及標籤唔超出 viewport assertion。
+- Existing `test.cjs` 已有 reportDateRange 首尾日、deposit 分月 recognition、跨月 receipt reversal 測試；月份 quick buttons（本月／上月）已於 commit 2ace0c1。
+- Tracker：**PAGE-UX-21 → VERIFIED**；UI/UX 36 V／0 pending／6 partial／50 NR；P0 37／5／89／69；overall 77／25／133／244／9。PWA v54。
+
 ## 2026-12-16 · UX-FEED-05/06 offline state + last sync time（最新）
 
 - Commit `d3bbce57673da90ed1ca241427ab2188a003029a`：server login／register／GET shop／PUT shop 回傳 `server_time`（ms）；UI `syncStatusText()`／`noteSynced()`，header `#syncState` 顯示「最後同步 YYYY-MM-DD HH:mm HKT」；offline 時 header 轉「離線 · 未同步」、main 顯示 `#offlineBanner` 說明目前不接受交易修改；online toast 提醒核對未確認提交。
