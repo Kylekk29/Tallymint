@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 7 | 15 | 0 | 2 | 119 |
-| UI/UX 微項 | 36 | 2 | 0 | 26 | 0 | 0 | 64 |
+| UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 240 | 132 | 25 | 82 | 0 | 9 | 488 |
+| 合計 | 239 | 132 | 25 | 83 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 46 | 5 | 0 | 41 | 0 | 0 | 92 |
+| UI | 45 | 5 | 0 | 42 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -504,7 +504,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-VIS-02 | UI | 統一字體大小及行距 — 主次層級、繁中 fallback、數字清楚，避免太小字。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-VIS-03 | UI | 統一卡片圓角及邊框 — 共用 CSS token，勿為每頁創造不同樣式。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-VIS-04 | UI | 減少不必要陰影 — 利用留白及分隔線，減輕視覺噪音。 | 工作台／panel／tile／stat／stock-row 沿用分隔線、留白及 border；`page.html:285` final override 將 `.panel,.tile,.stats .stat,.stock-row` box-shadow:none，只有 mobile cart strip、focus ring、選擇中按鈕同 auth dialog 使用陰影。 | 2026-12-17 重審：current 1366 screenshot（audit-1366-tab-5.png）見 panel 以 border／留白為主；shadow rules review 確認主要 surface 無陰影；冇 blocking acceptance gap。 | — | page.html; ui.js; tests/browser.cjs | — | — | current browser audit screenshot 1366 overview visual review; page.html shadow rule review (line 285/300/291); browser full suite | 2026-12-17 current browser full suite exit 0；1366 screenshot reviewed；owner local-verification acceptance。 | 7fb0a60d632dc1d4626eebd80641404f03826d35 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
-| UX-VIS-05 | UI | 統一 Icon 線條粗幼 — 同尺寸/筆畫、aria，裝飾 icon 不被讀屏重覆。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-VIS-05 | UI | 統一 Icon 線條粗幼 — 同尺寸/筆畫、aria，裝飾 icon 不被讀屏重覆。 | 可用 outline icon 統一 stroke 1.8：ui.js icon() 1.8、web/admin.html `.ico` 1.7→1.8、web/landing.html 五個 1.9→1.8；所有裝飾性 icon 有 aria-hidden，品牌 mark／插畫保留其 artwork stroke。 | 2026-12-17 已統一 available icon stroke 及加 static assertions；browser full suite exit 0；冇 blocking acceptance gap。 | — | web/admin.html; web/landing.html; ui.js; tests/merchant_ui.cjs; web/sw.js | — | 只改 SVG 顯示屬性；aria-hidden 保留，不改互動、權限或 semantic。 | tests/merchant_ui.cjs outline icon strokes static test（ui/admin/landing）；tests/browser.cjs full suite | 2026-12-17 node test.cjs 51 groups PASS；merchant_ui／specs／landing PASS；browser full suite exit 0；owner local-verification acceptance。 | 19a0283408070f85ac7493997edc09d0e18fd59c | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-VIS-06 | UI | 避免所有資訊都做成大型卡片 — 密集資料用表格/清單，核心任務置前。 | 營運總覽先顯示今日工作台（密集 work-item list minimum 46px、每行有狀態／金額）＋最近訂單 list，再顯示收支概況／charts；panel 用 border／list row（.work-item,.recent-orders,.stock-row）而唔係全部大卡；stock list 用 compact stock-row。 | 2026-12-17 重審：current 1366 screenshot（daily-workbench/object list）及 browser assertion（workbench top < analytics top）確認核心任務先行；冇 blocking acceptance gap。 | — | page.html; ui.js; tests/browser.cjs | — | — | tests/browser.cjs daily-workbench must precede charts assertion (line 46); current 1366 overview screenshot visual review; stock/order dense list CSS review | 2026-12-17 browser full suite exit 0；1366 screenshot reviewed；owner local-verification acceptance。 | 7fb0a60d632dc1d4626eebd80641404f03826d35 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | UX-VIS-07 | UI | 圖片固定合理比例 — object-fit、縮圖、載入及破圖 fallback，無 layout shift。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-VIS-08 | UI | Dashboard 重點數據清晰 — 今日待辦優先，收款與營業額區分，數字非假資料。 | 今日任務最先行；已收清貨品銷售額與訂單收款／退款／手動收入支出／淨現金流分開命名；overview cash tiles 由 effectiveMoney 計；每日銷售／日結定義註明。 | Owner CI waived；browser confirm workbench ordering、test.cjs revenue vs received／creator collector／unknown actor；label code review。冇 blocking gap。 | — | ui.js; page.html; web/admin.html; tests/browser.cjs; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 沿用既有角色、tenant、origin 及交易限制；只改導覽、顯示或提交狀態語義，未放寬權限。 | tests/browser.cjs workbench top<analytics；test.cjs revenue/received/cash ledger tests | 2026-12-16 browser full suite PASS；test.cjs 50 groups PASS；owner local-verification acceptance。 | 922b72a38e1b78d592965125284197d21b77d047 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; local verification accepted; optional follow-up noted in Actual gap. | VERIFIED |

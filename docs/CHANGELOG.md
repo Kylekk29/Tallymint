@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · Icon 線條粗幼統一
+
+- Merchant／admin／landing 可用 outline icons 統一 1.8 stroke，裝飾 icon 保留 aria-hidden。PWA cache v58。
+
 ## 2026-12-16 · 統一「已付款待交收」狀態用語
 
 - 全站 paid 狀態統一用「已付款待交收」；需要區分時加（寄件）／（自取／面交）；移除待寄件／待交付／待自取字眼。PWA cache v57。

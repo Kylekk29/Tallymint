@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-VIS-05 unified icon stroke
+
+- Commit `19a0283408070f85ac7493997edc09d0e18fd59c`: outline icons unified to 1.8 (ui.js, admin .ico, landing five icons); aria-hidden retained; decorative artwork unchanged; PWA v58.
+- merchant_ui static assertion PASS; node test.cjs 51 groups PASS; merchant_ui/specs/landing PASS; browser full suite exit 0.
+- UX-VIS-05 → VERIFIED；UI/UX 42/0/5/45；overall 83/25/132/239/9；P0 37/5/89/69.
+
 ## 2026-12-16 · UX-NAV-07 unified paid awaiting-delivery wording
 
 - Commit `cda6d7a30d15322b8ea16f305ab0cd001bd5082a`: paid state/orderStatus/overview grouping/shipping stats/CRM/landing now use 已付款待交收 (qualifiers only where needed); no 待寄件／待交付／待自取; PWA v57.

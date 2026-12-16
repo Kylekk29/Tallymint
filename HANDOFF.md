@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-VIS-05 Icon stroke 統一（最新）
+
+- Commit `19a0283408070f85ac7493997edc09d0e18fd59c`：可用 outline icons 統一 1.8（ui.js 本來 1.8；admin `.ico` 1.7→1.8；landing 五個 1.9→1.8），保留 aria-hidden；品牌 mark／插畫 artwork stroke 不變。PWA v58。
+- Tests：merchant_ui static assertion（ui/admin/landing）PASS；node test.cjs 51 groups；merchant_ui／specs／landing PASS；browser full suite exit 0。
+- Tracker：**UX-VIS-05 → VERIFIED**；UI/UX 42 V／0 pending／5 partial／45 NR；overall 83／25／132／239／9；P0 37／5／89／69。
+
 ## 2026-12-16 · UX-NAV-07 狀態用語統一（最新）
 
 - Commit `cda6d7a30d15322b8ea16f305ab0cd001bd5082a`：paid 狀態統一用「已付款待交收」：`states.paid`、`orderStatus`（自取／寄件同一 label）、overview 分組加（寄件）／（自取／面交）qualifier、shipping stats／filters、stockChart 說明、CRM counts、封存提示及 landing demo；無待寄件／待交付／待自取。保留 CSV alias；PWA v57。
