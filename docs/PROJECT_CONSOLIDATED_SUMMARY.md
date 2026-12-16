@@ -13,14 +13,14 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 
 | 範圍 | VERIFIED | 等測試 | 部分實作 | 未審查 | 暫緩 | 合計 |
 |---|---:|---:|---:|---:|---:|---:|
-| P0 | 71 | 2 | 63 | 64 | 0 | 200 |
+| P0 | 72 | 2 | 63 | 63 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
 | UI/UX | 42 | 0 | 5 | 45 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 117 | 22 | 106 | 234 | 9 | 488 |
+| 合計 | 118 | 22 | 106 | 233 | 9 | 488 |
 
-479 個適用 ID 中 117 正式驗收（24.4%）；P0 71/200（35.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 118 正式驗收（24.6%）；P0 72/200（36.0%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -87,6 +87,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
+- 2026-12-17 G15：server role boundary／viewer projection／private docs images backups／revoke 測試 25 tests PASS（staff 9、workspaces 5、access_guards 11）；P0 72 VERIFIED。
 - 2026-12-17 N24：CSV formula prefix／控制 whitespace quote 安全測試、source preserved、all CSV download 經 csv() review；commit `0a5a163`；P0 71 VERIFIED。
 - 2026-12-17 G07：IG／WhatsApp 選填 validation、contact export、清除、viewer 權限 test PASS；commit `b004d77`；P0 70 VERIFIED。
 - 2026-12-17 G06：客戶常用 shipping 明確選用、切換客人清空、原單 snapshot 不更新 browser PASS；commit `6bfb762`；P0 69 VERIFIED。

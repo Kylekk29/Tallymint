@@ -1,5 +1,10 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G15 員工客戶私隱權限 → VERIFIED（最新）
+
+- 本輪無 code/test 改動；review 並重跑既有 server suites：`server.test_staff` 9 tests PASS、`server.test_workspaces` 5 tests PASS、`server.test_access_guards` 11 tests PASS（合共 25）。覆蓋 writer role boundary、viewer inventory projection 唔 leak private data、private docs/images/backups 跨 shop/admin 角色、role revoke／pause／deletion 後舊 session 拒、cross-shop isolation、workspace deleted 拒、MFA/session、migration rollback。
+- Tracker：**G15 → VERIFIED**（原 NOT REVIEWED）；P0 72 V／2 pending／63 partial／63 NR；overall 118／22／106／233／9；UI/UX 42。
+
 ## 2026-12-17 · N24 CSV formula-injection 防護 → VERIFIED（最新）
 
 - Commit `0a5a163ca99a9909fb21c69be54cc785300947af`（test only）：dangerous prefix `=1+1`、`+1`、`-1`、`@SUM(A1)`、leading space／tab／newline、leading apostrophe 都加 `'`；safe comma／quote／newline round-trip 保留；source rows 不變；BOM 存在；numeric -5 不加 apostrophe。Review 確認所有 UI text/csv download 都經統一 `csv()`；兩個 JSON backup 唔係 CSV。

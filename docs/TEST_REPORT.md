@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G15 staff customer privacy role acceptance
+
+- Existing suites executed: server.test_staff 9 tests PASS; server.test_workspaces 5 tests PASS; server.test_access_guards 11 tests PASS — role isolation, viewer projection, private docs/images/backups, revocation immediate denial.
+- G15 → VERIFIED；P0 72/2/63/63；overall 118/22/106/233/9；UI/UX 42.
+
 ## 2026-12-17 · N24 CSV formula-injection protection acceptance
 
 - Commit `0a5a163ca99a9909fb21c69be54cc785300947af`: dangerous formula prefixes incl. whitespace/newline/apostrophe get apostrophe prefix; safe quoted values round-trip; source rows unchanged; BOM; numeric negative unchanged.

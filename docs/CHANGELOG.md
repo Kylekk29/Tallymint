@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G15 員工客戶私隱權限驗收
+
+- Review 並執行既有 staff／workspaces／access guard suites（25 tests OK）；無產品程式或測試改動。
+
 ## 2026-12-17 · N24 CSV formula-injection 防護驗收
 
 - 加惡意 prefix／控制 whitespace／quote round-trip 測試及全部 CSV download 經 csv() 的 source review。無產品程式變更。
