@@ -1340,7 +1340,7 @@ def application(e,start):
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
-     if not managed_validation.valid_transition(previous,data,now()*1000,pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled(),customers_enabled=customers_enabled(),preorders_enabled=preorders_enabled()):
+     if not managed_validation.valid_transition(previous,data,now()*1000,actor=e.get("tally.actor") or r["user"],pricing_enabled=order_discounts_enabled(),payments_enabled=order_payments_enabled(),customers_enabled=customers_enabled(),preorders_enabled=preorders_enabled()):
       c.rollback();return send("400 Bad Request",{"error":"訂單、收支或庫存紀錄不一致，請重新載入核對"})
      if data.get("customers",[])!=previous.get("customers",[]):audit(c,"customers.update",r["user"])
      if data.get("preorderBatches",[])!=previous.get("preorderBatches",[]):audit(c,"preorder_batches.update",r["user"])

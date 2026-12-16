@@ -164,6 +164,17 @@ await test('channel rename and archival preserve order labels and later partial 
  assert.equal(refunds.length,1);assert.equal(refunds[0].name,'舊名');
  assert.equal(refunds[0].refunds,100n);assert.equal(refunds[0].orders,0);
 });
+await test('internal notes stay private and repeat carts use current inventory and price',()=>{
+ const shop=blank('Test'),o={id:'o',number:'TM-1',customer:'A',state:'sent',total:100,fee:0,portal:{token:'t',expires:2000000000000},lines:[{id:'i',price:100,qty:1}]};
+ shop.orders=[o];shop.items=[{id:'i',price:250,stock:1}];
+ recordMemo(o,'<private>','聯絡，跟進','owner',100);
+ assert.throws(()=>recordMemo(o,'x','Tag,tag','owner'));
+ assert.equal(o.internalHistory.length,1);
+ assert.ok(!JSON.stringify(publicOrders(shop,1000)).includes('private'));
+ const draft=repeatBasket(shop,o);assert.equal(draft.total,250);assert.equal(draft.cart.i,1);
+ assert.notEqual(draft.id,repeatBasket(shop,o).id);assert.equal(o.total,100);
+ shop.items[0].stock=0;assert.throws(()=>repeatBasket(shop,o),/現貨不足/);
+});
 await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
  let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
  let o=(id,state,ship,lines)=>({id,state,ship,lines,customer:'private',address:{tel:'12345678'}});

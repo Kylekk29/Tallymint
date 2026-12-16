@@ -444,6 +444,28 @@ function correctOrderAddress(shop,id,fields,now=Date.now()){
  return o;
 }
 const amendmentReasons=['客人要求更改','修正輸入錯誤','貨品缺貨'];
+function orderMemo(o){return o.internalHistory?.at(-1)||{note:'',tags:[]}}
+function recordMemo(o,note,labels,actor,at=Date.now()){
+ check(o&&o.customer!=='已刪除'&&(o.internalHistory||[]).length<100,'訂單不可再加備註或標籤');
+ const tags=labels.split(/[,，]/).map(s=>s.trim()).filter(Boolean).map(t=>clean(t,24));
+ check(tags.length<=10&&new Set(tags.map(t=>t.toLowerCase())).size===tags.length,'最多 10 個標籤，請移除重複項目');
+ const entry={at,actor,note:note.trim()?clean(note,300):'',tags};
+ const prior=orderMemo(o);
+ if(prior.note===entry.note&&mergeEqual(prior.tags,tags))return false;
+ o.internalHistory=[...(o.internalHistory||[]),entry];return true;
+}
+function repeatBasket(shop,order){
+ const draft={id:uid(),cart:Object.create(null),total:0};
+ for(const line of order.lines){
+  const i=shop.items.find(item=>item.id===line.id);
+  check(i&&!i.archived&&i.price>0,'部分商品已下架或未定價，請重新揀貨');
+  const qty=(draft.cart[i.id]||0)+line.qty;
+  check(qty<=free(shop,i)&&qty<=9999,'現貨不足，請重新揀貨');
+  draft.cart[i.id]=qty;draft.total+=i.price*line.qty;
+ }
+ check(Number.isSafeInteger(draft.total)&&draft.total>0,'請核對貨品金額');
+ return draft;
+}
 const holdReasons=['客人要求','等待確認交收','店舖安排'];
 function extendHold(o,hours,reason,now=Date.now()){
  check(o?.state==='hold'&&o.until>now&&o.customer!=='已刪除','留貨已失效，請重新核對庫存');
@@ -536,7 +558,7 @@ o.state='sent'}
 else if(action==='refund'){check(['sent','paid'].includes(o.state));check(refundCashMatches(d,o),'此訂單的帳簿實收餘額與訂單金額不符，請先核對入帳及退款紀錄');if(o.state==='sent'&&value==='yes'){check(immediateRefundRestock(d,o),'未能核對交付及可回補數量，請選擇只記錄退款')
 for(let l of o.lines){let i=d.items.find(v=>v.id===l.id);i.stock+=l.qty;movement(d,i,l.qty,'退貨 '+id)}}o.state='refunded';add(-o.total,'全額退款 '+orderNo(o))}
 else if(action==='return')restockReturn(d,o,value)
-else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';o.tracking='';delete o.customerId;delete o.portal}
+else if(action==='erase'){check(!pending(o));o.address=null;o.customer='已刪除';delete o.internalHistory;o.tracking='';delete o.customerId;delete o.portal}
 else throw Error('未知操作')}
 function csv(rows){return '\ufeff'+rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^'*\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')}
 function readCSV(s,lineNumbers=null){

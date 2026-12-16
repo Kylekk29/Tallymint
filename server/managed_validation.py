@@ -63,6 +63,23 @@ def line_snapshot(line):
 HOLD_REASONS = ("客人要求", "等待確認交收", "店舖安排")
 
 
+def valid_internal_history(rows):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        return False
+    last = 0
+    for entry in rows:
+        if not isinstance(entry, dict) or set(entry) != {"at", "actor", "note", "tags"}:
+            return False
+        tags = entry["tags"]
+        if (not integer(entry["at"], last, MAX_TIMESTAMP) or not text(entry["actor"], 128)
+                or not text(entry["note"], 300, True) or not isinstance(tags, list) or len(tags) > 10
+                or any(not text(t, 24) or t.strip() != t or "," in t or "，" in t for t in tags)
+                or len({t.lower() for t in tags}) != len(tags)):
+            return False
+        last = entry["at"]
+    return True
+
+
 def valid_extensions(order):
     rows = order.get("holdExtensions")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
@@ -235,6 +252,7 @@ def validate(d,user):
         address=o.get("address")
         if address is not None and (not isinstance(address,dict) or not all(text(address.get(k),n) for k,n in (("name",80),("tel",24),("where",240)))):return False
         if "addressChanges" in o and not valid_address_changes(o["addressChanges"]):return False
+        if "internalHistory" in o and (o["customer"] == "已刪除" or not valid_internal_history(o["internalHistory"])):return False
         if "holdExtensions" in o and not valid_extensions(o):return False
         if "itemChanges" in o and not valid_item_changes(o["itemChanges"]):return False
         if "portal" in o:
@@ -333,10 +351,10 @@ def _amend_order(old, order, items, prior_items, now_ms, has_cash):
     return order["total"]==order["fee"]+sum(line["qty"]*line["price"] for line in order["lines"])
 
 
-def _order_change(old, order, items, active_channels, now_ms, *, prior_items=None, has_cash=False):
+def _order_change(old, order, items, active_channels, now_ms, *, prior_items=None, has_cash=False, actor=None):
     state=order["state"]
     if old is None:
-        if "holdExtensions" in order:return False
+        if "holdExtensions" in order or "internalHistory" in order:return False
         channel=order.get("salesChannel")
         if channel and active_channels.get(channel["id"])!=channel["name"]:return False
         direct=order.get("kind") in ("direct","preorder")
@@ -362,6 +380,17 @@ def _order_change(old, order, items, active_channels, now_ms, *, prior_items=Non
     if state!=before and state not in NEXT_STATES.get(before,()):return False
     if before=="hold" and state in ("unpaid","paid") and old["until"]<=now_ms:return False
     if before=="hold" and state=="expired" and old["until"]>now_ms:return False
+    if old.get("internalHistory") != order.get("internalHistory"):
+        rows = order.get("internalHistory")
+        if order["customer"] == "已刪除":
+            if rows is not None or state != before or state in ("hold", "unpaid", "paid"):
+                return False
+        else:
+            if (old["customer"] == "已刪除" or not valid_internal_history(rows)
+                    or rows[:-1] != old.get("internalHistory", []) or rows[-1]["actor"] != actor
+                    or abs(rows[-1]["at"] - now_ms) > 300000):
+                return False
+            return order == dict(old, internalHistory=rows)
     if old.get("holdExtensions") != order.get("holdExtensions"):
         if (before != "hold" or state != "hold" or old["until"] <= now_ms or has_cash
                 or old["customer"] == "已刪除" or not valid_extensions(order)):
@@ -608,7 +637,7 @@ def valid_portal_bindings(previous, data):
     return True
 
 
-def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False):
+def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_enabled=False, customers_enabled=False, preorders_enabled=False, actor=None):
     """Check a structurally validated snapshot against the locked prior revision."""
     old_orders={o["id"]:o for o in previous["orders"]}
     orders={o["id"]:o for o in data["orders"]}
@@ -630,6 +659,6 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
         row["id"]:row["name"] for row in data.get("salesChannels",[]) if not row["archived"]
     }}
     cash_order_ids={m["order"] for m in (*previous["money"],*data["money"]) if m.get("order")}
-    return (all(_order_change(old_orders.get(key),order,items,active_channels,now_ms,prior_items=prior_items,has_cash=key in cash_order_ids) for key,order in orders.items())
+    return (all(_order_change(old_orders.get(key),order,items,active_channels,now_ms,prior_items=prior_items,has_cash=key in cash_order_ids,actor=actor) for key,order in orders.items())
             and _cash_changes(previous,data,old_orders,orders,now_ms,payments_enabled)
             and _stock_changes(previous,data,old_orders,orders,items))

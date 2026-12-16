@@ -19,6 +19,18 @@ def hold(at=NOW, until=NOW+HOUR):
 
 
 class ReservationGuardTest(unittest.TestCase):
+    def test_internal_history_requires_actor_and_preserves_order(self):
+        old = hold()
+        event = dict(at=NOW,actor="owner",note="Private",tags=["Follow up"])
+        new = dict(old,internalHistory=[event])
+        def allowed(o, before=old):
+            return mv._order_change(before,o,{"A":ITEM},{},NOW,actor="owner")
+        self.assertTrue(allowed(new))
+        self.assertFalse(allowed(dict(new,total=101)))
+        self.assertFalse(allowed(old,new))
+        for bad in [dict(actor="staff"),dict(note="a"*301),dict(tags=["A","a"]),dict(at=NOW+300001)]:
+            self.assertFalse(allowed(dict(old,internalHistory=[dict(event,**bad)])))
+
     def test_extension_is_append_only_and_cannot_revive_a_hold(self):
         old = hold()
         event = dict(at=NOW, before=old["until"], until=NOW+720*HOUR, reason="客人要求")
