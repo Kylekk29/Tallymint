@@ -178,6 +178,17 @@ await test('CRM separates outstanding deposits, refunded purchases, similar name
  const legacyG=()=>crmGroups(legacy).find(row=>row.profile?.id===old.id);assert.equal(legacyG().lastPurchase,null);assert.equal(legacyG().purchaseDates.length,0);
  legacy.money=[{order:'paidOld',amount:100,date:day(Date.UTC(2026,11,31,16,30))}];assert.equal(legacyG().lastPurchase,'2027-01-01');assert.equal(legacyG().purchaseDates.length,1);legacy.money.push({order:'paidOld',amount:-100,date:'2027-01-02'});legacy.orders[0].state='refunded';assert.equal(legacyG().lastPurchase,null);assert.equal(legacyG().purchaseDates.length,0);
 });
+await test('CRM cross-period aggregates reconcile with yearly report and keep unlinked legacy orders separate',()=>{
+ const shop=blank('CRM audit'),c1=saveCustomer(shop,null,{name:'Ada'}),c2=saveCustomer(shop,null,{name:'Ada'});
+ shop.orders=[{id:'o1',state:'sent',total:1000,fee:0,customer:'Ada',customerId:c1.id,at:1000,lines:[]},{id:'o2',state:'paid',total:500,fee:0,customer:'Ada',customerId:c1.id,at:1001,lines:[]},{id:'o3',state:'unpaid',total:300,fee:0,customer:'Ada',customerId:c2.id,at:1002,lines:[]},{id:'o4',state:'refunded',total:200,fee:0,customer:'Ada',customerId:c2.id,at:1003,lines:[]},{id:'old',state:'sent',total:400,fee:0,customer:'Ada',at:1004,lines:[]}];
+ shop.money=[{order:'o1',amount:1000,date:'2026-11-15'},{order:'o1',amount:-200,date:'2026-12-05'},{order:'o2',amount:500,date:'2026-12-20'},{order:'o3',amount:100,date:'2026-11-30'},{order:'o4',amount:200,date:'2026-11-20'},{order:'o4',amount:-200,date:'2026-12-21'},{order:'old',amount:400,date:'2026-10-01'}];
+ const groups=crmGroups(shop),byId=new Map(groups.map(g=>[g.key,g])),one=byId.get(c1.id),two=byId.get(c2.id),legacy=byId.get('unknown-old'),summary=advancedStats(shop,'2026');
+ assert.equal(groups.length,3);assert.equal(one.orders.length,2);assert.equal(two.orders.length,2);assert.equal(legacy.orders.length,1);assert.equal(one.orders.includes('old'),false);
+ assert.equal(one.received,1500);assert.equal(one.net,1300);assert.equal(one.spent,800);assert.equal(one.paidCount,2);assert.equal(one.delivery,1);assert.equal(one.due,0);
+ assert.equal(two.received,300);assert.equal(two.net,100);assert.equal(two.spent,0);assert.equal(two.paidCount,0);assert.equal(two.waiting,1);assert.equal(two.due,200);
+ assert.equal(legacy.received,400);assert.equal(legacy.net,400);assert.equal(legacy.spent,400);assert.equal(legacy.paidCount,1);
+ assert.equal(groups.reduce((a,g)=>a+g.received,0),Number(summary.received));assert.equal(groups.reduce((a,g)=>a+g.net,0),Number(summary.received-summary.refunds));assert.equal(summary.refunds,400n);assert.equal(groups.reduce((a,g)=>a+g.orders.length,0),5);
+});
 await test('annual cash and revenue separate months, expenses, explicit zero and unknown costs',()=>{
  const shop=blank('Annual');
  shop.items=[{id:'a',stock:3,cost:0,costKnown:true},{id:'b',stock:2,cost:0},{id:'c',stock:2,cost:40,archived:true}];
