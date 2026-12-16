@@ -126,3 +126,17 @@ class CatalogGroupTests(unittest.TestCase):
         self.assertFalse(ledger.valid_catalog_groups(retired,shop(product())))
         self.assertFalse(ledger.valid_catalog_groups(data,retired))
         self.assertFalse(ledger.valid_catalog_groups(dict(data,catalogGroups=[tag]),data))
+
+
+class ImportReceiptTests(unittest.TestCase):
+    def test_duplicate_requires_confirmation_and_preserves_history(self):
+        prior=shop(product())
+        receipt=dict(id="first",digest="a"*64,at=1000,actor="editor",confirmed=False)
+        first=dict(prior,importReceipts=[receipt])
+        self.assertTrue(ledger.validate(first,"merchant"))
+        self.assertTrue(ledger.valid_transition(prior,first,1000,actor="editor"))
+        second=dict(first,importReceipts=[receipt,dict(receipt,id="second")])
+        self.assertFalse(ledger.valid_transition(first,second,1000,actor="editor"))
+        second["importReceipts"][-1]["confirmed"]=True
+        self.assertTrue(ledger.valid_transition(first,second,1000,actor="editor"))
+        self.assertFalse(ledger.valid_transition(second,prior,1000,actor="editor"))

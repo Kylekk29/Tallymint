@@ -316,6 +316,15 @@ def validate(d,user):
     for p in d["pre"]:
         if not ident(p.get("id")) or p["id"] in pre_ids or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
         pre_ids.add(p["id"])
+    receipts=d.get("importReceipts",[])
+    if not isinstance(receipts,list) or len(receipts)>500:return False
+    seen=set()
+    for receipt in receipts:
+        if not isinstance(receipt,dict) or set(receipt)!={"id","actor","digest","at","confirmed"}:return False
+        if (not ident(receipt["id"]) or receipt["id"] in seen or not text(receipt["actor"],128)
+                or not integer(receipt["at"],0,MAX_TIMESTAMP) or type(receipt["confirmed"]) is not bool
+                or not text(receipt["digest"],64) or not re.fullmatch("[a-f0-9]{64}",receipt["digest"])):return False
+        seen.add(receipt["id"])
     if not valid_catalog_groups(d):return False
     if "stockCount" in d and not valid_count(d["stockCount"],items):return False
     for m in d["moves"]:
@@ -722,6 +731,14 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
     if not old_orders.keys()<=orders.keys() or not valid_catalog_groups(data,previous):return False
     if "stockCount" in data and data["stockCount"]!=previous.get("stockCount"):
         if not valid_count(data["stockCount"],items,fresh=True) or data["items"]!=previous["items"]:return False
+    prior=previous.get("importReceipts",[])
+    receipts=data.get("importReceipts",[])
+    if prior!=receipts:
+        if not receipts or receipts[:-1]!=prior[-499:]:return False
+        entry=receipts[-1]
+        if (entry["actor"]!=actor or abs(entry["at"]-now_ms)>300000
+                or any(r["id"]==entry["id"] for r in prior)
+                or (not entry["confirmed"] and any(r["digest"]==entry["digest"] for r in prior))):return False
     if not valid_stock_batch(previous,data,actor,now_ms):return False
     if not valid_portal_bindings(previous,data):return False
     if not customer_records.valid_change(previous,data,now_ms,customers_enabled):return False

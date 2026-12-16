@@ -1903,7 +1903,7 @@ function catalog(){
   groupFiltersPanel()+'<div class="line stock-summary"><small id="stockCount" role="status"></small>'+btn('stockReset','清除搜尋及篩選','ghost small')+
   '<div class="filters" role="group" aria-label="庫存顯示方式">'+[['list','清單'],['grid','相片']].map(([k,l])=>btn('stockView:'+k,l,'small '+(stockView===k?'active':''),'aria-pressed="'+(stockView===k)+'"')).join('')+'</div></div></div>';
  return title(stock?'庫存管理':'快速開單',session?.role==='viewer'?'唯讀 · 只可查貨':'',
-  stock?btn('new',icon('plus')+'新增貨品','primary small')+btn('import','匯入 CSV','small')+btn('bulkListing','批量上下架','small')+btn('bulkPrices','批量改價','small')+(session?.managed?btn('groupManager','分類及供應商','small'):'')+(session?.managed?btn('receiveStock','批量到貨','small')+btn('stockCount',d.stockCount?'繼續盤點':'盤點','small'):''):'')+
+  stock?btn('new',icon('plus')+'新增貨品','primary small')+btn('import','匯入 CSV / Excel','small')+btn('bulkListing','批量上下架','small')+btn('bulkPrices','批量改價','small')+(session?.managed?btn('groupManager','分類及供應商','small'):'')+(session?.managed?btn('receiveStock','批量到貨','small')+btn('stockCount',d.stockCount?'繼續盤點':'盤點','small'):''):'')+
   '<div class="catalogue '+(stock?'catalogue-viewer':'')+'"><div class="stack">'+tools+'<div id="tiles" class="'+(stockView==='list'?'stock-list':'tiles')+'"></div></div>'+
   (stock?'':'<div class="basket">'+panel(basket(),'stack')+'</div>')+'</div>'+
   (!stock&&qty?'<div class="mobile cart-strip">'+btn('basket','<span>購物籃 · '+qty+' 件</span><strong>合計 '+dollars(cartTotal())+'</strong>','cart-summary','aria-label="查看購物籃，'+qty+' 件，合計 '+dollars(cartTotal())+'"')+
@@ -2924,10 +2924,89 @@ async function camera(){let el=$('video'),detector=new BarcodeDetector();stopSca
 if(!$('dialog').open||!el.isConnected){stream.getTracks().forEach(t=>t.stop());return}
 videoStream=stream;el.srcObject=stream;await el.play()
 while(stream===videoStream){let a=await detector.detect(el);if(a.length&&videoStream===stream){$('[name=sku]').value=a[0].rawValue;stopScan();break}await new Promise(r=>setTimeout(r,220))}}
+// Read only worksheet values. No paths are extracted, and no links or formulas are evaluated.
+async function parseProductWorkbook(file){
+ const invalid='請使用未加密、只有一頁的標準 XLSX，或另存為 UTF-8 CSV';
+ check(file.size<2000000&&file.size>=22,invalid);
+ const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);
+ const u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true);
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ const end=bytes.length-22,entries=new Map();
+ check(u32(end)===0x06054b50&&!u16(end+4)&&!u16(end+6)&&u16(end+10)<=128,invalid);
+ let pos=u32(end+16),total=0;
+ for(let n=0;n<u16(end+10);n++){
+  check(pos+46<=end&&u32(pos)===0x02014b50,invalid);
+  const length=u16(pos+28),name=decoder.decode(bytes.subarray(pos+46,pos+46+length));
+  const method=u16(pos+10),compressed=u32(pos+20),size=u32(pos+24),offset=u32(pos+42);
+  check(!entries.has(name)&&!name.includes('..')&&!/vbaProject|externalLinks|embeddings|macrosheets/i.test(name),invalid);
+  check(!(u16(pos+8)&1)&&[0,8].includes(method)&&offset+30<=pos&&u32(offset)===0x04034b50,invalid);
+  const start=offset+30+u16(offset+26)+u16(offset+28);
+  check(start+compressed<=u32(end+16)&&size<=Math.max(1024,compressed*150)&&(total+=size)<=10000000,'試算表解壓後過大，請分批匯入');
+  entries.set(name,{method,size,start,compressed,crc:u32(pos+16)});
+  pos+=46+length+u16(pos+30)+u16(pos+32);
+ }
+ check(pos===end&&entries.has('xl/workbook.xml')&&entries.has('xl/worksheets/sheet1.xml'),invalid);
+ async function xml(name){
+  const e=entries.get(name);check(e,invalid);
+  let stream=new Blob([bytes.subarray(e.start,e.start+e.compressed)]).stream();
+  if(e.method===8){
+   check(typeof DecompressionStream==='function','瀏覽器未支援 Excel 解壓，請另存 CSV');
+   stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));
+  }
+  const reader=stream.getReader(),out=new Uint8Array(e.size);let at=0;
+  for(;;){
+   const {value,done}=await reader.read();if(done)break;
+   if(at+value.length>out.length){await reader.cancel();throw Error(invalid)}
+   out.set(value,at);at+=value.length;
+  }
+  let crc=-1;for(const byte of out){crc^=byte;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  check(at===e.size&&((~crc)>>>0)===e.crc,invalid);
+  const text=decoder.decode(out);
+  check(!/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text),invalid);
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  check(!doc.getElementsByTagName('parsererror').length,invalid);return doc;
+ }
+ const nodes=(el,tag)=>Array.from(el.getElementsByTagNameNS('*',tag));
+ const book=await xml('xl/workbook.xml'),sheets=nodes(book,'sheet');
+ check(sheets.length===1&&(!sheets[0].hasAttribute('state')||sheets[0].getAttribute('state')==='visible'),invalid);
+ const links=nodes(await xml('xl/_rels/workbook.xml.rels'),'Relationship');
+ const ref=sheets[0].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+ check(ref&&links.some(l=>l.getAttribute('Id')===ref&&['worksheets/sheet1.xml','/xl/worksheets/sheet1.xml'].includes(l.getAttribute('Target'))&&!l.hasAttribute('TargetMode')),invalid);
+ const strings=entries.has('xl/sharedStrings.xml')?nodes(await xml('xl/sharedStrings.xml'),'si').map(si=>nodes(si,'t').map(t=>t.textContent).join('')):[];
+ const sheet=await xml('xl/worksheets/sheet1.xml'),rows=[],lineNumbers=[];
+ check(!nodes(sheet,'f').length,'試算表有公式，請先貼上為純值再匯入');
+ let last=0,chars=0;
+ for(const r of nodes(sheet,'row')){
+  const line=Number(r.getAttribute('r'));check(Number.isInteger(line)&&line>last&&line<=1048576,invalid);last=line;
+  const row=[];
+  for(const c of nodes(r,'c')){
+   const match=/^([A-Z]{1,2})([0-9]+)$/.exec(c.getAttribute('r'));
+   check(match&&Number(match[2])===line,invalid);
+   const col=[...match[1]].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
+   check(col<=100&&col>row.length,'欄位重複或超過 100 欄');
+   const type=c.getAttribute('t')||'n',raw=nodes(c,'v')[0]?.textContent||'';
+   check(['n','s','inlineStr','str'].includes(type),'請把日期、布林值及錯誤儲存格改為文字或數字');
+   if(type==='s')check(/^\d+$/.test(raw)&&Number(raw)<strings.length,invalid);
+   const value=type==='s'?strings[Number(raw)]:type==='inlineStr'?nodes(c,'t').map(t=>t.textContent).join(''):raw;
+   check(value.length<=4096&&(chars+=value.length)<=2000000,'資料過長，請分批匯入');
+   while(row.length<col-1)row.push('');row.push(value);
+  }
+  if(!row.some(x=>x.trim()))continue;
+  if(rows.length)while(row.length<rows[0].length)row.push('');
+  rows.push(row);lineNumbers.push(line);check(rows.length<=1001,'每次最多匯入 1,000 筆');
+ }
+ check(rows.length>1,'請提供標題和商品資料');
+ lineNumbers.shift();return {columns:rows.shift(),rows,lineNumbers};
+}
 function importItems(){
- modal('匯入商品 CSV',sub('使用自己的試算表或商品範本。先對應欄位，再逐行檢查新增及更新。確認前不會改動庫存。')+'<label>UTF-8 CSV（最多 1,000 筆）<input type="file" name="file" required accept=".csv,text/csv"></label>'+submit('下一步：對應欄位'),async f=>{
+ modal('匯入商品 CSV 或 Excel',sub('Excel 請保留一頁並將公式貼上為純值，含前置零的貨號請設為文字。先對應欄位，再逐行檢查新增及更新。確認前不會改動庫存。')+'<label>UTF-8 CSV 或 XLSX（最多 1,000 筆）<input type="file" name="file" required accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>'+submit('下一步：對應欄位'),async f=>{
   check(f.file.size<2e6,'檔案過大');check(!Object.keys(cart).length,'請先處理本張訂單');
-  const source=parseImportCSV(await f.file.text());importMapping(source,guessImportMapping(source.columns));
+  const source=/[.]xlsx$/i.test(f.file.name)?await parseProductWorkbook(f.file):parseImportCSV(await f.file.text());
+  if(session?.managed&&crypto.subtle){
+   const bytes=new TextEncoder().encode(JSON.stringify([source.columns,source.rows]));
+   source.digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  importMapping(source,guessImportMapping(source.columns));
  });
 }
 function importMapping(source,mapping,stockMode='replace'){
@@ -2944,15 +3023,21 @@ function importPreview(source,mapping,stockMode='replace'){
  const diff=(label,from,to,fmt=String)=>esc(label)+' '+(from===null?'新增':esc(fmt(from)))+' → '+esc(fmt(to));
  const stockLabel=x=>x.status==='new'?'起始現貨':stockMode==='add'?'現貨（增加 '+x.inputStock+' 件）':'現貨（覆蓋）';
  const rows=result.rows.map(x=>panel(line(grow('<b>第 '+x.row+' 筆'+(source.lineNumbers?.[x.row-1]?'（CSV 第 '+source.lineNumbers[x.row-1]+' 行）':'')+' · '+esc(x.sku||'沒有貨號')+'</b><br>'+esc(x.name))+pill({new:'新增',update:'更新',duplicate:'重複 SKU',error:'錯誤'}[x.status]))+(x.error?'<p class="error">'+esc(x.error)+'</p>':sub([diff(stockLabel(x),x.beforeStock,x.afterStock),diff('售價',x.beforePrice,x.afterPrice,dollars),diff('成本',x.beforeCost,x.afterCost,dollars),diff('低庫存線',x.beforeLow,x.afterLow),diff('名稱',x.beforeName,x.afterName),diff('規格',x.beforeSpec,x.afterSpec),diff('上架狀態',x.beforeArchived,x.afterArchived,listingValue)].join('<br>'))),'stack')).join('');
- modal('預覽匯入',line(grow('<b>新增 '+t.new+' · 更新 '+t.update+' · 重複 '+t.duplicate+' · 錯誤 '+t.error+'</b>'))+
+ const repeated=source.digest&&d.importReceipts?.some(r=>r.digest===source.digest);
+ modal('預覽匯入',(repeated?'<label class="info"><input type="checkbox" name="repeatBatch" required> 此檔案曾經匯入。確認這是另一批貨，仍要再次套用。</label>':'')+line(grow('<b>新增 '+t.new+' · 更新 '+t.update+' · 重複 '+t.duplicate+' · 錯誤 '+t.error+'</b>'))+
  (stockMode==='add'?sub('現有貨號會增加 CSV 數量。每次確認都會再增加庫存，請先核對這批貨是否已入庫。'):sub('現有貨號的現貨會覆蓋為 CSV 數量。'))+
  sub(valid?'確認後才會更新現貨及商品資料。原有相片保留。':'請更正重複貨號或錯誤資料，再預覽；不會套用任何一筆。')+
  '<div class="stack" style="max-height:45vh;overflow:auto">'+rows+'</div>'+
  (!valid?'<button type="button" id="downloadImportErrors">'+icon('download')+' 下載錯誤資料 CSV</button>':'')+
  '<button type="button" id="changeImportMapping">返回欄位對應</button><button type="button" id="changeImportFile">重新選擇 CSV</button>'+
- '<button class="primary wide" type="submit" '+(valid?'':'disabled')+'>確認套用</button>',async()=>{
+ '<button class="primary wide" type="submit" '+(valid?'':'disabled')+'>確認套用</button>',async f=>{
   check(valid,'請先修正所有錯誤');check(!Object.keys(cart).length,'請先處理本張訂單');
   await update(n=>{
+   if(source.digest){
+    const seen=n.importReceipts||[];
+    check(!seen.some(r=>r.digest===source.digest)||(repeated&&f.repeatBatch),'此批資料已匯入，請重新預覽及核對');
+    n.importReceipts=[...seen.slice(-499),{id:uid(),digest:source.digest,confirmed:!!(repeated&&f.repeatBatch),at:Date.now(),actor:session.actor||session.user}];
+   }
    const fresh=previewImport(n,source,mapping,pro,stockMode);
    check(fresh.data&&mergeEqual(fresh.rows,result.rows),'資料已變更，請重新預覽');
    n.items=fresh.data.items;n.moves=fresh.data.moves;

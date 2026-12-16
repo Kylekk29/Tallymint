@@ -1336,7 +1336,7 @@ def application(e,start):
        if not raw or hashlib.sha256(raw).hexdigest()!=h:
         c.rollback();return send("400 Bad Request",{"error":"商品圖片缺失或損壞，請重新上載"})
      if e.get("tally.role")=="editor":
-      editable={"items","orders","money","pre","moves","serial","customers","preorderBatches","stockCount"}
+      editable={"items","orders","money","pre","moves","serial","customers","preorderBatches","stockCount","importReceipts"}
       if any(data.get(k)!=previous.get(k) for k in data.keys()|previous.keys() if k not in editable):
        c.rollback();return send("403 Forbidden",{"error":"只有店主可修改店舖設定"})
       audit(c,"member.write",r["user"],e["tally.actor"])
