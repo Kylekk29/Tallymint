@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · E05 批量規格 browser 驗收
+
+- 新增 browser flow：4 組合預覽、逐款改價／成本、手機 390px、取消零寫入、stale concurrent 零寫入、重複 SKU 整批原子拒絕、成功 4 款；50 組合 SKU 唯一 unit assertion。無產品程式變更。
+
 ## 2026-12-16 · E04 複製貨品 browser 驗收
 
 - 新增 browser flow：複製貨品唔繼承 SKU／stock／barcode，重複 SKU 有提示，390px dialog 可操作，新 SKU 建立成功。無產品程式變更。

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E05 批量規格 browser acceptance → VERIFIED（最新）
+
+- Commit `0c13bcb5276fb6c0426075fcaea521b55b11c9a4`（tests only）：browser flow 4 組合 preview → 改 price0／cost0 → 390px no overflow → close cancel zero-write → 外部 `/api/shop` PUT 改 source 後 stale submit 顯示「其他裝置更新」且零寫入 → reload 最新資料 → duplicate SKU atomic abort → 改正後成功 4 款、price0 18000／cost 5000。
+- test.cjs 加 5×5×2 = 50 組合 SKU 唯一 assertion；node test.cjs 51 groups PASS；browser full exit 0（port 8937）。注意 success 後 shop 款式接近 plan 上限，所以 stale 測試已安排喺成功批次之前，避免 quota error 蓋過 stale path。
+- Tracker：**E05 → VERIFIED**；P0 42 V／2 pending／87 partial／69 NR；overall 88／22／130／239／9；UI/UX 42。
+
 ## 2026-12-16 · E04 複製貨品 browser acceptance → VERIFIED（最新）
 
 - Commit `718a68225658d5ddaa9fdf7f1086f4ee97501b81`（test only）：browser flow 由「折扣驗收貨品」→「複製貨品」→ 確認 SKU／stock／barcode 空白、名稱／價錢保留 → 填 required spec row「版本／複本」→ 填回原 SKU＋stock 2 提交 →「重複」錯誤 → 390px dialog 無 overflow → 改新 SKU／名稱提交成功；new id 不被舊訂單引用。PWA 仍 v60。

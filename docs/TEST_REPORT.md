@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E05 variant-grid browser acceptance
+
+- Commit `0c13bcb5276fb6c0426075fcaea521b55b11c9a4`: browser 4-combination preview, price/cost edit, 390px dialog layout, cancel zero-write, stale concurrent preview zero-write, duplicate SKU atomic abort, corrected 4-variant success (price/cost persisted); reload latest data after 409.
+- test.cjs adds 5×5×2=50 unique-SKU variant assertion; node test.cjs 51 groups PASS; browser full suite exit 0 port 8937.
+- E05 → VERIFIED；P0 42/2/87/69；overall 88/22/130/239/9；UI/UX 42.
+
 ## 2026-12-16 · E04 copied-product browser acceptance
 
 - Commit `718a68225658d5ddaa9fdf7f1086f4ee97501b81`: browser detail → 複製貨品; blank inherited sku/stock/barcode, retains name/price; fill required spec row; duplicate source SKU shows 重複; 390px dialog no overflow; new SKU creation success; new id not referenced by old orders.
