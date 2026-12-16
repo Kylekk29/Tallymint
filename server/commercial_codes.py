@@ -819,7 +819,8 @@ def redeem_redemption(c, shop_row, code, operation_id, actor, now, policy=None):
             or existing["code_id"] != code_row["id"]
         ):
             raise ValueError("operation conflict")
-        return {**json.loads(existing["result"]), "duplicate": True}
+        return {**json.loads(existing["result"]), "grant_id": existing["grant_id"],
+                "event_id": existing["id"], "duplicate": True}
     _, row, events = _validate_redemption(c, shop_row, code, now)
     preview = preview_redemption(c, shop_row, code, now, policy)
     raw = _raw_policy(policy)
