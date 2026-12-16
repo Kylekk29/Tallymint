@@ -2249,7 +2249,7 @@ if(a==='newBilling'&&session){
  const methodSelect=methodEntries.length?'<label>付款方式<select name="method">'+methodEntries.map(([key,m])=>'<option value="'+esc(key)+'">'+esc((m&&m.label)||key)+'</option>').join('')+'</select></label>':'<p class="info" role="status">收款方式尚未由管理員設定，暫未能提交付款。請聯絡 Tallymint 管理員。</p>';
  const initialKey=keys.find(k=>plans[k]&&!plans[k].contact_sales)||keys[0]||'pro';
  let quoteTimer=0,quoteVersion=0;
- modal('付款／續期','<label>選擇方案<select name="plan">'+planOptions+'</select></label>'+(pol.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+methodSelect+'<p id="ultraContact" class="info" hidden>Ultra 方案不設自助付款，請<a href="mailto:info@tallymint.store">電郵聯絡銷售</a>。</p>'+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<p id="couponQuote" class="muted" role="status"></p>'+submit('前往付款'),async f=>{
+ modal('付款／續期','<label>選擇方案<select name="plan">'+planOptions+'</select></label>'+(pol.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+methodSelect+'<p id="ultraContact" class="info" hidden>Ultra 方案不設自助付款，請<a href="mailto:info@tallymint.store">電郵聯絡銷售</a>。</p>'+input('code','優惠碼（選填）','','text','maxlength="40" autocomplete="off" autocapitalize="characters"')+'<button type="button" id="couponClear" class="small">移除優惠碼</button>'+'<p id="couponQuote" class="muted" role="status"></p>'+submit('前往付款'),async f=>{
   const created=await cloud('/api/billing/requests','POST',{plan:f.plan,code:(f.code||'').trim(),method:f.method})
   if(session!==owner)return;
   return billingPaymentPage(created.request,pol)
@@ -2260,15 +2260,17 @@ if(a==='newBilling'&&session){
  const summary=()=>{const {p}=selected();return p.contact_sales?'Ultra 方案請聯絡銷售人員開通，不設自助付款。':'應付 '+dollars(p.price_minor||0)+' · '+pol.billing_period_days+' 日'+(p.products===null||p.products===undefined?' · 貨品不限':' · '+p.products+' 個貨品名額')}
  const sync=()=>{const {p}=selected(),contact=!!p.contact_sales;const ultra=document.getElementById('ultraContact');if(ultra)ultra.hidden=!contact;if(submitBtn)submitBtn.disabled=contact||!methodEntries.length;if(msg)msg.textContent='目前：'+summary()}
  if(planSelect)planSelect.addEventListener('change',()=>{quoteVersion++;clearTimeout(quoteTimer);if(codeInput)codeInput.value='';sync()})
+ const clearBtn=document.getElementById('couponClear')
+ if(clearBtn&&codeInput&&msg)clearBtn.onclick=()=>{codeInput.value='';quoteVersion++;clearTimeout(quoteTimer);msg.textContent='目前：'+summary();codeInput.focus()}
  sync()
  if(codeInput&&msg){codeInput.addEventListener('input',()=>{
   clearTimeout(quoteTimer);
   const code=codeInput.value.trim(),attempt=++quoteVersion,{key,p}=selected(),contact=!!p.contact_sales;
   msg.textContent=!code?summary():contact?'此方案不設自助付款。':'正在核對優惠碼…';
   if(!code||contact)return;
-  const current=()=>attempt===version&&codeInput.isConnected&&session===owner;
+  const current=()=>attempt===quoteVersion&&codeInput.isConnected&&session===owner;
   quoteTimer=setTimeout(async()=>{
-   try{const {quote}=await cloud('/api/commercial/coupon/quote','POST',{code,plan:key});if(current())msg.textContent='減免 '+dollars(quote.discount_minor)+' · 應付 '+dollars(quote.payable_minor)+' · 有效至 '+dt(quote.valid_until*1000)+' HKT · 之後正常價 '+dollars(quote.normal_price_minor)}
+   try{const {quote}=await cloud('/api/commercial/coupon/quote','POST',{code,plan:key});if(current())msg.textContent='減免 '+dollars(quote.discount_minor)+' · 應付 '+dollars(quote.payable_minor)+' · 有效至 '+dt(quote.valid_until*1000)+' HKT · 之後正常價 '+dollars(quote.normal_price_minor)+' · 可用次數 '+(quote.remaining_total??'—')+(quote.remaining_shop!==undefined?'（本店剩 '+quote.remaining_shop+'）':'')}
    catch(e){if(current())msg.textContent=(e.status===400||e.status===409?'優惠碼未能套用。':'暫時未能核對優惠碼，請再試。')+summary()}
   },350)
  })}

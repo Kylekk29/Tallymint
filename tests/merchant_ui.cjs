@@ -331,6 +331,40 @@ async function test(){
  })()`));
  assert.deepEqual(redeemUi,{billingHas:true,redeemCopy:true,confirmTitle:'確認兌換',afterTitle:'我的兌換及權益',grant:true,effective:true});
  console.log('PASS redemption records reachable, not-a-discount copy, post-redeem account view');
+ const cq=JSON.parse(await run(`(async()=>{
+  const prev={d,session,modal,cloud,query:document.querySelector,get:document.getElementById};
+  const oldTimer=setTimeout,oldClear=clearTimeout;const nodes=new Map();let timer=null,m={};
+  const mk=()=>({value:'',hidden:false,textContent:'',disabled:false,isConnected:true,listeners:{},addEventListener(n,f){this.listeners[n]=f},focus(){}});
+  try{
+   d=blank('CouponUI');session={managed:true,role:'owner',user:'owner'};
+   modal=(title,html,fn)=>{m={title,html,fn}};
+   document.querySelector=s=>nodes.get(s)||nodes.set(s,mk()).get(s);
+   document.getElementById=id=>nodes.get('#'+id)||nodes.set('#'+id,mk()).get('#'+id);
+   setTimeout=(fn,ms)=>{timer=fn;return 1};clearTimeout=()=>{};
+   cloud=async(path,method,body)=>{
+    if(path==='/api/commercial/account')return {policy:{plans:{pro:{name:'Pro',price_minor:2900,products:300},max:{name:'Max',price_minor:5900,products:500}},payment_methods:{FPS:{enabled:true,label:'FPS',ref:'TEST'}},billing_period_days:31,pricing_approved:true}};
+    if(path==='/api/commercial/coupon/quote'){
+     if(body.code==='BAD'){const e=Error('code unavailable');e.status=400;throw e}
+     return {quote:{discount_minor:1450,payable_minor:1450,valid_until:1900000000,normal_price_minor:2900,remaining_total:49,remaining_shop:2,cycle_limit:3}};
+    }
+    throw Error('unexpected '+path);
+   };
+   await dispatch('newBilling');
+   const title=m.title,hasClear=m.html.includes('id="couponClear"');
+   const codeInput=nodes.get('dialog [name=code]'),msg=nodes.get('#couponQuote');
+   codeInput.value='IGSHOP50';codeInput.listeners.input();await timer();
+   const quoteText=msg.textContent;
+   nodes.get('#couponClear').onclick();
+   const cleared=codeInput.value===''&&msg.textContent.indexOf('目前：')===0;
+   codeInput.value='BAD';codeInput.listeners.input();await timer();
+   const badText=msg.textContent;
+   return JSON.stringify({title,hasClear,quoteText,cleared,badText});
+  }finally{({d,session,modal,cloud}=prev);document.querySelector=prev.query;document.getElementById=prev.get;setTimeout=oldTimer;clearTimeout=oldClear}
+ })()`));
+ assert.equal(cq.title,'付款／續期');assert.equal(cq.hasClear,true);
+ assert.match(cq.quoteText,/減免 HK\$14\.50/);assert.match(cq.quoteText,/可用次數 49（本店剩 2）/);
+ assert.equal(cq.cleared,true);assert.match(cq.badText,/優惠碼未能套用/);assert.match(cq.badText,/應付 HK\$29/);
+ console.log('PASS coupon quote closure, remaining count, explicit remove, invalid code keeps quote');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
