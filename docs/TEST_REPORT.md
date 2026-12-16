@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-TBL-01/02 search clear and empty states
+
+- Commit `cb5969a12bf43fbf8c8690546863826392b03f2b`: added customerReset/shippingReset buttons and render wiring; distinct no-data/no-match empty states.
+- tests/merchant_ui.cjs VM test PASS（button presence in customers()/shipping() HTML; four empty-state messages）；node test.cjs 51 groups PASS；merchant_ui/specs PASS。UI/UX 17 VERIFIED；overall 58／25／137／259／9.
+
 ## 2026-12-16 · PAGE-UX-15 order success available stock
 
 - Commit `546a9ab09829aaadc6b6912431885a67e047d6fe`: order success panel now shows 可售更新 per line; only created order; PWA v43.

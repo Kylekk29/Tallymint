@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-TBL-01／02 搜尋清除及空狀態（最新）
+
+- Commit `cb5969a12bf43fbf8c8690546863826392b03f2b`：客戶（CRM／非 CRM）及寄件交收搜尋新增「清除搜尋」button；render tab 6／7 將 handler 設為清空 query／input、重算 rows、focus 搜尋框。空狀態分開 no-data 同 search/filter no-match：CRM 無資料提示按新增客戶，非 CRM 提示建立客戶資料，shipping 無資料／filter 無結果提示切換或清除。
+- Tests: `tests/merchant_ui.cjs` 新 search UI test 確認 customers()/shipping() 有 buttons、四種空狀態文案；node test.cjs 51 groups PASS；merchant_ui／specs PASS。PWA v44。
+- Tracker: UX-TBL-01、UX-TBL-02 NOT REVIEWED → **VERIFIED**（owner CI waiver；clear-handler wiring code-reviewed）。UI/UX 17 VERIFIED／0 pending／10 partial／65 NOT REVIEWED；P0 37／5／89／69；overall 58／25／137／259／9。
+
 ## 2026-12-16 · PAGE-UX-15 成功頁「可售更新」（最新）
 
 - Commit `546a9ab09829aaadc6b6912431885a67e047d6fe`：`orderQuickActions(o,created)` 在 `created=true` 時加「可售更新」panel，逐行顯示貨品×數量及最新 `free(d,item)` 可售數；只喺 server receipt 確認後 orderView 成功畫面出現。PWA v43。

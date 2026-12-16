@@ -17,9 +17,9 @@
 | 原始 P0–P2 | 122 | 104 | 18 | 26 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 7 | 15 | 0 | 2 | 119 |
-| UI/UX 微項 | 53 | 3 | 0 | 8 | 0 | 0 | 64 |
+| UI/UX 微項 | 51 | 3 | 0 | 10 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 14 | 7 | 0 | 7 | 0 | 0 | 28 |
-| 合計 | 261 | 137 | 25 | 56 | 0 | 9 | 488 |
+| 合計 | 259 | 137 | 25 | 58 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
-| UI | 67 | 10 | 0 | 15 | 0 | 0 | 92 |
+| UI | 65 | 10 | 0 | 17 | 0 | 0 | 92 |
 
 ## 歷史紀錄（首輪商業政策、優惠碼及服務兌換）
 
@@ -472,8 +472,8 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | UX-FORM-08 | UI | 可安全撤銷非破壞性修改 — 未確認草稿可 undo；已確認業務用補償 event。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-FORM-09 | UI | 避免過多必填欄位 — 只要求業務必要資料，散客與留貨可少填。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-FORM-10 | UI | 長表格合理分組 — 分段、首錯可達、固定 CTA 不遮鍵盤。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-TBL-01 | UI | 搜尋支援清除按鈕 — 一鍵清 query 並重算結果，鍵盤可用。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
-| UX-TBL-02 | UI | 冇搜尋結果時提供下一步 — 區分沒有資料及 filter 無結果，提供清除或新增。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| UX-TBL-01 | UI | 搜尋支援清除按鈕 — 一鍵清 query 並重算結果，鍵盤可用。 | 客戶（CRM／非 CRM）及寄件交收搜尋加「清除搜尋」按鈕；handler 清空 customerQuery／shippingQuery 同 input value，再重算結果並 focus 原搜尋框。原有庫存及訂單 clear 按鈕保留。 | 2026-12-16 已加 customerReset／shippingReset 兩個 button 及 render wiring（tab 6／7）；VM test 確認 customers()/shipping() HTML 有 buttons；owner CI waiver accepted。 | — | ui.js; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 只改搜尋清除和空狀態文案；沿用 shop-scoped 資料、角色可見範圍及既有限制。 | tests/merchant_ui.cjs customer/shipping search clear buttons and distinct empty states；既有 stock/order search reset tests | 2026-12-16 node test.cjs 51 groups PASS；tests/merchant_ui.cjs PASS（新 search UI test）；tests/specs.cjs PASS；owner local-verification acceptance。 | cb5969a12bf43fbf8c8690546863826392b03f2b | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; clear-handler wiring 依 code review＋rendered button assertions；optional current-browser click regression。 | VERIFIED |
+| UX-TBL-02 | UI | 冇搜尋結果時提供下一步 — 區分沒有資料及 filter 無結果，提供清除或新增。 | 客戶同寄件交收空狀態分開：完全冇資料 vs 搜尋／filter 無結果。CRM 無資料有『按新增客戶』下一步；非 CRM 提示建立客戶資料；搜尋無結果提示清除搜尋或再試；shipping 搜尋無結果提示清除搜尋／切換篩選。 | 2026-12-16 VM test 確認四種空狀態文字（customer empty／no-match、shipping empty／no-match）；clear 按鈕一直可見提供下一步；owner CI waiver accepted。 | — | ui.js; tests/merchant_ui.cjs; Tallymint.html; web/index.html; web/sw.js | — | 只改搜尋清除和空狀態文案；沿用 shop-scoped 資料、角色可見範圍及既有限制。 | tests/merchant_ui.cjs customer/shipping search clear buttons and distinct empty states；既有 stock/order search reset tests | 2026-12-16 node test.cjs 51 groups PASS；tests/merchant_ui.cjs PASS（新 search UI test）；tests/specs.cjs PASS；owner local-verification acceptance。 | cb5969a12bf43fbf8c8690546863826392b03f2b | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; clear-handler wiring 依 code review＋rendered button assertions；optional current-browser click regression。 | VERIFIED |
 | UX-TBL-03 | UI | 顯示篩選後結果數量 — 同 server 查詢/分頁一致，載入中不顯示假 0。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-TBL-04 | UI | 表格欄位寬度合理 — 重要 SKU、數量、金額及按鈕可見，手機轉卡片。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | UX-TBL-05 | UI | 數字及金額右對齊 — tabular nums、HKD 格式，未知不當零。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
