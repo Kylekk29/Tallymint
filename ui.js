@@ -1444,7 +1444,7 @@ function orderEvents(o){
  for(const e of o.internalHistory||[])add(e.at,e.actor+' · 內部紀錄 · '+(e.note||'無備註')+' '+e.tags.map(t=>'#'+t).join(' '));
  for(const e of o.holdExtensions||[])add(e.at,'延長留貨 · '+e.reason+' · '+(e.actor||'未記錄'));
  for(const e of o.itemChanges||[])add(e.at,'修改貨品及運費 · '+e.reason+' · '+(e.actor||'未記錄'));
- for(const e of o.addressChanges||[])add(e.at,'更改交收資料 · '+(e.actor||'未記錄'));
+ for(const e of o.addressChanges||[])add(e.at,'更改交收資料 · '+(e.reason||'未記錄')+' · '+(e.actor||'未記錄'));
  for(const m of d.money)if(m.order===o.id)add(m.at,(m.paymentEvent==='reversal'?'沖銷 ':m.amount>0?'收款 ':'退款 ')+dollars(Math.abs(m.amount))+' · '+(m.merchantActorV1?.name||m.actor||'未記錄')+' · '+m.id);
  for(const m of d.moves||[])if(m.reason==='交付 '+orderNo(o)||m.reason==='退貨 '+o.id)add(m.at,m.reason.slice(0,2)+' · '+m.sku+' · '+(m.delta>0?'+':'')+m.delta+' · '+(m.merchantActorV1?.name||m.actor||'未記錄'));
  return '<details class="shop-details"><summary>訂單時間線（香港時間）</summary>'+

@@ -497,10 +497,12 @@ async function test(){
   correctOrderAddress(d,o.id,{receiver:'Guest',tel:'91234567',where:'New',reason:'客人要求更改'},'Owner A');
   extendHold(o,1,'客人要求','Owner A');
   amendOrder(d,o.id,{a:2},'0','客人要求更改','Owner A');
-  const ev=orderEvents(o);
-  return JSON.stringify({addr:o.addressChanges[0].actor,hold:o.holdExtensions[0].actor,items:o.itemChanges[0].actor,text:['更改交收資料 · Owner A','延長留貨 · 客人要求 · Owner A','修改貨品及運費 · 客人要求更改 · Owner A'].every(x=>ev.includes(x))});
+  d.money.unshift({id:'timeline-pay',order:o.id,amount:5000,at:1700000000100,paymentEvent:'payment',method:'現金',actor:'Owner A'});
+  d.moves.unshift({id:'timeline-move',itemId:'a',sku:'A',delta:-1,at:1700000000200,reason:'交付 '+orderNo(o),actor:'Owner A'});
+  const ev=orderEvents(o),stamp=dt(1700000000100),legacy=orderEvents({id:'legacy',number:'TM-OLD',at:1700000000000,state:'sent',customer:'Old',lines:[],total:0,ship:'自取'});
+  return JSON.stringify({addr:o.addressChanges[0].actor,hold:o.holdExtensions[0].actor,items:o.itemChanges[0].actor,text:['更改交收資料 · 客人要求更改 · Owner A','延長留貨 · 客人要求 · Owner A','修改貨品及運費 · 客人要求更改 · Owner A'].every(x=>ev.includes(x)),money:ev.includes('收款 HK$50 · Owner A'),move:ev.includes('交付 · A · -1 · Owner A'),hkt:ev.includes('訂單時間線（香港時間）')&&ev.includes(stamp),legacy:legacy.includes('開單 · 未記錄')&&!legacy.includes('undefined')&&!legacy.includes('更改交收資料')});
  }finally{({d,session}=saved)}})()`));
- assert.deepEqual(actorTimeline,{addr:'Owner A',hold:'Owner A',items:'Owner A',text:true});
+ assert.deepEqual(actorTimeline,{addr:'Owner A',hold:'Owner A',items:'Owner A',text:true,money:true,move:true,hkt:true,legacy:true});
  console.log('PASS order change actors are stored and shown in timeline');
  const syncUi=JSON.parse(run(`(()=>{const oldOnline=navigator.onLine,saved=session;try{
   session={syncAt:Date.UTC(2026,11,16,12,34),syncRevision:4,offline:false};navigator.onLine=true;const online=syncStatusText();
