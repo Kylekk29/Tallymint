@@ -79,6 +79,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 F14／PAY-04：`server/test_payment_reversal_api.py` 2/2 PASS（owner 沖銷、editor 同 wrong actor 被拒、原款不可改、同 operation replay、第二個 operation 重複沖銷被拒、兩個並行沖銷只有一個 200）；相關 Python 33/33 PASS；`test.cjs` 49 groups PASS（加跨月沖銷報表：原款及沖銷都由 `effectiveMoney` 排除，重新收款才計入）。仍欠完整 UI dialog browser、真機及 exact-commit CI。
 - 2026-12-16 F15／OR-06：`server/test_partial_cancel_api.py` 1/1 PASS（hold 單 quantity-only 部分取消、itemChanges snapshot、replay duplicate、stale 409、quantity increase／paid 400）；F15／OR-06 維持 PARTIALLY IMPLEMENTED，paid／preorder／expiry race、browser／真機未驗。
 - 2026-12-16 F15／OR-06 並行：`test_partial_cancel_api` 2/2 PASS；兩個並行 partial cancel 同 revision 只有一個 200、一個 409，最終只有一個 itemChanges、stock 不變（commit `458b410`）；仍維持 PARTIALLY IMPLEMENTED。
+- 2026-12-16 F15／OR-06 expiry race：`test_partial_cancel_api` 3/3 PASS；到期 hold 的舊 revision partial cancel 回 409、state=expired、revision+1、qty／同 stock 不變、冇 itemChanges；新 revision 重試 400（commit `2443068`）。仍欠 paid／preorder、browser／真機、CI。
 - 文件治理：23 份 tracked Markdown + 1 HTML 指南已盤點；109 個相對連結 0 失效（唯讀 audit）。新加入 v3.1 prompt 及 R01–R04 原文。
 - **NOT RUN**：WebKit、實體 iPhone/Android、PostgreSQL（實驗）、staging、真 SMTP、備份異地還原演練。`[skip ci]` 額度限制下新 commit 冇 exact-head Actions。
 - F11 已付款改單、定價／退款／保留政策等項目需 Kyle 批准；P3、真部署、真收費、真商戶聯絡不做。

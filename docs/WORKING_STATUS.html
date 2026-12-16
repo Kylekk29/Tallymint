@@ -64,8 +64,8 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="meta">
     <span>資料時間：2026-12-16 HKT</span>
     <span>分支：<code>main</code></span>
-    <span>最近已 push：<code class="hash">f5603ec</code>；最新測試 <code class="hash">458b410</code></span>
-    <span class="chip good">持續計劃：直到全部 P0 + 92 個 UI/UX 完成；最新 F15／OR-06 並行測試 commit 458b410</span>
+    <span>最近已 push：<code class="hash">c4f3890</code>；最新測試 <code class="hash">2443068</code></span>
+    <span class="chip good">持續計劃：直到全部 P0 + 92 個 UI/UX 完成；最新 F15／OR-06 expiry race 測試 commit 2443068</span>
   </div>
 </header>
 
@@ -73,7 +73,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <div class="card"><p class="k">P0 正式驗收</p><p class="v">20 / 200</p><p class="s">10.0% VERIFIED；今輪冇新增 VERIFIED</p></div>
   <div class="card"><p class="k">P0 仍未正式驗收</p><p class="v">180</p><p class="s">23 等測試・87 部分・70 未審查</p></div>
   <div class="card"><p class="k">全部 488 ID</p><p class="v">24 VERIFIED</p><p class="s">9 DEFERRED P3・455 項未正式驗收</p></div>
-  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code> → <code class="hash">458b410</code>；docs <code class="hash">f5603ec</code></p></div>
+  <div class="card"><p class="k">版本控制</p><p class="v">已 push</p><p class="s">tests <code class="hash">a8016ab</code> → <code class="hash">01e4b77</code> → <code class="hash">458b410</code> → <code class="hash">2443068</code></p></div>
 </div>
 
 <section>
@@ -139,7 +139,9 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td class="hash">f7ed9ee</td><td>docs: record F14/PAY-04 reversal evidence and refresh working status <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">b040a52</td><td>docs: record hold partial-cancel WSGI evidence and refresh status <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
       <tr><td class="hash">f5603ec</td><td>docs: refresh working status and P0 todo list <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
-      <tr><td class="hash">458b410</td><td>test: cover parallel hold partial cancellation revision winner <code>[skip ci]</code></td><td><span class="status s-pass">最新</span></td></tr>
+      <tr><td class="hash">458b410</td><td>test: cover parallel hold partial cancellation revision winner <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">c4f3890</td><td>docs: record parallel partial-cancel evidence and continuous completion roadmap <code>[skip ci]</code></td><td><span class="status s-pass">已 push</span></td></tr>
+      <tr><td class="hash">2443068</td><td>test: cover expired-hold partial cancellation rejection <code>[skip ci]</code></td><td><span class="status s-pass">最新</span></td></tr>
     </tbody>
   </table>
 </section>
@@ -153,7 +155,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <tr><td><code>server/test_commercial_codes.py</code></td><td><span class="status s-pass">10/10 PASS</span></td><td>新版本、舊預留核銷、名額下限、archived 拒絕、audit、migration 回填</td></tr>
       <tr><td>JS：<code>node test.cjs</code></td><td><span class="status s-pass">49 groups</span></td><td>另 <code>merchant_ui.cjs</code>、<code>specs.cjs</code>、<code>workbook.cjs</code> exit 0</td></tr>
       <tr><td>F14／PAY-04 <code>test_payment_reversal_api.py</code></td><td><span class="status s-pass">2/2 PASS</span></td><td>WSGI owner-only reversal、角色／重複／replay／並行 200 vs 409；相關 Python 33/33 PASS；<code>test.cjs</code> 跨月報表 PASS</td></tr>
-      <tr><td>F15／OR-06 <code>test_partial_cancel_api.py</code></td><td><span class="status s-pass">2/2 PASS</span></td><td>hold 單 partial cancel、itemChanges snapshot、replay duplicate、stale 409、quantity increase／paid 400；兩個並行 partial cancel 只有一個 200、一個 409，最終 stock 不變</td></tr>
+      <tr><td>F15／OR-06 <code>test_partial_cancel_api.py</code></td><td><span class="status s-pass">3/3 PASS</span></td><td>hold partial cancel、itemChanges snapshot、replay duplicate、stale 409、quantity increase／paid 400；並行只有一個 200／一個 409；expired-hold 回 409 並原子過期，retry 400，stock 不變</td></tr>
       <tr><td>JS 語法：<code>node --check</code></td><td><span class="status s-pass">PASS</span></td><td>core.js／ui.js／test.cjs／web/sw.js</td></tr>
       <tr><td>Chromium P2 <code>tests/p2_browser.cjs</code></td><td><span class="status s-pass">2 flows PASS</span></td><td>admin 修訂→v2→版本紀錄→CSV；CRM／售價／留貨等完整 flow</td></tr>
       <tr><td>Canonical build <code>build_frontend.py</code></td><td><span class="status s-pass">無 diff</span></td><td>admin.html 不入 SW cache；冇改生成檔</td></tr>
@@ -182,7 +184,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
       <h3>介面外嘅下一步（P0）</h3>
       <ul>
         <li><strong>F14／PAY-04</strong>：本機 WSGI 權限／重複／replay／並行＋跨月報表 PASS，已轉 IMPLEMENTED — TESTS PENDING。</li>
-        <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 2/2 PASS（含並行 revision winner）；paid／preorder／expiry race、browser 待驗。</li>
+        <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 3/3 PASS（含並行 winner、expired-hold race）；paid／preorder／browser 待驗。</li>
         <li><strong>F27／F28／OR-01／ST-02／N19</strong>：receipt、最後一件並行、留貨到期、三庫存數字。</li>
         <li><strong>F11</strong> 已付款改單待 Kyle 批准，唔自行放寬。</li>
         <li>經手人閉環不是本輪焦點（Owner 指示）；舊 gap 已如實保留。</li>
@@ -196,7 +198,7 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   <ol>
     <li><strong>已完成：v3.1 §0.1 文件治理並 push</strong>（2ca8892）。</li>
     <li><strong>F14／PAY-04</strong>：WSGI API、角色、重複、replay、並行及跨月報表 PASS → <strong>IMPLEMENTED — TESTS PENDING</strong>；欠完整 UI browser、真機、exact-commit CI。</li>
-    <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 2/2 PASS（<code>458b410</code>）；接續 paid／preorder／expiry race、並行 rollback、庫存影響預覽。</li>
+    <li><strong>F15／OR-06</strong>：hold partial-cancel WSGI 3/3 PASS（<code>2443068</code>，含並行 + expiry race）；接續 paid／preorder、browser、庫存影響預覽。</li>
     <li><strong>F27／F28／OR-01／ST-02／N19</strong>：重複提交／receipt、最後一件並行、留貨到期競爭、三庫存數字一致、無孤兒帳簿。</li>
     <li>按 R04 落實貨品／SKU／圖片／庫存／搜尋／批量／CSV-XLSX；再做工作台、CRM、寄件、日結、Onboarding。</li>
     <li>最後：N05–N07 備份還原、安全／效能／staging 及正式放行。F11 已付款改單等待 Kyle 政策批准，不自行放寬；Production 仍 NO-GO。</li>
@@ -206,10 +208,10 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
 
 <section id="todo">
   <h2>Todo 清單（Timeline：P0 continuation after F14/PAY-04 and F15/OR-06 tests）</h2>
-  <p><span class="status s-pass">DONE</span> 文件治理、coupon revision、F14／PAY-04、F15／OR-06 hold WSGI 1/1；最新並行 2/2（458b410）。完成路線圖已加入 timeline（Owner 澄清：之前「兩日」係筆誤，會做到全部 P0 + UI/UX 完成）。</p>
+  <p><span class="status s-pass">DONE</span> 文件治理、coupon revision、F14／PAY-04；F15／OR-06 hold partial-cancel WSGI 3/3（2443068，含並行 winner 及 expired-hold race）。完成路線圖已加入 timeline（Owner 澄清：之前「兩日」係筆誤，會做到全部 P0 + UI/UX 完成）。</p>
   <ul>
     <li><span class="status s-prog">IN PROGRESS</span> 更新 status page 同 todo list，commit + push（this change）。</li>
-    <li><span class="status s-prog">IN PROGRESS</span> <strong>F15／OR-06 剩餘</strong>：paid partial cancellation／independent refund path、preorder allocation、expiry／payment race、browser 驗收（並行 partial cancel 已 PASS）。</li>
+    <li><span class="status s-prog">IN PROGRESS</span> <strong>F15／OR-06 剩餘</strong>：paid partial cancellation／independent refund path、preorder allocation、browser 驗收（並行 partial cancel 及 expiry race 已 PASS）。</li>
     <li><span class="status s-none">PENDING</span> <strong>F27／F28／OR-01</strong>：receipt fencing、最後一件並行、direct 與 hold 分配一致、無孤兒 ledger。</li>
     <li><span class="status s-none">PENDING</span> <strong>ST-02／N19</strong>：三庫存數字不變量、預訂隔離、3／30／100 店合成負載同對帳。</li>
     <li><span class="status s-none">PENDING</span> <strong>R04 catalogue P0</strong>：貨品／SKU／圖片／庫存／搜尋／批量／CSV-XLSX（只映射現有 IDs）。</li>

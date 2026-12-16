@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F15／OR-06 expired-hold partial-cancellation race
+
+- Commit `2443068d87f15132de036af61ced6b0bdd43da3e`：`server/test_partial_cancel_api.py` 第三個 WSGI test。
+- Patch app.now 模擬 hold 到期；舊 revision partial cancel PUT → 409 並原子過期（state=expired、revision+1）；lines qty 不變、無 itemChanges、stock 5 不變；以新 revision 重試 → 400。
+- 本機：`test_partial_cancel_api` 3/3 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS；exact-commit CI NOT RUN (`[skip ci]`)。F15／OR-06 仍 PARTIAL；paid／preorder／browser／真機未驗。
+
 ## 2026-12-16 · F15／OR-06 parallel partial-cancellation WSGI test
 
 - Commit `458b41063fe2944539dd44393cc53e60156d14d2`：`server/test_partial_cancel_api.py` 第二個 test。

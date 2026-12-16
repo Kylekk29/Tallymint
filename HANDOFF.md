@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F15／OR-06 expiry race WSGI 測試（最新）
+
+- Commit `2443068d87f15132de036af61ced6b0bdd43da3e`：`server/test_partial_cancel_api.py` 加第三個 WSGI test（測試以 patch server clock 模擬過期，冇改產品程式）。
+- 證實：hold 到期後以舊 revision 提交 partial cancel → **409**，伺服器先原子過期（state=`expired`、revision +1）；原本 lines 數量不變、冇 `itemChanges`、stock 5 不變；再用新 revision 重試 partial cancel → **400**。
+- 本機：`test_partial_cancel_api` 3/3 PASS；`test_order_amendment` 4/4 PASS；`test.cjs` 49 groups PASS；`validate_tracker.py` PASS。
+- F15／OR-06 仍 PARTIALLY IMPLEMENTED：paid partial cancellation／independent refund、preorder allocation、完整 browser／真機及 exact-commit CI 未驗。下一步：paid／preorder 及 F27/F28/OR-01 並行、R04 catalogue；持續做到全部 P0 + UI/UX 完成（Owner 澄清：冇固定期限）。
+
 ## 2026-12-16 · F15／OR-06 並行 partial-cancel 測試及持續完成計劃（最新）
 
 - Commit `458b41063fe2944539dd44393cc53e60156d14d2`：`server/test_partial_cancel_api.py` 加第二個 WSGI test（冇改產品程式）：兩個並行 hold partial cancel（qty 3→2 與 3→1）同 revision、不同 operation；只有一個 200、另一個 409；最終 revision +1、只有一個 itemChanges、state 仍 hold、total 與 winning qty 一致、stock 5 不變。
