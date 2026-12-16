@@ -70,6 +70,24 @@ async function test(){
  })()`)
  assert.deepEqual([...matches],['BAG-1',1,'BAG-4999',0,5000])
  console.log('PASS 5000 SKU search, history, multiple terms, reset in',Math.round(performance.now()-start),'ms')
+ const sorted=run(`(()=>{
+  const saved={d,q,filter,tab,catalogSort};
+  try{
+   tab=8;filter='all';q='';d=blank('Sort');
+   d.items=[
+    {id:'a',name:'Brown',sku:'A',stock:2,price:300,low:1,color:'',size:'',createdAt:100,updatedAt:400},
+    {id:'b',name:'Alpha',sku:'B',stock:5,price:100,low:1,color:'',size:'',createdAt:300,updatedAt:200},
+    {id:'c',name:'Coral',sku:'C',stock:1,price:200,low:1,color:'',size:'',createdAt:200,updatedAt:300}
+   ];
+   const out={};for(const mode of ['recent','name','stock','price','created']){catalogSort=mode;out[mode]=Array.from(stockRows(),r=>r.i.id)}
+   return JSON.stringify(out)
+  }finally{({d,q,filter,tab,catalogSort}=saved)}
+ })()`);
+ assert.deepEqual(JSON.parse(sorted),{recent:['a','c','b'],name:['b','a','c'],stock:['b','a','c'],price:['a','c','b'],created:['b','c','a']});
+ console.log('PASS catalog sort modes with recent-updated default');
+ const stamps=run(`(()=>{const s=blank('Stamp');const row={id:'x',name:'Stamped',sku:'ST-1',stock:1,price:100,cost:0,low:0,color:'黑',size:'M'};upsert(s,row,null);const created=s.items[0].createdAt;const original=s.items[0].updatedAt;const savedNow=Date.now;Date.now=()=>created+1000;try{upsert(s,{...s.items[0],name:'Stamped 2'},null)}finally{Date.now=savedNow}const updated=s.items[0];return JSON.stringify({created:created>0,originalCreated:updated.createdAt===created,stamp:original===created,after:updated.updatedAt===created+1000})})()`);
+ assert.deepEqual(JSON.parse(stamps),{created:true,originalCreated:true,stamp:true,after:true});
+ console.log('PASS item updatedAt stamp on edit while createdAt stays stable');
  const series=run(`cashSeries({money:[
   {date:'2026-12-13',amount:1200},{date:'2026-12-13',amount:-350},
   {date:'2026-12-12',amount:800},{date:'2026-12-11',amount:200}
