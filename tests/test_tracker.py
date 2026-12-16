@@ -50,6 +50,22 @@ class TrackerValidationTests(unittest.TestCase):
         self.assertIn("J02: run 234567 has mismatched head SHA deadbee", errors)
         self.assertIn("J02: no commit with successful CI and security workflows", errors)
 
+    def test_owner_ci_waiver_allows_local_verification_without_fake_ci(self):
+        original = next(line for line in self.tracker.splitlines() if line.startswith("| J02 |"))
+        fields = self.rows["J02"].copy()
+        fields[9:14] = ["test.cjs + targeted WSGI", "local PASS (all targeted tests)", "123abcd", validator.OWNER_CI_WAIVER + "; local tests PASS", "Owner waived exact-head CI; local evidence recorded"]
+        fields[14] = "VERIFIED"
+        updated = self.tracker.replace(original, "| " + " | ".join(fields) + " |", 1)
+        rows, errors = validator.tracker_rows(updated, self.plan)
+        self.assertEqual(errors, [])
+        self.assertEqual(rows["J02"][-1], "VERIFIED")
+        with patch.object(validator, "action_run", side_effect=AssertionError("waived rows must not query CI")):
+            self.assertEqual(validator.verify_actions({"J02": rows["J02"]}), [])
+        fields[12] = "—"
+        updated = self.tracker.replace(original, "| " + " | ".join(fields) + " |", 1)
+        _, errors = validator.tracker_rows(updated, self.plan)
+        self.assertIn("J02: missing successful CI evidence and commit SHA", errors)
+
 
     def test_task_queue_limits_and_filters_without_writing_tracker(self):
         output = io.StringIO()

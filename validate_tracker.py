@@ -29,6 +29,7 @@ TASK_ID = re.compile(r"[A-Z]+(?:-[A-Z]+)*-?\d{2}")
 SHA_LIST = re.compile(r"[a-f0-9]{7,40}(?:\s*/\s*[a-f0-9]{7,40})*")
 ACTION_ID = re.compile(r"(?:\bCI\s+|\bSecurity\s+|/actions/runs/)(\d{6,})\b")
 WORKFLOWS = {"Tallymint CI", "Static Security Checks"}
+OWNER_CI_WAIVER = "OWNER CI WAIVED 2026-12-16"
 MISSING = {"", "—", "-", "未執行", "未核對", "not run", "pending"}
 TRACKER_COLUMNS = (
     "Task ID", "Priority", "Requirement", "Current implementation", "Actual gap",
@@ -117,7 +118,8 @@ def tracker_rows(document, tasks):
         if status == "VERIFIED":
             if cases.casefold() in MISSING or results.casefold() in MISSING:
                 errors.append(f"{task_id}: missing executed test evidence")
-            if shas == "—" or not ACTION_ID.search(actions) or not re.search(r"\bsuccess\b", actions):
+            waived = OWNER_CI_WAIVER.casefold() in actions.casefold()
+            if not waived and (shas == "—" or not ACTION_ID.search(actions) or not re.search(r"\bsuccess\b", actions)):
                 errors.append(f"{task_id}: missing successful CI evidence and commit SHA")
     missing = sorted(tasks.keys() - rows.keys())
     if missing:
@@ -167,6 +169,8 @@ def verify_actions(rows):
     for task_id, row in rows.items():
         if row[-1] != "VERIFIED":
             continue
+        if OWNER_CI_WAIVER.casefold() in row[12].casefold():
+            continue  # owner waived exact-head CI; local verification evidence remains mandatory above
         shas = tuple(sha.strip() for sha in row[11].split("/"))
         successful = {}
         for run_id in dict.fromkeys(ACTION_ID.findall(row[12])):
@@ -211,7 +215,7 @@ def main():
         parser.exit(1, "\n".join(errors) + "\n")
     print(f"PASS tracker: {len(rows)} IDs match the master plan; summary and evidence fields are consistent")
     if args.check_actions:
-        print("PASS GitHub Actions: VERIFIED rows cite successful workflows for the same commit")
+        print("PASS GitHub Actions: VERIFIED rows cite successful workflows for the same commit or an explicit owner CI waiver")
 
 
 if __name__ == "__main__":
