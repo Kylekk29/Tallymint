@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G07 IG / WhatsApp contact field acceptance
+
+- Commit `b004d775170e70385869a233d7e71ed3a1aedd76`: optional field boundary validation, saved valid contacts, CSV contains contacts, clear wipes all contact fields, viewer crmEnabled/edit denied; server contact export row includes @amy/phone only with opt-in.
+- node test.cjs 59 groups PASS; targeted server unittest exit 0.
+- G07 → VERIFIED；P0 70/2/63/65；overall 116/22/106/235/9；UI/UX 42.
+
 ## 2026-12-17 · G06 customer shipping defaults switch acceptance
 
 - Commit `6bfb76258becb9a16bf0f7d587f335df10d34dfa`: temporary form picks customer A then B then blank; receiver/tel/where follow selected profile and clear on switch; old order snapshot test retained. F20 toast wait removed as flaky, cart-strip restore assertion kept.

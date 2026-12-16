@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G07 IG／WhatsApp 聯絡欄位 validation／權限／匯出／清理 → VERIFIED（最新）
+
+- Commit `b004d775170e70385869a233d7e71ed3a1aedd76`（tests only）：test.cjs 驗 IG >80、newline、phone `abc`、bad email reject；合法 `@valid`／`+852 9123 4567` 保存；minimal customer 兩欄空；`customerCSV` 有 IG／phone；`clearCustomerProfile` 清空全部聯絡／常用／tags 並 archived；viewer `crmEnabled` false、`allowed('crmEdit')` false。server export contact row exact 有 `@amy`／phone，basic 不含 `@amy`；audit tests 保持。
+- `node test.cjs` 59 groups PASS；server targeted unittest exit 0；本輪只改 tests，冇產品 code 變更。
+- Tracker：**G07 → VERIFIED**（原 NOT REVIEWED）；P0 70 V／2 pending／63 partial／65 NR；overall 116／22／106／235／9；UI/UX 42。
+
 ## 2026-12-17 · G06 客戶常用交收資料切換 → VERIFIED（最新）
 
 - Commit `6bfb76258becb9a16bf0f7d587f335df10d34dfa`：browser temporary form＋`bindCustomerPicker` — 選 G06 Alice 後 receiver／tel／where 為 A；切 G06 Bob 全部變 B（無 A 殘留）；選空客戶全部清空、name 空。finally restore d／signupOptions。原單 snapshot 既有 test.cjs CRM snapshot assertion 保留。

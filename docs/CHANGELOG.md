@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G07 IG／WhatsApp 聯絡欄位驗收
+
+- 加選填 validation、contact export、clear 及 viewer 權限 tests。無產品程式變更。
+
 ## 2026-12-17 · G06 客戶常用交收資料切換驗收
 
 - 加 browser picker A→B→blank 的 receiver／tel／where 切換無殘留 acceptance；移除 F20 flaky toast wait。無產品程式變更。
