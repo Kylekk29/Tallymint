@@ -1,5 +1,9 @@
 # Tallymint 最新接手 Prompt — Complete P0–P2 execution
 
+## 2026-12-16 · P0
+
+先 fetch main，參閱 docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md 的本機證據及缺口。F07 留貨延長待處理。維持 [skip ci]，不得以本機結果取代 Actions。
+
 ## 最新接續要求（先讀）
 
 - 2026-12-16 Kyle 已將指定商品庫存、訂單管理、CRM、營運報表及直接依賴升為 P0；最新 Master Plan/Tracker 的 78 個優先級調整取代歷史 P1/P2 標籤。先完成已有實作的驗收與安全依賴，再按依賴順序完成上述商戶核心，P0 未完成不進入 P1/P2。

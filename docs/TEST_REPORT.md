@@ -1,5 +1,9 @@
 # V1.0 測試證據
 
+## 2026-12-16 · P0
+
+基線 6a88905 至 af8bab5。本機 Python 3.12 SQLite 及獨立 PostgreSQL tally_ci 共 346 項，345 PASS，1 SKIP（PostgreSQL 下不適用的 SQLite 舊版遷移）。41 JS groups、merchant_ui（含同名及複製確認）、specs、6 launcher smoke、6 tracker tests、兩個 canonical builds 通過。系統 Chromium tests/browser.cjs 38 PASS，tests/p2_browser.cjs 兩條流程通過。WebKit、實體 Safari、正式收款、正式部署及新提交 Actions 均 NOT RUN。詳見 [逐項紀錄](P0_COMMERCIAL_ACCEPTANCE_REPORT.md)。
+
 ## Locked catalogue guard (2026-12-16)
 
 - Base `fd0fd7adb119bbf2cc395d6f1d5e4cc5241c1e9b`. New direct orders and reservations for existing items now require matching locked prior catalogue identity, price and cost, and must not restore an archived item in the same revision. Existing opening imports for previously unknown items remain compatible. No historical order, schema, payment or frontend changes.

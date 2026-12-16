@@ -1,5 +1,9 @@
 # Tallymint Cloud · IG 小店管家
 
+## 2026-12-16 · P0
+
+See the [P0 acceptance report](docs/P0_COMMERCIAL_ACCEPTANCE_REPORT.md) for local evidence and outstanding checks. Production release remains on hold.
+
 Shop inventory, orders, shipping and cashbook web application for independent Instagram merchants. The hosted HTTPS application is the canonical client across browser, installable PWA and Windows launcher.
 
 ## Documentation
