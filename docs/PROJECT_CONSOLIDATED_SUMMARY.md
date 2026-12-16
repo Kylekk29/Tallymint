@@ -16,11 +16,11 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 | P0 | 37 | 5 | 89 | 69 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
-| UI/UX | 20 | 0 | 9 | 63 | 0 | 92 |
+| UI/UX | 31 | 0 | 8 | 53 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 61 | 25 | 136 | 257 | 9 | 488 |
+| 合計 | 72 | 25 | 135 | 247 | 9 | 488 |
 
-479 個適用 ID 中 61 正式驗收（12.7%）；P0 37/200（18.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 72 正式驗收（15.0%）；P0 37/200（18.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -87,6 +87,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
+- 2026-12-16 UI/UX 重審 batch：UX-NAV-01／05／06、UX-BTN-07／08、UX-FORM-03／06、UX-TBL-03、UX-MOB-06、PAGE-UX-12、PAGE-UX-22 → VERIFIED；UI/UX 31 VERIFIED；total 72；fast suites + current browser full suite PASS。
 - 2026-12-16 PAGE-UX-16：訂單清單加 4 種排序、整列 click/Enter、25/page pagination test、per-tab scroll memory；VM tests PASS；commit `bafeaed`；UI/UX 20 VERIFIED。
 - 2026-12-16 PAGE-UX-13：catalogue toolbar 加「掃描條碼」入口（之前 scan UI dead code）及常用／最近貨品 chips；VM test PASS；commit `499e849`；UI/UX 19 VERIFIED。
 - 2026-12-16 PAGE-UX-18：current `tests/p2_browser.cjs` full suite exit 0 PASS（CRM／autocomplete／legacy order／CSV）；PAGE-UX-18 升 VERIFIED；UI/UX 18。

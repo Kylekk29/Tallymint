@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UI/UX 第二輪重審：11 項升 VERIFIED（最新）
+
+- Read-only subagent `uiux-round2-auditor` 重審 main `b677187` 之後嘅 remaining UI/UX；code 之後只有 dev-origin 及 email-verification UI 改動（`d8bb22b`），fast suites 重跑 PASS，browser full suite exit 0。
+- 新 VERIFIED（11）：UX-NAV-01、UX-NAV-05、UX-NAV-06、UX-BTN-07、UX-BTN-08、UX-FORM-03、UX-FORM-06、UX-TBL-03、UX-MOB-06、PAGE-UX-12、PAGE-UX-22（partial→verified）。逐項 evidence 已寫入 tracker rows。
+- UIUX 現時 **31 VERIFIED／0 pending／8 partial／53 NOT REVIEWED**；P0 37／5／89／69；overall **72 VERIFIED／25 pending／135 partial／247 NOT REVIEWED／9 deferred**。
+- Still partial: PAGE-UX-17（timeline actors）、PAGE-UX-21（mobile chart assertion）、PAGE-UX-25/26/01、UX-NAV-07、UX-VIS-10、UX-FEED-02。下一小 code wins：PAGE-UX-17 actor fields／render、UX-FEED-05+06 online+last sync、UX-TBL-07 live selected count。
+
 ## 2026-12-16 · 設定頁電郵驗證入口 + 移除 Stripe 字眼（最新）
 
 - Commit `d8bb22b077b7a4c9e0215dfdb4c29cb12dc12586`：未驗證 owner 的店舖設定新增「帳戶電郵」section（未驗證 badge）；有「重新寄出驗證電郵」及「貼上驗證連結／代碼」。`verificationToken()` 接受 raw token、`?verify=`、`#verify=`；`verifyTokenDialog()` POST `/api/auth/verify/confirm`，成功 refresh `/api/entitlement`、apply、render、toast。`showEmailVerification()` modal 亦加 paste button。未驗證時隱藏 `/api/onboarding` 的「查看開店指引」按鈕避免 403。PWA v50。

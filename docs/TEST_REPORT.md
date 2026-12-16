@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UI/UX round-2 audit (11 promotions)
+
+- Read-only audit at b677187 after earlier UI fixes; fast suites rerun at c937883: node test.cjs 51 groups, merchant_ui, specs, landing PASS；browser.cjs full suite exit 0 at d8bb22b。
+- Promoted to VERIFIED: UX-NAV-01, UX-NAV-05, UX-NAV-06, UX-BTN-07, UX-BTN-08, UX-FORM-03, UX-FORM-06, UX-TBL-03, UX-MOB-06, PAGE-UX-12, PAGE-UX-22。
+- Result: UI/UX 31/0/8/53; overall 72/25/135/247/9; P0 37/5/89/69.
+
 ## 2026-12-16 · settings email-verification entry and Stripe wording
 
 - Commit `d8bb22b077b7a4c9e0215dfdb4c29cb12dc12586`: settings email verification section for unverified owners; resend guidance + paste link/token dialog; token parser accepts raw/query/hash; hides onboarding until verified; PWA v50.
