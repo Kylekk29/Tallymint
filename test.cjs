@@ -195,6 +195,17 @@ await test('reversals retain immutable records and do not inflate receipts or re
  recordOrderPayment(shop,o.id,'payment',500,'現金',day());
  assert.equal(advancedStats(shop,day()).received,500n);assert.equal(o.state,'paid');
 });
+await test('cross-month receipt reversal removes original and reversal from reports until a replacement',()=>{
+ const shop=blank('Cross month'),o={id:'sale',number:'TM-1',state:'unpaid',total:500,fee:0,lines:[],at:Date.now()};
+ shop.orders=[o];const original=recordOrderPayment(shop,o.id,'payment',500,'現金','2026-11-30');
+ assert.equal(advancedStats(shop,'2026-11').received,500n);
+ reverseReceipt(shop,original.id,'跨月更正','owner');
+ assert.equal(effectiveMoney(shop).length,0);
+ assert.equal(advancedStats(shop,'2026-11').received,0n);assert.equal(advancedStats(shop,'2026-11').revenue,0n);
+ assert.equal(advancedStats(shop,'2026-12').received,0n);assert.equal(advancedStats(shop,'2026-12').refunds,0n);
+ recordOrderPayment(shop,o.id,'payment',500,'現金',day());
+ assert.equal(advancedStats(shop,day()).received,500n);assert.equal(advancedStats(shop,'2026-11').received,0n);
+});
 await test('internal notes stay private and repeat carts use current inventory and price',()=>{
  const shop=blank('Test'),o={id:'o',number:'TM-1',customer:'A',state:'sent',total:100,fee:0,portal:{token:'t',expires:2000000000000},lines:[{id:'i',price:100,qty:1}]};
  shop.orders=[o];shop.items=[{id:'i',price:250,stock:1}];
