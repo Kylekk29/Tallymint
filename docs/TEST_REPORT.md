@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L10 comparison zero denominator and HKT boundary
+
+- Commit `17594ac54be641479b3192ba083722c36af2fb76`: day(UTC) boundary units; browser comparison shows 未有可比較基數 with no NaN/Infinity; temporary Date.now 2026-12-31T16:30Z produces 2027-01 vs 2026-12 labels.
+- node test.cjs 52 groups PASS; browser full suite exit 0 port 8951.
+- L10 → VERIFIED；P0 52/2/77/69；overall 98/22/120/239/9；UI/UX 42.
+
 ## 2026-12-16 · L09 cross-year custom range and export acceptance
 
 - Commit `8372e13735c0aaaab7bf16e7ec8a2a3133c4e2b3`: core cross-year boundary assertions; browser empty 2020-12-31..2021-01-01 range (main/channel empty, no channel export), analytics CSV filename+range+zero; broad 2020-01-01..today channel CSV filename+range+data.

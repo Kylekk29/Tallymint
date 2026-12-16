@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L10 本月與上月比較／HKT 新曆年 → VERIFIED（最新）
+
+- Commit `17594ac54be641479b3192ba083722c36af2fb76`：unit `day(UTC)` 15:59:59 仍 2026-12-31、16:00→2027-01-01。browser 開本月與上月比較見到「未有可比較基數」且無 NaN／Infinity；暫把 `Date.now` 設 2026-12-31T16:30Z（HKT 2027-01）再開比較，顯示 2027-01 HK$0 對 2026-12 HK$，之後 restore Date.now。
+- `node test.cjs` 52 groups PASS；browser full suite exit 0（port 8951）。
+- Tracker：**L10 → VERIFIED**；P0 52 V／2 pending／77 partial／69 NR；overall 98／22／120／239／9；UI/UX 42。
+
 ## 2026-12-16 · L09 自訂日期範圍／跨年匯出 → VERIFIED（最新）
 
 - Commit `8372e13735c0aaaab7bf16e7ec8a2a3133c4e2b3`：core 加 cross-year boundary 及日期格式 unit；browser 設 2020-12-31..2021-01-01 空 range，主報表 label／empty、channel dialog 空且無 export button；analytics export 檔名 `analytics-2020-12-31_2021-01-01.csv`，CSV 有同一 range label 及實收 0。再設 2020-01-01..today 跨年有資料 range，channel export 檔名及 CSV 均有同一 range。

@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L10 月比較零分母／HKT 跨年驗收
+
+- 加 day(UTC) HKT boundary unit；browser 月比較零分母及跨年 current/prior month labels。無產品程式變更。
+
 ## 2026-12-16 · L09 跨年自訂日期／匯出驗收
 
 - 新增 cross-year boundary unit 及 browser 空期間／analytics／channel export 同 range acceptance。無產品程式變更。
