@@ -3,7 +3,7 @@ import tempfile
 import ssl
 from pathlib import Path
 from argparse import Namespace
-from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, apply_development_settings, run_development_server
+from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, default_proxy_settings, apply_development_settings, run_development_server
 from unittest.mock import Mock
 from contextlib import redirect_stdout
 from io import StringIO
@@ -66,6 +66,36 @@ class DevelopmentTests(unittest.TestCase):
             self.assertEqual(development_settings(Path(tmp)/"missing", {}), {})
             with self.assertRaises(ValueError):
                 apply_development_settings(Namespace(host=None,port=None,http=None,origin=None), {"TALLY_DEV_HTTP":"yes"})
+
+    def test_default_proxy_and_explicit_mode_precedence(self):
+        def resolve(settings=None, env=None, **overrides):
+            values = dict(host=None, port=None, http=None, origin=None,
+                          plain_http=False, lan_ip=None, reset_admin_password=False)
+            values.update(overrides)
+            args = Namespace(**values)
+            return apply_development_settings(args, default_proxy_settings(args, settings or {}, env or {}))
+
+        default = resolve()
+        self.assertEqual((default.host, default.port, default.http, default.origin),
+                         ("127.0.0.1", 8000, True, "https://tallymint.shop"))
+        custom = resolve({"TALLY_DEV_ORIGIN": "https://test.example.com", "TALLY_DEV_PORT": "9000"})
+        self.assertEqual((custom.port, custom.http, custom.origin), (9000, True, "https://test.example.com"))
+        self.assertFalse(resolve(http=False).http)
+        self.assertFalse(resolve({"TALLY_DEV_HTTP": "0"}).http)
+        self.assertFalse(resolve(env={"CODESPACES": "true"}).http)
+        self.assertIsNone(resolve(http=True).origin)
+        self.assertFalse(resolve(origin="https://test.example.com").http)
+        configured = {"TALLY_DEV_HTTP": "1", "TALLY_DEV_ORIGIN": "https://test.example.com"}
+        direct = resolve(configured, plain_http=True)
+        self.assertFalse(direct.http)
+        self.assertIsNone(direct.origin)
+        self.assertFalse(resolve(configured, lan_ip="192.168.1.20").http)
+        self.assertFalse(resolve(configured, reset_admin_password=True).http)
+        for flag in (True, False):
+            with self.assertRaises(ValueError):
+                resolve(plain_http=True, http=flag)
+        with self.assertRaises(ValueError):
+            resolve({"TALLY_DEV_HTTP": "invalid"})
 
     def test_proxy_origin_validation(self):
         self.assertEqual(proxy_origin("https://test.example.com"), "https://test.example.com")

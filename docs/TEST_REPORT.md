@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 — 預設 HTTP upstream
+
+- 基準 `bbbc6a2af4c9551ed5722705e7431ad7beea6494`。隔離 Python 3.13 設定解析測試 10/10 PASS，涵蓋預設、覆寫、Codespaces、LAN、密碼復原、明確 TLS／直接 HTTP、衝突及錯誤設定。原始碼對應 helper 與既有設定解析函式，非完整 WSGI 測試。
+- 新增 `server/test_development.py` regression；完整套件、Nginx staging、實際瀏覽器及 Tracker Validator 尚未執行。沒有前端改動、沒有 production deployment，使用 [skip ci] 避免本次 push 觸發 CI；不提升 VERIFIED。
+
 ## 2026-12-15 — 付款證明 request ID guard
 
 - Exact parent `2c42f8bd5bfb5be24a55b5426d57e4261945a72c`: CI 49563658374 and Security 49563658503 both completed / success.

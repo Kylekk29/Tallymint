@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## HTTP upstream default (2026-12-16)
+
+- Owner requested Python HTTP upstream with Nginx terminating external HTTPS. Bare local `python main.py` now defaults to HTTP on loopback port 8000 and external origin `https://tallymint.shop`; .env / process environment and explicit transport flags remain supported. Explicit direct HTTP is development-only. Codespaces automatic forwarding and opt-in local TLS remain available; no production security flags weakened.
+- Added launcher settings regression coverage. Isolated Python 3.13 settings checks: 10/10 PASS; full launcher/WSGI/browser/Tracker Validator not run (no complete local checkout). No frontend changes. N03/N01/SEC-01 remain unverified at their existing Tracker statuses; no production deployment.
+- Commit uses [skip ci] at owner's current Actions quota restriction; no workflow or billing settings modified. Existing CI does not verify this new commit. Continue P0 safety acceptance first.
+
 ## P1 implementation milestone: 30/162 (2026-12-16)
 
 - Owner requested coding first, no manual tests; preserve automatic CI. Two code commits: `bf407d571ddcd0d5b2552349f796347ec6a13e05` and `81cab0bee1ebe17917a27c34bb9f53d101a6c3fe`.

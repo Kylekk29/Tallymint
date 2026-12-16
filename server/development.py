@@ -136,6 +136,22 @@ def development_settings(path, env):
     return settings
 
 
+def default_proxy_settings(args, settings, env):
+    """Default local startup to a private HTTP upstream; explicit modes win."""
+    if args.plain_http and args.http is not None:
+        raise ValueError("--plain-http cannot be combined with --http or --https")
+    if args.http is None and (args.plain_http or args.lan_ip or args.reset_admin_password):
+        args.http = False
+    codespaces = (env.get("CODESPACES") == "true" or env.get("CODESPACE_NAME")
+                  or env.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"))
+    settings = dict(settings)
+    if (not codespaces and args.http is None and args.origin is None
+            and "TALLY_DEV_HTTP" not in settings):
+        settings["TALLY_DEV_HTTP"] = "1"
+        settings.setdefault("TALLY_DEV_ORIGIN", "https://tallymint.shop")
+    return settings
+
+
 def apply_development_settings(args, settings):
     if args.port is None:
         args.port = int(settings.get("TALLY_DEV_PORT", "8000"))
@@ -159,7 +175,7 @@ def run_development_server(argv=None, *, build_assets=None):
     parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"),  # nosec B104 — explicit development-only opt-in
                         help="Listen on all IPv4 interfaces only when explicitly requested")
     transport = parser.add_mutually_exclusive_group()
-    transport.add_argument("--http", dest="http", action="store_true", default=None, help="Override TALLY_DEV_HTTP with HTTP upstream")
+    transport.add_argument("--http", dest="http", action="store_true", default=None, help="HTTP upstream for Nginx (default local startup without transport settings)")
     transport.add_argument("--https", dest="http", action="store_false", default=None, help="Override TALLY_DEV_HTTP with local HTTPS")
     parser.add_argument("--plain-http", action="store_true", help="Local/LAN development directly over HTTP (no TLS; dev-only cookies, fictional data)")
     parser.add_argument("--origin", help="Exact external HTTPS origin (required with --http)")
@@ -168,10 +184,8 @@ def run_development_server(argv=None, *, build_assets=None):
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
     try:
-        # Offline password recovery and explicit LAN TLS must not inherit proxy mode.
         settings = {} if args.reset_admin_password else development_settings(ROOT/".env", os.environ)
-        if args.lan_ip and args.http is None:
-            args.http = False
+        settings = default_proxy_settings(args, settings, os.environ)
         apply_development_settings(args, settings)
     except (OSError, UnicodeError, ValueError) as exc:
         parser.error(str(exc))
@@ -270,7 +284,7 @@ def run_development_server(argv=None, *, build_assets=None):
         if args.http:
             print(f"\nHTTP upstream: http://{args.host}:{args.port} — behind HTTPS Nginx only.", flush=True)
             print("Restrict upstream access to the trusted proxy. External HTTPS Origin and Secure cookies remain required.", flush=True)
-        else:
+        elif not args.plain_http:
             print("\nLocal HTTPS development — use the exact URL below." if local else "\nPrivate Codespaces development — keep the forwarded port Private.", flush=True)
         if args.host != "127.0.0.1":
             print("WARNING: listening on all IPv4 interfaces. Trusted test network only; never expose to the public Internet.", flush=True)
