@@ -186,6 +186,8 @@ await test('annual cash and revenue separate months, expenses, explicit zero and
  const rows=annualSummary(shop,'2027'),summary=advancedStats(shop,'2027');
  assert.equal(rows[0].revenue,100n);assert.equal(rows[0].received,100n);
  assert.equal(rows[0].expenses,30n);assert.equal(summary.expenses.get('運費'),30n);
+ const annualTotals=rows.reduce((a,r)=>{for(const k of ['received','refunds','revenue','manualIn','expenses'])a[k]+=r[k];return a},{received:0n,refunds:0n,revenue:0n,manualIn:0n,expenses:0n});assert.equal(annualTotals.received,summary.received);assert.equal(annualTotals.refunds,summary.refunds);assert.equal(annualTotals.revenue,summary.revenue);assert.equal(annualTotals.manualIn,summary.manualIn);assert.equal(annualTotals.expenses,[...summary.expenses.values()].reduce((a,v)=>a+v,0n));
+ const refundShop=blank('Annual refund');refundShop.items=[{id:'x',sku:'X',name:'X',qty:1,cost:0,costKnown:true}];refundShop.orders=[{id:'r',state:'refunded',total:100,fee:0,paymentVersion:1,lines:[{id:'x',sku:'X',qty:1,cost:0,costKnown:true}]}];refundShop.money=[{order:'r',date:'2026-12-31',amount:100},{order:'r',date:'2027-01-01',amount:-100}];const y26=annualSummary(refundShop,'2026'),y27=annualSummary(refundShop,'2027');assert.equal(y26[11].received,100n);assert.equal(y26[11].revenue,0n);assert.equal(y27[0].refunds,100n);assert.equal(y27[0].revenue,0n);
  assert.equal(summary.unknownCostUnits,0);assert.equal(summary.unsold.length,1);
  const v=currentValuation(shop);assert.equal(v.value,80n);assert.equal(v.unknown,2);assert.equal(v.physical,7);assert.equal(v.available,5);
  delete shop.orders[0].lines[0].costKnown;assert.equal(advancedStats(shop,'2027').unknownCostUnits,1);
