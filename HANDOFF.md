@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L13 CSV 成本已核實標記雙向 round-trip → VERIFIED（最新）
+
+- Commit `8cc957489e4c3ef45c532c869c1d8f044fb8f859`：`productCSV` 尾加 optional「成本已核實」欄（是／否）；`previewImport` mapping 接受舊 20/21 欄及新 22 欄，是→`costKnown:true`（只准 cost 0），否／舊 CSV 冇欄→成本 0 清 costKnown；`loadCSV` 支援新欄及舊 header；`importMapping` UI 加 optional selector／help。PWA **v63**。
+- Unit：known-zero round-trip true、unknown zero 仍 unknown、舊 CSV 不猜、`是` 配非零成本 error、loadCSV 新格式；browser stockcsv header 有「成本已核實」、known-zero row 是、mapping[21] 對該欄及 preview round-trip 保持 true。
+- `node test.cjs` 55 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8957）。
+- Tracker：**L13 → VERIFIED**；P0 59 V／2 pending／70 partial／69 NR；overall 105／22／113／239／9；UI/UX 42。
+
 ## 2026-12-16 · L08 回購客戶統計／匯出比對 → VERIFIED（最新）
 
 - Commit `aadde8e54b1bd8423276a56e26a15c8faa6d7113`：unit fixture 同名不同 ID、same ID 多單跨月、單一客戶、缺 ID、已刪除 → Dec known3/repeat1/unknown2/recognized6；Nov known1/repeat0/unknown0。browser 進階分析同 analytics CSV 的「已識別買家／重複購買買家／未識別訂單」都等於 `advancedStats`。

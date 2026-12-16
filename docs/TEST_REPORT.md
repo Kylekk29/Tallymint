@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L13 CSV confirmed-zero-cost marker acceptance
+
+- Commit `8cc957489e4c3ef45c532c869c1d8f044fb8f859`: optional 成本已核實 CSV column round-trips known zero, legacy CSV lacks marker stays unknown, preview/load support, UI mapping selector, PWA v63.
+- node test.cjs 55 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8957.
+- L13 → VERIFIED；P0 59/2/70/69；overall 105/22/113/239/9；UI/UX 42.
+
 ## 2026-12-16 · L08 repeat customer and analytics CSV acceptance
 
 - Commit `aadde8e54b1bd8423276a56e26a15c8faa6d7113`: stable-ID period boundaries (known/repeat/unknown/deleted); browser analytics values equal CSV rows.
