@@ -114,6 +114,10 @@ def check_health():
   raise RuntimeError("Backup is stale or clock is incorrect")
 
 def main():
+ if __package__:
+  from .operations import record_backup
+ else:
+  from operations import record_backup
  if "TALLY_POSTGRES_DSN" in os.environ or os.environ.get("TALLY_POSTGRES_EXPERIMENTAL")=="1":raise RuntimeError("SQLite backup is disabled in PostgreSQL mode; use an isolated test database only")
  key=backup_key();stamp=time.strftime("%Y%m%d-%H%M%S");folder=DATA/"backups";folder.mkdir(mode=0o700,parents=True,exist_ok=True);target=folder/f"tallymint-{stamp}-{secrets.token_hex(6)}.tar.gz.enc"
  with tempfile.TemporaryDirectory() as tmp:
@@ -190,6 +194,7 @@ def main():
  cutoff=time.time()-30*86400
  for old in folder.glob("tallymint-*.tar.gz.enc"):
   if old.stat().st_mtime<cutoff:old.unlink()
+ record_backup(target,bool(bucket))
  atomic_write(folder/".last-success",success_record(target,key))
  print(str(target))
 if __name__=="__main__":

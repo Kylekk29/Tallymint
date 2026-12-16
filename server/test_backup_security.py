@@ -35,11 +35,17 @@ class BackupSecurityTests(unittest.TestCase):
             backup.check_health()
         backup.main()
         backup.check_health()
+        from operations import backup_status
+        status = backup_status(self.folder.parent)
+        self.assertEqual(status["state"],"recent")
+        self.assertFalse(status["offsite"])
+        self.assertEqual(len(status["sha256"]),64)
         for name, value in (("TALLY_BACKUP_KEY", base64.b64encode(os.urandom(32)).decode()),
                             ("TALLY_BACKUP_S3_BUCKET", "other")):
             with patch.dict(os.environ, {name: value}), self.assertRaises(RuntimeError):
                 backup.check_health()
         with patch.object(time, "time", return_value=time.time() + 27 * 3600):
+            self.assertEqual(backup_status(self.folder.parent)["state"],"stale")
             with self.assertRaisesRegex(RuntimeError, "stale"):
                 backup.check_health()
         target = next(self.folder.glob("*.enc"))

@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 def validate_production_config():
@@ -1069,8 +1069,11 @@ def application(e,start):
      if b is None or hashlib.sha256(b).hexdigest()!=meta["sha256"]:return send("404 Not Found",{"error":"付款證明缺失或損壞"})
      return send_file(start,"200 OK",b,meta["mime"],[("Cache-Control","private, no-store"),("Content-Disposition","inline")])
     if path=="/api/admin/shops" and method=="GET":
+     started=time.monotonic()
      rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
-     return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000})
+     status={"query_ms":round((time.monotonic()-started)*1000,1),"database":"postgresql" if postgres_runtime.configured() else "sqlite",
+             "disk":operations.disk_status(DATA),"backup":{"state":"unknown"} if postgres_runtime.configured() else operations.backup_status(DATA)}
+     return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000,"operations":status})
     if path=="/api/admin/audit" and method=="GET":
      rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
      return send("200 OK",{"events":[dict(x) for x in rows]})

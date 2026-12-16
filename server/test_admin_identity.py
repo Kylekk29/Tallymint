@@ -61,7 +61,10 @@ class NamedAdminTests(unittest.TestCase):
         self.post("login", {"name": "director", "password": password}, status=403)
         clock.return_value += 30
         owner = self.login(dict(name="director", password=password, code=admin_identity.totp(seed, app.now() // 30)))
-        self.assertEqual(self.call("/api/admin/shops", cookie=owner)["status"], "200 OK")
+        overview = self.call("/api/admin/shops", cookie=owner)
+        self.assertEqual(overview["status"], "200 OK")
+        self.assertIn("disk",overview["json"]["operations"])
+        self.assertNotIn(str(app.DATA),str(overview["json"]["operations"]))
         self.post("invites", {}, owner, status=201)
 
         recovered = secrets.token_urlsafe(20)

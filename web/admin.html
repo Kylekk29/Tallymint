@@ -215,6 +215,10 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <div id="setup-notice" class="notice" hidden>尚未設定自訂管理員密碼。<button data-view="security" class="secondary">前往安全設定</button></div>
 <p id="mfa-setup-notice" class="notice" hidden></p>
 <section data-page="overview"><div id="summary" class="grid" aria-live="polite"></div>
+<section class="card stack" aria-labelledby="ops-heading"><h2 id="ops-heading">系統狀態</h2>
+<p id="ops-db"></p><p id="ops-disk"></p><p id="ops-backup" role="status"></p>
+<details><summary>備份核對資料</summary><p id="ops-hash" style="overflow-wrap:anywhere"></p>
+<p>摘要在備份完成時產生。上載成功不代表已驗證異地副本或完成還原演練。</p></details></section>
 <p id="sample-warning" class="notice" hidden>目前只載入首 1,000 間商戶。搜尋、分頁及統計涵蓋已載入商戶。</p>
 <section class="card" aria-labelledby="merchant-list-title">
  <div class="row"><h2 id="merchant-list-title">商戶管理</h2><button type="button" class="secondary" data-view="payments">前往付款審核</button></div>
@@ -407,7 +411,17 @@ $('#summary').onclick=e=>{
  $('#shop-sort').value=metric.dataset.filter==='soon'?'expiry':'account';
  shopPage=1;renderShops();$('#shopFilter').focus();
 };
-async function loadShops(){let x=await api('/api/admin/shops');shops=x.shops;truncated=!!x.truncated;renderShops();renderSummary();}
+function renderOperations(status){
+ const {database,query_ms,disk={},backup={}}=status||{};
+ $('#ops-db').textContent=database?'資料庫 '+database+' · 商戶查詢 '+query_ms+' ms':'暫無資料庫狀態';
+ $('#ops-disk').textContent=Number.isFinite(disk.free)?'資料磁碟剩餘 '+(disk.free/1073741824).toFixed(2)+' GB'+(disk.state==='low'?' · 警告：不足 10%':''):'未能讀取磁碟容量';
+ const states={unknown:'未有可核對紀錄',recent:'26 小時內已完成',stale:'時間異常或超過 26 小時',changed:'備份檔案已變更',missing:'找不到備份檔案',invalid:'紀錄無效'};
+ $('#ops-backup').textContent='最近備份 · '+(states[backup.state]||'未能讀取')+
+  (backup.finished?' · '+new Date(backup.finished*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong'})+' 香港時間 · '+(backup.offsite?'已上載異地':'只存本機'):'');
+ $('#ops-backup').className=backup.state==='recent'&&backup.offsite?'':'notice';
+ $('#ops-hash').textContent=backup.sha256?'SHA-256 '+backup.sha256:'未有摘要';
+}
+async function loadShops(){let x=await api('/api/admin/shops');renderOperations(x.operations);shops=x.shops;truncated=!!x.truncated;renderShops();renderSummary();}
 async function loadSecurity(){let x=await api('/api/admin/security');
  $('#operator').textContent=x.name||'平台管理員';
  namedLogin(!!x.name);document.body.classList.toggle('auditor',x.role==='auditor');
