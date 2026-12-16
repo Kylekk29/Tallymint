@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-16 完成：排序／整列開啟／pagination／scroll memory（最新）
+
+- Commit `bafeaeddc0ab46a5aecb0116cf44efa851f32c61`：每 tab 記住 scroll（`pageScroll`），tab dispatch 儲存並還原；reset 會清空；保留 tab 切換 render 後焦點。VM scroll test 確認 5→8→5 返回 111，calls [0,111]，memory {5:111,8:222}。PWA v49。
+- 同輪補 pagination VM test：26 張 orders → page1 25 rows、page2 1 row、pager「第 1 / 2 頁」。連同 4 sort modes、whole-row link/click/Enter，PAGE-UX-16 **PARTIAL → VERIFIED**（owner CI waiver，full state×viewport browser matrix optional）。
+- 最新：UI/UX 20 VERIFIED／0 pending／9 partial／63 NOT REVIEWED；P0 37／5／89／69；overall 61／25／136／257／9。
+
 ## 2026-12-16 · PAGE-UX-17 危險操作移入訂單次要區（最新，仍 PARTIAL）
 
 - Commit `56900201641d60349737888410a66e4d7dc909d2`：取消留貨、取消訂單（含退款並取消）、全額退款 warn buttons 由 orderView 主操作列移入「更多操作及歷史紀錄」details；主要編號、pagination／時間線等保留。PWA v48。

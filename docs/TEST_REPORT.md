@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-16 per-tab scroll memory and pagination
+
+- Commit `bafeaeddc0ab46a5aecb0116cf44efa851f32c61`: pageScroll preserves and restores scroll per tab; reset clears; PWA v49.
+- tests/merchant_ui.cjs VM tests PASS：per-tab scroll memory (5→8→5 restores 111), order pagination 26 rows →25/1 with 第 1/2 頁；existing sort/click tests. node test.cjs 51 groups PASS；merchant_ui/specs PASS.
+- PAGE-UX-16 PARTIAL → VERIFIED under owner waiver；UI/UX 20／0／9／63；overall 61／25／136／257／9.
+
 ## 2026-12-16 · PAGE-UX-17 move dangerous order actions to secondary details
 
 - Commit `56900201641d60349737888410a66e4d7dc909d2`: cancel hold, cancel order, and refund warn buttons moved from primary order actions into 更多操作及歷史紀錄 details; PWA v48.
