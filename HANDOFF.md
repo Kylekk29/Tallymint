@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · R04-16 複製貨品保留相片／art／分類（最新）
+
+- Commit `584f888e8874a9901baae9aec38732f10bdb5c79`：`copyProduct()` 現在保留 `img`、`extraImages`、`art`、`groupIds`（及原本的 price/cost/low/supplier/leadDays/bufferDays/costKnown），仍不繼承 `sku`、`barcode`、`skuHistory`、stock、inbound／舊異動或成交；`edit(copyProduct(i),true,true)` 的 duplicate 分支不再刪 `extraImages`／`groupIds`／`art`／`img`（真正「新增同款規格」branch 維持清空）。
+- Tests: `test.cjs` copy test 更新，assert 保留 img／extraImages／art／groupIds，且唔繼承 barcode／skuHistory／stock／inbound；node test.cjs 50 groups PASS、merchant_ui／specs PASS。PWA cache v39。
+- E04 remains PARTIALLY IMPLEMENTED（剩手機建立、重複 SKU 防重 UI／browser acceptance）；counts unchanged P0 39／5／87／69；overall 43／25／142／269／9。
+- 另外兩個 read-only subagents 正 running：`uiux-evidence-auditor`（92 UI/UX evidence）及 `cycle-limit-investigator`（cycle_limit semantics）。
+
 ## 2026-12-16 · P0 evidence audit batch：6 more VERIFIED；J13／J12 降回 PARTIAL（最新）
 
 - `p0-evidence-auditor` local rerun: `test_billing` 11 OK、`test_commercial_codes` 10 OK、`test_policy_v2` 11 OK、`test_sales_channels` 5 OK、`node test.cjs` 50 groups PASS，**`tests/browser.cjs` full suite exit 0，全部 PASS**（incl. channelPicker、demo、signin、admin、mobile）。

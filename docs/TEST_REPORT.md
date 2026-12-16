@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · R04-16 copyProduct preserves photos/art/groups
+
+- Commit `584f888e8874a9901baae9aec38732f10bdb5c79`：copyProduct keeps img/extraImages/art/groupIds, excludes sku/barcode/skuHistory/stock/inbound; duplicate edit no longer strips images; PWA v39.
+- test.cjs 50 groups PASS（新增 copy photo assertions）；merchant_ui、specs PASS。E04 remains PARTIAL；no count change.
+
 ## 2026-12-16 · P0 evidence audit batch (browser full suite PASS)
 
 - Audit local rerun: test_billing 11 OK、test_commercial_codes 10 OK、test_policy_v2 11 OK、test_sales_channels 5 OK、node test.cjs 50 groups PASS；tests/browser.cjs full suite exit 0 all PASS（channelPicker、demo、signin、admin flows、mobile）。
