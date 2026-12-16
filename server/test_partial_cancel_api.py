@@ -1,6 +1,8 @@
 """WSGI regressions for unpaid / hold partial cancellation through locked shop PUT."""
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import os
+from threading import Barrier
 import unittest
 import uuid
 from unittest.mock import patch
@@ -94,6 +96,59 @@ class PartialCancelApiTests(unittest.TestCase):
         r = self.call("/api/shop", "PUT", dict(file=dict(f, data=paid), revision=new_rev,
                                                operation_id=str(uuid.uuid4())), self.owner)
         self.assertEqual(r["status"].split()[0], "400", r["json"])
+
+    def test_parallel_partial_cancellations_only_one_revision_commits(self):
+        cur = self.success(self.call("/api/shop", cookie=self.owner))
+        f = cur["file"]
+        d = cur["file"]["data"]
+        rev = cur["revision"]
+        at = app.now() * 1000
+
+        def put(data):
+            nonlocal rev
+            r = self.call("/api/shop", "PUT", dict(
+                file=dict(f, data=data), revision=rev, operation_id=str(uuid.uuid4())), self.owner)
+            self.assertEqual(r["status"].split()[0], "200", r["json"])
+            rev = r["json"]["revision"]
+
+        item = dict(id="sku", sku="BAG", name="Bag", color="Black", size="M", price=1000, cost=400,
+                    stock=5, low=0, img="")
+        d["items"] = [item]
+        put(d)
+        line = {k: v for k, v in item.items() if k in ("id", "sku", "name", "color", "size", "price", "cost")} | {"qty": 3}
+        d["orders"] = [dict(id="hold1", number="TM-00001", state="hold", at=at, until=at + 36000000,
+                            customer="@abc", ship="自取", address=None, fee=0, total=3000, tracking="",
+                            method="現金", lines=[line])]
+        d["serial"] = 1
+        put(d)
+
+        def candidate(qty):
+            row = deepcopy(d)
+            row["orders"][0]["lines"] = [dict(line, qty=qty)]
+            row["orders"][0]["total"] = 1000 * qty
+            row["orders"][0]["itemChanges"] = [dict(
+                at=app.now() * 1000, reason="部分取消",
+                lines=[managed_validation.line_snapshot(dict(line))], fee=0, total=3000)]
+            return row
+
+        gate = Barrier(2)
+
+        def submit(qty):
+            body = dict(file=dict(f, data=candidate(qty)), revision=rev, operation_id=str(uuid.uuid4()))
+            gate.wait(timeout=10)
+            return self.call("/api/shop", "PUT", body, self.owner)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(submit, (2, 1)))
+        self.assertEqual(sorted(r["status"].split()[0] for r in results), ["200", "409"], results)
+        saved = self.success(self.call("/api/shop", cookie=self.owner))
+        order = saved["file"]["data"]["orders"][0]
+        self.assertEqual(saved["revision"], rev + 1)
+        self.assertEqual(order["state"], "hold")
+        self.assertEqual(len(order["itemChanges"]), 1)
+        self.assertIn(order["lines"][0]["qty"], (1, 2))
+        self.assertEqual(order["total"], order["lines"][0]["qty"] * 1000)
+        self.assertEqual(saved["file"]["data"]["items"][0]["stock"], 5)
 
 
 if __name__ == "__main__":
