@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UI/UX evidence audit：12 個 UI/UX IDs 升 VERIFIED（最新）
+
+- `uiux-evidence-auditor` final read-only audit: browser full suite PASS recorded at 5bb9460；source unchanged for cited lines；fast suites re-passed at 778f0c3。
+- Promoted under owner CI waiver: **UX-NAV-02、UX-NAV-03、UX-MOB-07、UX-TBL-09、UX-FEED-07、PAGE-UX-09、PAGE-UX-10、UX-VIS-08**（high-confidence）＋ **UX-BTN-04、UX-BTN-05、PAGE-UX-14、PAGE-UX-19**（code-review-backed；caveat 已寫入各 row：例如 rapid double-click 未有專用 test、部分 partial-payment/customer-switch 只在較舊 p2_browser PASS）。
+- Latest: **UI/UX 12 VERIFIED／0 pending／13 partial／67 NOT REVIEWED**；P0 37／5／89／69；overall **53 VERIFIED／25 pending／140 partial／261 NOT REVIEWED／9 deferred**。
+- Next recommended tiny UI fix from audit: redemption-history UI is unreachable (`commercialAccount` handler exists but no dispatcher button); add button to settings/billing, open records after redeem, add「兌換碼不是折扣碼」copy, add test (PAGE-UX-24). Other gaps: PAGE-UX-13 scan UI dead code, latest/clear/sort, admin audit pagination, privacy/terms still lang en-HK.
+
 ## 2026-12-16 · R04-39 庫存調整原因分類（最新）
 
 - Commit `b16eed2a7b1385f63c7fffc54d64c8e729743ed5`：manual item edit 新增「庫存調整類別」select（盤點／補貨／損壞／遺失／退貨／其他）＋原因說明；`stockAdjustmentReason(reason,category)` 以 `類別：說明` 儲存，legacy `盤點調整`／`盤點調整：…` 保留；`upsert` 傳 category 到 movement。`server/managed_validation.valid_stock_adjustment_reason` 同步接受所有 categories。

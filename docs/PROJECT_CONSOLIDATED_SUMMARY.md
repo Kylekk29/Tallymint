@@ -16,11 +16,11 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 | P0 | 37 | 5 | 89 | 69 | 0 | 200 |
 | P1 | 3 | 20 | 33 | 73 | 0 | 129 |
 | P2 | 1 | 0 | 5 | 52 | 0 | 58 |
-| UI/UX | 0 | 0 | 17 | 75 | 0 | 92 |
+| UI/UX | 12 | 0 | 13 | 67 | 0 | 92 |
 | P3 | 0 | 0 | 0 | 0 | 9 | 9 |
-| 合計 | 41 | 25 | 144 | 269 | 9 | 488 |
+| 合計 | 53 | 25 | 140 | 261 | 9 | 488 |
 
-479 個適用 ID 中 41 正式驗收（8.6%）；P0 37/200（18.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
+479 個適用 ID 中 53 正式驗收（11.1%）；P0 37/200（18.5%）。ID 可交叉驗收，不能換算成工時、功能完成率或發布批准。78 個原 P1/P2 ID 已由 owner 升為 P0，以最新 Tracker 為準。
 
 2026-12-16 文件整理按實際測試把 ST-02 由 NOT REVIEWED 改為 PARTIALLY IMPLEMENTED，並修正 F19／F05／F11 的過時 gap 文字。之後 F14／PAY-04 嘅 WSGI 權限、重複沖銷、replay、並行及跨月報表測試 PASS。**Owner 2026-12-16 免除 exact-head CI 要求，接受 DeepSeek 深入本地驗證**；F14、PAY-04、CP-01、E15、ST-03、E12、F10、G01、G16、CP-03、J14、J19、RD-01、J10、BIL-03、L02、CP-06、DM-01、L01 按本地測試及 code review 升為 VERIFIED，tracker 記錄 `OWNER CI WAIVED 2026-12-16`，冇虛報 CI。
 
@@ -87,6 +87,7 @@ Tallymint 是香港 IG／WhatsApp 小店的商戶營運系統（Merchant Operati
 - 2026-12-16 R04 批量改價：`core.js` `bulkPriceAfter()` + `ui.js` modal 新增指定新價／固定差額／百分比（可負）三種模式、整數港仙及預覽；`node test.cjs` 50 groups、merchant_ui、specs exit 0；E06 更新證據（仍 PARTIAL）。commit `ec3b3fb`。
 - 2026-12-16 cycle_limit 調查：UI 顯示「最多 N 期」但 quote/consume 只受 max_uses／per_shop_limit／max_shops 限制，未計 per-cycle entitlement；owner A/B cycle model 未決。J07／J08 由 VERIFIED 降回 PARTIAL，CP-02 保持 pending，CP-01 只 claim DB schema。
 - 2026-12-16 R04-39 庫存調整原因：manual edit 分類（盤點／補貨／損壞／遺失／退貨／其他）＋說明，client/server 驗證 legacy；test.cjs 51 groups、test_specs 11 OK；PWA v40；commit `b16eed2`；E10 still PARTIAL。
+- 2026-12-16 UI/UX evidence audit：按 owner CI waiver 把 UX-NAV-02、UX-NAV-03、UX-MOB-07、UX-TBL-09、UX-FEED-07、PAGE-UX-09、PAGE-UX-10、UX-VIS-08、UX-BTN-04、UX-BTN-05、PAGE-UX-14、PAGE-UX-19 升為 VERIFIED（8 high-confidence + 4 code-review-backed）；UI/UX 由 0 到 12。其餘 partial/NR gaps 已記錄。
 - 2026-12-16 本地驗證批次 4（p0 evidence audit）：J10、BIL-03、L02、CP-06 由 pending、DM-01、L01 由 partial 升為 VERIFIED；J13、J12 因 notification/manual_exception 及 image decode 真缺口降回 PARTIAL。browser.cjs full suite 本機 PASS。
 - 2026-12-16 R04-16 複製貨品：copyProduct 保留相片／extraImages／art／groupIds，duplicate UI 不再清除相片；test.cjs 50 groups PASS；E04 remains PARTIAL；PWA v39；commit `584f888`。
 - 2026-12-16 本地驗證批次 3：CP-03 名額原子預留、J14 管理員批准開通、J19 續費恢復、RD-01 Service Redemption DB 由 IMPLEMENTED — TESTS PENDING 升為 VERIFIED（test_commercial_codes 10/10、test_billing OK、code review）；冇新增 CI claim。

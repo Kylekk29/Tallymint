@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UI/UX evidence audit (12 VERIFIED)
+
+- Audit re-ran at 778f0c3: test.cjs 50 groups PASS, merchant_ui/specs/landing 5 widths PASS, validate_tracker PASS. Full browser PASS recorded at 5bb9460, source lines unchanged.
+- Promoted under owner waiver: UX-NAV-02, UX-NAV-03, UX-MOB-07, UX-TBL-09, UX-FEED-07, PAGE-UX-09, PAGE-UX-10, UX-VIS-08 + UX-BTN-04/05, PAGE-UX-14, PAGE-UX-19 (code-review-backed caveats recorded).
+- UI/UX 0→12 VERIFIED; current totals 53／25／140／261／9 (488). P0 unchanged 37／5／89／69. No CI claim.
+
 ## 2026-12-16 · R04-39 categorized stock adjustment reasons
 
 - Commit `b16eed2a7b1385f63c7fffc54d64c8e729743ed5`: `stockAdjustmentReason(reason,category)` supports 盤點／補貨／損壞／遺失／退貨／其他 and legacy 盤點調整; UI select in item edit; server validation updated; PWA v40.
