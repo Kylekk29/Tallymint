@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · ST-03 貨品詳情欄位及 PWA cache v37（最新）
+
+- Commit `efef5166eeed566f57c83d2eb61d788393abaa29`：`detail()` 現在顯示獨立 barcode、上架狀態、低庫存提示線、成本（viewer 隱藏）、供應商、現貨／已預留／可售、最近庫存移動；`tests/merchant_ui.cjs` 新增 VM modal HTML 測試（owner 可見成本、viewer 不可見、barcode/history 有顯示）。
+- 按 owner CI waiver，ST-03 由 NOT REVIEWED → **VERIFIED**（local test＋code review evidence；tracker 記錄 `OWNER CI WAIVED 2026-12-16`）。
+- PWA cache bump `tmshop-cloud-v36` → **v37**（覆蓋自 wording 以來 catalogue UI 變更）。
+- 最新數字：**P0 25 VERIFIED／19 pending／87 partial／69 NOT REVIEWED**；全部 **29 VERIFIED／39 pending／142 partial／269 NR／9 deferred**；UI/UX 不變 0／0／17／75。
+- 驗證：node test.cjs 50 groups PASS、merchant_ui PASS（含 detail viewer redaction）、specs exit 0、validate_tracker PASS、link check 0 missing。
+
 ## 2026-12-16 · 獨立條碼、Owner CI waiver 及 4 個 P0 VERIFIED（最新）
 
 - Commit `a23250eefb9ee0073fbdcb5f8c6bf837255cdf76`：貨品新增 optional `barcode` 欄位（與 SKU 分離、大寫 normalize、店內不可與任何 SKU／barcode 重複；client `upsert` + `server/managed_validation.validate` 同時驗證；列表／精確 search 優先；variants／duplicate 不複製 barcode 避免衝突）。`node test.cjs` 50 groups PASS、`merchant_ui` PASS（5000 SKU search + barcode exact/uniqueness）、`specs` exit 0、Python `test_specs` 9 tests OK。

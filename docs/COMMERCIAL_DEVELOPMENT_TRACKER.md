@@ -16,10 +16,10 @@
 |---|---|---|---|---|---|---|---|
 | 原始 P0–P2 | 122 | 101 | 28 | 19 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
-| 補充技術 | 73 | 24 | 11 | 9 | 0 | 2 | 119 |
+| 補充技術 | 72 | 24 | 11 | 10 | 0 | 2 | 119 |
 | UI/UX 微項 | 60 | 4 | 0 | 0 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 15 | 13 | 0 | 0 | 0 | 0 | 28 |
-| 合計 | 270 | 142 | 39 | 28 | 0 | 9 | 488 |
+| 合計 | 269 | 142 | 39 | 29 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
@@ -29,7 +29,7 @@
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 70 | 87 | 19 | 24 | 0 | 0 | 200 |
+| P0 | 69 | 87 | 19 | 25 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -379,7 +379,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | DM-04 | P1 | Demo 分享及 CTA — 公開 Demo 未好用私人示範；短片與 landing link；聯盟入口需同意；匿名事件入 DB。 | Landing /demo CTA 已存在；示範 banner 有申請試用 CTA；匿名 demo events 入 DB；未做短片及聯盟專屬 demo link | 短片/聯盟入口/轉化報表未做 | — | web/landing.html; ui.js; server/demo.py | demo_events | 同意/匿名統計 | test_reset_only... events | 短片/聯盟入口/轉化報表未做 | 8128b40 / 73396b1 | 77396b1 前一次 8128b40 CI 失敗已由 73396b1 修正；73396b1 CI 49548065280 + Security 49548063639 success | 短片/聯盟入口/轉化報表未做 | PARTIALLY IMPLEMENTED |
 | ST-01 | P0 | 最後一件競爭 — 已有 regression； staging 兩個不同登入裝置競爭同 SKU，只容許一張有效分配。 | 同 revision 兩獨立 SQLite 連線只允許一個有效修訂及 receipt；新增最後一件訂單重基準提交回歸。 | 隔離測試非真實商品 API；staging 雙登入裝置未驗。 | — | server/shop_commit.py; server/app.py; server/managed_validation.py; server/test_shop_commit.py; server/test_dispatch_cash.py; server/test_ledger.py; server/test_app.py | 無 schema 修改 | 保留既有交易鎖、權限、CSRF及帳簿歷史；不假稱銀行到帳 | test_shop_commit.py；test_app.py 最後一件競爭 | SQLite 7/7 PASS；帳簿抽取函式 11/11 PASS；新增完整 API 未執行 | — | 本輪 [skip ci] | 隔離測試非真實商品 API；staging 雙登入裝置未驗。 | PARTIALLY IMPLEMENTED |
 | ST-02 | P0 | 庫存三數字 — 實物、已預留、可售分開；預訂未到貨不可當現貨；交付扣實物，取消釋放已預留。 | 庫存清單顯示現貨／已預留／可售，出售及留貨扣減沿用店舖文件；test_app 涵蓋 expiry 讀寫及最後一件 paid direct vs hold 並行只一張成功；test.cjs 涵蓋 preorder stock/free/allocation 及 stock reason。 | 核心本機子集已執行通過；未完成完整 API／預訂到貨／角色矩陣／並行壓力及真機逐項驗收。 | — | ui.js; server/test_app.py; test.cjs | 沿用店舖文件（無新 SQL schema） | 沿用角色、revision CAS 及 writer lock；庫存數量以伺服器店舖文件為權威。 | test_app 庫存 expiry／release／last-unit 競爭；test.cjs preorder stock/free/allocation | 2026-12-16 本機完整 Python 376 tests OK (61 skipped)；test.cjs 48 groups PASS；逐項角色／預訂／並行／真機 NOT RUN。 | c08f8fc / 00ed3e8 | NOT RUN [skip ci] | 完整三庫存數字不變量、預訂／並行／角色／真機逐項驗收。 | PARTIALLY IMPLEMENTED |
-| ST-03 | P0 | 商品詳情 — 圖、名稱、SKU/條碼、規格、成本（角色限制）、售價、庫存、上架、低庫存、歷史變動。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
+| ST-03 | P0 | 商品詳情 — 圖、名稱、SKU/條碼、規格、成本（角色限制）、售價、庫存、上架、低庫存、歷史變動。 | 貨品詳情 modal 顯示圖片及額外圖片、名稱、貨號與獨立條碼、上架狀態、售價、成本（viewer 隱藏）、規格款式、現貨／已預留／可售、低庫存提示線、分類標籤及最近 10 筆庫存移動，並連到全部庫存異動。 | 2026-12-16 已補 details 顯示條碼／狀態／低庫存／成本（viewer 扣除成本）；Owner waived exact-head CI and accepted local VM tests + code review；冇 blocking acceptance gap。 | — | ui.js; tests/merchant_ui.cjs; Tallymint.html; web/index.html | — | viewer 模式不輸出成本；沿用現有角色 allowed() 與可見範圍，不改 server 規則。 | tests/merchant_ui.cjs product detail fields, barcode/search data and viewer cost redaction（VM modal HTML 檢查）；test.cjs 50 groups | 2026-12-16 node test.cjs 50 groups PASS；tests/merchant_ui.cjs PASS；tests/specs.cjs exit 0；owner local-verification acceptance。 | efef5166eeed566f57c83d2eb61d788393abaa29 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI; no blocking acceptance gap（真機視覺 optional follow-up）。 | VERIFIED |
 | ST-04 | P0 | 商品批量管理 — 搜尋/篩選後選取、上下架、批量價格、庫存調整預覽；選擇範圍清楚；舊成交價不變。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | ST-05 | P0 | 規格管理 — 新增/複製規格、可見第五款以後、同名不同 SKU、零庫存、下架/重新上架；不破壞歷史。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | ST-06 | P0 | CSV 匯入強化 — 已有 mapping/preview；BOM、編碼、錯誤行、重複 SKU、零 stock、覆蓋/加貨、過期 revision。 | 既有 CSV mapping/preview 增加來源行號與錯誤報告下載，沿用公式防護。 | BOM、編碼、空行、多行欄位、重試、並行、庫存覆蓋/加貨驗收未完成。 | — | core.js; ui.js; generated HTML; web/sw.js | — | 維持既有 preview/revision/commit；不套用錯誤資料。 | 待執行：相關 JS、browser E2E 及角色/裝置驗收 | 本輪按使用者要求沒有手動執行測試；僅核對生成規則及提交內容 | b0fa9bf1b8a50012962223a0d0e6df00d914a6cd | Exact-commit Actions pending | BOM、編碼、空行、多行欄位、重試、並行、庫存覆蓋/加貨驗收未完成。 | PARTIALLY IMPLEMENTED |

@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · ST-03 product detail fields, viewer cost redaction, PWA v37
+
+- Commit `efef5166eeed566f57c83d2eb61d788393abaa29`：detail modal 顯示 barcode、狀態、低庫存提示線、成本（viewer 隱藏）、供應商及最近庫存移動；`tests/merchant_ui.cjs` VM detail assertions PASS。
+- node test.cjs 50 groups PASS；merchant_ui PASS；specs exit 0；validate_tracker PASS。Owner CI waiver：ST-03 NOT REVIEWED → VERIFIED（local tests＋code review；tracker 記錄 OWNER CI WAIVED 2026-12-16）。PWA cache bump to `tmshop-cloud-v37`（web/sw.js）。
+- P0 → 25 VERIFIED／19 pending／87 partial／69 NOT REVIEWED；overall → 29／39／142／269／9。真機視覺 optional follow-up。
+
 ## 2026-12-16 · Independent barcode + owner CI waiver + local VERIFIED promotions
 
 - Commit `a23250eefb9ee0073fbdcb5f8c6bf837255cdf76`：可選獨立 `barcode`（normalize uppercase、不可與任何 SKU／barcode 重複、server validation、精確搜尋優先、variant／duplicate 清除）。`node test.cjs` 50 groups PASS；`merchant_ui.cjs` PASS（5000 SKU + barcode exact／uniqueness）；`specs` exit 0；`test_specs.py` 9 tests OK；server validate 接受有效 barcode、拒絕重複／等於 SKU／lowercase。
