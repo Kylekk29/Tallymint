@@ -376,6 +376,23 @@ async function test(){
  })()`));
  assert.deepEqual(avail,{on:true,after:true,off:false});
  console.log('PASS order success page shows updated available stock');
+ const searchUi=JSON.parse(run(`(()=>{
+  const saved={d,tab,customerQuery,shippingQuery,session,signupOptions,shippingFilter,summary:customerSummary};
+  try{
+   d=blank('SearchUI');session=null;signupOptions={};tab=6;shippingFilter='pending';customerQuery='';shippingQuery='';
+   customerSummary=()=>[];showCustomers('');const customerEmpty=document.querySelector('#customerRows').innerHTML;
+   customerSummary=()=>[{key:'a',name:'A',orders:[{id:'1',at:1}],latest:1,received:0}];showCustomers('zzz');const customerNoMatch=document.querySelector('#customerRows').innerHTML;
+   showShipping('');const shippingEmpty=document.querySelector('#shippingRows').innerHTML;
+   showShipping('zzz');const shippingNoMatch=document.querySelector('#shippingRows').innerHTML;
+   customerSummary=saved.summary;
+   const customersHtml=customers(),shippingHtml=shipping();
+   return JSON.stringify({hasCustomerReset:customersHtml.includes('customerReset'),hasShippingReset:shippingHtml.includes('shippingReset'),
+    customerEmpty:customerEmpty.includes('未有客戶紀錄'),customerNoMatch:customerNoMatch.includes('未有符合搜尋的客戶'),
+    shippingEmpty:shippingEmpty.includes('目前沒有待處理訂單'),shippingNoMatch:shippingNoMatch.includes('未有符合搜尋的訂單')});
+  }finally{({d,tab,customerQuery,shippingQuery,session,signupOptions,shippingFilter}=saved);customerSummary=saved.summary}
+ })()`));
+ assert.deepEqual(searchUi,{hasCustomerReset:true,hasShippingReset:true,customerEmpty:true,customerNoMatch:true,shippingEmpty:true,shippingNoMatch:true});
+ console.log('PASS customer/shipping search clear buttons and distinct empty states');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
