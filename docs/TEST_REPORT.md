@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · L12 multi-page operating report A4 PDF acceptance
+
+- Commit `c5988162c49e000dd81df5e105a222a31c5aba73`: filtered report print DOM retains period label, HKD/time, 實收 line; excludes sensitive contact/address fields and controls; A4 PDF has multiple pages and break-inside avoid.
+- browser full suite exit 0 port 8953; physical printer not tested.
+- L12 → VERIFIED；P0 56/2/73/69；overall 102/22/116/239/9；UI/UX 42.
+
 ## 2026-12-16 · G04 CRM cross-period reconciliation acceptance
 
 - Commit `e97b07462c25a07579c31d8ca436090cbc6cefe8`: CRM fixture with two same-name customers, unlinked legacy order, cross-month partial refund, full refund and due; group stats and advancedStats totals reconcile.

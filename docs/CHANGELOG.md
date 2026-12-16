@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · L12 多頁營運報告 PDF 驗收
+
+- 加 filtered analytics report print acceptance：同 range label、HKD、無敏感欄、A4 多頁 page.pdf、break-inside avoid。無產品程式變更。
+
 ## 2026-12-16 · G04 CRM 累計消費／跨期核數驗收
 
 - 加跨期 CRM totals 對年度 advancedStats、part/full refund、stable ID 分組及 legacy 不合併 assertions。無產品程式變更。

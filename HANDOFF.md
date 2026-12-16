@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · L12 營運報告 A4 PDF 多頁 → VERIFIED（最新）
+
+- Commit `c5988162c49e000dd81df5e105a222a31c5aba73`：browser 開「進階分析」→ printReport，print text 與畫面同 period label、HKD／香港時間、實收（訂單）；無收件人／電話／電郵／地址等敏感欄、無按鈕控件。A4 `page.pdf` 係多頁（page count >1）且 `.line break-inside:avoid`。
+- `node test.cjs` 未改；browser full suite exit 0（port 8953）。實體打印機／裝置未另測（唔阻 A4 PDF acceptance）。
+- Tracker：**L12 → VERIFIED**；P0 56 V／2 pending／73 partial／69 NR；overall 102／22／116／239／9；UI/UX 42。
+
 ## 2026-12-16 · G04 CRM 累計消費／跨期對帳 → VERIFIED（最新）
 
 - Commit `e97b07462c25a07579c31d8ca436090cbc6cefe8`：新增 core test fixture（兩個同名但 stable customerId 不同、legacy 未連結 order、跨月部分退款、全退、未付尾數）。逐組 received／net／spent／paidCount／due 正確；groups `received` 等於 `advancedStats(shop,'2026').received`，`received-net` 等於 refunds，order count 等於 5；同名 unlinked legacy 無併入。
