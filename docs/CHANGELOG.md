@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · G13 客戶匯出 UI／審計驗收
+
+- 加 customer export server audit assert 及 browser 3/6 欄下載 acceptance。無產品程式變更。
+
 ## 2026-12-17 · L03 渠道 CSV snapshot 驗收／G10 evidence correction
 
 - L03 加改名後 CSV 逐欄對 stats 的 browser acceptance；更正 G10 browser assertions（18e332c）並重跑 port8961／8963 取得真正 evidence；F20 reload toast wait 次序穩定化。

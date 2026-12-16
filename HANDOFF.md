@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · G13 客戶 CSV 匯出（下載／最少欄位／審計）→ VERIFIED（最新）
+
+- Commit `8ea69aea7dab853abb5bf96952785293098482ea`：server `test_customer_export_scopes_and_minimizes_contacts` 加 `admin_audit` assert：basic、contacts 各一條 `customers.export`，target=`channel-shop`、detail=`basic`／`contacts`；cross-workspace denied 不新增。browser G13：dispatch customerExport UI，default dialog 3 欄（客戶編號／名稱／狀態）下載；勾 contact 後 6 欄（加 Instagram／電話／電郵）；檔名 `customers-YYYY-MM-DD.csv`。
+- `python -m unittest test_sales_channels.SalesChannelTests.test_customer_export_scopes_and_minimizes_contacts -v` exit 0；browser full suite exit 0（port 8965）。
+- Tracker：**G13 → VERIFIED**；P0 64 V／2 pending／65 partial／69 NR；overall 110／22／108／239／9；UI/UX 42。
+
 ## 2026-12-17 · L03 渠道改名後 CSV snapshot 對帳／G10 evidence correction（最新）
 
 - Commit `9e080091214560941a6de06020a51f36695da7ba`：browser L03 用 temporary synthetic shop（channel catalog 改名『改名後』、order snapshot 仍『原名』、2027-01 total1000 fee100 cost100）→ exportSalesChannels CSV：仍用原名、無 newName row，11 個 numeric 欄全部等於 salesChannelStats；finally restore d／reportRange／signupOptions。

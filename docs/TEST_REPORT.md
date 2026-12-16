@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-17 · G13 customer export download, minimization and audit acceptance
+
+- Commit `8ea69aea7dab853abb5bf96952785293098482ea`: server audit asserts basic/contacts actor and detail, denied does not add; browser UI default 3-column download, contact opt-in 6-column download.
+- targeted server unittest exit 0; browser full suite exit 0 port 8965.
+- G13 → VERIFIED；P0 64/2/65/69；overall 110/22/108/239/9；UI/UX 42.
+
 ## 2026-12-17 · L03 channel CSV snapshot rename reconciliation
 
 - Commit `9e080091214560941a6de06020a51f36695da7ba`: browser synthetic shop with renamed custom channel catalog while order snapshot remains original; exported sales-channel CSV retains snapshot name and every numeric column equals salesChannelStats.
