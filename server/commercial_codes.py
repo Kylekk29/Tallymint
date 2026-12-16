@@ -476,6 +476,48 @@ def _coupon_values(p, policy, now):
     }
 
 
+def preview_coupon(c, p, policy, now):
+    """Validate and calculate a new coupon without writing anything."""
+    values = _coupon_values(p, policy, now)
+    code = normalize_coupon(p.get("code"))
+    if c.execute("SELECT 1 FROM coupon_campaigns WHERE code=?", (code,)).fetchone():
+        raise ValueError("duplicate coupon code")
+    raw = _raw_policy(policy)
+    quotes = []
+    for plan in PRICED_PLANS:
+        if values["eligible_plan"] not in ("", "any", plan):
+            continue
+        base = raw["plan_prices"].get(plan)
+        if type(base) is not int or base <= 0:
+            continue
+        if values["kind"] == "amount":
+            discount = min(values["amount_minor"], base)
+        elif values["kind"] == "percent":
+            discount = (base * values["bps"] + 5000) // 10000
+        else:
+            if values["fixed_price_minor"] > base:
+                quotes.append({"plan": plan, "original_minor": base, "discount_minor": 0,
+                               "payable_minor": base, "available": False,
+                               "reason": "固定優惠價高於此方案標準價，無法使用"})
+                continue
+            discount = base - values["fixed_price_minor"]
+        payable = base - discount
+        quotes.append({"plan": plan, "original_minor": base, "discount_minor": discount,
+                       "payable_minor": payable, "available": payable > 0,
+                       "reason": "" if payable > 0 else "折後應付為 HK$0；零元政策未批准，兌換時會被拒"})
+    return {
+        "code": code, "name": values["name"], "kind": values["kind"],
+        "amount_minor": values["amount_minor"], "bps": values["bps"],
+        "fixed_price_minor": values["fixed_price_minor"],
+        "eligible_plan": values["eligible_plan"] or "any",
+        "eligible_first_payment": bool(values["eligible_first_payment"]),
+        "valid_from": values["valid_from"], "valid_to": values["valid_to"],
+        "max_uses": values["max_uses"], "max_shops": values["max_shops"],
+        "per_shop_limit": values["per_shop_limit"], "cycle_limit": values["cycle_limit"],
+        "policy_version": values["policy_version"], "plan_quotes": quotes,
+    }
+
+
 def _insert_coupon_version(c, coupon_id, version, values, actor, now, reason):
     c.execute(
         """INSERT INTO coupon_versions(coupon_id,version,name,kind,amount_minor,bps,fixed_price_minor,currency,

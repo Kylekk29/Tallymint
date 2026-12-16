@@ -206,6 +206,45 @@ class CommercialCodeTests(unittest.TestCase):
             )
         )
 
+    def test_coupon_preview_is_read_only_and_matches_quote_arithmetic(self):
+        now = app.now()
+        body = {
+            "name": "Preview 15", "code": "PREVIEW15", "kind": "percent", "bps": 1500,
+            "valid_from": now - 10, "valid_to": now + 3600, "max_uses": 5,
+            "per_shop_limit": 2, "max_shops": 5, "eligible_plan": "", "cycle_limit": 1,
+        }
+        before = self.call("/api/admin/coupons", cookie=self.admin)
+        preview = self.call("/api/admin/coupons/preview", "POST", body, self.admin)
+        self.assertEqual(preview["status"], "200 OK", preview)
+        pv = preview["json"]["preview"]
+        self.assertEqual(pv["code"], "PREVIEW15")
+        quotes = {q["plan"]: q for q in pv["plan_quotes"]}
+        for plan, base in (("pro", 2900), ("max", 5900)):
+            discount = (base * 1500 + 5000) // 10000
+            self.assertEqual(quotes[plan]["original_minor"], base)
+            self.assertEqual(quotes[plan]["discount_minor"], discount)
+            self.assertEqual(quotes[plan]["payable_minor"], base - discount)
+            self.assertTrue(quotes[plan]["available"])
+        after = self.call("/api/admin/coupons", cookie=self.admin)
+        self.assertEqual(len(after["json"]["coupons"]), len(before["json"]["coupons"]))
+        self.assertEqual(self.create_coupon(**body)["status"], "201 Created")
+        duplicate = self.call("/api/admin/coupons/preview", "POST", body, self.admin)
+        self.assertEqual(duplicate["status"], "400 Bad Request")
+        zero = self.call("/api/admin/coupons/preview", "POST", {**body, "code": "ZERO99", "bps": 9999}, self.admin)
+        self.assertEqual(zero["status"], "200 OK", zero)
+        zero_quotes = {q["plan"]: q for q in zero["json"]["preview"]["plan_quotes"]}
+        self.assertFalse(zero_quotes["pro"]["available"])
+        self.assertEqual(zero_quotes["pro"]["payable_minor"], 0)
+        self.assertIn("零元", zero_quotes["pro"]["reason"])
+        self.assertTrue(zero_quotes["max"]["available"])
+        self.assertEqual(zero_quotes["max"]["payable_minor"], 1)
+        self.assertEqual(self.call("/api/admin/coupons/preview", "POST", body)["status"].split()[0] in ("401", "403"), True)
+        cookie = self.register("previewbuyer")
+        quote = self.call("/api/commercial/coupon/quote", "POST", {"code": "PREVIEW15", "plan": "pro"}, cookie)
+        self.assertEqual(quote["status"], "200 OK", quote)
+        self.assertEqual(quote["json"]["quote"]["discount_minor"], quotes["pro"]["discount_minor"])
+        self.assertEqual(quote["json"]["quote"]["payable_minor"], quotes["pro"]["payable_minor"])
+
     def test_coupon_creation_quote_roles_limits_and_no_side_effects(self):
         for invalid in (
             {"kind": "percent", "bps": 10000},

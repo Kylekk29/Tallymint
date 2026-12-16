@@ -995,6 +995,10 @@ def application(e,start):
      return send("200 OK",{"ok":True,"policy":commercial_policy.public(c)})
     if path=="/api/admin/coupons" and method=="GET":
      return send("200 OK",{**commercial_codes.list_coupons(c,now()),"claims":commercial_codes.list_claims(c)})
+    if path=="/api/admin/coupons/preview" and method=="POST":
+     try:preview=commercial_codes.preview_coupon(c,p,commercial_policy.active(c),now())
+     except ValueError:return send("400 Bad Request",{"error":"優惠碼設定不正確、重複或超出限制"})
+     return send("200 OK",{"ok":True,"preview":preview})
     if path=="/api/admin/coupons" and method=="POST":
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
