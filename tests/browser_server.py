@@ -27,7 +27,7 @@ for flag in (
     "TALLY_PREORDERS",
     "TALLY_PARTNER_PROMOS",
 ):
-    os.environ[flag] = "1" if "--all-p2" in sys.argv[2:] else "0"
+    os.environ[flag] = "1" if ("--all-p2" in sys.argv[2:] or flag == "TALLY_CUSTOMERS" and os.environ.get("TALLY_TEST_CUSTOMERS") == "1") else "0"
 import app
 from development import DevelopmentServer
 
