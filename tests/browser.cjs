@@ -20,6 +20,15 @@ async function auditPages(page,width){
   if(tab===0)assert.equal(await page.locator('#tiles [data-do^="edit:"]').count(),0);
   assert.equal(await nav.getAttribute('aria-current'),'page');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),width+'px '+title+' horizontal overflow');
+  if(tab===5&&width===390){
+   const chart=await page.evaluate(()=>{
+    const els=[...document.querySelectorAll('.analytics .ticks span,.analytics .dates span')].filter(el=>el.getClientRects().length);
+    return {count:els.length,min:Math.min(...els.map(el=>parseFloat(getComputedStyle(el).fontSize))),overflow:els.filter(el=>{const r=el.getBoundingClientRect();return r.left<-1||r.right>innerWidth+1}).length};
+   });
+   assert.ok(chart.count>=3,'chart labels must be visible');
+   assert.ok(chart.min>=12,'mobile chart labels must be at least 12px');
+   assert.equal(chart.overflow,0,'mobile chart labels must fit viewport');
+  }
   if(width<=760&&secondary)assert.equal(await page.locator('nav [data-do=more]').getAttribute('aria-current'),'true');
   if(width===390||width===1366)await page.screenshot({path:path.join(artifacts,'audit-'+width+'-tab-'+tab+'.png')});
  }
