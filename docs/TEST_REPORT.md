@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · PAGE-UX-21 quick month controls and current browser suite
+
+- Commit `2ace0c157ef5fb4725505b210da513a90882c438`: monthNow/monthPrev buttons and shiftMonth boundary helper; PWA v47.
+- tests/merchant_ui.cjs month boundary VM test PASS；node test.cjs 51 groups PASS；current tests/browser.cjs full suite exit 0.
+- PAGE-UX-21 NOT REVIEWED → PARTIAL；UI/UX 19/0/10/63；overall 60/25/137/257/9.
+
 ## 2026-12-16 · PAGE-UX-16 order list sort and whole-row activation
 
 - Commit `707629cb5f52139e8ec4e4796048d2d49c1867ee`: four order sort modes, sort select, whole-row role=link/click+Enter delegation ignoring inner controls; PWA v46.

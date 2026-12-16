@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · PAGE-UX-21 本月／上月 quick controls + current browser PASS（最新）
+
+- Commit `2ace0c157ef5fb4725505b210da513a90882c438`：報表新增「本月」「上月」quick buttons；`shiftMonth(ym,delta)` 處理跨年；切換會 reset `reportRange`；原有月份 input／自訂日期保留。PWA v47。
+- 同輪重跑現行 `tests/browser.cjs`：**exit 0**（9 merchant pages × 360/390/430/320、1366/1024/820/768；report 390 screenshot；core flows/discount/MFA/admin/mobile）。VM month boundary test PASS（2026-01→2025-12、2025-12→2026-01、2024-03→2024-02）。
+- Tracker: PAGE-UX-21 NOT REVIEWED → **PARTIALLY IMPLEMENTED**（quick buttons 已做；mobile chart readability 未有獨立 assertion）。Counts: UI/UX 19 V／0 pending／10 partial／63 NR；P0 37／5／89／69；overall 60／25／137／257／9。
+
 ## 2026-12-16 · PAGE-UX-16 訂單排序及整列可點（最新，仍 PARTIAL）
 
 - Commit `707629cb5f52139e8ec4e4796048d2d49c1867ee`：訂單清單加排序 select（最近開單優先／最早／金額高至低／金額低至高）；order row 加 `data-order-open`、`role=link`、`tabindex=0`，delegated click + Enter 開單，會忽略內層 button／input／select／label；清單 orderCount 顯示當前排序 label。PWA v46。
