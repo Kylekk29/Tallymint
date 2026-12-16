@@ -53,6 +53,18 @@ async function test(){
  assert.deepEqual([...crm.clipboard],['收件人：同名\n電話：12345678\n地址／取件點：<門市>'])
  assert.deepEqual([...crm.denied],Array(6).fill(true))
  console.log('PASS same-name history pagination and shipping copy role, archive, edit and shop checks')
+ const fallback=await run(`(async()=>{
+  const nav=navigator.clipboard,query=document.querySelector,oldModal=modal;let body='';
+  try{
+   navigator.clipboard={writeText:async()=>{throw Error('denied')}};
+   document.querySelector=()=>({focus(){},select(){}});
+   modal=(title,html)=>{body=html};
+   const ok=await copy('收件人：同名\\n電話：12345678');
+   return JSON.stringify({ok,manual:body.includes('未能自動複製'),text:body.includes('收件人：同名'),phone:body.includes('12345678')});
+  }finally{navigator.clipboard=nav;document.querySelector=query;modal=oldModal}
+ })()`);
+ assert.deepEqual(JSON.parse(fallback),{ok:false,manual:true,text:true,phone:true});
+ console.log('PASS clipboard denial fallback shows manual copy text instead of false success');
  const start=performance.now()
  const matches=run(`(()=>{
   const saved={d,q,filter,tab};
