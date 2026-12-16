@@ -143,6 +143,8 @@ function validateVariant(i){
   check(mergeEqual(f.specs,i.specs)&&f.color===i.color&&f.size===i.size,'規格與顯示資料不一致，請核對後重試')
  }else{clean(i.color,40);clean(i.size,30)}
 }
+function cleanSkuHistory(value){if(value===undefined)return undefined;check(Array.isArray(value),'舊貨號紀錄格式有誤');const list=value.map(v=>clean(v,40).toUpperCase());check(new Set(list).size===list.length,'舊貨號紀錄不可重複');return list}
+function skuCodeSet(item){return [item.sku,...(Array.isArray(item.skuHistory)?item.skuHistory:[]),item.barcode].filter(Boolean).map(code=>String(code).toUpperCase())}
 function sameVariant(a,b){return ['sku','color','size'].every(k=>a[k]===b[k])&&mergeEqual(a.specs,b.specs)}
 function attributeRows(item){
  return item.specs??[{label:'顏色',value:item.color},{label:'尺碼',value:item.size}]
@@ -168,7 +170,7 @@ function variantGrid(source,prefix,axes){
 function upsert(d,i,pro,stockReason){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
-i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');check(!i.barcode||!d.items.some(v=>v.id!==i.id&&(v.barcode===i.barcode||v.sku===i.barcode))&&i.barcode!==i.sku,'此條碼與其他貨號或條碼重複');i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');check(!i.barcode||!d.items.some(v=>v.id!==i.id&&(v.barcode===i.barcode||v.sku===i.barcode))&&i.barcode!==i.sku,'此條碼與其他貨號或條碼重複')
+i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');i.skuHistory=cleanSkuHistory(i.skuHistory);const ownCodes=skuCodeSet(i);check(new Set(ownCodes).size===ownCodes.length,'貨號、條碼及舊貨號紀錄不可重複');const usedCodes=new Set(d.items.filter(v=>v.id!==i.id).flatMap(skuCodeSet));check(!ownCodes.some(code=>usedCodes.has(code)),'此貨號、條碼或舊貨號與其他貨品重複')
 if(Object.hasOwn(i,'specs'))Object.assign(i,specFields(i.specs))
 else{i.color=clean(i.color,40);i.size=clean(i.size,30)}
 check(!d.items.some(v=>v.id!==i.id&&(v.sku===i.sku||v.barcode===i.sku)),'此貨號已使用')
@@ -891,12 +893,16 @@ function pickingList(shop,mode='all'){
 }
 
 function validateMergedShop(d){
- const items=new Map(),skus=new Set(),variants=new Set(),orders=new Set(),numbers=new Set();
+ const items=new Map(),skus=new Set(),variants=new Set(),orders=new Set(),numbers=new Set(),codes=new Set();
  for(const i of d.items){
   check(Number.isSafeInteger(i.stock)&&i.stock>=held(d,i.id)&&i.stock<=999999,'合併後庫存不足或超出上限')
   validateVariant(i)
   const key=variantKey(i)
   check(!items.has(i.id)&&!skus.has(i.sku)&&!variants.has(key),'合併後出現重複貨品')
+  cleanSkuHistory(i.skuHistory)
+  const ownCodes=skuCodeSet(i)
+  check(new Set(ownCodes).size===ownCodes.length&&!ownCodes.some(code=>codes.has(code)),'合併後出現重複貨號或條碼')
+  ownCodes.forEach(code=>codes.add(code))
   items.set(i.id,i);skus.add(i.sku);variants.add(key)
  }
  for(const o of d.orders){

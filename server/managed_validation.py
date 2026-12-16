@@ -248,12 +248,18 @@ def validate(d,user):
         if len(set([image,*extra]))!=len(extra)+1:return False
         if "art" in i and (not isinstance(i["art"],list) or len(i["art"])!=3 or i["art"][0] not in ("tee","bag","cap","mug","pack","scarf") or not all(isinstance(c,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",c) for c in i["art"][1:])):return False
         if "barcode" in i and (not isinstance(i['barcode'],str) or (i['barcode'] and not re.fullmatch(r"[A-Z0-9._-]{1,64}",i['barcode']))):return False
+        history=i.get("skuHistory",[])
+        if not isinstance(history,list) or any(not text(code,40) for code in history):return False
+        if len({code.upper() for code in history})!=len(history):return False
         items[key]=i;skus.add(sku);variants.add(variant)
-    barcodes=set()
+    codes=set()
     for item in items.values():
-        barcode=item.get('barcode','')
-        if barcode and (barcode in barcodes or barcode in skus):return False
-        if barcode:barcodes.add(barcode)
+        history=item.get('skuHistory',[])
+        for code in [item['sku'],item.get('barcode',''),*history]:
+            if not code:continue
+            code=code.upper()
+            if code in codes:return False
+            codes.add(code)
     batches=preorder_batches.records(d,items)
     if batches is None:return False
     orders={};numbers=set();held={}

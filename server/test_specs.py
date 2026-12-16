@@ -157,3 +157,25 @@ class GalleryTests(unittest.TestCase):
         for invalid in [paths,[paths[0]],[paths[1].replace("/shop/","/other/")],[paths[1]]*2]:
             data["items"][0]["extraImages"]=invalid
             self.assertFalse(ledger.validate(data,"shop"))
+
+
+class SkuHistoryTests(unittest.TestCase):
+    def test_history_shape_global_uniqueness_and_transition(self):
+        old=shop(product(sku="OLD-A"))
+        renamed=shop(product(sku="NEW-A",skuHistory=["OLD-A"]))
+        self.assertTrue(ledger.validate(renamed,"demo"))
+        self.assertTrue(ledger.valid_transition(old,renamed,1000,actor="owner"))
+        for history in ("OLD-A",{"OLD-A":1},[1],[""],["x"*41],["NEW-A"],["old-a","OLD-A"]):
+            with self.subTest(history=history):
+                self.assertFalse(ledger.validate(shop(product(sku="NEW-A",skuHistory=history)),"demo"))
+        for extra in [
+            product(id="B",sku="OLD-A",name="Other",color="Blue",size="L"),
+            product(id="B",sku="B-1",name="Other",color="Blue",size="L",barcode="OLD-A"),
+            product(id="B",sku="B-1",name="Other",color="Blue",size="L",skuHistory=["NEW-A"]),
+            product(id="B",sku="B-1",name="Other",color="Blue",size="L",barcode="NEW-A"),
+        ]:
+            with self.subTest(extra=extra):
+                self.assertFalse(ledger.validate(shop(product(sku="NEW-A",skuHistory=["OLD-A"]),extra),"demo"))
+        reuse=shop(product(sku="NEW-A",skuHistory=["OLD-A"]),
+                   product(id="B",sku="OLD-A",name="Other",color="Blue",size="L"))
+        self.assertFalse(ledger.valid_transition(old,reuse,1000,actor="owner"))

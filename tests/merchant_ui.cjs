@@ -123,7 +123,7 @@ async function test(){
    let dupBarcode=false,skuUsedAsBarcode=false,barcodeUsedAsSku=false;
    try{upsert(d,{...base,id:'c',sku:'SKU-C',name:'Bag C',barcode:'471000222'},null)}catch(e){dupBarcode=/重複/.test(e.message)}
    try{upsert(d,{...base,id:'e',sku:'SKU-E',name:'Bag E',barcode:'SKU-A'},null)}catch(e){skuUsedAsBarcode=/重複/.test(e.message)}
-   try{upsert(d,{...base,id:'d',sku:'471000222',name:'Bag D',barcode:''},null)}catch(e){barcodeUsedAsSku=/已使用/.test(e.message)}
+   try{upsert(d,{...base,id:'d',sku:'471000222',name:'Bag D',barcode:''},null)}catch(e){barcodeUsedAsSku=/已使用|重複/.test(e.message)}
    return JSON.stringify({byBarcode,bySku,dupBarcode,skuUsedAsBarcode,barcodeUsedAsSku,barcode:d.items[0].barcode})
   }finally{({d,q,filter,tab,catalogSort}=saved)}
  })()`));
@@ -286,6 +286,28 @@ async function test(){
  run("d.items[0].cost=75; d.orders[0].lines[0].cost=50")
  assert.match(run("report()"),/貨品毛利<b class="amount">HK\$5<\/b>/)
  assert.match(run("report()"),/目前現貨成本<b>HK\$2.25<\/b>/)
+ const skuh=JSON.parse(run(`(()=>{
+  const saved={d,q,filter,tab,catalogSort};
+  try{
+   tab=8;filter='all';q='';catalogSort='recent';d=blank('SKU History');
+   const base={price:100,cost:0,low:0,stock:1,color:'黑',size:'M'};
+   upsert(d,{...base,id:'a',sku:'OLD-A',name:'Bag A'},null);
+   upsert(d,{...base,id:'a',sku:'NEW-A',name:'Bag A',skuHistory:['OLD-A']},null);
+   const hist=d.items[0].skuHistory;
+   let dupSku=false,dupBarcode=false,historyUsesOther=false,malformed=false,dupHistory=false,mergeReject=false;
+   try{upsert(d,{...base,id:'b',sku:'OLD-A',name:'Bag B'},null)}catch(e){dupSku=/重複/.test(e.message)}
+   try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',barcode:'OLD-A'},null)}catch(e){dupBarcode=/重複/.test(e.message)}
+   try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:['NEW-A']},null)}catch(e){historyUsesOther=/重複/.test(e.message)}
+   try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:'OLD-A'},null)}catch(e){malformed=/格式/.test(e.message)}
+   try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:['OLD-X','old-x']},null)}catch(e){dupHistory=/重複/.test(e.message)}
+   const merged=structuredClone(d);merged.items.push({...merged.items[0],id:'b',sku:'OLD-A',name:'Bag B'});
+   try{validateMergedShop(merged)}catch(e){mergeReject=/重複/.test(e.message)}
+   q='OLD-A';const found=stockRows().map(r=>r.i.id);
+   return JSON.stringify({hist,dupSku,dupBarcode,historyUsesOther,malformed,dupHistory,mergeReject,found,count:d.items.length});
+  }finally{({d,q,filter,tab,catalogSort}=saved)}
+ })()`));
+ assert.deepEqual(skuh,{hist:['OLD-A'],dupSku:true,dupBarcode:true,historyUsesOther:true,malformed:true,dupHistory:true,mergeReject:true,found:['a'],count:1});
+ console.log('PASS skuHistory blocks old-SKU/barcode reuse and remains exactly searchable');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
