@@ -72,7 +72,7 @@ def master_tasks(document):
         if actual != count:
             raise ValueError(f"Master plan {label}: expected {count} IDs, found {actual}")
     original = Counter(priority for section, priority in tasks.values() if section == 3)
-    if original != {"P0": 65, "P1": 114, "P2": 91}:
+    if original != {"P0": 123, "P1": 97, "P2": 50}:
         raise ValueError(f"Unexpected original engineering priorities: {dict(original)}")
     return tasks
 

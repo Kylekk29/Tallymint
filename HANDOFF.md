@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 — 產品負責人調整 P0 商戶核心範圍
+
+Kyle 指定商品及庫存（分類、多圖、複製、規格批量生成、批量改價/補貨、盤點、Excel、條碼、供應商、補貨建議）、訂單管理（延期、已付款改單、訂金尾數及分次付款、部分取消/退款、標籤、時間線、複製、PDF 收據）、CRM、營運報表為 P0 核心，而非可延後的 P1/P2。將直接相關依賴（圖片處理、盤點差異、匯入錯誤、搜尋、庫存歷史、普通改單、折扣、款項更正、備註、渠道、日期範圍、毛利/退款口徑及匯出等）一併升級。原有安全、私隱、交易及正式收費放行門檻仍為 P0，安全阻礙優先；未批准的政策/跨方案/實際收款仍不可自行開放。依賴順序先驗現有核心交易與資料可靠性，再商品庫存、訂單/款項、CRM、報表；P3 不變。所有既有驗收狀態、證據、ID 及具體要求保留；調整優先級不是完成實作。
+
+升級原始 ID（58）：E01 E02 E03 E04 E05 E06 E08 E09 E10 E12 E13 E15 E16 E19 E20 E21；F07 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 F24；G01 G02 G03 G04 G05 G06 G07 G08 G09 G10 G12 G13 G16；L01–L16。補充技術 ID（20）：ST-03 ST-04 ST-05 ST-06 ST-08 ST-09 ST-10；OR-05 OR-06 OR-07 OR-09；CRM-01 CRM-02 CRM-04；PAY-03 PAY-04；FIN-01 FIN-02 FIN-03 FIN-04。共 78 個由 P1/P2 改為 P0，沒有新增需求 ID。Excel 不再屬可延後項目；P3 手工合併客戶、自動收款及架構重寫仍暫緩。
+
+- Base `b44063feaeccdf22fcd0a9d399a746e766e83cf4`. P0 now 200 IDs (previously 122); P1 129, P2 58, UI 92, P3 9. Refer to Tracker summary for each status. No functional code changed and no new VERIFIED. The updated validator passed on the available older local snapshot; exact latest remote plan/tracker were independently checked for 488 unique IDs, priorities, counts and preservation of evidence/status. No new functional or browser tests run. [skip ci] respects owner quota restriction.
+
 ## Locked catalogue guard (2026-12-16)
 
 - Base `fd0fd7adb119bbf2cc395d6f1d5e4cc5241c1e9b`. New direct orders and reservations for existing items now require matching locked prior catalogue identity, price and cost, and must not restore an archived item in the same revision. Existing opening imports for previously unknown items remain compatible. No historical order, schema, payment or frontend changes.

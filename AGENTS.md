@@ -5,6 +5,10 @@ Deliver the existing P0–P2 commercial master plan incrementally, with evidence
 
 Use the current user's instructions for commit/push authority. If authorized, commit and push **only your scoped, reviewed and tested changes** to main; otherwise leave them local with a clear diff. Never force-push, reset --hard, delete a local database, deploy production, make real payments, contact third parties, or stage unrelated user changes. P3 is excluded.
 
+## Owner priority override (2026-12-16)
+
+The master plan and tracker now classify the owner-selected inventory, order management, CRM and reporting scope and direct dependencies as P0. Follow those current IDs, not historic counts or P2 labels. Existing P0 safety/transaction/privacy/release guards take precedence; validate implemented features before adding new ones. Complete remaining P0 before P1/P2. This does not authorize live charging, policy changes or P3.
+
 ## Start once, then execute
 1. Run git status --short --branch, git rev-parse HEAD, git fetch origin and check origin/main and exact-head Actions. Inspect existing dirty diffs. Do not assume local changes are yours. If a fast-forward would overwrite them, preserve them and work on a nonconflicting scope; report the conflict. Do not silently stash, discard or include them.
 2. Read HANDOFF.md, DEEPSEEK_HANDOFF.md, the master plan and tracker schema. Run python validate_tracker.py. Use task_queue.py for bounded task context instead of repeatedly loading the entire 488-row register.
