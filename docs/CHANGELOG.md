@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · F17 內部備註私隱驗收
+
+- 加 public query／default reply／customer export no-memo assertions；erase 清 internalHistory；backup owner-only 權限驗證。無產品程式變更。
+
 ## 2026-12-16 · F20 reload 草稿保留及手機購物籃覆核
 
 - 複製舊單草稿只將 cart／draftId 存 sessionStorage，reload 後重驗可售再恢復；登出清 storage。PWA cache v62。

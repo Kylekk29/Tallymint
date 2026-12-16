@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F17 內部備註私隱核查 → VERIFIED（最新）
+
+- Commit `b9f3a862d069299c73a2f2218634af1aaa7fd1a3`（tests only）：browser privacy probe 確認 `<b>內部備註</b>` 唔出現於 publicOrders、所有可用 default replies、customers export（contact false／true）。VM 驗 default reply 冇 memo；`allowed('backup')` owner true／editor/viewer false；`transition(...,'erase')` 之後 `internalHistory` 完全移除。
+- node test.cjs 52 groups PASS；merchant_ui PASS；browser full suite exit 0（port 8947）；PWA 仍 v62。
+- Tracker：**F17 → VERIFIED**；P0 49 V／2 pending／80 partial／69 NR；overall 95／22／123／239／9；UI/UX 42。
+
 ## 2026-12-16 · F20 複製舊單草稿 reload／手機覆核 → VERIFIED（最新）
 
 - Commit `4ad5a2644cff23bf3c3a5c323468dbd20ddf8265`：新增 sessionStorage checkout draft checkpoint（只存 cart item id→qty＋draftId，不存 customer／地址）；pagehide／操作時 stash，reload 經 `restoreCheckoutDraft()` 驗 current free、drop 下架或可售不足 item、回 tab0 並 toast 重新核對；登出／成功開單／clear 清 storage。PWA v62。

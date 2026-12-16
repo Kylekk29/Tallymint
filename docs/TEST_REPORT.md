@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F17 internal memo privacy acceptance
+
+- Commit `b9f3a862d069299c73a2f2218634af1aaa7fd1a3`: browser privacy probe confirms memo absent from publicOrders, all default replies and customers export (contact false/true); VM confirms reply no memo, backup allowed owner-only, erase removes internalHistory.
+- node test.cjs 52 groups PASS; merchant_ui PASS; browser full suite exit 0 port 8947.
+- F17 → VERIFIED；P0 49/2/80/69；overall 95/22/123/239/9；UI/UX 42.
+
 ## 2026-12-16 · F20 checkout draft reload and mobile acceptance
 
 - Commit `4ad5a2644cff23bf3c3a5c323468dbd20ddf8265`: sessionStorage stores only cart id/qty and draftId; pagehide stash; restore revalidates current free, drops unavailable, resets tab0 with recheck toast; logout clear.
