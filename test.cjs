@@ -185,6 +185,14 @@ await test('channel rename and archival preserve order labels and later partial 
  assert.equal(refunds.length,1);assert.equal(refunds[0].name,'舊名');
  assert.equal(refunds[0].refunds,100n);assert.equal(refunds[0].orders,0);
 });
+await test('channel report attributes multiple partial refunds by payment date and preserves the snapshot label',()=>{
+ const shop=blank('Channel partials');shop.salesChannels=[{id:'custom',name:'改名後',archived:false}];
+ shop.orders=[{id:'o',at:Date.UTC(2026,11,31,16),state:'sent',paymentVersion:1,total:1000,fee:0,lines:[{id:'x',sku:'X',qty:1,cost:100,costKnown:true}],salesChannel:{id:'custom',name:'原名'}}];
+ shop.money=[{order:'o',date:'2027-01-01',amount:1000},{order:'o',date:'2027-02-01',amount:-200},{order:'o',date:'2027-03-01',amount:-300},{order:'o',date:'2027-04-01',amount:-100}];
+ const jan=salesChannelStats(shop,'2027-01'),feb=salesChannelStats(shop,'2027-02'),mar=salesChannelStats(shop,'2027-03'),apr=salesChannelStats(shop,'2027-04'),pick=rows=>rows.find(r=>r.id==='custom');
+ assert.equal(pick(jan).name,'原名');assert.equal(pick(jan).orders,1);assert.equal(pick(jan).revenue,1000n);assert.equal(pick(jan).received,1000n);assert.equal(pick(jan).refunds,0n);assert.equal(pick(jan).unallocatedRefund,true);
+ assert.equal(pick(feb).name,'原名');assert.equal(pick(feb).refunds,200n);assert.equal(pick(feb).received,0n);assert.equal(pick(feb).orders,0);assert.equal(pick(mar).refunds,300n);assert.equal(pick(apr).refunds,100n);assert.equal([jan,feb,mar,apr].reduce((a,r)=>a+pick(r).refunds,0n),600n);
+});
 await test('new-order customer entry warns for similar customers and requires distinct confirmation',()=>{
  const saved={d,session,signupOptions};
  try{
