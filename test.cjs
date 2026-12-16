@@ -172,6 +172,18 @@ await test('channel rename and archival preserve order labels and later partial 
  assert.equal(refunds.length,1);assert.equal(refunds[0].name,'舊名');
  assert.equal(refunds[0].refunds,100n);assert.equal(refunds[0].orders,0);
 });
+await test('new-order customer entry warns for similar customers and requires distinct confirmation',()=>{
+ const saved={d,session,signupOptions};
+ try{
+  session={managed:true,role:'owner'};signupOptions={customers:true};d=blank('New order duplicate hint');
+  const existing=saveCustomer(d,null,{name:'Ada',phone:'91234567'});
+  const base={customerPick:'__new__',customer:'Ada',newPhone:'9123 4567',ship:'自取'};
+  let blocked=false;try{checkoutCustomer(d,base)}catch(e){blocked=/相似客戶/.test(e.message)}assert.equal(blocked,true);assert.equal(d.customers.length,1);
+  const id=checkoutCustomer(d,{...base,keepDistinct:true});assert.ok(id&&id!==existing.id);assert.equal(d.customers.length,2);assert.equal(d.customers.find(c=>c.id===id).name,'Ada');
+  const other=checkoutCustomer(d,{customerPick:'__new__',customer:'Unique',newPhone:'98765432',ship:'自取'});assert.ok(other);assert.equal(d.customers.length,3);
+  assert.match(customerPicker(true),/id="customerMatchWarning"/);
+ }finally{d=saved.d;session=saved.session;signupOptions=saved.signupOptions}
+});
 await test('CRM separates outstanding deposits, refunded purchases, similar names and tag history',()=>{
  const shop=blank('CRM'),a=saveCustomer(shop,null,{name:'A',tags:'vip，藍'});assert.equal(a.tags.length,2);
  const preview=previewCustomerCSV(shop,parseImportCSV('name,phone\nA,12345678\nB,bad'),{name:'0',phone:'1'});

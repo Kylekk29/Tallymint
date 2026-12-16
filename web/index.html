@@ -1859,30 +1859,35 @@ function customerPicker(direct=false){
  input('newInstagram','IG 帳號（選填）','','text','maxlength="80"')+input('newPhone','電話／WhatsApp（選填）','','tel','maxlength="24"')+
  input('newEmail','電郵（選填）','','email','maxlength="254"')+input('newShippingName','常用收件人（選填）','','text','maxlength="80"')+
  input('newShippingAddress','常用寄件地址／取件點（選填）','','text','maxlength="240"')+input('newNote','客戶備註（選填）','','text','maxlength="500"')+
- sub('確認開單時一併建立客戶；未填的常用寄件資料會採用本單資料。')+'</div>'+
+ '<div id="customerMatchWarning" role="status"></div>'+sub('確認開單時一併建立客戶；未填的常用寄件資料會採用本單資料。')+'</div>'+
  sub('搜尋或選擇客戶會帶入寄件資料；本單可以獨立修改。最多顯示 100 位相符客戶。')+'</section>';
 }
 function checkoutCustomer(n,f){
  if(!crmEnabled()||!f.customerPick)return null;
- if(f.customerPick==='__new__')return saveCustomer(n,null,{name:f.customer,instagram:f.newInstagram,phone:f.newPhone||f.tel,email:f.newEmail,note:f.newNote,shippingName:f.newShippingName||f.receiver,shippingAddress:f.newShippingAddress||f.where}).id;
+ if(f.customerPick==='__new__'){
+  const near=similarCustomers(n,{name:f.customer,instagram:f.newInstagram,phone:f.newPhone||f.tel,email:f.newEmail});
+  if(near.length)check(f.keepDistinct,'同店有相似客戶，請先核對並確認保留獨立客戶檔案');
+  return saveCustomer(n,null,{name:f.customer,instagram:f.newInstagram,phone:f.newPhone||f.tel,email:f.newEmail,note:f.newNote,shippingName:f.newShippingName||f.receiver,shippingAddress:f.newShippingAddress||f.where}).id;
+ }
  const customer=(n.customers||[]).find(c=>!c.archived&&c.id===f.customerPick);
  check(customer,'客戶已更改或封存，請重新選擇');return customer.id;
 }
 function bindCustomerPicker(form,defaultName=''){
  const picker=form.querySelector('[name=customerPick]');if(!picker||!crmEnabled())return ()=>{};
  const search=form.querySelector('[name=customerSearch]'),newFields=form.querySelector('#newCustomerFields'),name=form.querySelector('[name=customer]');
- const field=n=>form.querySelector('[name='+n+']');
+ const field=n=>form.querySelector('[name='+n+']'),warning=form.querySelector('#customerMatchWarning');
  const profile=()=> (d.customers||[]).find(c=>!c.archived&&c.id===picker.value);
  const automatic={};
- function clearShipping(){for(const k of ['receiver','tel','where']){const el=field(k);if(el)el.value='';delete automatic[k]}}
+ function clearShipping(){for(const k of ['receiver','tel','where']){const el=field(k);if(el){el.value='';delete automatic[k]}}}
  function shipping(overwrite=false){
-  if(field('ship').value==='自取')return;
+  if(field('ship')?.value==='自取')return;
   const c=profile(),isNew=picker.value==='__new__';if(!c&&!isNew)return;
   const values=c?{receiver:c.shippingName||c.name,tel:c.phone,where:c.shippingAddress}:{receiver:field('newShippingName').value||name.value,tel:field('newPhone').value,where:field('newShippingAddress').value};
   for(const [k,v] of Object.entries(values)){const el=field(k);if(el&&!el.disabled&&(overwrite||!el.value||el.value===automatic[k])){el.value=v||'';automatic[k]=el.value}}
  }
  function refresh(){const chosen=picker.value;picker.innerHTML=customerOptions(search.value,chosen);picker.value=chosen}
  function mode(){const isNew=picker.value==='__new__',c=profile();newFields.hidden=!isNew;newFields.querySelectorAll('input').forEach(x=>x.disabled=!isNew);name.readOnly=!!c}
+ function matches(){if(!warning)return;if(picker.value!=='__new__'){warning.innerHTML='';return}const near=similarCustomers(d,{name:name.value,instagram:field('newInstagram')?.value||'',phone:field('newPhone')?.value||field('tel')?.value||'',email:field('newEmail')?.value||''},null);warning.innerHTML=near.length?sub('同店有 '+near.length+' 個相似檔案：'+near.slice(0,3).map(c=>esc(c.name)).join('、'))+'<label><input type="checkbox" name="keepDistinct" required> 已核對，保留建立獨立客戶檔案</label>':''}
  search.addEventListener('input',refresh);
  let previous=picker.value;
  picker.addEventListener('change',()=>{
@@ -1893,10 +1898,13 @@ function bindCustomerPicker(form,defaultName=''){
    if(previous==='__new__')newFields.querySelectorAll('input').forEach(x=>x.value='');
    const c=profile();if(c){name.value=c.name;shipping(true)}
   }
-  previous=picker.value;mode();
+  previous=picker.value;mode();matches();
  });
- newFields.addEventListener('input',()=>shipping(false));name.addEventListener('input',()=>shipping(false));refresh();mode();return shipping;
+ newFields.addEventListener('input',()=>{shipping(false);matches()});name.addEventListener('input',()=>{shipping(false);matches()});
+ field('tel')?.addEventListener('input',matches);
+ refresh();mode();matches();return shipping;
 }
+
 function crmDialog(id,orderId){
  check(crmEnabled(),'目前未開放客戶修改');
  const order=orderId?d.orders.find(o=>o.id===orderId):null;
