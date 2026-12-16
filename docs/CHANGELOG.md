@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · 視覺 review：降低陰影、任務優先密度
+
+- 以 current overview screenshot 及 CSS review 確認主要 surface 無陰影、工作台先於 charts；tracker UX-VIS-04 及 UX-VIS-06 升 VERIFIED（no code change）。
+
 ## 2026-12-16 · 商品大圖及圖片載入失敗 fallback
 
 - 商品詳情主圖／額外圖片可點開大圖，返回詳情；圖片載入失敗會隱藏爛圖並顯示「圖片未能載入」。PWA cache v56。

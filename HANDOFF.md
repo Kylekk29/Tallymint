@@ -1,5 +1,10 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · UX-VIS-04／06 視覺 review → VERIFIED（最新）
+
+- 以 current 1366 browser screenshot（audit-1366-tab-5.png）＋ CSS 規則 review：`page.html` final `.panel,.tile,.stats .stat,.stock-row{box-shadow:none}`，大 shadow 只用 auth dialog 等；overview 先顯示每日工作台（密集 work-item list、min 46px、每行狀態金額）＋最近訂單 list，再 analytics/charts；browser 有 workbench top < analytics top assertion。
+- 無 code change；用 current main baseline `7fb0a60` 作 evidence。Tracker：**UX-VIS-04、UX-VIS-06 → VERIFIED**；UI/UX 40／0／6／46；overall 81／25／133／240／9；P0 37／5／89／69。
+
 ## 2026-12-16 · PAGE-UX-11 商品大圖＋圖片 fallback（最新）
 
 - Commit `3c4754dac8fdc562f87fd212dc3f7f0ba3561f00`：商品 detail hero／extraImages 變成可點擊 `photo:` button（data-index），開「商品大圖」modal 可返回詳情；viewer 亦 allowed；全部 `<img>` 加 data-fallback，error listener 隱藏爛圖並加 container `.img-broken` placeholder。PWA v56。

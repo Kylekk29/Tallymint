@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · UX-VIS-04/06 visual density review
+
+- Current 1366 overview screenshot (audit-1366-tab-5.png) reviewed: task workbench dense rows before charts; panel/tile/stat/stock-row shadow removed via final page.html rule; only dialogs/control states retain shadows.
+- tests/browser.cjs daily-workbench precedes analytics assertion; current browser full suite exit 0.
+- UX-VIS-04, UX-VIS-06 → VERIFIED；UI/UX 40/0/6/46；overall 81/25/133/240/9；P0 37/5/89/69.
+
 ## 2026-12-16 · PAGE-UX-11 image zoom and fallback
 
 - Commit `3c4754dac8fdc562f87fd212dc3f7f0ba3561f00`: detail hero images clickable to 商品大圖 (owner+viewer); all img get data-fallback and error handler hides broken image/adds .img-broken placeholder; PWA v56.
