@@ -20,6 +20,39 @@ const read=file=>fs.readFileSync(file,'utf8')
 vm.runInContext((read('core.js')+'\n'+read('ui.js')).replace('__PUBLIC__',read('public.json')),context)
 const run=code=>vm.runInContext(code,context)
 async function test(){
+ const crm=await run(`(async()=>{
+  const saved={d,session,signupOptions,modal,copy};
+  try{
+   session={managed:true,role:'owner'};signupOptions={customers:true,sales_channels:true};
+   d=blank('CRM');let body,confirm,clipboard=[];
+   modal=(_,html,fn)=>{body=html;confirm=fn};
+   copy=async text=>clipboard.push(text);
+   d.customers=['a','b'].map(id=>({id,name:'同名',phone:'12345678',shippingAddress:'<門市>',updatedAt:1}));
+   d.orders=Array.from({length:27},(_,i)=>({id:'order'+i,number:'TM-'+i,customerId:i===26?'b':'a',
+    customer:'同名',at:1000+i,state:'unpaid',total:100,lines:[]}));
+   crmDetail('a');const first=body;crmDetail('a',2);const second=body;
+   crmShippingCopy('a');const preview=body;
+   await confirm();
+   const denied=[];
+   for(const change of [()=>session.role='viewer',()=>d.customers[0].archived=true,()=>d.customers[0].phone='99999999',()=>d.id='other']){
+    session.role='owner';d.customers[0].archived=false;crmShippingCopy('a');change();
+    try{await confirm();denied.push(false)}catch(e){denied.push(e.message.includes('重新核對'))}
+   }
+   session.role='viewer';
+   for(const action of [()=>crmDetail('a'),()=>crmShippingCopy('a')]){
+    try{action();denied.push(false)}catch{denied.push(true)}
+   }
+   return {first,second,preview,clipboard,denied};
+  }finally{({d,session,signupOptions,modal,copy}=saved)}
+ })()`)
+ assert.match(crm.first,/歷史訂單（26 張）/)
+ assert.equal(crm.first.match(/crmOrder:/g).length,25)
+ assert.doesNotMatch(crm.first+crm.second,/crmOrder:order26/)
+ assert.match(crm.second,/crmOrder:order0"/)
+ assert.match(crm.preview,/&lt;門市&gt;/)
+ assert.deepEqual([...crm.clipboard],['收件人：同名\n電話：12345678\n地址／取件點：<門市>'])
+ assert.deepEqual([...crm.denied],Array(6).fill(true))
+ console.log('PASS same-name history pagination and shipping copy role, archive, edit and shop checks')
  const start=performance.now()
  const matches=run(`(()=>{
   const saved={d,q,filter,tab};
