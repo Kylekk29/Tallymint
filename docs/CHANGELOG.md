@@ -1,5 +1,10 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · Production exact origin allowlist
+
+- Server 新增 exact allowlist：`TALLY_ORIGIN` plus `https://tallymint.shop` and localhost/127.0.0.1 on 5555/8000；可經 `TALLY_ALLOWED_ORIGINS` 加 extra exact origins。Production validation 拒 wildcard/path/credentials/:443。Compose/env/docs updated。
+- `test_app` 52 tests、`test_production_config`、`test_development` PASS；修正 volatile server_time test comparisons。
+
 ## 2026-12-17 · G15 員工客戶私隱權限驗收
 
 - Review 並執行既有 staff／workspaces／access guard suites（25 tests OK）；無產品程式或測試改動。

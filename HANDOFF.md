@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · Production exact origin allowlist update
+
+- Commit `6ca800ee1747938cea9d93b443486f52284017f7`: production 及 local HTTPS 寫入的 Origin guard 改用 exact allowlist：`TALLY_ORIGIN` 為 primary，另預設接受 `https://tallymint.shop`、`http://localhost:5555`、`http://127.0.0.1:5555`、`http://localhost:8000`、`http://127.0.0.1:8000`。可用 comma-separated `TALLY_ALLOWED_ORIGINS` 加其他 exact origins。
+- `validate_production_config` 逐個 validate extra origins；拒 wildcard、path、credentials、`:443`（HTTPS explicit default port）及非 allowlist host。其他寫入仍需 allowlisted Origin（非關閉 CSRF）。Compose 已傳遞 optional `TALLY_ALLOWED_ORIGINS`；`.env.example`、README、docs/VPS 已更新。
+- 測試：`test_app` 52 tests PASS（包含新 default public/local gate assertions），`test_production_config` PASS，`test_development` 11 tests PASS。順手修正既有的 `server_time` volatile assertions（duplicate receipt test、兩處 snapshot compare 只 pop `server_time`）及 old plain-http test 的 expectation。
+- 本項唔改 Tracker 的 VERIFIED counts：overall 118／22／106／233／9；P0 72/2/63/63；UIUX 42。PWA cache 無改（server-only change）。
+
 ## 2026-12-17 · G15 員工客戶私隱權限 → VERIFIED（最新）
 
 - 本輪無 code/test 改動；review 並重跑既有 server suites：`server.test_staff` 9 tests PASS、`server.test_workspaces` 5 tests PASS、`server.test_access_guards` 11 tests PASS（合共 25）。覆蓋 writer role boundary、viewer inventory projection 唔 leak private data、private docs/images/backups 跨 shop/admin 角色、role revoke／pause／deletion 後舊 session 拒、cross-shop isolation、workspace deleted 拒、MFA/session、migration rollback。

@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-17 · Production exact origin allowlist acceptance
+
+- Commit `6ca800ee1747938cea9d93b443486f52284017f7`: production write gate accepts `TALLY_ORIGIN` plus default exact `https://tallymint.shop` and `http://localhost` / `http://127.0.0.1` on 5555 and 8000; `TALLY_ALLOWED_ORIGINS` adds validated exact origins; wildcard/path/:443 rejected.
+- server test_app 52 tests PASS; test_production_config PASS (7 tests); test_development 11 tests PASS.
+
 ## 2026-12-17 · G15 staff customer privacy role acceptance
 
 - Existing suites executed: server.test_staff 9 tests PASS; server.test_workspaces 5 tests PASS; server.test_access_guards 11 tests PASS — role isolation, viewer projection, private docs/images/backups, revocation immediate denial.
