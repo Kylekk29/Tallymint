@@ -226,6 +226,7 @@ await test('product copies and bounded variant grids never inherit existing stoc
  assert.equal(shop.items.length,6);assert.equal(shop.moves.length,6);assert.ok(shop.moves.every(m=>m.delta===0&&m.reason==='初始庫存'&&m.itemId!=='old'));
  assert.throws(()=>variantGrid(item,'x',[{label:'碼',values:'A,a'}]));
  assert.throws(()=>variantGrid(item,'x',[{label:'碼',values:Array.from({length:51},(_,i)=>i).join(',')}]));
+ const bulk=variantGrid(item,'bulk',[{label:'色',values:'黑,白,灰,藍,綠'},{label:'碼',values:'S,M,L,XL,XXL'},{label:'版',values:'長,短'}]);assert.equal(bulk.length,50);assert.equal(new Set(bulk.map(v=>v.sku)).size,50);
 });
 await test('picking list is read-only, aggregates historical SKU and excludes unpaid and private fields',()=>{
  let s=blank('Test'),l={id:'i',sku:'SKU-1',name:'Bag',color:'White',size:'M',qty:2,price:2000,cost:100};
