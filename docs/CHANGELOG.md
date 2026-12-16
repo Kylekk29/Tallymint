@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · E20 補貨建議 edge 及不足歷史 UI 驗收
+
+- 新增短歷史、partial／full refund、return 的 unit assertions；browser 驗智能補貨顯示不足樣本／成本未確認及 forecast CSV。無產品程式變更。
+
 ## 2026-12-16 · E19 供應商聯絡／CSV 權限驗收
 
 - 新增 browser flow：owner 建供應商及聯絡、指派貨品、groupManager 顯示聯絡、下載 suppliers CSV；VM role matrix 驗證 owner-only，editor/viewer 拒絕。無產品程式變更。

@@ -1,5 +1,12 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E20 restock insight edge acceptance
+
+- Commit `2b12c8337977cce12eb5412eb3e071ce77aaa565`: unit covers short-history null forecast/suggested 4/cost null; partial refund keeps sold=1; full refund sold=0; return after refund sold=0.
+- browser opens 智能補貨與銷售預測, E05-02 card shows 預測樣本不足/建議補貨/成本未確認; forecast CSV includes E05-02 and 樣本不足.
+- node test.cjs 52 groups PASS; browser full suite exit 0 port 8943.
+- E20 → VERIFIED；P0 46/2/83/69；overall 92/22/126/239/9；UI/UX 42.
+
 ## 2026-12-16 · E19 supplier contact and CSV permission acceptance
 
 - Commit `78cb167360527f450f817f45bdd1bc1235354959`: owner creates supplier with contact, links E05-01, contact visible in group manager, supplier CSV download includes name/contact/SKU and SKU unchanged; allowed('suppliersCsv') owner true, editor/viewer false.

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E20 補貨建議 edge／不足歷史 UI → VERIFIED（最新）
+
+- Commit `2b12c8337977cce12eb5412eb3e071ce77aaa565`（tests only）：test.cjs 新增短歷史（forecast null、confidence insufficient、suggested 4、cost null）、partial refund 仍 sold 1、full refund sold 0、return 後 sold 0；browser 開「智能補貨與銷售預測」見 E05-02「預測樣本不足／建議補貨／成本未確認」，forecast CSV 含 E05-02、樣本不足。
+- node test.cjs 52 groups PASS；browser full suite exit 0（port 8943）；PWA 仍 v60。
+- Tracker：**E20 → VERIFIED**；P0 46 V／2 pending／83 partial／69 NR；overall 92／22／126／239／9；UI/UX 42。
+
 ## 2026-12-16 · E19 供應商聯絡／CSV 權限 → VERIFIED（最新）
 
 - Commit `78cb167360527f450f817f45bdd1bc1235354959`（tests only）：owner UI 建供應商「E19 供應商」＋聯絡 `e19@example.test` → 指派 E05-01 → groupManager 見到聯絡 → 下載 `suppliers-YYYY-MM-DD.csv` 含名稱／聯絡／E05-01；指派後 SKU 不變。`allowed('suppliersCsv')` owner true、editor/viewer false。
