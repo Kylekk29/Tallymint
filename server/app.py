@@ -906,7 +906,7 @@ def application(e,start):
      if require_verify:verify_token,previous=prepare_email_link(c,u,"verify")
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
-     result={"file":f,"revision":1,"entitlement":entitlement(r,c)}
+     result={"file":f,"revision":1,"entitlement":entitlement(r,c),"server_time":now()*1000}
      if require_verify:
       result["verification_mail_sent"]=deliver_email_link(c,"verify",verify_token,previous,email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
      return send("201 Created",result,[h])
@@ -924,7 +924,7 @@ def application(e,start):
     revoke_token(c,prior_token)
     current,_=expire_locked(c,current,now()*1000)
     h=issue(c,u,e);c.commit()
-    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c)},[h])
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c),"server_time":now()*1000},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
     revoke_token(c,token)
@@ -1319,7 +1319,7 @@ def application(e,start):
      if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
      if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      r,_=expire_locked(c,current,now()*1000);c.commit()
-    return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r,c),"role":e.get("tally.role","owner"),**staff_info(e,r)})
+    return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r,c),"role":e.get("tally.role","owner"),**staff_info(e,r),"server_time":now()*1000})
    if path=="/api/customers/export" and method=="POST":
     if set(p)!={"contact"} or type(p["contact"]) is not bool:return send("400 Bad Request",{"error":"請核對欄位"})
     c.execute("BEGIN IMMEDIATE")
@@ -1366,7 +1366,7 @@ def application(e,start):
     receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
     if receipt:
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
-     c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True})
+     c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True,"server_time":now()*1000})
     if managed(f)!=managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"資料格式已變更，請重新登入及更新應用程式"})
     current,expired=expire_locked(c,current,now()*1000)
     if current["revision"]!=rev or expired:
@@ -1429,7 +1429,7 @@ def application(e,start):
     if not shop_commit.write_revision(c,r["user"],rev,json.dumps(f,separators=(",",":")),file_iv(f),op,fingerprint,now()):
      c.rollback();return send("409 Conflict",{"error":"資料版本已變更，請重新載入並核對原提交"})
     c.commit()
-    return send("200 OK",{"ok":True,"revision":rev+1,**({"actor_stamp":actor_stamp} if actor_stamp else {})})
+    return send("200 OK",{"ok":True,"revision":rev+1,**({"actor_stamp":actor_stamp} if actor_stamp else {}),"server_time":now()*1000})
    if path=="/api/images" and method=="POST":
     if not entitlement(r,c)["active"]:return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     if not rate(c,"images:"+r["user"],120):return send("429 Too Many Requests",{"error":"圖片上傳太頻繁，請稍後再試"})

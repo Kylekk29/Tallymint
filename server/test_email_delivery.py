@@ -148,3 +148,11 @@ class EmailDeliveryTests(unittest.TestCase):
             "user": self.email, "password": self.password})["status"].split()[0], "401")
         self.assertEqual(self.call("/api/login", "POST", {
             "user": new_email, "password": self.password})["status"], "200 OK")
+
+    def test_shop_response_includes_confirmed_server_time(self):
+        self.register()
+        self.assertEqual(self.verify(self.token()), "200 OK")
+        result = self.call("/api/shop", cookie=self.cookie)
+        self.assertEqual(result["status"], "200 OK")
+        self.assertIsInstance(result["json"]["server_time"], int)
+        self.assertEqual(result["json"]["revision"], 1)

@@ -122,6 +122,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'password');
  await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('Browser Shop',{exact:true}).waitFor();
  await heading(p,'開始營運');
+ assert.match(await p.locator('#syncState').innerText(),/最後同步 .* HKT/);
+ await p.context().setOffline(true);
+ await p.locator('#offlineBanner').waitFor();
+ assert.match(await p.locator('#offlineBanner').innerText(),/離線/);
+ assert.match(await p.locator('#syncState').innerText(),/離線 · 未同步/);
+ await p.context().setOffline(false);
+ await p.locator('#offlineBanner').waitFor({state:'detached'});
+ assert.match(await p.locator('#syncState').innerText(),/最後同步 .* HKT/);
+ console.log('PASS offline banner and confirmed last-sync timestamp');
  await p.screenshot({path:path.join(artifacts,'first-product.png')});
  await p.getByRole('button',{name:'已有 Excel？匯入貨品 CSV'}).waitFor();
  await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'電郵通知設定'}).click()

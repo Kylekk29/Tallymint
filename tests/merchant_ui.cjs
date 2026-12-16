@@ -502,6 +502,16 @@ async function test(){
  }finally{({d,session}=saved)}})()`));
  assert.deepEqual(actorTimeline,{addr:'Owner A',hold:'Owner A',items:'Owner A',text:true});
  console.log('PASS order change actors are stored and shown in timeline');
+ const syncUi=JSON.parse(run(`(()=>{const oldOnline=navigator.onLine,saved=session;try{
+  session={syncAt:Date.UTC(2026,11,16,12,34),syncRevision:4,offline:false};navigator.onLine=true;const online=syncStatusText();
+  navigator.onLine=false;const offline=syncStatusText();session.offline=true;const flagged=syncStatusText();
+  session={syncAt:0,syncRevision:0,offline:false};noteSynced(1765880000000,9);
+  return JSON.stringify({online,offline,flagged,syncAt:session.syncAt,syncRevision:session.syncRevision});
+ }finally{navigator.onLine=oldOnline;session=saved}})()`));
+ assert.ok(syncUi.online.startsWith('最後同步 ')&&syncUi.online.includes('HKT'));
+ assert.equal(syncUi.offline,'離線 · 未同步');assert.equal(syncUi.flagged,'離線 · 未同步');
+ assert.equal(syncUi.syncAt,1765880000000);assert.equal(syncUi.syncRevision,9);
+ console.log('PASS sync status shows confirmed time and refuses to claim sync while offline');
  console.log('PASS reports use historical cost and withhold gross profit when sold cost is unknown')
  console.log('PASS order message previews keep customer contact private and only include payment details on request')
  console.log('PASS pending recovery cannot suppress staff downgrade or mutate the basket')
