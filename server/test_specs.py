@@ -91,3 +91,23 @@ class SpecificationTests(unittest.TestCase):
         rewritten=deepcopy(changed)
         rewritten["orders"][0]["lines"][0]["specs"]=other["specs"]
         self.assertFalse(ledger.valid_transition(held,rewritten,2000))
+
+
+class StockBatchTests(unittest.TestCase):
+    def test_count_draft_zero_and_delivery_identity(self):
+        old=shop(product())
+        batch="A"*16
+        draft=dict(old,stockCount=dict(id=batch,reason="count",rows=[dict(id="A",sku="A-1",before=10,after=0)]))
+        self.assertTrue(ledger.valid_transition(old,draft,1000))
+        stale=deepcopy(draft)
+        stale["stockCount"]["rows"][0]["before"]=9
+        self.assertFalse(ledger.valid_transition(old,stale,1000))
+        event=dict(itemId="A",sku="A-1",batch=batch,at=1000,actor="owner",before=10,
+                   delta=-10,after=0,reason="盤點調整：盤點 "+batch+" count")
+        done=dict(shop(product(stock=0)),moves=[event])
+        self.assertTrue(ledger.valid_transition(draft,done,1000,actor="owner"))
+        self.assertFalse(ledger.valid_transition(draft,done,1000,actor="editor"))
+        event["reason"]="盤點調整：到貨 "+batch+" receipt"
+        self.assertFalse(ledger.valid_transition(draft,done,1000,actor="owner"))
+        second=dict(shop(product(stock=10)),moves=[dict(event,before=0,after=10,delta=10),event])
+        self.assertFalse(ledger.valid_transition(done,second,1000,actor="owner"))

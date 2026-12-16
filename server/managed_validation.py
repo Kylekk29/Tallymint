@@ -286,6 +286,7 @@ def validate(d,user):
     for p in d["pre"]:
         if not ident(p.get("id")) or p["id"] in pre_ids or not ident(p.get("item")) or p["item"] not in items or not integer(p.get("qty"),1,9999) or not text(p.get("customer"),80):return False
         pre_ids.add(p["id"])
+    if "stockCount" in d and not valid_count(d["stockCount"],items):return False
     for m in d["moves"]:
         if not integer(m.get("at"),0,MAX_TIMESTAMP) or not integer(m.get("delta"),-999999,999999) or not integer(m.get("after"),0,999999) or not text(m.get("sku"),40) or not text(m.get("reason"),240):return False
     return True
@@ -544,6 +545,51 @@ def _batch_dispatch_stock_changes(previous,data,old_orders,orders,items,old_item
                for key,item in items.items())
 
 
+def valid_count(draft, items, *, fresh=False):
+    if not isinstance(draft,dict) or set(draft)!={"id","reason","rows"}:
+        return False
+    rows=draft["rows"]
+    if (not ident(draft["id"]) or len(draft["id"])!=16 or not text(draft["reason"],56)
+            or not isinstance(rows,list) or not 1<=len(rows)<=100):
+        return False
+    seen=set()
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={"id","before","after","sku"}:
+            return False
+        key=row["id"]
+        if (not ident(key) or key not in items or key in seen or not text(row["sku"],40)
+                or not integer(row["before"],0,999999) or not integer(row["after"],0,999999)):
+            return False
+        if fresh and (items[key]["stock"]!=row["before"] or items[key]["sku"]!=row["sku"]):
+            return False
+        seen.add(key)
+    return True
+
+
+def valid_stock_batch(previous,data,actor,now_ms):
+    count=len(data["moves"])-len(previous["moves"])
+    added=data["moves"][:max(0,count)]
+    if not any("batch" in m for m in added):
+        return True
+    batch=added[0].get("batch")
+    if not ident(batch) or len(batch)!=16 or any(m.get("batch")==batch for m in previous["moves"]):
+        return False
+    reason=added[0]["reason"]
+    receive=reason.startswith("盤點調整：到貨 "+batch+" ")
+    if not receive and not reason.startswith("盤點調整：盤點 "+batch+" "):
+        return False
+    old={i["id"]:i for i in previous["items"]}
+    for m in added:
+        item=old.get(m["itemId"]) if ident(m.get("itemId")) else None
+        if (not item or m.get("batch")!=batch or m["reason"]!=reason or not text(actor,128)
+                or m.get("actor")!=actor or not integer(m.get("before"),0,999999)
+                or m["before"]!=item["stock"] or m["sku"]!=item["sku"]
+                or m["after"]!=m["before"]+m["delta"] or abs(m["at"]-now_ms)>300000
+                or (receive and m["delta"]<=0)):
+            return False
+    return count<=100
+
+
 def valid_stock_adjustment_reason(reason):
     if reason=="盤點調整":return True
     if not isinstance(reason,str) or not reason.startswith("盤點調整："):return False
@@ -643,6 +689,9 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
     orders={o["id"]:o for o in data["orders"]}
     items={i["id"]:i for i in data["items"]}
     if not old_orders.keys()<=orders.keys():return False
+    if "stockCount" in data and data["stockCount"]!=previous.get("stockCount"):
+        if not valid_count(data["stockCount"],items,fresh=True) or data["items"]!=previous["items"]:return False
+    if not valid_stock_batch(previous,data,actor,now_ms):return False
     if not valid_portal_bindings(previous,data):return False
     if not customer_records.valid_change(previous,data,now_ms,customers_enabled):return False
     if not preorder_batches.valid_change(previous,data,now_ms,preorders_enabled):return False
