@@ -88,6 +88,17 @@ async function test(){
  const stamps=run(`(()=>{const s=blank('Stamp');const row={id:'x',name:'Stamped',sku:'ST-1',stock:1,price:100,cost:0,low:0,color:'黑',size:'M'};upsert(s,row,null);const created=s.items[0].createdAt;const original=s.items[0].updatedAt;const savedNow=Date.now;Date.now=()=>created+1000;try{upsert(s,{...s.items[0],name:'Stamped 2'},null)}finally{Date.now=savedNow}const updated=s.items[0];return JSON.stringify({created:created>0,originalCreated:updated.createdAt===created,stamp:original===created,after:updated.updatedAt===created+1000})})()`);
  assert.deepEqual(JSON.parse(stamps),{created:true,originalCreated:true,stamp:true,after:true});
  console.log('PASS item updatedAt stamp on edit while createdAt stays stable');
+ const dv=JSON.parse(run(`(()=>{
+  const saved={d,session,modal};let body='';
+  try{
+   d=blank('Detail');upsert(d,{id:'X',sku:'SKU-X',name:'Bag',specs:[],price:1200,cost:500,stock:3,low:2,color:'黑',size:'M',barcode:'471000999',archived:false},null);
+   modal=(_,html)=>{body=html};session={role:'owner',managed:true};detail(d.items[0]);const owner=body;
+   session={role:'viewer',managed:true};detail(d.items[0]);const viewer=body;
+   return JSON.stringify({sku:owner.includes('SKU-X'),barcode:owner.includes('471000999'),status:owner.includes('上架中'),low:owner.includes('低庫存提示線：2'),cost:owner.includes('成本：HK$5'),viewerCost:viewer.includes('成本：HK$5'),viewerBarcode:viewer.includes('471000999'),history:owner.includes('庫存移動歷史')});
+  }finally{({d,session,modal}=saved)}
+ })()`));
+ assert.deepEqual(dv,{sku:true,barcode:true,status:true,low:true,cost:true,viewerCost:false,viewerBarcode:true,history:true});
+ console.log('PASS product detail fields, barcode/search data and viewer cost redaction');
  const bc=JSON.parse(run(`(()=>{
   const saved={d,q,filter,tab,catalogSort};
   try{
