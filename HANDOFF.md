@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · R04 批量改價：指定新價／固定差額／百分比（最新）
+
+- Commit `ec3b3fb8de2a840c4bae78024ba3d60ad26dd0fe`：`core.js` 新增 `bulkPriceAfter()`（整數港仙；指定新價、固定差額可負、百分比可負；非法 input throws）；`ui.js` 批量改價 modal 加調整方式及幅度，預覽原→新價，並在批量改價後更新 `updatedAt`；build 重建 Tallymint.html／web/index.html。
+- 本機：`node test.cjs` 50 groups PASS（新增 bulk price modes 測試）；`tests/merchant_ui.cjs`、`tests/specs.cjs` exit 0；`node --check` core/ui PASS；`validate_tracker.py` PASS。
+- Tracker：E06 新增三種模式及測試證據，維持 PARTIALLY IMPLEMENTED；冇新增 VERIFIED。手機、成本改價 UI、改價對開單並行競爭、完整 browser／真機及 exact CI 未驗；browser 長 retry 仍按 owner 指示跳過。
+- 下一批：R04 catalogue 剩餘（SKU／圖片／三庫存數字／CSV-XLSX）、ST-02／N19、F15 paid/preorder、UI tokens／a11y。`[skip ci]` 生效。
+
 ## 2026-12-16 · R04 貨品排序及 updatedAt（最新）
 
 - Commit `e2eefd1b97f446a507569d86895cde57690e48d5`：`ui.js` 庫存列表新增排序 select（最近更新預設、名稱、庫存多至少、價格高至低、建立日期）；`core.js` upsert 新增/保留 `createdAt` 並在編輯時更新 `updatedAt`；`build_frontend.py` 重建生成檔。

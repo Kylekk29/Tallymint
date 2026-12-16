@@ -1,5 +1,10 @@
 # V1.0 測試證據
 
+## 2026-12-16 · R04 bulk price adjustment modes
+
+- Commit `ec3b3fb8de2a840c4bae78024ba3d60ad26dd0fe`：core.js `bulkPriceAfter()` 支援指定新價、固定差額（可負）、百分比（可負），整數港仙及非法 input rejection；ui.js 批量改價 modal 新增模式／幅度控制及預覽，更新 updatedAt。
+- `node test.cjs` 50 groups PASS（新增 bulk price adjustment modes 測試）；`tests/merchant_ui.cjs`、`tests/specs.cjs` exit 0；`node --check` core/ui PASS；`validate_tracker.py` PASS。手機／成本改價 UI／並行競爭／browser／真機 NOT RUN；exact-commit CI NOT RUN (`[skip ci]`)。
+
 ## 2026-12-16 · R04 catalog sort and updatedAt tracking
 
 - Commit `e2eefd1b97f446a507569d86895cde57690e48d5`：ui.js 庫存排序 select（recent／name／stock／price／created）；core.js upsert 更新 updatedAt、保留 createdAt；build 重建 Tallymint.html／web/index.html。
