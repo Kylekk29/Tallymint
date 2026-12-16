@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E01 分類／標籤多選 browser acceptance → VERIFIED（最新）
+
+- Commit `4f1383ae98c5b4674232ac63310958995569a821`（test only）：after reload UI 建分類「E01 分類」＋標籤「E01 標籤」→ 兩款 E05 item：A 有 category+tag、B 只有 category → 先選 category count 2 款 → 加 tag count 1 款（AND 交集）→ 兩個 filter aria-pressed=true → 390px 無 overflow。
+- 現有 server `test_specs` 跨店參照／封存 validation 不變；無產品 code 改動；PWA 仍 v60。
+- Tracker：**E01 → VERIFIED**；P0 44 V／2 pending／85 partial／69 NR；overall 90／22／128／239／9；UI/UX 42。
+
 ## 2026-12-16 · E06 批量改價／成本 browser acceptance → VERIFIED（最新）
 
 - Commit `a606baf3c9d802c7b049062a30f3b2e153c9c79c`（test only）：以 source SKU 篩選單款 → 批量改價「固定差額 -10」＋成本 45 → 預覽「售價 HK$120 → HK$110」「成本 未確認 → HK$45」→ 390px dialog 無 overflow → 確認後 price 11000／cost 4500；舊 discount order lines／total 完全不變。

@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E01 category/tag multiselect browser acceptance
+
+- Commit `4f1383ae98c5b4674232ac63310958995569a821`: UI creates category and tag, assigns category+tag to item A and category only to item B; category filter → 2 items; add tag filter → 1 intersection; aria-pressed true; 390px no horizontal overflow.
+- Full browser suite exit 0 port 8941; existing server test_specs cross-shop/archived checks remain PASS.
+- E01 → VERIFIED；P0 44/2/85/69；overall 90/22/128/239/9；UI/UX 42.
+
 ## 2026-12-16 · E06 bulk price/cost browser acceptance
 
 - Commit `a606baf3c9d802c7b049062a30f3b2e153c9c79c`: source SKU filter → fixed difference -10 + cost 45 → preview old/new → 390px layout → confirm price 11000/cost 4500; historical discount order lines/total unchanged; external concurrent price change 12500 then stale preview rejected without overwrite.

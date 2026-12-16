@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 101 | 18 | 29 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 100 | 18 | 30 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 129 | 22 | 89 | 0 | 9 | 488 |
+| 合計 | 239 | 128 | 22 | 90 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 70 | 0 | 25 | 0 | 0 | 123 |
+| P0 | 28 | 69 | 0 | 26 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 86 | 2 | 43 | 0 | 0 | 200 |
+| P0 | 69 | 85 | 2 | 44 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -115,7 +115,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | D12 | P0 | 異常交易及同步失敗提醒 — 由持久 receipts/jobs 判斷未知結果；先查原提交而非重開單，錯誤恢復後移除；不顯示假成功。 | Persistent receipt and reconciliation paths already exist. Workbench exposes pending submission and ledger-review entries. | Automatic discovery of an unknown submission from a fresh device/tab remains open. | — | server/app.py; ui.js | Existing receipt records | Server receipt fence and workspace checks | Chromium lost-response and reload; API delayed-write fence | Chromium returned the original order and recorded cash once. | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Fresh device/tab discovery and background jobs remain open. | PARTIALLY IMPLEMENTED |
 | D13 | P1 | 店主同員工顯示不同工作內容 — 由 server role projection 決定資料；唯讀無金流/客戶敏感資料，跨店切換清除舊畫面。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | D14 | P2 | 全部工作完成後空狀態 — 顯示已處理晒及下一步，與載入/網絡失敗分開；零計數真實，不以空白代表完成。 | Task-first workbench links to live orders or items. Pending payments, hold deadlines, deposit balances, dispatch and stock warnings are separated. | Empty view distinguishes an unresolved submission or ledger issue. Dedicated zero-task and error-state browser fixture remains open. | — | ui.js; core.js; page.html | — | Existing role gating and stable IDs; HKT deadlines and deterministic sorting | node test.cjs; node tests/merchant_ui.cjs; browser merchant review | 39 JS groups passed; Chromium workbench reviewed at ten widths | d2a92722ce063cf8dbb5f0af09f4184593f1a26d | CI 49557001693 failed at a browser locator; Security 49557001894 success | Empty view distinguishes an unresolved submission or ledger issue. Dedicated zero-task and error-state browser fixture remains open. | PARTIALLY IMPLEMENTED |
-| E01 | P0 | 商品分類及自訂標籤 — 持久 shop-scoped category/tag ID、改名/封存及多選篩選；不改歷史 SKU，跨店拒絕。 | 商品分類及標籤可改名封存及篩選 | 多選組合及手機實測 | — | Tallymint.html、server/managed_validation.py、server/test_specs.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_specs 跨店無效參照及封存 PASS | 本機 test_specs 跨店無效參照及封存 PASS。未涵蓋全部驗收 | 5ea7ff05e1b92564a16a51ca11978211dbfcc86b | NOT RUN [skip ci] | 多選組合及手機實測 | PARTIALLY IMPLEMENTED |
+| E01 | P0 | 商品分類及自訂標籤 — 持久 shop-scoped category/tag ID、改名/封存及多選篩選；不改歷史 SKU，跨店拒絕。 | 每個 shop 有 catalogGroups：category/tag/supplier 持久 ID、改名／封存管理；貨品可分一個 category、多個 tags、supplier；stockRows 用 groupFilters.every 做多選 AND 交集；filter chip aria-pressed、重設清空；390px 可操作。 | 2026-12-17 加 browser acceptance：UI 建分類 E01 分類＋標籤 E01 標籤→兩款 E05 item 分別設 category+tag／category→多選 category→2 款→加 tag→1 款交集→aria-pressed true→390px 無 overflow；冇 blocking acceptance gap。 | — | tests/browser.cjs; ui.js; core.js; server/managed_validation.py; server/test_specs.py | 沿用店舖文件，無 SQL schema 修改 | group id 沿用 shop-scoped 持久 ID；跨店參照由 server test_specs 拒絕；filter 只讀，不改歷史 SKU。 | tests/browser.cjs category/tag multi-select filter narrows to intersection + mobile no overflow + aria pressed；server test_specs cross-shop invalid refs / archived | 2026-12-17 browser full suite exit 0（port 8941）；merchant_ui／specs／test.cjs previous PASS；owner local-verification acceptance。 | 4f1383ae98c5b4674232ac63310958995569a821 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | E02 | P0 | 商品主圖及多張圖片 — DB 管理圖片關聯、排序與主圖；依核准 blob 政策持久化，權限、容量、刪除/還原一致。 | 主圖及五張附圖、排序、店舖 hash 校驗及備份引用 | 真機上載、配額及孤立檔清理 | — | Tallymint.html、server/app.py、server/backup.py、server/managed_validation.py、server/test_specs.py、server/test_workspaces.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_specs、test_backup、test_workspaces 圖片測試 PASS | 本機 test_specs、test_backup、test_workspaces 圖片測試 PASS。未涵蓋全部驗收 | 6eadbf046ec79a7d504215e4a072f33d51084501 | NOT RUN [skip ci] | 真機上載、配額及孤立檔清理 | PARTIALLY IMPLEMENTED |
 | E03 | P0 | 相片排序、裁剪及壓縮 — 上載前預覽、方向、裁剪、壓縮，保存合法格式與 hash；測取消、超限、失敗、手機 HEIC 可理解備案。 | 置中方裁、相片方向、JPEG 壓縮、HEIC 提示 | 多機型方向、取消及手動選區 | — | Tallymint.html、server/app.py、server/backup.py、server/managed_validation.py、server/test_specs.py、server/test_workspaces.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | 建置 PASS，裁剪真機 NOT RUN | 本機 建置 PASS，裁剪真機 NOT RUN。未涵蓋全部驗收 | 6eadbf046ec79a7d504215e4a072f33d51084501 | NOT RUN [skip ci] | 多機型方向、取消及手動選區 | PARTIALLY IMPLEMENTED |
 | E04 | P0 | 複製商品並建立新 SKU — 複製可選欄位，不複製庫存異動、舊成交或唯一 SKU；預設新現貨需確認，server 防重。 | 複製貨品可保留名稱、售價、成本、低庫存線、供應商、補貨設定、主圖／額外圖片、art、分類同規格；不繼承 SKU、barcode、skuHistory、庫存、庫存異動或成交；copy dialog 初始 SKU／stock／barcode 空白，新 SKU 同 stock 須確認；重複 SKU 有明確 client 錯誤；390px dialog 無 overflow。 | 2026-12-17 加 browser acceptance：copy dialog 初始 SKU／stock／barcode 空白、原名稱及價錢保留、填回原 SKU 提交見「重複」錯、390px dialog 無 overflow、改新 SKU 後成功建立、新 id 無舊訂單引用；冇 blocking acceptance gap。 | — | tests/browser.cjs; core.js; test.cjs; ui.js; Tallymint.html; web/index.html; web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 複製只產生新 item id；唔繼承 SKU／barcode／skuHistory／庫存／成交；角色、revision、租戶 lock 不變。 | test.cjs product copies never inherit existing stock or historical identifiers；tests/browser.cjs duplicated product starts without SKU/stock/barcode, rejects duplicate SKU and works on mobile；new id not in old orders | 2026-12-17 browser full suite exit 0（port 8928；E04 assertions PASS）；node test.cjs 51 groups PASS；owner local-verification acceptance。 | 718a68225658d5ddaa9fdf7f1086f4ee97501b81 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
