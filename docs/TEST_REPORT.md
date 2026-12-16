@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · F24 receipt and A4 print acceptance
+
+- Commit `cbafc3b724ea53b65118c05a8d8e446effd4c18b`: paid receipt vs non-receipt document; print DOM has HKD/HK$, no internal memo/address/timeline/customer self-service/controls; print media display block and break-inside avoid; A4 PDF generated via page.pdf; 390px print no horizontal overflow.
+- browser full suite exit 0 port 8949.
+- F24 → VERIFIED；P0 50/2/79/69；overall 96/22/122/239/9；UI/UX 42.
+
 ## 2026-12-16 · F17 internal memo privacy acceptance
 
 - Commit `b9f3a862d069299c73a2f2218634af1aaa7fd1a3`: browser privacy probe confirms memo absent from publicOrders, all default replies and customers export (contact false/true); VM confirms reply no memo, backup allowed owner-only, erase removes internalHistory.

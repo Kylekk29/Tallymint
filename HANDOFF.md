@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · F24 訂單收據／A4 print acceptance → VERIFIED（最新）
+
+- Commit `cbafc3b724ea53b65118c05a8d8e446effd4c18b`（test only）：paid order 產生「收款收據」＋已收；non-receipt order 唔係收據並有「此文件不代表已收齊款項」。Capture `.print-report`：HKD／HK$ 存在，但無內部備註／地址／時間線／客戶自助／按鈕／input；print media `display:block`、`.line break-inside:avoid`；Playwright `page.pdf({format:'A4'})` 成功；390px print 無 horizontal overflow。
+- browser full suite exit 0（port 8949）；PWA 仍 v62。
+- Tracker：**F24 → VERIFIED**；P0 50 V／2 pending／79 partial／69 NR；overall 96／22／122／239／9；UI/UX 42。
+
 ## 2026-12-16 · F17 內部備註私隱核查 → VERIFIED（最新）
 
 - Commit `b9f3a862d069299c73a2f2218634af1aaa7fd1a3`（tests only）：browser privacy probe 確認 `<b>內部備註</b>` 唔出現於 publicOrders、所有可用 default replies、customers export（contact false／true）。VM 驗 default reply 冇 memo；`allowed('backup')` owner true／editor/viewer false；`transition(...,'erase')` 之後 `internalHistory` 完全移除。

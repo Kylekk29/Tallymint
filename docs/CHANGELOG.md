@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · F24 收據／A4 print browser 驗收
+
+- 新增 browser print acceptance：收款收據 vs non-receipt、HKD、私隱 minimal DOM、break-inside:avoid、A4 page.pdf 同 390px print layout。無產品程式變更。
+
 ## 2026-12-16 · F17 內部備註私隱驗收
 
 - 加 public query／default reply／customer export no-memo assertions；erase 清 internalHistory；backup owner-only 權限驗證。無產品程式變更。
