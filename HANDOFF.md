@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-16 · E19 供應商聯絡／CSV 權限 → VERIFIED（最新）
+
+- Commit `78cb167360527f450f817f45bdd1bc1235354959`（tests only）：owner UI 建供應商「E19 供應商」＋聯絡 `e19@example.test` → 指派 E05-01 → groupManager 見到聯絡 → 下載 `suppliers-YYYY-MM-DD.csv` 含名稱／聯絡／E05-01；指派後 SKU 不變。`allowed('suppliersCsv')` owner true、editor/viewer false。
+- Browser full suite exit 0 port 8942；merchant_ui PASS；原有 server test_specs 跨店／封存 validation 不變；PWA 仍 v60。
+- Tracker：**E19 → VERIFIED**；P0 45 V／2 pending／84 partial／69 NR；overall 91／22／127／239／9；UI/UX 42。
+
 ## 2026-12-16 · E01 分類／標籤多選 browser acceptance → VERIFIED（最新）
 
 - Commit `4f1383ae98c5b4674232ac63310958995569a821`（test only）：after reload UI 建分類「E01 分類」＋標籤「E01 標籤」→ 兩款 E05 item：A 有 category+tag、B 只有 category → 先選 category count 2 款 → 加 tag count 1 款（AND 交集）→ 兩個 filter aria-pressed=true → 390px 無 overflow。

@@ -1,5 +1,11 @@
 # V1.0 測試證據
 
+## 2026-12-16 · E19 supplier contact and CSV permission acceptance
+
+- Commit `78cb167360527f450f817f45bdd1bc1235354959`: owner creates supplier with contact, links E05-01, contact visible in group manager, supplier CSV download includes name/contact/SKU and SKU unchanged; allowed('suppliersCsv') owner true, editor/viewer false.
+- Browser full suite exit 0 port 8942; merchant_ui PASS; server cross-shop/archived tests remain PASS.
+- E19 → VERIFIED；P0 45/2/84/69；overall 91/22/127/239/9；UI/UX 42.
+
 ## 2026-12-16 · E01 category/tag multiselect browser acceptance
 
 - Commit `4f1383ae98c5b4674232ac63310958995569a821`: UI creates category and tag, assigns category+tag to item A and category only to item B; category filter → 2 items; add tag filter → 1 intersection; aria-pressed true; 390px no horizontal overflow.

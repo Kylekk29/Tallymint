@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-16 · E19 供應商聯絡／CSV 權限驗收
+
+- 新增 browser flow：owner 建供應商及聯絡、指派貨品、groupManager 顯示聯絡、下載 suppliers CSV；VM role matrix 驗證 owner-only，editor/viewer 拒絕。無產品程式變更。
+
 ## 2026-12-16 · E01 分類／標籤多選 browser 驗收
 
 - 新增 browser flow：以 UI 建分類及標籤、指派兩款貨品，category filter 2 款後加 tag 收窄至 1 款交集，390px 無 overflow。無產品程式變更。

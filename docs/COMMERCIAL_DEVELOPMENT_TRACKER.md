@@ -14,22 +14,22 @@
 
 | 來源 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| 原始 P0–P2 | 122 | 100 | 18 | 30 | 0 | 0 | 270 |
+| 原始 P0–P2 | 122 | 99 | 18 | 31 | 0 | 0 | 270 |
 | 原始 P3 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | 補充技術 | 72 | 23 | 4 | 18 | 0 | 2 | 119 |
 | UI/UX 微項 | 35 | 2 | 0 | 27 | 0 | 0 | 64 |
 | 逐頁 UI/UX | 10 | 3 | 0 | 15 | 0 | 0 | 28 |
-| 合計 | 239 | 128 | 22 | 90 | 0 | 9 | 488 |
+| 合計 | 239 | 127 | 22 | 91 | 0 | 9 | 488 |
 
 | 原始工程優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 28 | 69 | 0 | 26 | 0 | 0 | 123 |
+| P0 | 28 | 68 | 0 | 27 | 0 | 0 | 123 |
 | P1 | 50 | 26 | 18 | 3 | 0 | 0 | 97 |
 | P2 | 44 | 5 | 0 | 1 | 0 | 0 | 50 |
 
 | 全部 ID 優先級 | NOT REVIEWED | PARTIALLY IMPLEMENTED | IMPLEMENTED — TESTS PENDING | VERIFIED | BLOCKED | DEFERRED P3 | 合計 |
 |---|---|---|---|---|---|---|---|
-| P0 | 69 | 85 | 2 | 44 | 0 | 0 | 200 |
+| P0 | 69 | 84 | 2 | 45 | 0 | 0 | 200 |
 | P1 | 73 | 33 | 20 | 3 | 0 | 0 | 129 |
 | P2 | 52 | 5 | 0 | 1 | 0 | 0 | 58 |
 | P3 | 0 | 0 | 0 | 0 | 0 | 9 | 9 |
@@ -133,7 +133,7 @@ A06, C16, J01, J02, J03, J04, J05, J06, J07, J08, J20, J21, J22, K12, CP-01, CP-
 | E16 | P0 | 掃描條碼兼容 iPhone Safari — 能力偵測、相機授權與停止、可用的安全解碼 fallback 或手輸；真機測拒絕/無相機。 | Scanner fallback and permission handling updated | Physical iPhone Safari camera permission, stop and fallback not verified | Existing P0 transaction/security gates | ui.js; generated bundles | No new migration in this review | Existing tenant, role and immutable history checks retained | Physical device cases | Source diff reviewed; NOT RUN | 683da68 | Not run ([skip ci]) | Physical iPhone Safari camera permission, stop and fallback not verified | PARTIALLY IMPLEMENTED |
 | E17 | P2 | 商品排序：庫存、售價、更新日期 — 穩定排序、缺值明確、篩選相容，按 DB/持久文件真值；手機保留排序狀態。 | 未在本輪逐項審查／修改 | 未核對 | — | — | — | — | 未執行 | 未執行 | — | — | — | NOT REVIEWED |
 | E18 | P1 | 缺貨商品快速篩選 — 以可售零明確定義，區分下架及實物零；顯示結果數與重設，不容許缺貨開新單。 | 既有可售不足篩選加入現貨為零和仍有現貨但無可售的分項結果數；下架另列，開單仍受庫存及上架守衛。 | 待驗收零現貨、預留耗盡、下架與並行庫存改變。 | — | ui.js | — | 不更改庫存計算、保存或交易驗證。 | 待執行：相關 API/JS/browser、角色及裝置驗收 | 本輪按使用者要求未手動執行測試；源碼與生成規則核對，非驗收證據 | bf407d571ddcd0d5b2552349f796347ec6a13e05 | Exact-commit Actions pending | 待驗收零現貨、預留耗盡、下架與並行庫存改變。 | IMPLEMENTED — TESTS PENDING |
-| E19 | P0 | 供應商資料管理 — 店舖隔離供應商 ID、聯絡與貨品關聯、封存、CSV 權限；不將舊歷史重寫。 | 供應商聯絡、連結、封存及店主 CSV | 匯出及聯絡權限核查 | — | Tallymint.html、server/managed_validation.py、server/test_specs.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | test_staff 角色回歸 PASS，供應商匯出 NOT RUN | 本機 test_staff 角色回歸 PASS，供應商匯出 NOT RUN。未涵蓋全部驗收 | 5ea7ff05e1b92564a16a51ca11978211dbfcc86b | NOT RUN [skip ci] | 匯出及聯絡權限核查 | PARTIALLY IMPLEMENTED |
+| E19 | P0 | 供應商資料管理 — 店舖隔離供應商 ID、聯絡與貨品關聯、封存、CSV 權限；不將舊歷史重寫。 | shop-scoped 供應商 group ID、名稱／聯絡方法、貨品 groupIds 連結、封存；owner-only groupManager 可查看聯絡及 export suppliers CSV（ID、名稱、聯絡、狀態、SKU）；指派供應商唔改 SKU／歷史。 | 2026-12-17 加 browser owner 建供應商 e19@example.test→指派 E05-01→groupManager 顯示聯絡→suppliers CSV 下載含名稱／聯絡／狀態／SKU、SKU 不變；merchant_ui allowed('suppliersCsv') owner true、editor/viewer false；跨店／封存 server test_specs 既有 PASS；冇 blocking acceptance gap。 | — | tests/browser.cjs; tests/merchant_ui.cjs; ui.js; core.js; server/managed_validation.py; server/test_specs.py | — | suppliersCsv 同 groupManager ownerOnly，editor/viewer allowed false；CSV 只限目前 shop 嘅 catalogGroups，沿用跨店 ID 驗證；唔改歷史 SKU。 | tests/browser.cjs owner supplier contact visible、assign、CSV download fields；tests/merchant_ui.cjs allowed suppliersCsv role matrix；server test_specs cross-shop invalid refs / archived | 2026-12-17 browser full suite exit 0（port 8942）；merchant_ui PASS；owner local-verification acceptance。 | 78cb167360527f450f817f45bdd1bc1235354959 | OWNER CI WAIVED 2026-12-16; NOT RUN [skip ci]; local verification evidence accepted | Owner waived exact-head CI；冇 blocking acceptance gap。 | VERIFIED |
 | E20 | P0 | 簡易補貨建議 — 依可售、低庫存及可驗證銷量，說明計算期及未知資料；不自動採購或虛構預測。 | Restock uses recognition dates and marks unknown suggested cost | Sales/return edge cases and insufficient history UI not verified | Existing P0 transaction/security gates | core.js; ui.js; generated bundles | No new migration in this review | Existing tenant, role and immutable history checks retained | Known/unknown cost, returns and short history | Source diff reviewed; NOT RUN | 683da68 | Not run ([skip ci]) | Sales/return edge cases and insufficient history UI not verified | PARTIALLY IMPLEMENTED |
 | E21 | P0 | 商品庫存異動歷史 — 按 SKU 顯示 immutable movement、時間、原因、結餘、原單；對帳與匯出一致，成本受角色限制。 | 商品詳情顯示最近 10 筆庫存移動紀錄（時間、增減、結餘、原因），movement 保留 SKU；盤點調整要求原因。。庫存異動分頁、原單及 CSV | 舊資料缺口及大量異動對帳 | — | Tallymint.html、server/managed_validation.py、server/test_specs.py、ui.js、web/index.html、web/sw.js | 沿用店舖文件，無 SQL schema 修改 | 沿用角色、店舖及 revision 限制，詳見提交 | JS build PASS，異動下載 NOT RUN | 本機 JS build PASS，異動下載 NOT RUN。未涵蓋全部驗收 | 5ea7ff05e1b92564a16a51ca11978211dbfcc86b | NOT RUN [skip ci] | 舊資料缺口及大量異動對帳 | PARTIALLY IMPLEMENTED |
 | F01 | P1 | 快速開單所需步驟最少化 — 測搜尋→選規格→結帳→保存的點擊及時間；合併重複步驟，保留必要收款/風險確認。 | 直接單預設散客、訂單摘要先行，未量度真實商戶完成時間 | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open.；見本輪 HANDOFF。 | — | ui.js; page.html; tests/browser.cjs | — | Existing checkout transaction controls and receipt handling preserved; filter state cleared on workspace reset | node test.cjs; tests/browser.cjs; responsive browser review | 39 JS groups passed; Chromium verified checkout return and order-query retention | d2a92722ce063cf8dbb5f0af09f4184593f1a26d / c08f8fc / 00ed3e8 | CI 49557001693 failed at a browser locator; Security 49557001894 success | Mobile direct checkout avoids opening the basket. Hands-on merchant timings and physical-device proof remain open. | PARTIALLY IMPLEMENTED |
