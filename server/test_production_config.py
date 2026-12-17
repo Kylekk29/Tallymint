@@ -32,11 +32,16 @@ class ProductionConfigTests(unittest.TestCase):
         app.validate_production_config()
         with patch.object(app, "ORIGIN", "https://shop.example.com:5555"):
             app.validate_production_config()
+        for value in ("https://127.0.0.1", "https://localhost", "https://tallymint.shop",
+                      "http://127.0.0.1:8000", "http://localhost:5555", "http://tallymint.shop"):
+            with self.subTest(trusted_origin=value), patch.object(app, "ORIGIN", value):
+                app.validate_production_config()
         with patch.dict(os.environ, {}, clear=True):
             app.validate_production_config()
 
     def test_unsafe_origin(self):
-        for value in ("http://shop.example.com", "https://127.0.0.1", "https://dev.localhost", "https://user@shop.example.com",
+        for value in ("http://shop.example.com", "https://dev.localhost",
+                      "http://localhost.evil.example", "https://user@shop.example.com",
                       "https://shop.example.com/api", "https://shop.example.com:65536",
                       "https://shop.example.com:443", "https://shop.example.com?key=x"):
             with self.subTest(value=value), patch.object(app, "ORIGIN", value):
@@ -44,17 +49,19 @@ class ProductionConfigTests(unittest.TestCase):
                     app.validate_production_config()
 
     def test_extra_allowed_origins_are_validated(self):
-        for value in ("https://tallymint.shop","https://staging.example.com"):
+        for value in ("https://tallymint.shop", "https://staging.example.com",
+                      "http://localhost:5555", "http://127.0.0.1:8000",
+                      "https://localhost:443", "http://tallymint.shop"):
             with self.subTest(value=value), patch.object(app,"ALLOWED_ORIGINS",frozenset({app.ORIGIN,value})):
                 app.validate_production_config()
-        for value in ("*","http://localhost:5555","http://127.0.0.1:8000","https://dev.localhost","https://*.tallymint.shop","http://shop.example.com","https://shop.example.com/path","https://shop.example.com:443","https://user@shop.example.com","http://localhost:65536","http://localhost.evil.example","https://localhost:443"):
+        for value in ("*","http://shop.example.com","https://dev.localhost","https://*.tallymint.shop","https://shop.example.com/path","https://shop.example.com:443","https://user@shop.example.com","http://localhost:65536","http://localhost.evil.example"):
             with self.subTest(value=value), patch.object(app,"ALLOWED_ORIGINS",frozenset({app.ORIGIN,value})):
                 with self.assertRaisesRegex(ValueError,"TALLY_ALLOWED_ORIGINS"):
                     app.validate_production_config()
     def test_allowed_origin_env_adds_extra_exact_origins(self):
         with patch.dict(os.environ, {"TALLY_ALLOWED_ORIGINS":"https://staging.example.com"}):
             origins = app._allowed_origin_set()
-        self.assertEqual(origins,{app.ORIGIN,"https://staging.example.com"})
+        self.assertEqual(origins,{app.ORIGIN,"https://staging.example.com",*app.TRUSTED_ORIGINS})
     def test_reject_insecure_configuration_without_disclosing_values(self):
         for name, value in (
             ("TALLY_PRODUCTION", "yes"),

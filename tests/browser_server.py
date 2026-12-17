@@ -12,9 +12,10 @@ os.environ.update(
     TALLY_ORIGIN=f"https://localhost:{port}",
     TALLY_DB=str(root / "test.sqlite3"),
     TALLY_DATA=str(root),
-    TALLY_ACCOUNT_V2="1",
-    TALLY_OPEN_SIGNUP="1",
-    TALLY_REQUIRE_EMAIL_VERIFICATION="1",
+    TALLY_ACCOUNT_V2=os.environ.get("TALLY_TEST_ACCOUNT_V2", "1"),
+    TALLY_OPEN_SIGNUP=os.environ.get("TALLY_TEST_OPEN_SIGNUP", "1"),
+    TALLY_REQUIRE_EMAIL_VERIFICATION=os.environ.get("TALLY_TEST_REQUIRE_EMAIL_VERIFICATION", "1"),
+    TALLY_ACCOUNT_ACTION_LIMIT=os.environ.get("TALLY_TEST_ACCOUNT_ACTION_LIMIT", "10000"),
     TALLY_ADMIN_TOKEN="browser-test-admin",
 )
 os.environ["TALLY_CUSTOM_ORDER_MESSAGES"] = "1"
@@ -31,7 +32,7 @@ for flag in (
 import app
 from development import DevelopmentServer
 
-app.mail_ready = lambda: True
+app.mail_ready = lambda: os.environ.get("TALLY_TEST_MAIL_READY", "1") == "1"
 
 
 def capture(to, subject, body, html_body=None):

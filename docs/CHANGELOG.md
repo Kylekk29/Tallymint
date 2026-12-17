@@ -1,5 +1,15 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · Standalone auth, R04 identity, onboarding and account action limits
+
+- `/login` and `/register` are now the only normal sign-in and registration entry points. `/app#login` and `/app#register` redirect to the standalone pages; the old auth modal and the legacy Tallymint-1 encrypted-account compatibility login UI were removed by owner direction.
+- R04 is applied end to end: registration requires an explicit, unique login name; public shop display names may repeat; public names are never used to auto-generate or identify the login account. Existing legacy data is not deleted.
+- Onboarding now uses the reference-aligned "完成店舖基本設定" card with a clear `n / 3` count, progress bar and task steps. Real Chromium covers registration, verification return, sign-in, product creation, isolated practice, skip/resume across reload and another device, and MFA/reset paths.
+- Trusted origins accept `127.0.0.1`, `localhost` and `tallymint.shop` over HTTP or HTTPS on any valid port; extra `TALLY_ALLOWED_ORIGINS` entries remain exact HTTPS origins. CSRF/auth cookies and tenant checks remain enforced.
+- Each account now has a separate rolling 15-minute action bucket. Login and registration are separate actions; authenticated POST/PUT endpoints use method + normalized path. Default limit is 10 attempts per account per action and can be set with `TALLY_ACCOUNT_ACTION_LIMIT`. Existing IP, reset and verification limits remain.
+- Test harness: browser servers accept `TALLY_TEST_*` mode overrides; the acceptance runner locates Git OpenSSL on Windows and gives child Chromium/Node processes a snapshot-local temp directory. New `tests/auth_pages.cjs` is included in local acceptance and CI.
+- Local verification: `tests/auth_pages.cjs` PASS (open/invite/blocked signup, verification, reset, conditional MFA and MFA-aware reset, isolated onboarding); updated `tests/browser.cjs` PASS on port 8799; updated `tests/p2_browser.cjs` PASS on port 8801; targeted origin/rate/config tests PASS. Exact-head GitHub Actions is NOT RUN (`[skip ci]` used at owner's request after CI quota was exhausted). Production remains NO-GO.
+
 ## 2026-12-17 · Production exact origin allowlist
 
 - Server 新增 exact allowlist：`TALLY_ORIGIN` plus `https://tallymint.shop` and localhost/127.0.0.1 on 5555/8000；可經 `TALLY_ALLOWED_ORIGINS` 加 extra exact origins。Production validation 拒 wildcard/path/credentials/:443。Compose/env/docs updated。

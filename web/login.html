@@ -11,9 +11,9 @@
 :root{color-scheme:light;--ink:#103d34;--green:#08785d;--green-dark:#075c49;--paper:#fcfbf6;--surface:#fff;--mint:#e8f3ec;--line:#dae4da;--muted:#557066;--danger:#a52d2d;--danger-bg:#fff0ee;--success:#176b48;--success-bg:#eaf6ef;--shadow:0 24px 70px rgba(16,61,52,.11)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{min-height:100%;background:var(--paper)}
+html{min-height:100%;background:var(--paper);touch-action:manipulation}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;background:radial-gradient(ellipse at 12% 12%,#e8f2e9 0,transparent 34%),var(--paper)}
-button,input{font:inherit}
+button,input{font:inherit;touch-action:manipulation}
 a{color:var(--green);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:3px solid #4b9a7b;outline-offset:3px}
@@ -66,8 +66,6 @@ a:hover{text-decoration:underline}
 .divider{display:flex;align-items:center;gap:14px;margin:25px 0;color:#8a9a91;font-size:12px}
 .divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--line)}
 .secondary-link{display:block;text-align:center;font-size:14px;font-weight:700}
-.legacy-link{display:block;margin:20px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:13px;text-align:center}
-.legacy-link:hover{border-color:#a9c6b3;background:#f8fbf8;text-decoration:none;color:var(--green)}
 .legal{margin:28px 0 0;color:#83948a;font-size:12px;text-align:center}
 .legal a{color:var(--muted)}
 .step-title{margin:0 0 7px;font-size:24px;letter-spacing:-.5px}
@@ -153,7 +151,6 @@ a:hover{text-decoration:underline}
         </form>
         <div class="divider">或者</div>
         <a class="secondary-link" href="/register">未有帳戶？建立店舖</a>
-        <a class="legacy-link" href="/app#login">使用舊版加密帳戶／需要匯入舊版備份？開啟相容登入</a>
         <p class="legal"><a href="/privacy">私隱政策</a>　·　<a href="/terms">使用條款</a></p>
       </section>
 
@@ -211,18 +208,10 @@ a:hover{text-decoration:underline}
           <button class="primary" id="resend-verification" type="button">重新寄出驗證郵件</button>
           <p class="message" id="verify-message" role="status" aria-live="polite"></p>
         </div>
-        <a class="back-link" href="/app">前往店舖</a>
+        <a class="back-link" href="/login">完成驗證後返回登入</a>
         <p class="legal"><a href="/privacy">私隱政策</a>　·　<a href="/terms">使用條款</a></p>
       </section>
 
-      <section id="legacy-panel" hidden>
-        <div class="status-card">
-          <h3>需要使用舊版相容登入</h3>
-          <p>呢個帳戶使用舊版加密資料格式。為保留原有嘅本機解密及資料遷移流程，請使用 Tallymint 原有登入介面完成登入；你可能需要重新輸入登入資料一次。</p>
-          <a class="primary" href="/app#login" style="margin-top:18px">開啟舊版相容登入</a>
-        </div>
-        <a class="back-link" href="/login">返回新登入頁</a>
-      </section>
     </div>
   </section>
 </main>
@@ -231,8 +220,8 @@ a:hover{text-decoration:underline}
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { challenge: "", proof: "", email: "", supportEmail: "", mfaRequired: false };
-  const panels = ["login-panel", "recovery-panel", "verify-panel", "legacy-panel"];
+  const state = { challenge: "", proof: "", email: "", supportEmail: "", mfaRequired: false, verifyCooldownTimer: 0 };
+  const panels = ["login-panel", "recovery-panel", "verify-panel"];
   const showPanel = (id) => panels.forEach((name) => { $(name).hidden = name !== id; });
   const setMessage = (id, message = "", kind = "error") => {
     const el = $(id);
@@ -247,6 +236,19 @@ a:hover{text-decoration:underline}
     const text = button.querySelector("[id$='-label']");
     if (text && label) text.textContent = busy ? "處理中…" : label;
   };
+  function startVerificationCooldown(seconds) {
+    const button = $("resend-verification");
+    if (!button) return;
+    clearTimeout(state.verifyCooldownTimer);
+    const until = Date.now() + Math.max(1, seconds) * 1000;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      button.disabled = remaining > 0;
+      button.textContent = remaining > 0 ? "稍後再試（" + remaining + " 秒）" : "重新寄出驗證郵件";
+      if (remaining > 0) state.verifyCooldownTimer = setTimeout(tick, Math.min(1000, remaining * 1000));
+    };
+    tick();
+  }
   async function api(path, body) {
     const response = await fetch(path, {
       method: "POST",
@@ -320,8 +322,12 @@ a:hover{text-decoration:underline}
           try {
             await api("/api/auth/verify/request", {});
             setMessage("verify-message", "驗證郵件已寄出。請查看收件箱及垃圾郵件。", "success");
+            startVerificationCooldown(60);
           } catch (error) {
             setMessage("verify-message", error.message);
+            if (error.status === 429 && Number.isSafeInteger(error.data?.retry_after)) {
+              startVerificationCooldown(error.data.retry_after);
+            }
           }
           return;
         }
@@ -332,7 +338,8 @@ a:hover{text-decoration:underline}
         window.location.assign("/app");
         return;
       }
-      showPanel("legacy-panel");
+      try { await api("/api/logout", {}); } catch (_) {}
+      setMessage("login-message", "此帳戶未支援新版登入，請聯絡客服協助。");
     } catch (error) {
       if (error.data && error.data.mfa_required === true) {
         const codeWasAlreadyRequested = !$("mfa-field").hidden;
@@ -466,15 +473,29 @@ a:hover{text-decoration:underline}
     const button = $("resend-verification");
     button.disabled = true;
     setMessage("verify-message");
+    let cooldown = 0;
     try {
       await api("/api/auth/verify/request", {});
       setMessage("verify-message", "驗證郵件已寄出。請查看收件箱及垃圾郵件。", "success");
+      cooldown = 60;
     } catch (error) {
       setMessage("verify-message", error.message);
+      if (error.status === 429 && Number.isSafeInteger(error.data?.retry_after)) {
+        cooldown = error.data.retry_after;
+      }
     } finally {
-      button.disabled = false;
+      if (cooldown > 0) startVerificationCooldown(cooldown);
+      else button.disabled = false;
     }
   });
+  const query = new URLSearchParams(location.search);
+  const presetShop = query.get("shop");
+  if (presetShop && /^[a-z0-9_.-]{2,40}$/.test(presetShop)) $("login-user").value = presetShop;
+  if (query.get("verified") === "1") {
+    setMessage("login-message", "電郵已驗證成功，請使用登入名稱或登入電郵登入。", "success");
+  } else if (query.get("email_changed") === "1") {
+    setMessage("login-message", "登入電郵已更新，請使用新電郵登入。", "success");
+  }
   loadPublicOptions();
 })();
 </script>

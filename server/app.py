@@ -2,7 +2,6 @@
 import sys,os,json,math,tempfile,sqlite3,hashlib,hmac,secrets,time,re,base64,mimetypes,ipaddress,smtplib,urllib.parse,urllib.request,urllib.error
 import logging
 import ssl
-import unicodedata
 from email.message import EmailMessage
 from pathlib import Path
 from contextlib import contextmanager
@@ -14,22 +13,42 @@ try:
 except ImportError:
  import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
+TRUSTED_ORIGIN_HOSTS=frozenset({"127.0.0.1","localhost","tallymint.shop"})
+TRUSTED_ORIGINS=frozenset(f"{scheme}://{host}" for host in TRUSTED_ORIGIN_HOSTS for scheme in ("http","https"))
 def _allowed_origin_set():
- values={ORIGIN}
- if os.environ.get("TALLY_PRODUCTION","0")=="0":
-  values.update({"https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"})
+ values={ORIGIN,*TRUSTED_ORIGINS}
  values.update(x.strip() for x in os.environ.get("TALLY_ALLOWED_ORIGINS","").split(",") if x.strip())
  values.discard("")
  return frozenset(values)
 ALLOWED_ORIGINS=_allowed_origin_set()
+def _origin_parts(value):
+ if not isinstance(value,str) or not value or value!=value.strip():return None
+ try:parsed=urllib.parse.urlsplit(value)
+ except ValueError:return None
+ if (parsed.scheme not in ("http","https") or parsed.username is not None or parsed.password is not None
+         or parsed.path or parsed.query or parsed.fragment):return None
+ try:port=parsed.port
+ except ValueError:return None
+ if port is not None and not 1<=port<=65535:return None
+ host=(parsed.hostname or "").lower()
+ if not host:return None
+ return parsed.scheme,host,port
 def _valid_extra_origin(value):
- if not isinstance(value,str):return False
+ parts=_origin_parts(value)
+ if not parts:return False
+ scheme,host,port=parts
+ if host in TRUSTED_ORIGIN_HOSTS:return True
+ if scheme!="https":return False
  label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
  origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",value)
  if not origin:return False
- host=urllib.parse.urlsplit(value).hostname
  return not (host.endswith(".localhost") or all(part.isdecimal() for part in host.split("."))
              or (origin[1] and (int(origin[1])>65535 or origin[1]=="443")))
+def origin_allowed(value):
+ parts=_origin_parts(value)
+ if not parts:return False
+ scheme,host,port=parts
+ return host in TRUSTED_ORIGIN_HOSTS or value in ALLOWED_ORIGINS
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
 # Versions displayed on the currently published legal pages.
 LEGAL_VERSIONS={"terms":"2026-12-15","privacy":"2026-12-14"}
@@ -165,6 +184,15 @@ def rate(c,key,limit=12):
  t=now()
  if t%3600==0:c.execute("DELETE FROM attempts WHERE window<?",(t-86400,))
  return c.execute("INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN attempts.window<=? THEN 1 ELSE attempts.count+1 END,window=CASE WHEN attempts.window<=? THEN ? ELSE attempts.window END RETURNING count",(key,t,t-900,t-900,t)).fetchone()[0]<=limit
+def account_action_limit():
+ raw=os.environ.get("TALLY_ACCOUNT_ACTION_LIMIT","10")
+ try:
+  value=int(raw)
+  return value if 1<=value<=100000 else 10
+ except (TypeError,ValueError):return 10
+def account_action_allowed(c,user,action):
+ # Keep a separate rolling 15-minute bucket for every account + named action.
+ return rate(c,"account-action:"+digest(str(user).strip().lower())+":"+str(action),account_action_limit())
 def cookie(token="",age=0):return ("Set-Cookie",f"{COOKIE}={token}; Path=/; HttpOnly{'' if INSECURE_HTTP else '; Secure'}; SameSite=Strict; Max-Age={age}")
 def demo_token(e):
  return next((v.strip().split("=",1)[1] for v in e.get("HTTP_COOKIE","").split(";") if v.strip().startswith(demo.cookie_name()+"=")),"")
@@ -258,12 +286,6 @@ def managed(f):return isinstance(f,dict) and f.get("format")=="Tallymint-2"
 def reserved_shop_user(user):
  return user.endswith(".") or bool(re.fullmatch(r"con|prn|aux|nul|com[0-9]|lpt[0-9]",user.split(".")[0]))
 
-def shop_slug_base(name):
- letters="".join(ch for ch in unicodedata.normalize("NFKD",name.lower()) if not unicodedata.combining(ch))
- base=re.sub(r"[^a-z0-9]+","-",letters).strip("-")[:40].rstrip("-")
- if len(base)<2 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
- return base
-
 def grant_manual_access(c,shop,plan,days,source,source_id,actor):
  ts=now();start,end=commercial_policy.grant_period(ts,days,shop["until"])
  updated=c.execute(f"UPDATE shops SET until=?,plan=?,status='active' WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(end,plan,shop["user"]))
@@ -278,17 +300,6 @@ def grant_manual_access(c,shop,plan,days,source,source_id,actor):
 def shop_user_taken(c,user):
  if c.execute("SELECT 1 FROM shops WHERE user=?",(user,)).fetchone():return True
  return not postgres_runtime.configured() and bool(c.execute("SELECT 1 FROM staff_accounts WHERE login=?",(user,)).fetchone())
-
-def available_shop_slug(c,base):
- # The caller holds the same writer lock through the shop insert.
- for number in range(1,21):
-  suffix="" if number==1 else "-"+str(number)
-  candidate=base[:40-len(suffix)].rstrip("-")+suffix
-  if not shop_user_taken(c,candidate):return candidate
- for _ in range(3):
-  candidate="shop-"+secrets.token_hex(6)
-  if not shop_user_taken(c,candidate):return candidate
- raise RuntimeError("暫時未能分配店舖網址，請稍後再試")
 
 def valid_managed(f,user):
  if not isinstance(f,dict) or set(f)!={"format","user","data"} or not managed(f) or f["user"]!=user:return False
@@ -775,10 +786,10 @@ def application(e,start):
   except (sqlite3.Error,psycopg.Error,RuntimeError):return send("503 Service Unavailable",{"error":"資料庫暫時未能處理，請重試"})
   except (ValueError,TypeError):return send("400 Bad Request",{"error":"請求格式不符"})
  if method not in ("GET","POST","PUT"):return send("405 Method Not Allowed",{"error":"method"})
- # Plain-HTTP mode is explicit dev-only (production rejects TALLY_DEV_INSECURE_HTTP=1),
- # and may be reached through localhost, 127.0.0.1 or the configured LAN IP. Do not
- # let that local alias mismatch block dev writes; production keeps its exact allowlist.
- if method!="GET" and not INSECURE_HTTP and (not ORIGIN or e.get("HTTP_ORIGIN") not in ALLOWED_ORIGINS):return send("403 Forbidden",{"error":"來源驗證失敗"})
+ # Every write checks the server-side origin matcher. Trusted localhost/loopback
+ # and tallymint.shop names work on HTTP or HTTPS; other origins must be exact
+ # allowlisted HTTPS origins. Plain-HTTP mode changes cookies, not this guard.
+ if method!="GET" and not origin_allowed(e.get("HTTP_ORIGIN","")):return send("403 Forbidden",{"error":"來源驗證失敗"})
  try:
   p=payload(e) if method!="GET" else {}
   with db() as c:
@@ -877,23 +888,18 @@ def application(e,start):
     return password_reset.route(sys.modules[__name__],c,e,p,send)
    if path in ("/api/register","/api/login") and method=="POST":
     u,pw=p.get("user"),p.get("password")
-    auto_slug=path=="/api/register" and "user" not in p and managed(p.get("file")) and "user" not in p["file"]
-    if auto_slug:
-     data=p["file"].get("data")
-     if not isinstance(data,dict) or not isinstance(data.get("name"),str) or not 1<=len(data["name"])<=80:return send("400 Bad Request",{"error":"店舖名稱格式不符"})
-     u=shop_slug_base(data["name"])
     if not isinstance(u,str) or len(u)>254 or not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
     u=u.strip().lower()
     if path.endswith("login") and EMAIL.fullmatch(u):
-     if not rate(c,"email-login:"+digest(u)) or not rate(c,"ip-email-login:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
+     if not rate(c,"email-login:"+digest(u),10) or not rate(c,"ip-email-login:"+client_ip(e),10):return send("429 Too Many Requests",{"error":"請稍後再試"})
      rows=email_accounts(c,u);u=rows[0]["user"] if len(rows)==1 and managed(json.loads(rows[0]["document"])) else ""
      if not u:derive(pw,bytes(16));return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
     staff_login=path.endswith("login") and not postgres_runtime.configured() and "_" in u and re.fullmatch(r"[a-z0-9_.-]{5,65}",u)
     if not USER.fullmatch(u) and not staff_login:return send("400 Bad Request",{"error":"帳號或密碼格式不符"})
-    if (not auto_slug and not rate(c,"user:"+u)) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
+    auth_action="register" if path.endswith("register") else "login"
+    if not account_action_allowed(c,u,auth_action) or not rate(c,"ip:"+client_ip(e)):return send("429 Too Many Requests",{"error":"請稍後再試"})
     if path.endswith("register"):
      f,token,email=p.get("file"),p.get("invite",""),p.get("email","")
-     if auto_slug:f=dict(f,user=u)
      modern=managed(f)
      choices={key:p.get(key,False) for key in EMAIL_PREFERENCES}
      if any(type(value) is not bool for value in choices.values()):return send("400 Bad Request",{"error":"電郵偏好格式不符"})
@@ -904,19 +910,15 @@ def application(e,start):
      require_verify=modern or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
      if not isinstance(token,str) or len(token)>200:return send("400 Bad Request",{"error":"邀請碼格式不符"})
      if not valid_file(f,u) or not isinstance(email,str) or len(email)>254 or (email and not EMAIL.fullmatch(email)) or (require_verify and not EMAIL.fullmatch(email)):return send("400 Bad Request",{"error":"店舖資料或電郵格式不符"})
-     if auto_slug and not rate(c,"signup-email:"+digest(email.lower())):return send("429 Too Many Requests",{"error":"請稍後再試"})
      if modern and (len(f["data"]["items"])>500 or f["data"]["serial"]<len(f["data"]["orders"])):return send("400 Bad Request",{"error":"試用資料超出上限或訂單資料不符"})
      if file_size(f)>DOCUMENT_LIMITS["trial"]:return send("413 Content Too Large",{"error":"試用店舖加密資料容量超出上限"})
      if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"] or f["data"].get("salesChannels") or f["data"].get("customers") or f["data"].get("preorderBatches")):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品或設定銷售渠道"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
-     if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if (not open_signup and not inv) or shop_user_taken(c,u) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
      promo=p.get("partner_code","")
      if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
       c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})
-     if auto_slug:
-      u=available_shop_slug(c,u);f["user"]=u
-      if file_size(f)>DOCUMENT_LIMITS["trial"]:c.rollback();return send("413 Content Too Large",{"error":"試用店舖資料容量超出上限"})
      salt=secrets.token_bytes(16);pw_hash=derive(pw,salt)
      policy=commercial_policy.active(c) if not postgres_runtime.configured() else {**commercial_policy.DEFAULT_POLICY,"version":commercial_policy.DEFAULT_VERSION}
      started=now();until=inv["until"] if inv else trials.deadline(started,policy["trial_days"]) if modern else started+14*86400
@@ -1205,6 +1207,9 @@ def application(e,start):
     return send_file(start,"200 OK",b,m,[("Cache-Control","private, no-store"),("ETag",'"'+parts[4]+'"')])
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
+   if method in ("POST","PUT"):
+    action_path=re.sub(r"/[a-f0-9]{16,}(?=/|$)","/:id",path)
+    if not account_action_allowed(c,r["user"],method+":"+action_path):return send("429 Too Many Requests",{"error":"此帳戶操作太頻繁，請稍後再試"})
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
    allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/auth/email/change/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})

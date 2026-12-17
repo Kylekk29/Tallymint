@@ -443,16 +443,7 @@ function showEmailVerification(deliveryFailed=false){
 }
 let pageScroll={};
 function reset(){sidebarCollapsed=false;crmReturn=null;groupFilters=[];catalogSort='recent';pageScroll={};writeIntent=null;orderQuery=customerQuery=ordersFrom=ordersUntil='';orderPage=1;orderSort='recent';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;stockView=session?.role==='viewer'?'list':'grid';cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
-function auth(mode='login'){
-if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
-let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&isHttp())return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。貨品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
-check(crypto.subtle&&window.indexedDB&&location.protocol==='https:','請使用 HTTPS 網站或安全瀏覽器')
-let user=f.user.trim().toLowerCase();check(/^[a-z0-9_.-]{2,40}$/.test(user),'帳號格式不符')
-if(reg){check(f.pw.length>=10,'密碼至少 10 個字元');check(f.pw===f.again,'兩次密碼不相同')
-let data=blank(clean(f.name)),salt=b64(random(16)),key=await keyFor(f.pw,salt),file=await seal(data,key,salt,user)
-let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(),invite:f.invite.trim(),file});await enter(file,key,data,r)
-}else{let r=await cloud('/api/login','POST',{user,password:f.pw});await enterLogin(r,f.pw)}
-})}
+function auth(mode='login'){location.assign(mode==='register'?'/register':'/login')}
 async function enterLogin(r,pw){if(r.staff)check(r.actor&&['viewer','editor'].includes(r.role),'無法確認員工權限');if(isManaged(r.file)){let key=crypto.subtle?await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']):null;return enter(r.file,key,r.file.data,r)}let opened=await decrypt(r.file,pw);return enter(r.file,opened.key,opened.data,r)}
 function storefront(){
  return '<svg class="storefront" viewBox="0 0 620 520" aria-hidden="true"><use href="#tm-store"/></svg>'
@@ -472,48 +463,6 @@ function selectedEmails(f){
 }
 function passwordField(name,label,attrs){
  return '<div class="login-password">'+input(name,label,'','password',attrs)+btn('reveal','顯示','ghost small','aria-pressed="false" aria-label="顯示'+esc(label)+'" data-password-field="'+esc(name)+'" data-password-label="'+esc(label)+'"')+'</div>';
-}
-function modernAuth(mode='login'){
- const reg=mode==='register',slug=(location.pathname||'').startsWith('/shop/')?location.pathname.slice(6):''
- const invite=reg&&!signupOptions.open_signup?input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):''
- const account=reg?input('owner','店主名稱','','text','required maxlength="80" autocomplete="name"')+input('email','店舖帳戶電郵','','email','required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"')+input('name','店舖名稱','','text','required maxlength="80" autocomplete="organization"'):
- input('user','登入電郵、店舖或員工帳號',slug,'text','required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com 或 mystore_alex"')
- const password=passwordField('pw',reg?'密碼（最少 10 個字元）':'密碼','required minlength="10" maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')
- const security=reg?passwordField('again','再次輸入密碼','required maxlength="200" autocomplete="new-password"'):
- '<div class="login-factor" hidden>'+input('code','認證碼或一次性復原碼','','text','maxlength="80" autocomplete="one-time-code" autocapitalize="none"')+btn('accountRecovery','遺失認證器及復原碼？','ghost small')+'</div>'
- modal(reg?'建立免費帳戶':'登入 Tallymint',
- (reg?sub(signupOptions.open_signup?('免費試用 '+(signupOptions.policy?.trial_days||signupOptions.pilot_days||14)+' 日，毋須信用卡。每個信箱每 365 日可試用一次。'):'請輸入管理員提供的邀請碼，試用期限以邀請為準。')+invite+
-  '<div class="registration-fields">'+account+password+security+'</div>'+(signupOptions.open_signup&&signupOptions.partner_promos?input('partner_code','合作推廣碼（選填）','','text','maxlength="40" autocomplete="off"')+sub('僅記錄推廣來源，不影響試用或價格。'):'')+sub('店舖網址會自動建立，之後用登入電郵登入。'):account+password+security)+
- (reg?emailChoices()+registrationNotice:'')+submit(reg?'建立免費帳戶':'登入')+line(btn(reg?'login':'register',reg?'返回登入':'免費註冊','ghost small')+(!reg?btn('forgot','忘記密碼？','ghost small')+btn('accountRecovery','帳戶復原協助','ghost small'):''),'login-links')+(!reg?legalLinks:''),async f=>{
-  let r
-  if(reg){
-   check(f.pw===f.again&&f.pw.length>=10,'兩次密碼必須一致，最少 10 個字元')
-   let data=blank(clean(f.name));data.ownerName=clean(f.owner)
-   try{r=await cloud('/api/register','POST',{password:f.pw,email:f.email.trim(),invite:(f.invite||'').trim(),partner_code:(f.partner_code||'').trim(),...selectedEmails(f),file:{format:'Tallymint-2',data}})}
-   catch(err){if(err.status===409&&(err.data?.code==='shop_name_taken'||err.message.includes('店舖名稱已被使用'))){const name=$('dialog [name=name]');name?.setAttribute('aria-invalid','true');name?.addEventListener('input',()=>name.removeAttribute('aria-invalid'),{once:true});throw Error('此店舖名稱已被使用。請修改「店舖名稱」後再提交；其他資料已保留。')}throw err}
-  }else{
-   try{r=await cloud('/api/login','POST',{user:f.user.trim().toLowerCase(),password:f.pw,code:(f.code||'').trim()})}
-   catch(err){
-    if(err.data?.mfa_required){
-     const factor=$('.login-factor')
-     if(!factor)return
-     const first=factor.hidden
-     factor.hidden=false
-     const code=$('dialog [name=code]')
-     code.focus();code.select()
-     if(first)return
-    }
-    throw err
-   }
-  }
-  await enterLogin(r,f.pw)
- },{registration:reg})
- if(!reg){
-  $('dialog [name=user]').oninput=()=>{
-   $('.login-factor').hidden=true
-   $('dialog [name=code]').value=''
-  }
- }
 }
 function recoveryProgress(stage,requiresMfa=false){
  const labels=requiresMfa?['電郵驗證','雙重認證','新密碼','完成']:['電郵驗證','新密碼','完成'];
@@ -1008,13 +957,14 @@ function homeOnboardingMarkup(progress){
  if(!progress?.v2_checklist)return panel(sub('開店進度暫未能載入。')+btn('onboarding','查看開店指引','small'),'stack');
  const data=progress.v2_checklist,keys=['shop_name','has_products','practice'],count=keys.filter(k=>data[k]===true).length;
  if(count===3||progress.tutorial?.state==='skipped')return panel(line(grow('<b>開店指引</b>'+sub(count===3?'三項任務已完成':'已收合 · 可隨時繼續'))+btn('onboarding',count===3?'重溫':'繼續','small ghost')),'stack');
- return panel(line('<h2>開始管理你的店舖</h2>'+pill(count+' / 3'))+
+ return '<section class="panel home-onboarding" aria-labelledby="homeOnboardingTitle">'+
+ '<div class="onboarding-head"><div><h2 id="homeOnboardingTitle">完成店舖基本設定</h2>'+sub('完成以下步驟，開始更順暢咁管理店務。')+'</div><span class="onboarding-count" aria-label="已完成 '+count+' 項，共 3 項">'+count+' / 3</span></div>'+
  '<progress value="'+count+'" max="3" aria-label="開店任務完成進度"></progress>'+
  '<ol class="onboarding-checklist onboard-tasks">'+keys.map((key,index)=>{
  const done=data[key]===true,[label,hint,action]=onboardingSteps[key];
  const next=progress.checklist?.email_verified&&keys.find(k=>data[k]!==true)===key;
  return '<li class="onboard-task"><span class="onboard-step" aria-hidden="true">'+(done?'✓':index+1)+'</span><div class="grow"><b>'+esc(label)+'</b>'+sub(esc(hint))+'</div>'+pill(done?'已完成':'待完成',done?'':'quiet')+(next?btn(action,key==='practice'?'開始練習':'開始','primary small'):'')+'</li>';
- }).join('')+'</ol>'+btn('onboarding','查看完整指引／稍後再做','small ghost'),'stack');
+ }).join('')+'</ol>'+btn('onboarding','查看完整指引／稍後再做','small ghost')+'</section>';
 }
 function homeOnboardingSlot(){
  return session?.managed&&session.role==='owner'&&!isStaff()&&session.entitlement?.active&&session.entitlement.email_verified!==false?
@@ -2312,7 +2262,7 @@ function settings(){
   sections.map(([id,heading,body])=>section(id,heading,body)).join('')+'</div></div>';
 }
 const onboardingSteps={
- shop_name:['確認店舖名稱','註冊時已儲存名稱即可完成；可在設定修改。','rename'],
+ shop_name:['確認店舖基本資料','確認店主名稱及公開店舖名稱；可在設定修改。','rename'],
  practice:['練習開單或留貨','使用虛構貨品練習，不會建立正式訂單。','onboardingPractice'],
  email_verified:['驗證帳戶電郵','驗證電郵後可使用店務功能。','verifyGuide'],
  profile_complete:['填寫店舖資料','填寫店主名稱，方便核對店舖帳戶。','profile'],
@@ -2559,7 +2509,7 @@ if(k==='ordercsv')r=[['訂單','建立 HKT','狀態','SKU','款式','數量','�
 if(k==='allcsv'||k==='cashcsv')r=[['日期','訂單','金額 HKD','用途','方式','流水號','交易類型','付款參考編號','經手人','經手人識別碼'],...(k==='cashcsv'?monthFlows():d.money).map(m=>[m.date,m.order?(d.orders.find(o=>o.id===m.order)?orderNo(d.orders.find(o=>o.id===m.order)):m.order):'',m.amount/100,m.note,m.method,m.id,m.paymentEvent||'',m.reference||'',merchantActorLabel(m),m.merchantActorV1?.id||''])]
 if(k==='movecsv')r=[['日期 HKT','SKU','增減','結餘','原因','操作人','操作人識別碼'],...d.moves.map(m=>[dt(m.at),m.sku,m.delta,m.after,m.reason,m.merchantActorV1?.name||m.actor||'未記錄',m.merchantActorV1?.id||''])]
 download(k+'-'+(k==='cashcsv'?periodFile():day())+'.csv',csv(r),'text/csv')}
-async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPending.clear();let user=session?.user;if(user)forgetCheckoutDraft(user);try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();auth()}
+async function signout(){if(busy){timer=setTimeout(signout,5000);return}memoryPending.clear();let user=session?.user;if(user)forgetCheckoutDraft(user);try{await cloud('/api/logout','POST',{})}catch{}if(user){try{await clearImageCache(user)}catch(e){toast('本機圖片快取未能完全清除')}}session=null;pro=null;d=demoShop();reset();if(isHttp())location.assign('/login');else auth()}
 function billingStatusText(status){return {quoted:'待確認',awaiting_payment:'待付款',submitted:'已提交，等待審核',reviewing:'審核中',approved:'已批准',rejected:'已拒絕',expired:'已過期',manual_exception:'需人工處理',cancelled:'已取消'}[status]||status}
 function billingPaymentPage(req,policy){
  const canUpload=['awaiting_payment','submitted'].includes(req.status)
@@ -2763,7 +2713,8 @@ if(a==='copyOrderNumber'&&o)return copy(orderNo(o),false)
 if(a==='copyOrderLink'&&session&&o?.portal&&o.portal.expires>Date.now())return copy(location.origin+'/track#'+o.portal.token)
 if(a==='revokeOrder'&&session&&o){return modal('撤銷查單連結',sub('撤銷後客戶不能再使用舊連結。')+submit('確認撤銷'),()=>update(n=>{delete n.orders.find(v=>v.id===o.id).portal},'查單連結已撤銷'))}
 if(a==='forecastCsv'){let a=inventoryInsights(d);return download('Tallymint-reorder-'+day()+'.csv',csv([['SKU','近28日已收款銷量','樣本日數','可售','在途','預測7日','建議補貨','成本 HKD'],...a.map(x=>[d.items.find(i=>i.id===x.id).sku,x.sold,x.observed,x.available,x.inbound,x.forecast??'樣本不足',x.suggested,x.cost===null?'':x.cost/100])]),'text/csv')}
-if(a==='login'||a==='register')return auth(a)
+if(a==='login'){location.assign('/login');return}
+if(a==='register'){location.assign('/register');return}
 if(a==='forgot')return forgot()
 if(a==='accountRecovery')return recoveryHelp()
 if(a==='profile'&&session?.managed){const current=session,meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&current.role==='owner','店舖已切換或沒有權限');return displayNameEditor('ownerName','店舖帳戶資料','店主名稱',sub('店舖帳戶電郵：'+esc(meta.account_email||'未設定'))+sub('用於登入、電郵驗證及重設密碼。'))}
@@ -3091,6 +3042,7 @@ async function startHostedApp(initial=false){
  if(!initial&&verify===null&&resetToken===null&&!authRoute&&!reserveRoute)return
  const navigation=++hostedNavigation
  if(verify!==null||resetToken!==null)history.replaceState(null,'',location.pathname)
+ if(mode==='#register'&&verify===null&&resetToken===null){location.replace('/register');return}
  try{signupOptions=await cloud('/api/signup/options')}
  catch(error){
   if(navigation!==hostedNavigation)return
@@ -3110,16 +3062,20 @@ async function startHostedApp(initial=false){
     if(navigation!==hostedNavigation||owner!==session)return
     applyEntitlement(ent)
     if(ent.email_verified){closeBox();render()}
-   }else auth('login')
+   }else{location.replace('/login?'+(result.email_changed?'email_changed=1':'verified=1'));return}
    toast(result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':result.email_changed?'登入電郵已更新':'店舖電郵已驗證，現在可以登入')
   }catch(error){if(navigation===hostedNavigation)invalidVerifyLink(error.message)}
  }else if(resetToken!==null){
   modal('舊重設連結已失效',sub('為保障帳戶安全，請使用新的電郵驗證碼流程。')+btn('forgot','索取驗證碼','primary wide')+btn('accountRecovery','帳戶復原協助','ghost wide'))
- }else if(authRoute){
+ }else if(mode==='#login'){
   history.replaceState(null,'',location.pathname+location.search)
-  auth(mode.slice(1))
+  auth('login')
+ }else if(mode==='#register'){
+  location.replace('/register')
  }else if(location.pathname!=='/demo'){
-  try{if(!await resumeSession()&&navigation===hostedNavigation)auth('login')}catch{if(navigation===hostedNavigation)auth('login')}
+  const loginLocation=()=>location.pathname.startsWith('/shop/')?'/login?shop='+encodeURIComponent(location.pathname.slice(6)):'/login'
+  try{if(!await resumeSession()&&navigation===hostedNavigation)location.replace(loginLocation())}
+  catch{if(navigation===hostedNavigation)location.replace(loginLocation())}
  }else{
   if(initial||!demoMeta)await initDemo();
   if(reserveRoute&&navigation===hostedNavigation&&isDemo()){history.replaceState(null,'',location.pathname+location.search);demoLastItem()}

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -30,6 +31,21 @@ def clean_environment(root):
            if not k.upper().startswith(prefixes) and not k.upper().endswith(
                ('_TOKEN', '_SECRET', '_PASSWORD', '_API_KEY'))}
     env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + env.get('PATH', '')
+    if not shutil.which('openssl', path=env['PATH']):
+        for candidate in (
+            r'C:\Program Files\Git\usr\bin',
+            r'C:\Program Files\Git\mingw64\bin',
+            r'C:\Program Files\OpenSSL-Win64\bin',
+        ):
+            if (Path(candidate) / 'openssl.exe').is_file():
+                env['PATH'] = candidate + os.pathsep + env['PATH']
+                break
+    # Child Node/Chromium processes on Windows can be denied by the system
+    # temp directory in managed runners; keep their artifacts inside the
+    # disposable snapshot, which is cleaned up with the run.
+    node_temp = root / '.node-temp'
+    node_temp.mkdir(exist_ok=True)
+    env['TEMP'] = env['TMP'] = str(node_temp)
     env['PYTHONUTF8'] = '1'
     env['NODE_PATH'] = str(ROOT / 'node_modules')
     qr = ROOT / 'node_modules/jsqr/dist/jsQR.js'
@@ -102,7 +118,7 @@ def run(argv=None):
             for name in ('test.cjs', 'tests/merchant_ui.cjs', 'tests/specs.cjs', 'tests/workbook.cjs', 'tests/v2_smoke.cjs', 'tests/v2_ui_smoke.cjs'):
                 step(name.replace('/', '-'), ['node', name])
             if not args.core_only:
-                for name in ('landing', 'track', 'catalogue'):
+                for name in ('landing', 'track', 'catalogue', 'auth_pages'):
                     step('browser-' + name, ['node', f'tests/{name}.cjs'])
                 for name in ('browser', 'p2_browser'):
                     env['TALLY_TEST_PORT'] = str(free_port())

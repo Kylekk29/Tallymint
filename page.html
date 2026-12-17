@@ -445,6 +445,20 @@ dialog .hero.zoom{padding:0;border:0;width:100%;display:block;cursor:zoom-in}dia
 .checkout-choices{display:grid;gap:6px}
 .checkout-choices button{min-height:44px}
 .checkout-choices small{margin-bottom:6px}
+.home-onboarding{display:grid;gap:13px;padding:20px 22px}
+.onboarding-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.onboarding-head h2{font-size:17px;letter-spacing:-.2px}
+.onboarding-head small{display:block;margin-top:4px;font-size:13px}
+.onboarding-count{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.home-onboarding progress{width:100%;height:8px;border:0;border-radius:99px;overflow:hidden;appearance:none;background:#edf2ee}
+.home-onboarding progress::-webkit-progress-bar{background:#edf2ee;border-radius:99px}
+.home-onboarding progress::-webkit-progress-value{background:#32936b;border-radius:99px}
+.home-onboarding progress::-moz-progress-bar{background:#32936b;border-radius:99px}
+.home-onboarding .onboarding-checklist.onboard-tasks{margin-top:2px}
+.home-onboarding .onboarding-checklist.onboard-tasks .onboard-task{border-bottom:1px solid var(--line);padding:11px 0}
+.home-onboarding .onboarding-checklist.onboard-tasks .onboard-task:last-child{border-bottom:0}
+.home-onboarding>.ghost{justify-self:start}
+@media(max-width:480px){.home-onboarding{padding:16px}.onboarding-head{gap:10px}.home-onboarding>.ghost{justify-self:stretch}.home-onboarding progress{height:6px}}
 .checkout-mode{display:grid;gap:6px;justify-items:start;padding:12px;background:#f4f8f5;border:1px solid var(--line);border-radius:10px}
 #nameDirty{font-size:13px;color:var(--muted)}
 @media(max-width:480px){.onboard-task{overflow-wrap:anywhere}.onboard-action button{width:100%}}

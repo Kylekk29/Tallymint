@@ -11,9 +11,9 @@
 :root{color-scheme:light;--ink:#103d34;--green:#08785d;--green-dark:#075c49;--paper:#fcfbf6;--surface:#fff;--mint:#e8f3ec;--line:#dae4da;--muted:#557066;--danger:#a52d2d;--danger-bg:#fff0ee;--success:#176b48;--success-bg:#eaf6ef;--shadow:0 24px 70px rgba(16,61,52,.11)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{min-height:100%;background:var(--paper)}
+html{min-height:100%;background:var(--paper);touch-action:manipulation}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;background:radial-gradient(ellipse at 88% 10%,#e8f2e9 0,transparent 34%),var(--paper)}
-button,input{font:inherit}
+button,input{font:inherit;touch-action:manipulation}
 a{color:var(--green);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:3px solid #4b9a7b;outline-offset:3px}
@@ -183,7 +183,10 @@ a:hover{text-decoration:underline}
             <p class="check-help">以上選項完全自願，可於店舖設定取消。電郵驗證、密碼重設及安全通知不受影響。</p>
           </div>
 
-          <p class="agreement">建立帳戶即表示你已閱讀並同意 <a href="/terms" target="_blank" rel="noopener noreferrer">使用條款</a>及<a href="/privacy" target="_blank" rel="noopener noreferrer">私隱政策</a>。</p>
+          <label class="check-row agreement">
+            <input id="agree-terms" type="checkbox" name="agree_terms" required>
+            <span>我已閱讀並同意 <a href="/terms" target="_blank" rel="noopener noreferrer">使用條款</a>及<a href="/privacy" target="_blank" rel="noopener noreferrer">私隱政策</a>。</span>
+          </label>
           <button class="primary" id="register-submit" type="submit"><span id="register-submit-label">建立帳戶</span><span class="spinner" id="register-spinner" hidden aria-hidden="true"></span></button>
           <p class="message" id="register-message" role="alert" aria-live="polite"></p>
         </form>
@@ -210,7 +213,7 @@ a:hover{text-decoration:underline}
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { options: null, supportEmail: "", registered: false };
+  const state = { options: null, supportEmail: "", registered: false, verifyCooldownTimer: 0 };
   const setMessage = (id, message = "", kind = "error") => {
     const el = $(id);
     if (!el) return;
@@ -251,6 +254,19 @@ a:hover{text-decoration:underline}
     $("register-spinner").hidden = !busy;
     $("register-submit-label").textContent = busy ? "正在建立帳戶…" : "建立帳戶";
   }
+  function startVerificationCooldown(seconds) {
+    const button = $("retry-verification");
+    if (!button) return;
+    clearTimeout(state.verifyCooldownTimer);
+    const until = Date.now() + Math.max(1, seconds) * 1000;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      button.disabled = remaining > 0;
+      button.textContent = remaining > 0 ? "稍後再試（" + remaining + " 秒）" : "重新寄出驗證郵件";
+      if (remaining > 0) state.verifyCooldownTimer = setTimeout(tick, Math.min(1000, remaining * 1000));
+    };
+    tick();
+  }
   function randomId() {
     const bytes = crypto.getRandomValues(new Uint8Array(8));
     return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -276,7 +292,7 @@ a:hover{text-decoration:underline}
       return;
     }
     if (options.open_signup === true) {
-      $("policy-note").innerHTML = "目前試用安排：<strong>" + (Number.isSafeInteger(trialDays) && trialDays > 0 ? trialDays + " 日" : "以平台設定為準") + "</strong>。實際期限以建立帳戶時嘅平台政策為準。";
+      $("policy-note").textContent = "目前試用安排：" + (Number.isSafeInteger(trialDays) && trialDays > 0 ? trialDays + " 日" : "以平台設定為準") + "。實際期限以建立帳戶時嘅平台政策為準。";
       $("invite-field").hidden = true;
       $("invite-code").required = false;
       $("invite-code").disabled = true;
@@ -379,10 +395,8 @@ a:hover{text-decoration:underline}
         $("retry-verification").hidden = false;
       }
     } catch (error) {
-      if (error.status === 409 && error.data && error.data.code === "shop_name_taken") {
-        setMessage("register-message", "目前伺服器仍限制公開店舖名稱不可重複。此規則與最新產品決策不一致，需要更新後端後才可完成此註冊。");
-      } else if (error.status === 409) {
-        setMessage("register-message", "登入名稱已被使用，或邀請碼無效／已過期。請檢查資料後再試。");
+      if (error.status === 409) {
+        setMessage("register-message", "登入名稱或登入電郵已被使用，或邀請碼無效／已過期。請檢查資料後再試。");
       } else if (error.status === 429) {
         setMessage("register-message", "註冊嘗試太頻繁，請稍後再試。");
       } else if (error.status === 503) {
@@ -397,14 +411,17 @@ a:hover{text-decoration:underline}
   $("retry-verification").addEventListener("click", async () => {
     const button = $("retry-verification");
     button.disabled = true;
+    let cooldown = 0;
     try {
       await postJson("/api/auth/verify/request", {});
       $("success-copy").textContent = "驗證郵件已重新寄出。請查看收件箱及垃圾郵件。";
       button.hidden = true;
     } catch (error) {
       $("success-copy").textContent = error.message || "暫時未能重新寄出，請稍後再試。";
+      if (error.status === 429 && Number.isSafeInteger(error.data?.retry_after)) cooldown = error.data.retry_after;
     } finally {
-      button.disabled = false;
+      if (cooldown > 0) startVerificationCooldown(cooldown);
+      else button.disabled = false;
     }
   });
   getOptions().then(applyOptions).catch((error) => {

@@ -1,6 +1,6 @@
 import base64,io,json,os,tempfile,unittest,uuid
 from pathlib import Path
-os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0";os.environ["TALLY_DATA"]=tempfile.mkdtemp()
+os.environ["TALLY_ORIGIN"]="https://test.example";os.environ["TALLY_OPEN_SIGNUP"]="1";os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0";os.environ["TALLY_DATA"]=tempfile.mkdtemp();os.environ["TALLY_ACCOUNT_ACTION_LIMIT"]="10000"
 import app
 class ApiTests(unittest.TestCase):
  def setUp(self):
@@ -279,22 +279,50 @@ class ApiTests(unittest.TestCase):
   from unittest.mock import patch
   body={"user":"merchant","password":"CorrectHorseBattery1!"}
   with patch.object(app,"INSECURE_HTTP",True):
-   for origin in ("http://127.0.0.1:8000","http://localhost:8000","http://192.168.1.30:8000"):
+   for origin in ("http://127.0.0.1:8000","http://localhost:8000"):
     r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
     self.assertNotEqual(r["status"].split()[0],"403")
-  r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://192.168.1.30:8000"})
-  self.assertEqual(r["status"].split()[0],"403")
+   r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://192.168.1.30:8000"})
+   self.assertEqual(r["status"].split()[0],"403")
+   with patch.object(app,"ALLOWED_ORIGINS",frozenset({*app.ALLOWED_ORIGINS,"http://192.168.1.30:8000"})):
+    r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":"http://192.168.1.30:8000"})
+    self.assertNotEqual(r["status"].split()[0],"403")
  def test_exact_origin_allowlist_accepts_public_and_loopback_defaults(self):
   body={"user":"merchant","password":"CorrectHorseBattery1!"}
-  for origin in ("https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"):
+  for origin in ("https://tallymint.shop","http://tallymint.shop","https://tallymint.shop:8443",
+                 "https://localhost","http://localhost:5555","https://localhost:5556",
+                 "http://127.0.0.1:80","https://127.0.0.1:4443"):
    r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
    self.assertNotEqual(r["status"].split()[0],"403",origin)
-  for origin in ("https://tallymint.shop.evil.example","http://localhost.evil.example:5555","http://127.0.0.1.evil.example:5555","http://localhost:5556","http://tallymint.shop"):
+  for origin in ("https://tallymint.shop.evil.example","http://localhost.evil.example:5555",
+                 "http://127.0.0.1.evil.example:5555","http://localhost:65536",
+                 "http://localhost:0","https://127.0.0.2","http://tallymint.shop/path",
+                 "http://user@localhost:5555"):
    r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
    self.assertEqual(r["status"].split()[0],"403",origin)
+ def test_account_action_rate_limit_defaults_to_ten_per_account_and_action(self):
+  from unittest.mock import patch
+  self.register()
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_ACTION_LIMIT":"10"}):
+   for _ in range(10):
+    r=self.call("/api/auth/sessions/revoke","POST",{},self.cookie)
+    self.assertEqual(r["status"].split()[0],"400")
+   limited=self.call("/api/auth/sessions/revoke","POST",{},self.cookie)
+   self.assertEqual(limited["status"].split()[0],"429")
+   other=self.call("/api/auth/password/change","POST",{},self.cookie)
+   self.assertNotEqual(other["status"].split()[0],"429")
+ def test_login_action_rate_limit_is_ten_for_the_account(self):
+  from unittest.mock import patch
+  self.register()
+  with patch.dict(os.environ,{"TALLY_ACCOUNT_ACTION_LIMIT":"10"}):
+   for _ in range(10):
+    r=self.call("/api/login","POST",{"user":"merchant","password":"WrongPassword123!"})
+    self.assertEqual(r["status"].split()[0],"401")
+   limited=self.call("/api/login","POST",{"user":"merchant","password":"WrongPassword123!"})
+   self.assertEqual(limited["status"].split()[0],"429")
  def test_landing_and_app_routes(self):
   landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/login',landing["body"])
-  login=self.call("/login");self.assertEqual(login["status"].split()[0],"200");self.assertIn(b'id="login-form"',login["body"]);self.assertIn(b'legacy-panel',login["body"])
+  login=self.call("/login");self.assertEqual(login["status"].split()[0],"200");self.assertIn(b'id="login-form"',login["body"]);self.assertNotIn(b'legacy-panel',login["body"]);self.assertNotIn(b'/app#login',login["body"])
   register=self.call("/register");self.assertEqual(register["status"].split()[0],"200");self.assertIn(b'id="register-form"',register["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
   workspace=self.call("/shop/123studio");self.assertEqual(workspace["status"].split()[0],"200")

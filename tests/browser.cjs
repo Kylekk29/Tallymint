@@ -176,29 +176,32 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.getByRole('button',{name:'清除搜尋及篩選'}).click();
  assert.equal(await p.locator('#orderFind').inputValue(),'');
  console.log('PASS checkout back preserves customer and order filtering retains query');
- await p.goto(base+'/app#register');await heading(p,'建立免費帳戶');assert.equal(await p.locator('dialog [name=invite]').count(),0);for(let [k,v] of Object.entries({owner:'測試店主',email:'browser@example.com',name:'Browser Shop',pw:'BrowserTestPass123!',again:'BrowserTestPass123!'}))await fill(p,k,v);
- const promo=p.locator('dialog [name=marketing_email]'),updates=p.locator('dialog [name=update_email]')
- assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),false)
- await updates.check()
- assert.match(await p.locator('.agreement').innerText(),/read and agree/);
+ await p.goto(base+'/register');await p.locator('#register-form').waitFor({state:'visible'});await heading(p,'建立店舖帳戶');
+ assert.equal(await p.locator('#invite-field').isVisible(),false);
+ for(const [id,v] of Object.entries({'#owner-name':'測試店主','#account-email':'browser@example.com','#store-name':'Browser Shop','#login-name':'browser-shop','#password':'BrowserTestPass123!','#password-again':'BrowserTestPass123!'}))await p.locator(id).fill(v);
+ const regPromo=p.locator('#marketing-email'),regUpdates=p.locator('#update-email');
+ assert.equal(await regPromo.isChecked(),false);assert.equal(await regUpdates.isChecked(),false)
+ await regUpdates.check()
+ assert.match(await p.locator('.agreement').innerText(),/我已閱讀並同意/);
  for(const route of ['/terms','/privacy']){
   const [legal]=await Promise.all([context.waitForEvent('page'),p.locator('.agreement a[href="'+route+'"]').click()]);
   await legal.locator('a[href="mailto:info@tallymint.store"]').first().waitFor();
   assert.match(await legal.locator('main').innerText(),/Kyle Huang/);
   await legal.close();
  }
- assert.equal(await p.locator('dialog [name=user]').count(),0);
- await p.getByRole('button',{name:'建立免費帳戶',exact:true}).click();await heading(p,'請先驗證店舖電郵');assert.ok(p.url().endsWith('/shop/browser-shop'));console.log('PASS live registration');
- const verifyResponse=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');await p.goto(await mailLink('verify'));assert.equal((await verifyResponse).status(),200);console.log('PASS live email verification');await p.waitForFunction(()=>!location.href.includes('verify='));
- await context.clearCookies();await p.goto(base+'/shop/browser-shop#login');await p.reload();await heading(p,'登入 Tallymint');
- assert.equal(await p.locator('dialog [name=code]').isVisible(),false)
+ assert.equal(await p.locator('dialog').count(),0);
+ assert.equal(await p.locator('#agree-terms').isChecked(),false);await p.locator('#agree-terms').check();
+ await p.locator('#register-submit').click();await heading(p,'帳戶已建立');console.log('PASS live registration');
+ const verifyResponse=p.waitForResponse(r=>r.url().endsWith('/api/auth/verify/confirm')&&r.request().method()==='POST');await p.goto(await mailLink('verify'));assert.equal((await verifyResponse).status(),200);await p.waitForURL(/\/login\?verified=1$/);await heading(p,'登入帳戶');console.log('PASS live email verification');
+ await context.clearCookies();await p.goto(base+'/login');await p.reload();await heading(p,'登入帳戶');
+ assert.equal(await p.locator('#mfa-field').isVisible(),false)
  await p.locator('.toast').waitFor({state:'hidden'})
  await p.screenshot({path:path.join(artifacts,'login.png')});
- await p.locator('[data-do="reveal"]').click();
- assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'text');
- await p.locator('[data-do="reveal"]').click();
- assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'password');
- await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.locator('.top .who').getByText('Browser Shop',{exact:true}).waitFor();
+ await p.locator('[data-toggle-password="login-password"]').click();
+ assert.equal(await p.locator('#login-password').getAttribute('type'),'text');
+ await p.locator('[data-toggle-password="login-password"]').click();
+ assert.equal(await p.locator('#login-password').getAttribute('type'),'password');
+ await p.locator('#login-user').fill('browser@example.com');await p.locator('#login-password').fill('BrowserTestPass123!');await p.locator('#login-submit').click();await heading(p,'營運總覽');await p.locator('.top .who').getByText('Browser Shop',{exact:true}).waitFor();
  await heading(p,'開始營運');
  assert.match(await p.locator('#syncState').innerText(),/最後同步 .* HKT/);
  await p.context().setOffline(true);
@@ -212,6 +215,7 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.screenshot({path:path.join(artifacts,'first-product.png')});
  await p.getByRole('button',{name:'已有 Excel？匯入貨品 CSV'}).waitFor();
  await p.locator('nav [data-do="tab:4"]').click();await p.getByRole('button',{name:'電郵通知設定'}).click()
+ const promo=p.locator('dialog [name=marketing_email]'),updates=p.locator('dialog [name=update_email]')
  assert.equal(await promo.isChecked(),false);assert.equal(await updates.isChecked(),true)
  await updates.uncheck();await p.getByRole('button',{name:'儲存通知設定'}).click()
  await p.locator('dialog').waitFor({state:'hidden'})
@@ -277,8 +281,8 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  // the first committed revision, and show the final serial instead of its draft.
  const otherDevice=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const otherPage=await otherDevice.newPage();otherPage.on('pageerror',e=>errors.push(e.message));
- await otherPage.goto(base+'/app#login');await heading(otherPage,'登入 Tallymint');
- await fill(otherPage,'user','browser@example.com');await fill(otherPage,'pw','BrowserTestPass123!');await otherPage.locator('dialog button[type=submit]').click();await otherPage.locator('dialog').waitFor({state:'hidden'});await heading(otherPage,'營運總覽');
+ await otherPage.goto(base+'/login');await heading(otherPage,'登入帳戶');
+ await otherPage.locator('#login-user').fill('browser@example.com');await otherPage.locator('#login-password').fill('BrowserTestPass123!');await otherPage.locator('#login-submit').click();await heading(otherPage,'營運總覽');
  async function prepareHold(page,name,customer,mobile,direct=false){
   await page.locator('nav [data-do="tab:0"]').click();await page.locator('#find').fill(name);
   await page.locator('#tiles').getByRole('button',{name:'加入訂單'}).first().click();
@@ -499,15 +503,14 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  const zeroItem=(await snapshot(p)).items.find(i=>i.sku==='ZERO-1');assert.ok(zeroItem);assert.equal(zeroItem.stock,0);
  await p.locator('nav [data-do="tab:0"]').click();
  console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
- await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
- await p.evaluate(()=>{location.hash='#reset=legacy-link'});await heading(p,'舊重設連結已失效');assert.equal(new URL(p.url()).hash,'');
- await p.getByRole('button',{name:'索取驗證碼'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送驗證碼'}).click();await heading(p,'驗證電郵');
+ await p.getByRole('button',{name:'登出',exact:true}).click();await p.waitForURL(/\/login$/);await heading(p,'登入帳戶');
+ await p.locator('#forgot-link').click();await heading(p,'重設密碼');await p.locator('#reset-email').fill('browser@example.com');await p.locator('#reset-email-submit').click();await heading(p,'檢查電郵');
  const resetCode=await mailCode('browser@example.com');
- await fill(p,'email_code',resetCode==='00000000'?'00000001':'00000000');await p.getByRole('button',{name:'驗證電郵',exact:true}).click();await p.locator('#error').filter({hasText:'無效'}).waitFor();await heading(p,'驗證電郵');
- await fill(p,'email_code',resetCode);await p.getByRole('button',{name:'驗證電郵',exact:true}).click();await heading(p,'設定新密碼');
- await p.locator('.recovery-label').filter({hasText:'電郵驗證成功'}).waitFor();assert.equal(await p.locator('.recovery-progress').getByText('雙重認證').count(),0);
- await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'密碼已成功重設');
- await p.getByRole('button',{name:'返回登入',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
+ await p.locator('#reset-code').fill(resetCode==='00000000'?'00000001':'00000000');await p.locator('#reset-code-form button[type=submit]').click();await p.locator('#reset-code-message').filter({hasText:'無效'}).waitFor();await heading(p,'檢查電郵');
+ await p.locator('#reset-code').fill(resetCode);await p.locator('#reset-code-form button[type=submit]').click();await heading(p,'設定新密碼');
+ assert.equal(await p.locator('#reset-mfa-step').isVisible(),false);
+ await p.locator('#new-password').fill('BrowserNewPass456!');await p.locator('#new-password-again').fill('BrowserNewPass456!');await p.locator('#reset-password-form button[type=submit]').click();await heading(p,'密碼已成功更新');
+ await p.locator('#back-after-reset').click();await heading(p,'登入帳戶');await p.locator('#login-user').fill('browser@example.com');await p.locator('#login-password').fill('BrowserNewPass456!');await p.locator('#login-submit').click();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
  // Use an independent account and browser session for delegated workspace access.
  const staff=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:820,height:1050}})
  const worker=await staff.newPage()
@@ -551,10 +554,10 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  const employee=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:360,height:800}})
  const handset=await employee.newPage()
  handset.on('pageerror',e=>errors.push(e.message))
- await handset.goto(base+'/app#login')
- await fill(handset,'user','Browser-Shop_Alex')
- await fill(handset,'pw',firstPassword)
- await handset.locator('dialog button[type=submit]').click()
+ await handset.goto(base+'/login')
+ await handset.locator('#login-user').fill('Browser-Shop_Alex')
+ await handset.locator('#login-password').fill(firstPassword)
+ await handset.locator('#login-submit').click()
  await heading(handset,'庫存管理')
  await handset.reload()
  await heading(handset,'庫存管理')
@@ -596,12 +599,13 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  const recovery=(await p.locator('dialog pre').textContent()).split('\n')[0]
  await p.getByRole('button',{name:'已安全保存'}).click()
  await p.locator('header [data-do=out]').click()
- await heading(p,'登入 Tallymint')
- await fill(p,'user','browser-shop')
- await fill(p,'pw','BrowserNewPass456!')
- await p.locator('dialog button[type=submit]').click()
- await fill(p,'code',recovery)
- await p.locator('dialog button[type=submit]').click()
+ await p.waitForURL(/\/login$/);await heading(p,'登入帳戶')
+ await p.locator('#login-user').fill('browser-shop')
+ await p.locator('#login-password').fill('BrowserNewPass456!')
+ await p.locator('#login-submit').click()
+ await p.locator('#mfa-field').waitFor({state:'visible'})
+ await p.locator('#login-code').fill(recovery)
+ await p.locator('#login-submit').click()
  await heading(p,'營運總覽')
  console.log('PASS merchant MFA enrolment, challenge and recovery login')
  // Only this loopback fixture enables the discount feature.
@@ -742,14 +746,14 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.evaluate(()=>{window.__g12Signup=signupOptions;signupOptions={...signupOptions,customers:true}});const g12Csv='名稱,電話,標籤\nG12 Alpha,90001111,vip\nG12 Beta,90002222,vip\n';const g12Before=await p.evaluate(()=>d.customers?.length||0);await p.evaluate(()=>dispatch('customerImport'));let g12Dialog=p.getByRole('dialog',{name:'匯入客戶 CSV'});await g12Dialog.waitFor();await g12Dialog.locator('input[type=file]').setInputFiles({name:'g12-customers.csv',mimeType:'text/csv',buffer:Buffer.from(g12Csv,'utf8')});await g12Dialog.getByRole('button',{name:'下一步：對應客戶欄位'}).click();g12Dialog=p.getByRole('dialog',{name:'對應客戶欄位'});await g12Dialog.waitFor();assert.equal(await g12Dialog.locator('select[name=name]').inputValue(),'0');assert.equal(await g12Dialog.locator('select[name=phone]').inputValue(),'1');assert.equal(await g12Dialog.locator('select[name=tags]').inputValue(),'2');await g12Dialog.getByRole('button',{name:'預覽客戶',exact:true}).click();g12Dialog=p.getByRole('dialog',{name:'確認匯入客戶'});await g12Dialog.waitFor();assert.match(await g12Dialog.innerText(),/新增 2 位/);assert.match(await g12Dialog.innerText(),/錯誤 0 筆/);const g12Consent=g12Dialog.locator('input[name=consent]');assert.equal(await g12Consent.isChecked(),false);assert.equal(await g12Consent.getAttribute('required'),'');await g12Consent.check();await g12Dialog.getByRole('button',{name:'確認新增客戶',exact:true}).click();await g12Dialog.waitFor({state:'hidden'});const g12Saved=await snapshot(p);assert.equal(g12Saved.customers.length,g12Before+2);const g12New=g12Saved.customers.slice(g12Before);assert.equal(new Set(g12New.map(c=>c.id)).size,2);assert.ok(g12New.some(c=>c.name==='G12 Alpha'&&c.phone==='90001111'&&c.tags?.includes('vip')));await p.evaluate(()=>dispatch('customerImport'));g12Dialog=p.getByRole('dialog',{name:'匯入客戶 CSV'});await g12Dialog.waitFor();await g12Dialog.locator('input[type=file]').setInputFiles({name:'g12-customers.csv',mimeType:'text/csv',buffer:Buffer.from(g12Csv,'utf8')});await g12Dialog.getByRole('button',{name:'下一步：對應客戶欄位'}).click();g12Dialog=p.getByRole('dialog',{name:'對應客戶欄位'});await g12Dialog.waitFor();await g12Dialog.getByRole('button',{name:'預覽客戶',exact:true}).click();g12Dialog=p.getByRole('dialog',{name:'確認匯入客戶'});await g12Dialog.waitFor();assert.match(await g12Dialog.innerText(),/疑似重複 2 位/);assert.equal(await g12Dialog.locator('input[name=consent]').isChecked(),false);await g12Dialog.locator('[data-do=close]').click();const g12Roles=await p.evaluate(async()=>{const old=session.role;try{session.role='viewer';let v=false;try{await dispatch('customerImport')}catch(e){v=/權限/.test(e.message)}session.role='editor';let ed=false;try{await dispatch('customerImport')}catch(e){ed=/只有店主/.test(e.message)}return {viewer:v,editor:ed}}finally{session.role=old}});assert.deepEqual(g12Roles,{viewer:true,editor:true});await p.evaluate(()=>{signupOptions=window.__g12Signup;delete window.__g12Signup});console.log('PASS customer CSV import UI requires consent, dedup hints on reimport and stays owner-only');
  const g06=await p.evaluate(()=>{const saved=signupOptions,backup=structuredClone(d);let host=null;try{signupOptions={...signupOptions,customers:true};const a=saveCustomer(d,null,{name:'G06 Alice',phone:'91110000',shippingName:'Alice Receiver',shippingAddress:'Locker A'}),b=saveCustomer(d,null,{name:'G06 Bob',phone:'92220000',shippingName:'Bob Receiver',shippingAddress:'Locker B'});host=document.createElement('div');host.innerHTML='<form>'+customerPicker(true)+'<select name="ship"><option>自取</option><option>順豐送貨</option></select><input name="receiver"><input name="tel"><input name="where"></form>';document.body.append(host);const form=host.querySelector('form'),picker=form.querySelector('[name=customerPick]'),read=()=>['receiver','tel','where'].map(n=>form.querySelector('[name='+n+']').value);form.querySelector('[name=ship]').value='順豐送貨';bindCustomerPicker(form,'');picker.value=a.id;picker.dispatchEvent(new Event('change',{bubbles:true}));const av=read();picker.value=b.id;picker.dispatchEvent(new Event('change',{bubbles:true}));const bv=read();picker.value='';picker.dispatchEvent(new Event('change',{bubbles:true}));return {av,bv,cleared:read(),hasA:form.querySelector('[name=customer]').value===''}}finally{host?.remove();signupOptions=saved;d=backup}});assert.deepEqual(g06,{av:['Alice Receiver','91110000','Locker A'],bv:['Bob Receiver','92220000','Locker B'],cleared:['','',''],hasA:true});console.log('PASS customer shipping defaults follow explicit picker selection and clear on switching customers');
  await p.goto(base+'/admin');await p.locator('#token').fill('browser-test-admin');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.screenshot({path:path.join(artifacts,'admin.png')});await p.locator('#search').fill('nonexistent-shop');await p.getByRole('cell',{name:'沒有符合條件的商戶',exact:true}).waitFor();await p.locator('#search').fill('browser-shop');await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'管理授權'}).click();assert.equal(await p.locator('#grantUser').inputValue(),'browser-shop');await p.getByRole('button',{name:'覆核授權設定'}).click();await p.getByRole('dialog',{name:'確認開通／續期'}).waitFor();await p.getByRole('button',{name:'取消',exact:true}).click();await p.locator('nav [data-view="security"]').click();await p.locator('#current-password').fill('browser-test-admin');await p.locator('#new-password').fill('BrowserAdminNewPass123!');await p.locator('#confirm-password').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'儲存新密碼'}).click();await p.locator('#workspace').waitFor({state:'hidden'});await p.locator('#token').fill('BrowserAdminNewPass123!');await p.getByRole('button',{name:'登入管理後台'}).click();await p.locator('#shops').getByText('browser-shop',{exact:false}).waitFor();await p.getByRole('button',{name:'登出',exact:true}).click();await p.locator('#workspace').waitFor({state:'hidden'});
- const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('14 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/app#login');
- await heading(m,'登入 Tallymint');
+ const mobile=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),m=await mobile.newPage();m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.getByText('14 日免費試用 · 毋須信用卡或邀請碼').waitFor();assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile landing overflows');await m.screenshot({path:path.join(artifacts,'landing-mobile.png'),fullPage:true});await m.goto(base+'/login');
+ await heading(m,'登入帳戶');
  assert.equal(await m.locator('html').evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
- assert.equal(await m.locator('dialog button[type=submit]').evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
+ assert.equal(await m.locator('#login-submit').evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
  assert.doesNotMatch(await m.locator('meta[name=viewport]').getAttribute('content'),/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\D|$)/i);
  await m.locator('.toast').waitFor({state:'hidden'})
  await m.screenshot({path:path.join(artifacts,'login-mobile.png')});
- assert.ok(await m.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile login overflows');
+ assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile login overflows');
  await m.goto(base+'/demo');await heading(m,'營運總覽');await heading(m,'今日工作台');assert.ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile daily desk overflows');await m.screenshot({path:path.join(artifacts,'demo-mobile.png'),fullPage:true});
  for(const width of [360,390,430,320])await auditPages(m,width);
  await m.locator('nav [data-do="tab:0"]').click();
