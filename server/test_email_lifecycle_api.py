@@ -55,8 +55,11 @@ class EmailLifecycleApiTests(unittest.TestCase):
             ck,old,doc=self.signup("change-shop","old@example.test",mail)
             self.assertEqual(self.confirm(old)["status"].split()[0],"200")
             before=self.call("/api/entitlement",cookie=ck)["json"]["until"]
-            self.call("/api/auth/password/reset/request","POST",dict(email="old@example.test"))
-            reset=self.token(mail,"reset")
+            request=self.call("/api/auth/password/reset/request","POST",dict(email="old@example.test"))
+            code=re.search(r"驗證碼：([0-9]{8})",mail.call_args.args[2]).group(1)
+            verified=self.call("/api/auth/password/reset/verify","POST",dict(challenge=request["json"]["challenge"],code=code))
+            self.assertEqual(verified["status"].split()[0],"200")
+            reset=verified["json"]["token"]
             self.assertEqual(self.change(ck,"new@example.test")["status"].split()[0],"200")
             token=self.token(mail,"verify")
             self.assertEqual(self.call("/api/auth/session",cookie=ck)["json"]["account_email"],"old@example.test")

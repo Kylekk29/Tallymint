@@ -163,8 +163,13 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/shop",cookie=ck)["json"]["file"],doc)
    self.assertEqual(self.call("/api/login","POST",{"user":email,"password":pw})["status"].split()[0],"200")
    self.assertEqual(self.call("/api/shop","PUT",{"file":self.makefile(user),"revision":1,"operation_id":str(uuid.uuid4())},ck)["status"].split()[0],"409")
-   self.assertEqual(self.call("/api/auth/password/reset/request","POST",{"email":email})["status"].split()[0],"200")
-   token=re.search(r"reset=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
+   requested=self.call("/api/auth/password/reset/request","POST",{"email":email})
+   self.assertEqual(requested["status"].split()[0],"200")
+   code=re.search(r"驗證碼：([0-9]{8})",mail.call_args.args[2]).group(1)
+   verified=self.call("/api/auth/password/reset/verify","POST",dict(challenge=requested["json"]["challenge"],code=code))
+   self.assertEqual(verified["status"].split()[0],"200")
+   self.assertFalse(verified["json"]["mfa_required"])
+   token=verified["json"]["token"]
    new="NewPassword12345!"
    self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"200")
    self.assertEqual(self.call("/api/auth/password/reset/confirm","POST",{"token":token,"new_password":new})["status"].split()[0],"400")

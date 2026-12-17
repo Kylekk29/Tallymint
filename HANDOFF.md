@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · 分步忘記密碼及條件式 MFA
+- Owner 確認：先電郵驗證碼，只有已啟用 MFA 的帳戶再驗證認證碼／復原碼；未啟用者完全省略該步。每個成功狀態以真實 API 結果顯示，完成頁返回登入。失去必要驗證方式電郵聯絡客服，不設 bypass；正式客服信箱仍須設定及驗收。
+- 後端 password_reset.py：8 位數字，10 分鐘，隨機 challenge 綁定、雜湊保存；各後續一次性證明 5 分鐘、每階段 5 次及 IP/mailbox rate limits；重新申請撤銷舊證明；MFA/密碼/電郵變更撤銷 reset proofs；舊 link 無法重設，商業文件不改，撤銷店主 sessions。SQLite MFA；實驗 PostgreSQL 仍未支援 merchant MFA。相同申請回應不披露帳戶/MFA 狀態，SMTP 時序等完整安全驗收仍待跑。
+- 實際本機：6 helper + 6 route 單元測試（SQLite + mock app/SMTP/MFA）12/12 PASS、py_compile PASS；實際 UI 函式隔離 mock fixture 23/23 assertions PASS，JS 語法解析 PASS；按既有 build_frontend.py HTML 組合演算法生成兩份 HTML，基準輸出逐字一致；PWA v68。新增及修訂真 WSGI/MFA/browser tests 及完整 merchant_ui suite 未執行；不宣稱完整 repo 通過。
+- 更新手冊、README、EMAIL-GUIDE 及 basic release checklist。未使用 Actions、未部署、未修改 Tracker 狀態。正式環境需完整 local_acceptance.py、真機、SMTP、實際 MFA/復原碼測試；舊重設 link 用戶須重新索取。Production NO-GO。
+
 ## 2026-12-17 · 基本功能缺口修正（本機有限驗收）
 
 - C07：未驗證店主可更正地址；新電郵確認前仍禁止營運寫入，使用原試用期限及 trial claim。電郵確認時清除舊 verify/reset/change links；密碼更改/重設取消 pending change；已驗證帳戶改址要求現有密碼及已啟用的 MFA；嘗試通知舊已驗證地址。新增 helper unit/API regression。

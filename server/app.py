@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 def _allowed_origin_set():
  values={ORIGIN}
@@ -880,33 +880,8 @@ def application(e,start):
     repeated=claim_verified_trial(c,row["user"])
     c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));email_lifecycle.revoke_verification_links(c,row["user"]);audit(c,"email.verified",row["user"],"email address verified");c.commit()
     return send("200 OK",{"ok":True,"trial_used":repeated})
-   if path=="/api/auth/password/reset/request" and method=="POST":
-    email=p.get("email")
-    if not isinstance(email,str) or len(email)>254 or not EMAIL.fullmatch(email):return send("400 Bad Request",{"error":"請輸入有效電郵"})
-    email=email.strip().lower()
-    if not rate(c,"reset-ip:"+client_ip(e),10) or not rate(c,"reset-email:"+digest(email),3):return send("429 Too Many Requests",{"error":"請稍後再試"})
-    if not mail_ready():return send("503 Service Unavailable",{"error":"電郵服務暫時未能使用"})
-    c.execute("BEGIN IMMEDIATE")
-    rows=email_accounts(c,email);r=rows[0] if len(rows)==1 else None;reset_token=None
-    if r and r["email_verified"] and managed(json.loads(r["document"])):
-     reset_token,previous=prepare_email_link(c,r["user"],"reset")
-    c.commit()
-    if reset_token:
-     deliver_email_link(c,"reset",reset_token,previous,r["email"],"重設你的 Tallymint 密碼",ORIGIN+"/app#"+urllib.parse.urlencode({"reset":reset_token})+"\n連結 30 分鐘內有效，只可使用一次。如果不是你提出要求，請忽略。")
-    return send("200 OK",{"ok":True})
-   if path=="/api/auth/password/reset/confirm" and method=="POST":
-    raw,new=p.get("token"),p.get("new_password")
-    if not isinstance(raw,str) or not 20<=len(raw)<=200 or not isinstance(new,str) or not 10<=len(new)<=200:return send("400 Bad Request",{"error":"連結或密碼格式不符"})
-    if not rate(c,"reset-confirm:"+client_ip(e),10):return send("429 Too Many Requests",{"error":"請稍後再試"})
-    c.execute("BEGIN IMMEDIATE")
-    t=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='reset' AND expires>?",(digest(raw),now())).fetchone()
-    r=c.execute("SELECT * FROM shops WHERE user=?",(t["user"],)).fetchone() if t else None
-    if not access_guards.shop_accessible(r) or not r["email_verified"] or not managed(json.loads(r["document"])):c.rollback();return send("400 Bad Request",{"error":"重設連結無效或已過期"})
-    salt=secrets.token_bytes(16)
-    c.execute("UPDATE shops SET salt=?,pw=? WHERE user=?",(salt.hex(),derive(new,salt),r["user"]))
-    email_lifecycle.revoke_password_links(c,r["user"])
-    c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));audit(c,"password.reset",r["user"]);c.commit()
-    return send("200 OK",{"ok":True},[cookie()])
+   if path.startswith("/api/auth/password/reset/"):
+    return password_reset.route(sys.modules[__name__],c,e,p,send)
    if path in ("/api/register","/api/login") and method=="POST":
     u,pw=p.get("user"),p.get("password")
     auto_slug=path=="/api/register" and "user" not in p and managed(p.get("file")) and "user" not in p["file"]

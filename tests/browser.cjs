@@ -67,6 +67,7 @@ async function checkQr(page,selector,secret,issuer,user){
  }
 }
 async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){let mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(let m of mails.reverse()){let link=m.body.match(new RegExp('https://localhost:'+port+'/app[?#][A-Za-z0-9_=&%-]+'));if(link&&link[0].includes(kind+'='))return link[0]}}await wait(100)}throw Error('Test email not captured: '+kind)}
+async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.jsonl');if(fs.existsSync(p)){const mails=fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);for(const m of mails.reverse()){const code=m.body.match(/驗證碼：([0-9]{8})/);if(m.to===to&&code)return code[1]}}await wait(100)}throw Error('Test reset code not captured')}
 (async()=>{try{
  for(let i=0;i<100&&!serverExit&&!fs.existsSync(readyFile);i++)await wait(100);
  assert.ok(!serverExit,'Test server exited before ready: '+JSON.stringify(serverExit)+' '+output.slice(-500));
@@ -425,15 +426,14 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.locator('nav [data-do="tab:0"]').click();
  console.log('PASS 20-row CSV mapping, duplicate/error preview and confirmed import');
  await p.getByRole('button',{name:'登出',exact:true}).click();await heading(p,'登入 Tallymint');
- await p.getByRole('button',{name:'忘記密碼？'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送重設連結'}).click();await heading(p,'請查看電郵');
- const resetLink=await mailLink('reset')
- await p.goto(base+'/app#login');await heading(p,'登入 Tallymint')
- await p.evaluate(()=>{location.hash='#reset='})
- await heading(p,'重設連結不完整')
- await p.evaluate(hash=>{location.hash=hash},new URL(resetLink).hash)
- await heading(p,'設定新密碼')
- assert.equal(new URL(p.url()).hash,'')
- await p.getByRole('button',{name:'索取新的重設連結'}).waitFor();await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
+ await p.evaluate(()=>{location.hash='#reset=legacy-link'});await heading(p,'舊重設連結已失效');assert.equal(new URL(p.url()).hash,'');
+ await p.getByRole('button',{name:'索取驗證碼'}).click();await fill(p,'email','browser@example.com');await p.getByRole('button',{name:'發送驗證碼'}).click();await heading(p,'驗證電郵');
+ const resetCode=await mailCode('browser@example.com');
+ await fill(p,'email_code',resetCode==='00000000'?'00000001':'00000000');await p.getByRole('button',{name:'驗證電郵',exact:true}).click();await p.locator('#error').filter({hasText:'無效'}).waitFor();await heading(p,'驗證電郵');
+ await fill(p,'email_code',resetCode);await p.getByRole('button',{name:'驗證電郵',exact:true}).click();await heading(p,'設定新密碼');
+ await p.locator('.recovery-label').filter({hasText:'電郵驗證成功'}).waitFor();assert.equal(await p.locator('.recovery-progress').getByText('雙重認證').count(),0);
+ await fill(p,'pw','BrowserNewPass456!');await fill(p,'again','BrowserNewPass456!');await p.getByRole('button',{name:'重設密碼',exact:true}).click();await heading(p,'密碼已成功重設');
+ await p.getByRole('button',{name:'返回登入',exact:true}).click();await heading(p,'登入 Tallymint');await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserNewPass456!');await p.locator('dialog button[type=submit]').click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:0"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();
  // Use an independent account and browser session for delegated workspace access.
  const staff=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:820,height:1050}})
  const worker=await staff.newPage()

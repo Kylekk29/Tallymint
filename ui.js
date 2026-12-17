@@ -450,11 +450,11 @@ function modernAuth(mode='login'){
  input('user','登入電郵、店舖或員工帳號',slug,'text','required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com 或 mystore_alex"')
  const password=passwordField('pw',reg?'密碼（最少 10 個字元）':'密碼','required minlength="10" maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')
  const security=reg?passwordField('again','再次輸入密碼','required maxlength="200" autocomplete="new-password"'):
- '<div class="login-factor" hidden>'+input('code','認證碼或一次性復原碼','','text','maxlength="80" autocomplete="one-time-code" autocapitalize="none"')+'</div>'
+ '<div class="login-factor" hidden>'+input('code','認證碼或一次性復原碼','','text','maxlength="80" autocomplete="one-time-code" autocapitalize="none"')+btn('accountRecovery','遺失認證器及復原碼？','ghost small')+'</div>'
  modal(reg?'建立免費帳戶':'登入 Tallymint',
  (reg?sub(signupOptions.open_signup?('免費試用 '+(signupOptions.policy?.trial_days||signupOptions.pilot_days||14)+' 日，毋須信用卡。每個信箱每 365 日可試用一次。'):'請輸入管理員提供的邀請碼，試用期限以邀請為準。')+invite+
   '<div class="registration-fields">'+account+password+security+'</div>'+(signupOptions.open_signup&&signupOptions.partner_promos?input('partner_code','合作推廣碼（選填）','','text','maxlength="40" autocomplete="off"')+sub('僅記錄推廣來源，不影響試用或價格。'):'')+sub('店舖網址會自動建立，之後用登入電郵登入。'):account+password+security)+
- (reg?emailChoices()+registrationNotice:'')+submit(reg?'建立免費帳戶':'登入')+line(btn(reg?'login':'register',reg?'返回登入':'免費註冊','ghost small')+(!reg?btn('forgot','忘記密碼？','ghost small'):''),'login-links')+(!reg?legalLinks:''),async f=>{
+ (reg?emailChoices()+registrationNotice:'')+submit(reg?'建立免費帳戶':'登入')+line(btn(reg?'login':'register',reg?'返回登入':'免費註冊','ghost small')+(!reg?btn('forgot','忘記密碼？','ghost small')+btn('accountRecovery','帳戶復原協助','ghost small'):''),'login-links')+(!reg?legalLinks:''),async f=>{
   let r
   if(reg){
    check(f.pw===f.again&&f.pw.length>=10,'兩次密碼必須一致，最少 10 個字元')
@@ -485,9 +485,74 @@ function modernAuth(mode='login'){
   }
  }
 }
-function forgot(){return modal('忘記密碼？',sub('員工請聯絡店主重設密碼。店主請輸入已驗證的店舖帳戶電郵。如帳戶支援重設，我們會寄出連結。舊版未升級帳戶須先使用原有密碼登入。')+input('email','登入電郵','','email','required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"')+submit('發送重設連結'),async f=>{await cloud('/api/auth/password/reset/request','POST',{email:f.email.trim()});modal(signupOptions.preview_mail?'本機重設密碼':'請查看電郵',sub(signupOptions.preview_mail?'本機不會寄出電郵。如帳戶符合資格，請在伺服器輸出紀錄開啟重設連結。':'如帳戶符合重設資格，你將收到一封電郵。請查看收件箱及垃圾郵件。')+btn('login','返回登入','primary wide'))})}
+function recoveryProgress(stage,requiresMfa=false){
+ const labels=requiresMfa?['電郵驗證','雙重認證','新密碼','完成']:['電郵驗證','新密碼','完成'];
+ const active=stage==='email'?0:stage==='mfa'?1:stage==='password'?labels.length-2:labels.length-1;
+ return '<ol class="recovery-progress" aria-label="重設密碼進度">'+labels.map((label,i)=>{
+  const done=i<active||stage==='complete',current=i===active&&!done;
+  return '<li class="'+(done?'passed':current?'current':'')+'"'+(current?' aria-current="step"':'')+'><span class="recovery-dot" aria-hidden="true">'+(done?'✓':i+1)+'</span><span>'+label+(done?'<span class="recovery-sr"> 已完成</span>':'')+'</span></li>';
+ }).join('')+'</ol>';
+}
+function recoveryPassed(label){
+ return '<p class="recovery-passed" role="status"><span aria-hidden="true">✓</span> <span class="recovery-label">'+label+'</span></p>';
+}
+function recoveryHelp(){
+ const email=signupOptions.support_email;
+ const contact=typeof email==='string'&&email?'<p class="wrap"><a href="mailto:'+esc(encodeURIComponent(email))+'">'+esc(email)+'</a></p>':sub('客服電郵暫未設定，請使用你原有的 Tallymint 客服電郵渠道。');
+ return modal('帳戶復原協助',sub('如已無法使用登入電郵，或遺失認證器及所有復原碼，請電郵聯絡客服。員工請聯絡店主。')+contact+
+  sub('請提供店舖名稱或帳號及問題描述，不要傳送密碼、驗證碼、復原碼或客戶資料。客服需核實身分，並不保證可復原帳戶。')+btn('forgot','返回重設密碼','primary wide')+btn('login','返回登入','ghost wide'));
+}
+function forgot(prefill=''){
+ return modal('忘記密碼？',recoveryProgress('email')+
+  sub('請輸入已驗證的店舖登入電郵。員工請聯絡店主；舊版未升級帳戶不支援重設密碼。')+
+  input('email','登入電郵',prefill,'email','required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"')+
+  submit('發送驗證碼')+btn('accountRecovery','無法使用登入電郵？電郵聯絡客服','ghost wide')+btn('login','返回登入','ghost wide'),async f=>{
+   const form=$('dialog form'),email=f.email.trim(),result=await cloud('/api/auth/password/reset/request','POST',{email});
+   if($('dialog form')!==form)return;
+   check(result.ok&&typeof result.challenge==='string'&&result.challenge.length===43,'未能開啟重設密碼程序，請重試');
+   resetEmailCode(result.challenge,email);
+  });
+}
+function resetEmailCode(challenge,email){
+ return modal('驗證電郵',recoveryProgress('email')+
+  sub(signupOptions.preview_mail?'本機測試：請在伺服器 [TEST MAIL] 輸出查看驗證碼。':'如帳戶符合資格，驗證碼會寄到 '+esc(email)+'。請查看收件箱及垃圾郵件。')+
+  sub('驗證碼為 8 位數字，10 分鐘內有效，只可使用一次。')+
+  '<div class="recovery-code">'+input('email_code','電郵驗證碼','','text','required maxlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"')+'</div>'+
+  submit('驗證電郵')+btn('forgot','重新索取驗證碼','ghost wide')+btn('accountRecovery','收不到驗證碼？電郵聯絡客服','ghost wide'),async f=>{
+   const form=$('dialog form'),result=await cloud('/api/auth/password/reset/verify','POST',{challenge,code:f.email_code.trim()});
+   if($('dialog form')!==form)return;
+   check(result.ok&&typeof result.mfa_required==='boolean'&&typeof result.token==='string'&&result.token.length===43,'未能確認驗證結果，請重新索取驗證碼');
+   if(result.mfa_required)resetMfaCode(result.token);
+   else resetNewPassword(result.token,false);
+  });
+}
+function resetMfaCode(token){
+ return modal('雙重身分驗證',recoveryProgress('mfa',true)+recoveryPassed('電郵驗證成功')+
+  sub('請輸入認證器的驗證碼，或一個未使用的一次性復原碼。請於 5 分鐘內完成。')+
+  input('mfa_code','認證碼／復原碼','','text','required maxlength="64" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"')+
+  submit('確認雙重認證')+btn('accountRecovery','遺失認證器及復原碼？電郵聯絡客服','ghost wide')+btn('forgot','重新開始','ghost wide'),async f=>{
+   const form=$('dialog form'),result=await cloud('/api/auth/password/reset/mfa','POST',{token,code:f.mfa_code.trim()});
+   if($('dialog form')!==form)return;
+   check(result.ok&&typeof result.token==='string'&&result.token.length===43,'未能確認驗證結果，請重新開始');
+   resetNewPassword(result.token,true);
+  });
+}
+function resetNewPassword(token,requiresMfa){
+ return modal('設定新密碼',recoveryProgress('password',requiresMfa)+recoveryPassed('電郵驗證成功')+(requiresMfa?recoveryPassed('雙重認證成功'):'')+
+  sub('身分已核實。請於 5 分鐘內設定新密碼。')+
+  passwordField('pw','新密碼（至少 10 個字元）','required minlength="10" maxlength="200" autocomplete="new-password"')+
+  passwordField('again','再次輸入新密碼','required minlength="10" maxlength="200" autocomplete="new-password"')+
+  submit('重設密碼')+btn('forgot','重新開始','ghost wide'),async f=>{
+   check(f.pw===f.again&&f.pw.length>=10,'兩次密碼必須一致，最少 10 個字元');
+   const result=await cloud('/api/auth/password/reset/confirm','POST',{token,new_password:f.pw});
+   check(result.ok===true,'未能確認密碼重設結果，請重新登入核對');
+   session=null;memoryPending.clear();d=demoShop();reset();
+   return modal('密碼已成功重設',recoveryProgress('complete',requiresMfa)+recoveryPassed('新密碼設定成功')+
+    sub('店舖資料保持不變，原有店主登入已登出。請使用新密碼重新登入。')+
+    btn('login','返回登入','primary wide'));
+  });
+}
 async function resumeSession(){let meta=await cloud('/api/auth/session');if(!meta.managed||!meta.email_verified)return false;const slug=(location.pathname||'').startsWith('/shop/')?location.pathname.slice(6):'';if(slug&&slug!==meta.user)return false;let r=await cloud('/api/shop');if(r.file.user!==meta.user||!isManaged(r.file))return false;await enterLogin({...r,entitlement:meta.entitlement},'');return true}
-function resetPassword(token){return modal('設定新密碼',passwordField('pw','新密碼','required minlength="10" maxlength="200" autocomplete="new-password"')+passwordField('again','再次輸入新密碼','required minlength="10" maxlength="200" autocomplete="new-password"')+submit('重設密碼')+btn('forgot','索取新的重設連結','ghost wide'),async f=>{check(f.pw===f.again&&f.pw.length>=10,'兩次密碼必須一致，最少 10 個字元');await cloud('/api/auth/password/reset/confirm','POST',{token,new_password:f.pw});session=null;memoryPending.clear();d=demoShop();reset();auth();toast('密碼已重設，請重新登入')})}
 function restore(){modal('匯入舊版店舖至雲端','<p class="info">選擇舊版 Tallymint 加密備份，解密後上傳至新雲端帳號。舊裝置資料不會自動刪除，請完成後只使用雲端帳號接單。</p><label>舊版加密備份 JSON<input type="file" required name="file" accept=".json"></label>'+input('pw','舊版密碼','','password','required maxlength="200"')+input('user','新的雲端帳號')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254"')+input('invite','試用邀請碼','','text','required maxlength="100"')+registrationNotice+submit('匯入並建立雲端帳號'),async f=>{
 check(f.file.size<100000000,'備份檔案過大');let old=JSON.parse(await f.file.text()),opened=await decrypt(old,f.pw),user=f.user.trim().toLowerCase()
 check(/^[a-z0-9_.-]{2,40}$/.test(user),'帳號格式不符');for(const o of opened.data.orders)delete o.portal;let file=await seal(opened.data,opened.key,old.salt,user)
@@ -2381,6 +2446,7 @@ if(a==='revokeOrder'&&session&&o){return modal('撤銷查單連結',sub('撤銷�
 if(a==='forecastCsv'){let a=inventoryInsights(d);return download('Tallymint-reorder-'+day()+'.csv',csv([['SKU','近28日已收款銷量','樣本日數','可售','在途','預測7日','建議補貨','成本 HKD'],...a.map(x=>[d.items.find(i=>i.id===x.id).sku,x.sold,x.observed,x.available,x.inbound,x.forecast??'樣本不足',x.suggested,x.cost===null?'':x.cost/100])]),'text/csv')}
 if(a==='login'||a==='register')return auth(a)
 if(a==='forgot')return forgot()
+if(a==='accountRecovery')return recoveryHelp()
 if(a==='profile'&&session?.managed){const current=session,meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&current.role==='owner','店舖已切換或沒有權限');return modal('店舖帳戶資料',input('owner','店主名稱',d.ownerName||'')+sub('店舖帳戶電郵：'+esc(meta.account_email||'未設定'))+sub('用於登入、電郵驗證及重設密碼。')+submit('儲存'),f=>update(n=>{n.ownerName=clean(f.owner)}))}
 if(a==='verifyMigration'&&session&&!session.managed){await cloud('/api/auth/verify/request','POST',{force:true});return toast('請開啟驗證電郵，再返回店舖設定升級')}
 if(a==='migrate'&&session&&!session.managed)return modal('升級帳戶資料',sub('請先完成電郵驗證及備份。升級後登入密碼不再加密店舖資料，其他裝置會登出。')+btn('verifyMigration','重新驗證電郵','small')+input('pw','目前密碼','','password','required autocomplete="current-password"')+submit('確認升級'),async f=>{let r=await cloud('/api/auth/migrate','POST',{password:f.pw,revision:session.revision});let key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await enter(r.file,key,r.file.data,{revision:r.revision});toast('帳戶已升級')})
@@ -2513,7 +2579,7 @@ if(a==='newBilling'&&session){
  if(a==='billing'&&session){let ent=await cloud('/api/entitlement');applyEntitlement(ent);return modal('訂閱與付款',pill(ent.active?ent.plan.toUpperCase()+' · '+dt(ent.until)+' 到期':'授權已到期 · 只讀')+sub('貨品款式 '+d.items.length+' / '+(ent.limits?.items===-1?'不限':ent.limits?.items||30)+'　累計開單 '+d.serial+' / '+(ent.limits?.orders===-1?'不限':ent.limits?.orders||30))+btn('newBilling','付款／續期','primary wide')+btn('redeemCode','輸入兌換碼','wide')+btn('billingRequests','付款記錄','wide')+btn('commercialAccount','我的兌換及權益','wide'))}
 if(a==='copyAccount'&&session)return copy(session.user)
 if(a==='reloadLicense'&&session){applyEntitlement(await cloud('/api/entitlement'));closeBox();render();return toast('授權已重新整理')}
-if(a==='shopResetPassword'&&session?.managed){const current=session;check(current.role==='owner','只有店主可重設店舖密碼');const meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&meta.account_email&&meta.email_verified,'請先確認店舖帳戶電郵');return modal('重設店舖密碼',sub('發送一次性重設連結至此店舖已驗證電郵：'+esc(meta.account_email))+submit('發送重設連結'),async()=>{check(session===current,'店舖已切換');await cloud('/api/auth/password/reset/request','POST',{email:meta.account_email});closeBox();toast('請查看店舖電郵；重設後雙重認證仍然有效')})}
+if(a==='shopResetPassword'&&session?.managed){const current=session;check(current.role==='owner','只有店主可重設店舖密碼');const meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&meta.account_email&&meta.email_verified,'請先確認店舖帳戶電郵');return forgot(meta.account_email)}
 if(a==='password'&&session&&session.managed)return modal('更改店舖密碼',input('current','目前密碼','','password','required autocomplete="current-password"')+input('next','新密碼','','password','required minlength="10" maxlength="200" autocomplete="new-password"')+input('again','確認新密碼','','password','required minlength="10" maxlength="200" autocomplete="new-password"')+submit('確認更改'),async f=>{check(f.next===f.again&&f.next.length>=10,'請輸入一致的新密碼');await cloud('/api/auth/password/change','POST',{current_password:f.current,new_password:f.next});closeBox();toast('密碼已更新，其他裝置已登出')})
 if(a==='password'&&session){return modal('更改店舖密碼',input('current','目前密碼','','password','required autocomplete="current-password"')+input('next','新密碼 · 最少 10 個字元','','password','required minlength="10" maxlength="200" autocomplete="new-password"')+input('again','再次輸入新密碼','','password','required minlength="10" maxlength="200" autocomplete="new-password"')+sub('更改後會保留目前裝置登入，並登出其他所有裝置。請更新密碼管理器及加密備份。')+submit('確認更改'),async f=>{check(f.next.length>=10&&f.next===f.again,'新密碼至少 10 個字元，並須輸入一致');let salt=b64(random(16)),key=await keyFor(f.next,salt),file=await seal(d,key,salt,session.user),saved=await cloud('/api/auth/password/change','POST',{current_password:f.current,new_password:f.next,file,revision:session.revision});session.key=key;session.salt=salt;session.iv=file.iv;session.revision=saved.revision;await cacheUser(file,saved.revision);closeBox();render();toast('密碼已更新，其他裝置已登出')})}
 if(a==='buy'&&session){let r=await cloud('/api/billing/checkout','POST',{plan:k});location.href=r.url;return}
@@ -2727,8 +2793,7 @@ async function startHostedApp(initial=false){
    toast(result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':result.email_changed?'登入電郵已更新':'店舖電郵已驗證，現在可以登入')
   }catch(error){if(navigation===hostedNavigation)invalidVerifyLink(error.message)}
  }else if(resetToken!==null){
-  if(resetToken)resetPassword(resetToken)
-  else modal('重設連結不完整',sub('請重新索取密碼重設郵件。')+btn('forgot','索取重設連結','primary wide'))
+  modal('舊重設連結已失效',sub('為保障帳戶安全，請使用新的電郵驗證碼流程。')+btn('forgot','索取驗證碼','primary wide')+btn('accountRecovery','帳戶復原協助','ghost wide'))
  }else if(authRoute){
   history.replaceState(null,'',location.pathname+location.search)
   auth(mode.slice(1))

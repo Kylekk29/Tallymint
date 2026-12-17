@@ -3,7 +3,7 @@
 
 def revoke_password_links(c, user):
     """Password rotation invalidates both password reset and pending email changes."""
-    c.execute("DELETE FROM email_tokens WHERE user=? AND (kind='reset' OR kind LIKE 'email_change:%')", (user,))
+    c.execute("DELETE FROM email_tokens WHERE user=? AND (kind='reset' OR kind LIKE 'reset:%' OR kind LIKE 'email_change:%')", (user,))
 
 
 def revoke_verification_links(c, user):

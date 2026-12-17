@@ -126,6 +126,43 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(change("disable",fresh[0])["status"],"200 OK")
         self.assertEqual(login()["status"],"200 OK")
 
+    def test_password_reset_requires_enabled_mfa_and_preserves_shop(self):
+        import re
+        ck=self.cookies["studio"]
+        before=self.call("/api/shop",cookie=ck)["json"]["file"]
+        def factor(action,code=""):
+            return self.call("/api/auth/mfa","POST",dict(action=action,password=self.password,code=code),ck)
+        seed=base64.b32decode(factor("start")["json"]["secret"])
+        enabled=factor("confirm",admin_identity.totp(seed,app.now()//30))
+        self.assertEqual(enabled["status"],"200 OK")
+        recovery=enabled["json"]["codes"]
+        with patch.object(app,"mail_ready",return_value=True),patch.object(app,"send_email") as mail:
+            issued=self.call("/api/auth/password/reset/request","POST",dict(email="studio@example.org"))
+            self.assertEqual(issued["status"],"200 OK")
+            code=re.search(r"驗證碼：([0-9]{8})",mail.call_args.args[2]).group(1)
+        verified=self.call("/api/auth/password/reset/verify","POST",dict(challenge=issued["json"]["challenge"],code=code))
+        self.assertEqual(verified["status"],"200 OK")
+        self.assertTrue(verified["json"]["mfa_required"])
+        token=verified["json"]["token"]
+        new="ChangedWorkspace123!"
+        def reset(proof):
+            return self.call("/api/auth/password/reset/confirm","POST",dict(token=proof,new_password=new))
+        self.assertEqual(reset(token)["status"],"400 Bad Request")
+        self.assertEqual(self.call("/api/auth/password/reset/mfa","POST",dict(token=token,code="wrong"))["status"],"403 Forbidden")
+        passed=self.call("/api/auth/password/reset/mfa","POST",dict(token=token,code=recovery[0]))
+        self.assertEqual(passed["status"],"200 OK")
+        self.assertEqual(reset(passed["json"]["token"])["status"],"200 OK")
+        self.assertEqual(reset(passed["json"]["token"])["status"],"400 Bad Request")
+        self.assertEqual(self.call("/api/shop",cookie=ck)["status"],"401 Unauthorized")
+        def login(password,code=""):
+            return self.call("/api/login","POST",dict(user="studio",password=password,code=code))
+        self.assertEqual(login(self.password,recovery[1])["status"],"401 Unauthorized")
+        self.assertEqual(login(new)["status"],"401 Unauthorized")
+        self.assertEqual(login(new,recovery[0])["status"],"401 Unauthorized")
+        result=login(new,recovery[1])
+        self.assertEqual(result["status"],"200 OK")
+        self.assertEqual(result["json"]["file"],before)
+
     def test_migration_rollback_restart_and_account_reuse(self):
         with app.db() as c:
             baseline = [tuple(r) for r in c.execute("SELECT * FROM shops ORDER BY user")]

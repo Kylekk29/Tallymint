@@ -159,7 +159,7 @@ def route(app,c,e,p,r,send):
         else:
             return reject()
         if action!="start":
-            c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(user,))
+            c.execute("DELETE FROM email_tokens WHERE user=? AND (kind LIKE 'email_change:%' OR kind='reset' OR kind LIKE 'reset:%')",(user,))
             c.execute("DELETE FROM pending_factors WHERE login=?",(user,))
             c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(user,app.digest(token)))
         app.audit(c,"mfa."+action,user)

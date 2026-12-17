@@ -51,8 +51,8 @@ small{color:var(--muted)}.two{display:grid;grid-template-columns:1fr 1fr;gap:20p
 </section>
 <section id="send">
 <h2>Tallymint 點樣自動寄？</h2>
-<div class="flow">客人註冊或要求重設密碼 → Tallymint 建立一次性連結 → SMTP 服務投遞 → 客人喺自己信箱打開</div>
-<p>Tallymint 現時用電郵一次性連結驗證同重設密碼。登入雙重認證係另一套流程，認證碼由認證器產生。選填推廣同產品通知只記錄選擇。</p>
+<div class="flow">客人註冊 → 電郵驗證連結；忘記密碼 → 8 位數字電郵驗證碼 → 如已啟用雙重認證則再驗證 → 設定新密碼</div>
+<p>註冊及更改登入電郵沿用一次性連結；重設密碼使用 10 分鐘有效的一次性電郵驗證碼。已啟用雙重認證的帳戶須另外提供認證器驗證碼或復原碼，未啟用的帳戶不顯示該步。選填推廣同產品通知只記錄選擇。</p>
 <ol>
 <li>確認 <code>tallymint.shop</code> 已有公開 DNS。開通寄件服務，並按佢提供嘅記錄驗證網域。</li>
 <li>喺服務商建立 SMTP 登入憑證。以下用 Brevo 做例子，寄件人同回覆地址都用 <code>info@tallymint.shop</code>。用其他服務商時，將主機、埠同登入資料換成佢提供嘅值。</li>
@@ -86,7 +86,7 @@ TALLY_REQUIRE_EMAIL_VERIFICATION=1</code></pre>
 <li>用第二個信箱寄一封測試來信去 <code>info@tallymint.shop</code>，再用你揀嘅網頁信箱或 App 覆信。喺第二個信箱確認回信嘅寄件地址符合預期。測試系統信嘅 Reply 去向。</li>
 </ol>
 <details><summary>睇驗證信示範</summary><div class="message"><p><strong>主旨</strong>　驗證你的 Tallymint 店舖電郵</p><p>你好！請開啟郵件內嘅連結完成驗證。連結 24 小時內有效。</p><small>示範。實際信件先會包含可用連結。</small></div></details>
-<details><summary>睇重設密碼信示範</summary><div class="message"><p><strong>主旨</strong>　重設你的 Tallymint 密碼</p><p>開啟郵件內嘅連結設定新密碼。連結 30 分鐘內有效，只可用一次。</p><small>示範。無提出重設要求可忽略。</small></div></details>
+<details><summary>睇重設密碼信示範</summary><div class="message"><p><strong>主旨</strong>　重設你的 Tallymint 密碼</p><p>你的電郵驗證碼：01234567（示例）。請在原本的重設密碼頁輸入驗證碼，10 分鐘內有效，只可用一次。</p><small>示範。無提出重設要求可忽略。</small></div></details>
 <p>繼續部署時，跟 <a href="VPS.md">VPS 手冊</a>設定網域、HTTPS、Nginx 同備份。店主操作可睇 <a href="MERCHANT-GUIDE.md">店主手冊</a>。</p>
 </section>
 </main>
