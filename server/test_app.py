@@ -293,7 +293,9 @@ class ApiTests(unittest.TestCase):
    r=self.call("/api/login","POST",body,headers={"HTTP_ORIGIN":origin})
    self.assertEqual(r["status"].split()[0],"403",origin)
  def test_landing_and_app_routes(self):
-  landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/app#login',landing["body"])
+  landing=self.call("/");self.assertEqual(landing["status"].split()[0],"200");self.assertIn(b'/login',landing["body"])
+  login=self.call("/login");self.assertEqual(login["status"].split()[0],"200");self.assertIn(b'id="login-form"',login["body"]);self.assertIn(b'legacy-panel',login["body"])
+  register=self.call("/register");self.assertEqual(register["status"].split()[0],"200");self.assertIn(b'id="register-form"',register["body"])
   client=self.call("/app");self.assertEqual(client["status"].split()[0],"200");self.assertIn(b'<dialog>',client["body"])
   workspace=self.call("/shop/123studio");self.assertEqual(workspace["status"].split()[0],"200")
   demo=self.call("/demo");self.assertEqual(demo["status"].split()[0],"200");self.assertIn(b"<dialog>",demo["body"])

@@ -79,7 +79,7 @@ h2{font-size:clamp(28px,3.15vw,44px);letter-spacing:-.04em}
 details{padding:21px 0;border-bottom:1px solid var(--line)}
 summary{font-size:18px;font-weight:650;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:18px}
 summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--mint)}details[open] summary:after{content:"−"}
-nav .links a[href="/app#login"],footer a{display:inline-flex;align-items:center;min-height:44px}
+nav .links a[href="/login"],footer a{display:inline-flex;align-items:center;min-height:44px}
 footer span a{padding-inline:3px}
 footer{flex-wrap:wrap;padding:24px 0;border-top:1px solid var(--line);font-size:14px;gap:10px}
 @media(max-width:930px){
@@ -103,7 +103,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <a class="skip" href="#main">跳至主要內容</a>
 <header><nav class="wrap" aria-label="主要導覽">
 <a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</a>
-<div class="links"><a class="optional" href="#features">運作方式</a><a class="optional" href="#pricing">試用與收費</a><a class="optional" href="#faq">常見問題</a><a href="/app#login">商戶登入</a></div>
+<div class="links"><a class="optional" href="#features">運作方式</a><a class="optional" href="#pricing">試用與收費</a><a class="optional" href="#faq">常見問題</a><a href="/login">商戶登入</a></div>
 </nav></header>
 <main id="main" tabindex="-1">
 <div class="wrap hero">
@@ -111,7 +111,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <div class="audience">適合香港 IG、WhatsApp 同市集小店</div>
 <h1>訂單同庫存，<br>一處跟進。</h1>
 <p>客人問仲有冇貨，打開手機就睇到可售數量。由開單、留貨到收款及交收，沿用同一張訂單。</p>
-<div class="actions"><a class="button" href="/demo#reserve">試留最後一件貨 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a class="button light signup" href="/app#register" hidden>申請試用</a></div>
+<div class="actions"><a class="button" href="/demo#reserve">試留最後一件貨 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a class="button light signup" href="/register" hidden>申請試用</a></div>
 <small>示範店免登入，只用虛構資料，唔會影響真實訂單。</small><p><small id="signup-note" role="status">正在確認登記安排…</small></p>
 </div>
 <figure class="product-screen">
@@ -193,7 +193,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 </div></div>
 </section>
 <div id="pricing"><section class="wrap price">
-<div><h2>試用與收費</h2><p id="pilot-copy">用示範店試開單，毋須填寫個人資料。</p><a class="button light signup" href="/app#register" hidden>申請試用</a></div>
+<div><h2>試用與收費</h2><p id="pilot-copy">用示範店試開單，毋須填寫個人資料。</p><a class="button light signup" href="/register" hidden>申請試用</a></div>
 <div><div class="plans"><div class="row"><b>互動示範</b><strong>免費</strong></div><div class="row"><b>商戶試用</b><strong id="plan-trial">視乎註冊安排</strong></div><div class="row"><b>Pro</b><strong id="plan-pro">待公布</strong></div><div class="row"><b>Max</b><strong id="plan-max">待公布</strong></div><div class="row"><b>Ultra</b><strong id="plan-ultra">聯絡銷售</strong></div></div><p><small id="plan-note">正式收費、服務期限及續期安排有待公布。</small></p></div>
 </section></div>
 <section class="wrap faq" id="faq">
@@ -206,7 +206,7 @@ section.wrap{padding-block:48px}.workflow>*,.price>*{width:100%}.steps{display:f
 <details><summary>試用到期後，仲可唔可以查看同匯出資料？</summary><p>到期後店舖會進入只讀模式。店主仍可登入查看及匯出記錄，恢復授權後可繼續營運。</p></details>
 </section>
 </main>
-<footer class="wrap"><small>© Tallymint · 香港小店管家</small><span><a href="/privacy">私隱政策</a> · <a href="/terms">使用條款</a></span><a href="/app#login">商戶登入 →</a></footer>
+<footer class="wrap"><small>© Tallymint · 香港小店管家</small><span><a href="/privacy">私隱政策</a> · <a href="/terms">使用條款</a></span><a href="/login">商戶登入 →</a></footer>
 <script>
 const steps=[...document.querySelectorAll('[data-step]')]
 const states=['待收款','已付款待交收','已寄出']

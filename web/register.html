@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103d34">
+<meta name="referrer" content="same-origin">
+<title>建立帳戶｜Tallymint 香港小店管家</title>
+<meta name="description" content="建立 Tallymint 帳戶，開始管理店舖貨品、庫存、訂單及交收。">
+<style>
+:root{color-scheme:light;--ink:#103d34;--green:#08785d;--green-dark:#075c49;--paper:#fcfbf6;--surface:#fff;--mint:#e8f3ec;--line:#dae4da;--muted:#557066;--danger:#a52d2d;--danger-bg:#fff0ee;--success:#176b48;--success-bg:#eaf6ef;--shadow:0 24px 70px rgba(16,61,52,.11)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{min-height:100%;background:var(--paper)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;background:radial-gradient(ellipse at 88% 10%,#e8f2e9 0,transparent 34%),var(--paper)}
+button,input{font:inherit}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #4b9a7b;outline-offset:3px}
+.auth-shell{width:min(1180px,calc(100% - 48px));margin:30px auto;display:grid;grid-template-columns:minmax(290px,.78fr) minmax(520px,1.22fr);background:var(--surface);border:1px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:var(--shadow)}
+.story{position:sticky;top:0;align-self:start;min-height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:42px clamp(28px,4vw,54px);color:#f7fbf7;background:linear-gradient(150deg,#103d34 0%,#145847 58%,#08785d 100%);overflow:hidden}
+.story:before,.story:after{content:"";position:absolute;z-index:0;border:1px solid rgba(255,255,255,.12);border-radius:50%;pointer-events:none}
+.story:before{width:480px;height:480px;right:-270px;top:-180px}
+.story:after{width:350px;height:350px;right:-190px;bottom:-220px}
+.story>*{position:relative;z-index:1}
+.brand{display:inline-flex;align-items:center;gap:11px;width:max-content;color:inherit;font-size:25px;font-weight:850;letter-spacing:-1.1px}
+.brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#dff1e5;color:var(--green)}
+.brand-mark svg{width:27px;height:27px}
+.story-copy{max-width:380px}
+.eyebrow{margin:0 0 13px;color:#b9e2cc;font-size:13px;font-weight:750;letter-spacing:.12em}
+.story h1{margin:0;font-size:clamp(32px,3.6vw,45px);line-height:1.17;letter-spacing:-1.5px}
+.story-copy>p{margin:17px 0 0;color:#d6e9de;font-size:16px}
+.benefits{display:grid;gap:16px;margin:28px 0 0;padding:0;list-style:none}
+.benefits li{display:grid;grid-template-columns:32px 1fr;gap:11px;align-items:start;color:#edf7f0;font-size:14px}
+.benefit-icon{width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);border-radius:9px;color:#d6f0df}
+.benefit-icon svg{width:17px;height:17px}
+.story-foot{color:#c1dacf;font-size:13px}
+.form-side{padding:clamp(28px,4vw,52px);min-width:0}
+.form-wrap{max-width:650px;margin:auto}
+.mobile-brand{display:none}
+.form-heading{margin-bottom:25px}
+.form-heading .eyebrow{color:var(--green);margin-bottom:8px}
+.form-heading h2{margin:0;font-size:30px;line-height:1.25;letter-spacing:-.8px}
+.form-heading p{margin:9px 0 0;color:var(--muted);font-size:15px}
+.policy-note{margin:0 0 22px;padding:13px 15px;border:1px solid #cfe2d4;border-radius:12px;background:#f3f8f3;color:#426b54;font-size:13px}
+.policy-note strong{color:var(--ink)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.field{display:grid;gap:7px;margin:0 0 16px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:14px;font-weight:700}
+.field .hint{margin:-2px 0 0;color:#72867b;font-size:12px}
+.field input{width:100%;height:48px;padding:0 13px;border:1px solid #cbd9cf;border-radius:11px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+.field input::placeholder{color:#91a49a}
+.field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(8,120,93,.12)}
+.field input[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 3px rgba(165,45,45,.09)}
+.password-wrap{position:relative}
+.password-wrap input{padding-right:78px}
+.password-toggle{position:absolute;right:7px;top:6px;min-width:60px;height:36px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--green);font-size:13px;font-weight:700;cursor:pointer}
+.password-toggle:hover{background:var(--mint)}
+.section-label{display:flex;align-items:center;gap:9px;margin:4px 0 14px;font-size:14px;font-weight:800}
+.section-label:after{content:"";height:1px;flex:1;background:var(--line)}
+.check-group{display:grid;gap:11px;margin:3px 0 18px;padding:14px 15px;border:1px solid var(--line);border-radius:12px;background:#fbfcfa}
+.check-row{display:flex;align-items:flex-start;gap:10px;color:var(--muted);font-size:13px}
+.check-row input{width:17px;height:17px;flex:none;margin:2px 0 0;accent-color:var(--green)}
+.check-help{margin:0;color:#72867b;font-size:12px}
+.agreement{margin:0 0 17px;color:var(--muted);font-size:12px}
+.agreement a{font-weight:700}
+.primary{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:750;cursor:pointer;transition:background .15s,transform .15s}
+.primary:hover{background:var(--green-dark)}
+.primary:active{transform:translateY(1px)}
+.primary:disabled{opacity:.62;cursor:not-allowed}
+.spinner{width:17px;height:17px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.message{min-height:22px;margin:11px 0 0;color:var(--danger);font-size:13px}
+.message[data-kind=success]{color:var(--success)}
+.signin{margin:21px 0 0;color:var(--muted);font-size:14px;text-align:center}
+.signin a{font-weight:750}
+.legal{margin:20px 0 0;color:#83948a;font-size:12px;text-align:center}
+.legal a{color:var(--muted)}
+.blocked{padding:22px;border:1px solid #ead8b9;border-radius:14px;background:#fff9ed}
+.blocked h3{margin:0 0 8px;font-size:19px}
+.blocked p{margin:0;color:#765d35;font-size:14px}
+.blocked a{display:inline-flex;margin-top:15px;font-weight:750}
+.success-card{padding:22px;border:1px solid #c8e1d0;border-radius:15px;background:var(--success-bg)}
+.success-mark{width:42px;height:42px;display:grid;place-items:center;margin-bottom:15px;border-radius:50%;background:#d5eddd;color:var(--success);font-size:22px;font-weight:800}
+.success-card h3{margin:0 0 9px;color:var(--success);font-size:21px}
+.success-card p{margin:0 0 12px;color:#426b54;font-size:14px}
+.success-card .primary{margin-top:17px}
+.small-link{display:inline-flex;margin-top:18px;font-size:14px;font-weight:750}
+@media(max-width:900px){.auth-shell{grid-template-columns:minmax(230px,.68fr) minmax(480px,1.32fr)}.story{padding:34px 26px}.form-side{padding:34px 28px}}
+@media(max-width:720px){.auth-shell{width:min(620px,calc(100% - 24px));display:block;margin:12px auto;border-radius:22px}.story{display:none}.form-side{padding:29px 23px}.mobile-brand{display:flex;margin:0 0 27px}.form-wrap{max-width:540px}}
+@media(max-width:480px){.auth-shell{width:100%;min-height:100vh;margin:0;border:0;border-radius:0;box-shadow:none}.form-side{padding:23px 19px calc(25px + env(safe-area-inset-bottom))}.form-grid{grid-template-columns:1fr;gap:0}.field.full{grid-column:auto}.form-heading h2{font-size:27px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main class="auth-shell">
+  <aside class="story" aria-label="Tallymint 產品介紹">
+    <a class="brand" href="/" aria-label="Tallymint 首頁">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z"/><path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8"/></svg></span><span>Tallymint</span>
+    </a>
+    <section class="story-copy">
+      <p class="eyebrow">由一間小店開始</p>
+      <h1>將日常店務，<br>整理得更簡單。</h1>
+      <p>建立帳戶後，你可以逐步加入貨品、設定庫存，再開始記錄訂單及交收。</p>
+      <ul class="benefits">
+        <li><span class="benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10"/></svg></span><span><strong>先建立店舖</strong><br>公開店名與登入名稱分開設定。</span></li>
+        <li><span class="benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span><strong>按自己步伐設定</strong><br>唔需要一開始就輸入所有商品。</span></li>
+        <li><span class="benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 20V4M16 20V4"/></svg></span><span><strong>手機及電腦同步</strong><br>使用同一帳戶管理店舖資料。</span></li>
+      </ul>
+    </section>
+    <div class="story-foot">© Tallymint · 香港小店管家</div>
+  </aside>
+
+  <section class="form-side">
+    <div class="form-wrap">
+      <a class="brand mobile-brand" href="/" aria-label="Tallymint 首頁"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z"/><path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8"/></svg></span><span>Tallymint</span></a>
+
+      <section id="registration-section">
+        <header class="form-heading">
+          <p class="eyebrow">開始使用 Tallymint</p>
+          <h2>建立店舖帳戶</h2>
+          <p>填寫以下資料，建立你嘅店舖登入帳戶。</p>
+        </header>
+        <div class="policy-note" id="policy-note" role="status" aria-live="polite">正在確認目前註冊安排…</div>
+        <div class="blocked" id="blocked-panel" hidden>
+          <h3 id="blocked-title">暫時未能註冊</h3>
+          <p id="blocked-copy">目前未能確認註冊安排，請稍後再試。</p>
+          <a href="/">返回 Tallymint 首頁 →</a>
+        </div>
+
+        <form id="register-form" novalidate hidden>
+          <div class="section-label">店舖資料</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="owner-name">店主名稱</label>
+              <input id="owner-name" name="owner" type="text" maxlength="80" autocomplete="name" placeholder="例如：Kyle" required>
+            </div>
+            <div class="field">
+              <label for="store-name">公開店舖名稱</label>
+              <input id="store-name" name="store_name" type="text" maxlength="80" autocomplete="organization" placeholder="例如：Mint Select" required>
+              <p class="hint">客人及店務介面會看到嘅名稱。</p>
+            </div>
+            <div class="field full">
+              <label for="login-name">唯一登入名稱</label>
+              <input id="login-name" name="user" type="text" minlength="2" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如：mintselect" required>
+              <p class="hint">只可使用英文字母、數字、句點、底線及連字號；日後登入時可以使用此名稱或登入電郵。</p>
+            </div>
+            <div class="field full">
+              <label for="account-email">店舖登入電郵</label>
+              <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" required>
+              <p class="hint">用於電郵驗證、密碼重設及重要帳戶通知。</p>
+            </div>
+          </div>
+
+          <div class="section-label">帳戶安全</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="password">設定密碼</label>
+              <div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" placeholder="最少 10 個字元" required><button class="password-toggle" type="button" data-toggle-password="password" aria-pressed="false">顯示</button></div>
+              <p class="hint">密碼只用於登入驗證。</p>
+            </div>
+            <div class="field">
+              <label for="password-again">確認密碼</label>
+              <div class="password-wrap"><input id="password-again" name="password_again" type="password" minlength="10" maxlength="200" autocomplete="new-password" placeholder="再次輸入密碼" required><button class="password-toggle" type="button" data-toggle-password="password-again" aria-pressed="false">顯示</button></div>
+            </div>
+          </div>
+
+          <div class="field full" id="invite-field" hidden>
+            <label for="invite-code">試用邀請碼</label>
+            <input id="invite-code" name="invite" type="text" maxlength="100" autocomplete="off" placeholder="輸入管理員提供嘅邀請碼">
+          </div>
+          <div class="field full" id="partner-field" hidden>
+            <label for="partner-code">合作推廣碼（選填）</label>
+            <input id="partner-code" name="partner_code" type="text" maxlength="40" autocomplete="off" placeholder="如有合作推廣碼，可在此輸入">
+            <p class="hint">只記錄推廣來源，不會自行改變試用期限或收費。</p>
+          </div>
+
+          <div class="section-label">電郵通知（選填）</div>
+          <div class="check-group">
+            <label class="check-row"><input id="marketing-email" type="checkbox" name="marketing_email"><span>我想收到 Tallymint 優惠及推廣電郵。</span></label>
+            <label class="check-row"><input id="update-email" type="checkbox" name="update_email"><span>我想收到新功能及產品更新電郵。</span></label>
+            <p class="check-help">以上選項完全自願，可於店舖設定取消。電郵驗證、密碼重設及安全通知不受影響。</p>
+          </div>
+
+          <p class="agreement">建立帳戶即表示你已閱讀並同意 <a href="/terms" target="_blank" rel="noopener noreferrer">使用條款</a>及<a href="/privacy" target="_blank" rel="noopener noreferrer">私隱政策</a>。</p>
+          <button class="primary" id="register-submit" type="submit"><span id="register-submit-label">建立帳戶</span><span class="spinner" id="register-spinner" hidden aria-hidden="true"></span></button>
+          <p class="message" id="register-message" role="alert" aria-live="polite"></p>
+        </form>
+
+        <section id="success-panel" hidden>
+          <div class="success-card">
+            <div class="success-mark" aria-hidden="true">✓</div>
+            <h3>帳戶已建立</h3>
+            <p id="success-copy">請完成電郵驗證，確認你可以使用此登入電郵。</p>
+            <p id="success-email"></p>
+            <button class="primary" id="retry-verification" type="button">重新寄出驗證郵件</button>
+          </div>
+          <a class="small-link" href="/login">已完成驗證？前往登入 →</a>
+        </section>
+
+        <p class="signin">已經有帳戶？<a href="/login">返回登入</a></p>
+        <p class="legal"><a href="/privacy">私隱政策</a>　·　<a href="/terms">使用條款</a></p>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { options: null, supportEmail: "", registered: false };
+  const setMessage = (id, message = "", kind = "error") => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = message;
+    el.dataset.kind = kind;
+  };
+  async function getOptions() {
+    const response = await fetch("/api/signup/options", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) throw new Error("暫時未能讀取註冊安排，請重新載入。");
+    return response.json();
+  }
+  async function postJson(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) {
+      const error = new Error(data.error || "暫時未能完成操作，請稍後再試。");
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+    return data;
+  }
+  function setBlocked(title, copy) {
+    $("blocked-title").textContent = title;
+    $("blocked-copy").textContent = copy;
+    $("blocked-panel").hidden = false;
+    $("register-form").hidden = true;
+  }
+  function setBusy(busy) {
+    const button = $("register-submit");
+    button.disabled = busy;
+    $("register-spinner").hidden = !busy;
+    $("register-submit-label").textContent = busy ? "正在建立帳戶…" : "建立帳戶";
+  }
+  function randomId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  function validLoginName(value) {
+    return /^[a-z0-9_.-]{2,40}$/.test(value)
+      && !value.endsWith(".")
+      && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/.test(value);
+  }
+  function applyOptions(options) {
+    state.options = options;
+    if (typeof options.support_email === "string") state.supportEmail = options.support_email;
+    const policy = options.policy || {};
+    const trialDays = Number.isSafeInteger(policy.trial_days) ? policy.trial_days : options.pilot_days;
+    if (options.managed_accounts !== true) {
+      setBlocked("新帳戶註冊暫未開放", "目前未啟用新版雲端帳戶。你仍可以使用示範店，或稍後再試。");
+      $("policy-note").textContent = "目前未能建立新版雲端帳戶。";
+      return;
+    }
+    if (options.email_ready !== true) {
+      setBlocked("註冊暫時停止", "電郵驗證服務尚未就緒。為保障帳戶安全，暫時未能接受新註冊。");
+      $("policy-note").textContent = "註冊暫停：電郵驗證服務未就緒。";
+      return;
+    }
+    if (options.open_signup === true) {
+      $("policy-note").innerHTML = "目前試用安排：<strong>" + (Number.isSafeInteger(trialDays) && trialDays > 0 ? trialDays + " 日" : "以平台設定為準") + "</strong>。實際期限以建立帳戶時嘅平台政策為準。";
+      $("invite-field").hidden = true;
+      $("invite-code").required = false;
+      $("invite-code").disabled = true;
+      $("partner-field").hidden = options.partner_promos !== true;
+    } else {
+      $("policy-note").textContent = "目前採用邀請制。請輸入管理員提供嘅有效試用邀請碼；試用期限以邀請設定為準。";
+      $("invite-field").hidden = false;
+      $("invite-code").required = true;
+      $("invite-code").disabled = false;
+      $("partner-field").hidden = true;
+    }
+    $("register-form").hidden = false;
+  }
+  document.querySelectorAll("[data-toggle-password]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = $(button.dataset.togglePassword);
+      if (!input) return;
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      button.textContent = reveal ? "隱藏" : "顯示";
+      button.setAttribute("aria-pressed", String(reveal));
+      input.focus();
+    });
+  });
+  $("login-name").addEventListener("input", () => {
+    const input = $("login-name");
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    input.value = input.value.toLowerCase().replace(/\s+/g, "");
+    try { input.setSelectionRange(start, end); } catch (_) {}
+    input.removeAttribute("aria-invalid");
+  });
+  $("register-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const user = $("login-name").value.trim().toLowerCase();
+    const ownerName = $("owner-name").value.trim();
+    const storeName = $("store-name").value.trim();
+    const email = $("account-email").value.trim().toLowerCase();
+    const password = $("password").value;
+    const passwordAgain = $("password-again").value;
+    if (!validLoginName(user)) {
+      $("login-name").setAttribute("aria-invalid", "true");
+      $("login-name").focus();
+      setMessage("register-message", "登入名稱須為 2–40 個英文字母、數字、句點、底線或連字號，並且不可使用保留名稱。");
+      return;
+    }
+    if (!ownerName || ownerName.length > 80 || !storeName || storeName.length > 80) {
+      setMessage("register-message", "請檢查店主名稱及公開店舖名稱。");
+      return;
+    }
+    if (password.length < 10 || password.length > 200 || password !== passwordAgain) {
+      setMessage("register-message", "密碼必須為 10–200 個字元，而且兩次輸入必須一致。");
+      return;
+    }
+    if (!window.crypto || !crypto.getRandomValues) {
+      setMessage("register-message", "此瀏覽器未能安全建立帳戶，請更新瀏覽器後再試。");
+      return;
+    }
+    setBusy(true);
+    setMessage("register-message");
+    try {
+      const data = {
+        v: 1,
+        id: randomId(),
+        name: storeName,
+        ownerName,
+        lic: "",
+        items: [],
+        orders: [],
+        money: [],
+        methods: [],
+        pre: [],
+        moves: [],
+        serial: 0
+      };
+      const file = { format: "Tallymint-2", user, data };
+      const result = await postJson("/api/register", {
+        user,
+        password,
+        email,
+        invite: $("invite-code").disabled ? "" : $("invite-code").value.trim(),
+        partner_code: $("partner-code").value.trim(),
+        marketing_email: $("marketing-email").checked,
+        update_email: $("update-email").checked,
+        file
+      });
+      state.registered = true;
+      $("registration-section").querySelector(".form-heading").hidden = true;
+      $("policy-note").hidden = true;
+      $("register-form").hidden = true;
+      $("success-panel").hidden = false;
+      $("success-email").textContent = "登入電郵：" + email;
+      if (result.verification_mail_sent === true) {
+        $("success-copy").textContent = "驗證郵件已寄出。請查看收件箱及垃圾郵件，並按電郵內嘅驗證連結。完成驗證後即可登入。";
+        $("retry-verification").hidden = true;
+      } else {
+        $("success-copy").textContent = "帳戶已建立，但驗證郵件暫時未能寄出。你可以稍後重新發送驗證郵件。";
+        $("retry-verification").hidden = false;
+      }
+    } catch (error) {
+      if (error.status === 409 && error.data && error.data.code === "shop_name_taken") {
+        setMessage("register-message", "目前伺服器仍限制公開店舖名稱不可重複。此規則與最新產品決策不一致，需要更新後端後才可完成此註冊。");
+      } else if (error.status === 409) {
+        setMessage("register-message", "登入名稱已被使用，或邀請碼無效／已過期。請檢查資料後再試。");
+      } else if (error.status === 429) {
+        setMessage("register-message", "註冊嘗試太頻繁，請稍後再試。");
+      } else if (error.status === 503) {
+        setMessage("register-message", "電郵驗證服務暫時未能使用，帳戶未能建立。請稍後再試。");
+      } else {
+        setMessage("register-message", error.message || "暫時未能建立帳戶，請稍後再試。");
+      }
+    } finally {
+      setBusy(false);
+    }
+  });
+  $("retry-verification").addEventListener("click", async () => {
+    const button = $("retry-verification");
+    button.disabled = true;
+    try {
+      await postJson("/api/auth/verify/request", {});
+      $("success-copy").textContent = "驗證郵件已重新寄出。請查看收件箱及垃圾郵件。";
+      button.hidden = true;
+    } catch (error) {
+      $("success-copy").textContent = error.message || "暫時未能重新寄出，請稍後再試。";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  getOptions().then(applyOptions).catch((error) => {
+    $("policy-note").textContent = error.message;
+    setBlocked("暫時未能讀取註冊安排", "請檢查網絡連線，然後重新載入頁面。");
+  });
+})();
+</script>
+</body>
+</html>

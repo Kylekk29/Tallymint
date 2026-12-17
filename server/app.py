@@ -264,22 +264,6 @@ def shop_slug_base(name):
  if len(base)<2 or reserved_shop_user(base) or base=="admin":return "shop-"+secrets.token_hex(6)
  return base
 
-def shop_name_key(name):
- # Normalize case, full-width characters, combining forms and whitespace.
- return " ".join(unicodedata.normalize("NFKC",name).casefold().split())
-
-
-def shop_name_taken(c,name,exclude_user=""):
- # Called only under the registration/PUT writer lock. Legacy encrypted
- # documents have no visible name. Project only the name, not merchant data.
- key=shop_name_key(name)
- if postgres_runtime.configured():
-  rows=c.execute("SELECT document::jsonb->'data'->>'name' AS name FROM shops WHERE user<>? AND document::jsonb->>'format'='Tallymint-2'",(exclude_user,))
- else:
-  rows=c.execute("SELECT json_extract(document,'$.data.name') AS name FROM shops WHERE user<>? AND json_extract(document,'$.format')='Tallymint-2'",(exclude_user,))
- return any(isinstance(row["name"],str) and shop_name_key(row["name"])==key for row in rows)
-
-
 def grant_manual_access(c,shop,plan,days,source,source_id,actor):
  ts=now();start,end=commercial_policy.grant_period(ts,days,shop["until"])
  updated=c.execute(f"UPDATE shops SET until=?,plan=?,status='active' WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(end,plan,shop["user"]))
@@ -765,11 +749,13 @@ def application(e,start):
  if not path.startswith("/api/"):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
   name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{2,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
+  if path=="/login":name="login.html"
+  elif path=="/register":name="register.html"
   if path in ("/privacy","/terms"):name=path[1:]+".html"
   if path in ("/catalogue","/catalogue.html"):
    if not experience_v2.enabled(sys.modules[__name__],"catalogue"):return send("404 Not Found",{"error":"not found"})
    name="catalogue.html"
-  if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","catalogue.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","login.html","register.html","admin.html","track.html","catalogue.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
   return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html","catalogue.html") or (INSECURE_HTTP and name.endswith(".html")) else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
@@ -925,8 +911,6 @@ def application(e,start):
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
      if (not open_signup and not inv) or (not auto_slug and shop_user_taken(c,u)) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
-     if modern and shop_name_taken(c,f["data"]["name"]):
-      c.rollback();return send("409 Conflict",{"error":"此店舖名稱已被使用，請選擇其他名稱","code":"shop_name_taken"})
      promo=p.get("partner_code","")
      if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
       c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})
@@ -1497,8 +1481,6 @@ def application(e,start):
       if len(new_order_ids)==1:committed_order_id=new_order_ids[0]
      # Existing duplicate names remain readable and writable; only a new name
      # claim is checked. Never rename or merge historical shops automatically.
-     if shop_name_key(data["name"])!=shop_name_key(previous["name"]) and shop_name_taken(c,data["name"],r["user"]):
-      c.rollback();return send("400 Bad Request",{"error":"此店舖名稱已被使用，請選擇其他名稱"})
      templates_changed=data.get("orderMessageTemplates",{})!=previous.get("orderMessageTemplates",{})
      if templates_changed and not custom_order_messages_enabled():
       c.rollback();return send("403 Forbidden",{"error":"目前未開放自訂訂單訊息範本"})

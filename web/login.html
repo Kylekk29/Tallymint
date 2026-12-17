@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103d34">
+<meta name="referrer" content="same-origin">
+<title>登入 Tallymint｜香港小店管家</title>
+<meta name="description" content="登入 Tallymint，管理香港網店的貨品、庫存、訂單及交收。">
+<style>
+:root{color-scheme:light;--ink:#103d34;--green:#08785d;--green-dark:#075c49;--paper:#fcfbf6;--surface:#fff;--mint:#e8f3ec;--line:#dae4da;--muted:#557066;--danger:#a52d2d;--danger-bg:#fff0ee;--success:#176b48;--success-bg:#eaf6ef;--shadow:0 24px 70px rgba(16,61,52,.11)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{min-height:100%;background:var(--paper)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;background:radial-gradient(ellipse at 12% 12%,#e8f2e9 0,transparent 34%),var(--paper)}
+button,input{font:inherit}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #4b9a7b;outline-offset:3px}
+.auth-shell{width:min(1120px,calc(100% - 48px));min-height:min(760px,calc(100vh - 64px));margin:32px auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(410px,.88fr);background:var(--surface);border:1px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:var(--shadow)}
+.story{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:46px clamp(32px,5vw,64px);color:#f7fbf7;background:linear-gradient(150deg,#103d34 0%,#145847 58%,#08785d 100%);overflow:hidden}
+.story:before,.story:after{content:"";position:absolute;z-index:-1;border:1px solid rgba(255,255,255,.12);border-radius:50%;pointer-events:none}
+.story:before{width:520px;height:520px;right:-280px;top:-210px}
+.story:after{width:390px;height:390px;right:-205px;bottom:-240px}
+.brand{display:inline-flex;align-items:center;gap:11px;width:max-content;color:inherit;font-size:25px;font-weight:850;letter-spacing:-1.1px}
+.brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#dff1e5;color:var(--green)}
+.brand-mark svg{width:27px;height:27px}
+.story-copy{max-width:440px}
+.eyebrow{margin:0 0 15px;color:#b9e2cc;font-size:13px;font-weight:750;letter-spacing:.12em}
+.story h1{max-width:440px;margin:0;font-size:clamp(34px,4.2vw,52px);line-height:1.16;letter-spacing:-1.8px}
+.story-copy>p{max-width:390px;margin:20px 0 0;color:#d6e9de;font-size:17px}
+.feature-list{display:grid;gap:13px;margin:30px 0 0;padding:0;list-style:none}
+.feature-list li{display:flex;align-items:center;gap:12px;color:#edf7f0;font-size:15px}
+.feature-icon{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);border-radius:9px;color:#d6f0df}
+.feature-icon svg{width:17px;height:17px}
+.story-foot{display:flex;justify-content:space-between;gap:16px;color:#c1dacf;font-size:13px}
+.story-foot span:last-child{text-align:right}
+.form-side{display:flex;align-items:center;justify-content:center;padding:clamp(28px,5vw,64px)}
+.form-wrap{width:100%;max-width:390px}
+.mobile-brand{display:none}
+.form-heading{margin-bottom:28px}
+.form-heading .eyebrow{color:var(--green);margin-bottom:9px}
+.form-heading h2{margin:0;font-size:30px;line-height:1.25;letter-spacing:-.8px}
+.form-heading p{margin:10px 0 0;color:var(--muted);font-size:15px}
+.field{display:grid;gap:7px;margin:0 0 18px}
+.field label{font-size:14px;font-weight:700}
+.field input{width:100%;height:50px;padding:0 14px;border:1px solid #cbd9cf;border-radius:11px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+.field input::placeholder{color:#91a49a}
+.field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(8,120,93,.12)}
+.field input[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 3px rgba(165,45,45,.09)}
+.password-wrap{position:relative}
+.password-wrap input{padding-right:78px}
+.password-toggle{position:absolute;right:7px;top:7px;min-width:60px;height:36px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--green);font-size:13px;font-weight:700;cursor:pointer}
+.password-toggle:hover{background:var(--mint)}
+.form-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-3px 0 22px;font-size:14px}
+.form-row a{font-weight:700}
+.primary{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:750;cursor:pointer;transition:background .15s,transform .15s}
+.primary:hover{background:var(--green-dark)}
+.primary:active{transform:translateY(1px)}
+.primary:disabled{opacity:.62;cursor:wait}
+.spinner{width:17px;height:17px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.notice{margin:0 0 18px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:#f8faf7;color:var(--muted);font-size:13px}
+.message{min-height:24px;margin:12px 0 0;color:var(--danger);font-size:13px}
+.message[data-kind=success]{color:var(--success)}
+.divider{display:flex;align-items:center;gap:14px;margin:25px 0;color:#8a9a91;font-size:12px}
+.divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--line)}
+.secondary-link{display:block;text-align:center;font-size:14px;font-weight:700}
+.legacy-link{display:block;margin:20px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:13px;text-align:center}
+.legacy-link:hover{border-color:#a9c6b3;background:#f8fbf8;text-decoration:none;color:var(--green)}
+.legal{margin:28px 0 0;color:#83948a;font-size:12px;text-align:center}
+.legal a{color:var(--muted)}
+.step-title{margin:0 0 7px;font-size:24px;letter-spacing:-.5px}
+.step-copy{margin:0 0 22px;color:var(--muted);font-size:14px}
+.progress{display:flex;gap:7px;margin:0 0 23px}
+.progress span{height:4px;flex:1;border-radius:9px;background:#e5ece6}
+.progress span.active{background:var(--green)}
+.status-card{padding:18px;border:1px solid #c8e1d0;border-radius:14px;background:var(--success-bg)}
+.status-card h3{margin:0 0 8px;color:var(--success);font-size:18px}
+.status-card p{margin:0;color:#426b54;font-size:14px}
+.status-card .primary{margin-top:17px}
+.back-link{display:inline-flex;margin-top:18px;font-size:14px;font-weight:700}
+.support{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+@media(max-width:820px){
+ .auth-shell{width:min(560px,calc(100% - 28px));min-height:0;margin:14px auto;display:block;border-radius:22px}
+ .story{display:none}
+ .form-side{padding:32px 24px 26px}
+ .mobile-brand{display:flex;margin:0 0 34px}
+ .form-wrap{max-width:420px}
+}
+@media(max-width:420px){
+ .auth-shell{width:100%;min-height:100vh;margin:0;border:0;border-radius:0;box-shadow:none}
+ .form-side{padding:25px 21px calc(24px + env(safe-area-inset-bottom))}
+ .mobile-brand{margin-bottom:30px}
+ .form-heading h2{font-size:27px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main class="auth-shell">
+  <aside class="story" aria-label="Tallymint 產品介紹">
+    <a class="brand" href="/" aria-label="Tallymint 首頁">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z"/><path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8M8.2 6.1l7.7 4.4"/></svg>
+      </span>
+      <span>Tallymint</span>
+    </a>
+    <section class="story-copy">
+      <p class="eyebrow">香港小店管家</p>
+      <h1>由接單到交收，<br>店務一目了然。</h1>
+      <p>貨品、庫存、訂單及客戶資料集中管理。無論用手機定電腦，都可以跟進同一間店舖。</p>
+      <ul class="feature-list">
+        <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4.5 7.8 12 12l7.5-4.2M12 12v9"/></svg></span>貨品及庫存，清楚掌握現貨與預留</li>
+        <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></span>訂單、收款及交收，減少遺漏</li>
+        <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5A4.5 4.5 0 0 1 8 14h2a4.5 4.5 0 0 1 4.5 4.5V20M16 5.5a3 3 0 0 1 0 5.8M17 14h.5a4 4 0 0 1 4 4v2"/></svg></span>手機及電腦共用同一份店舖資料</li>
+      </ul>
+    </section>
+    <div class="story-foot"><span>© Tallymint</span><span>為香港獨立小店而設</span></div>
+  </aside>
+
+  <section class="form-side">
+    <div class="form-wrap">
+      <a class="brand mobile-brand" href="/" aria-label="Tallymint 首頁">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z"/><path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8"/></svg></span><span>Tallymint</span>
+      </a>
+
+      <section id="login-panel">
+        <header class="form-heading">
+          <p class="eyebrow">歡迎返嚟</p>
+          <h2>登入帳戶</h2>
+          <p>輸入登入資料，繼續管理你嘅店舖。</p>
+        </header>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-user">登入電郵／店舖登入名稱／員工帳號</label>
+            <input id="login-user" name="user" type="text" maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如 name@example.com 或 my-shop" required>
+          </div>
+          <div class="field">
+            <label for="login-password">密碼</label>
+            <div class="password-wrap">
+              <input id="login-password" name="password" type="password" minlength="10" maxlength="200" autocomplete="current-password" placeholder="輸入密碼" required>
+              <button class="password-toggle" type="button" data-toggle-password="login-password" aria-pressed="false">顯示</button>
+            </div>
+          </div>
+          <div class="field" id="mfa-field" hidden>
+            <label for="login-code">雙重認證碼／一次性復原碼</label>
+            <input id="login-code" name="code" type="text" maxlength="80" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" placeholder="輸入認證器上的代碼">
+          </div>
+          <div class="form-row"><span></span><a href="#" id="forgot-link">忘記密碼？</a></div>
+          <button class="primary" id="login-submit" type="submit"><span id="login-submit-label">登入</span><span class="spinner" id="login-spinner" hidden aria-hidden="true"></span></button>
+          <p class="message" id="login-message" role="alert" aria-live="polite"></p>
+        </form>
+        <div class="divider">或者</div>
+        <a class="secondary-link" href="/register">未有帳戶？建立店舖</a>
+        <a class="legacy-link" href="/app#login">使用舊版加密帳戶／需要匯入舊版備份？開啟相容登入</a>
+        <p class="legal"><a href="/privacy">私隱政策</a>　·　<a href="/terms">使用條款</a></p>
+      </section>
+
+      <section id="recovery-panel" hidden>
+        <div class="progress" aria-label="密碼重設進度"><span id="progress-email" class="active"></span><span id="progress-code"></span><span id="progress-mfa"></span><span id="progress-password"></span></div>
+        <div id="reset-email-step">
+          <h2 class="step-title">重設密碼</h2>
+          <p class="step-copy">輸入已驗證嘅登入電郵。我哋會寄出一次性驗證碼。</p>
+          <form id="reset-email-form">
+            <div class="field"><label for="reset-email">登入電郵</label><input id="reset-email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" required placeholder="name@example.com"></div>
+            <button class="primary" id="reset-email-submit" type="submit">發送驗證碼</button>
+            <p class="message" id="reset-email-message" role="alert" aria-live="polite"></p>
+          </form>
+        </div>
+        <div id="reset-code-step" hidden>
+          <h2 class="step-title">檢查電郵</h2>
+          <p class="step-copy" id="reset-code-copy">如帳戶符合資格，驗證碼會寄到你嘅電郵。請同時檢查垃圾郵件。</p>
+          <form id="reset-code-form">
+            <div class="field"><label for="reset-code">8 位數字驗證碼</label><input id="reset-code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required placeholder="00000000"></div>
+            <button class="primary" type="submit">驗證電郵</button>
+            <p class="message" id="reset-code-message" role="alert" aria-live="polite"></p>
+          </form>
+        </div>
+        <div id="reset-mfa-step" hidden>
+          <h2 class="step-title">雙重身分驗證</h2>
+          <p class="step-copy">電郵驗證成功。請輸入認證器代碼或一個未使用嘅復原碼。</p>
+          <form id="reset-mfa-form">
+            <div class="field"><label for="reset-mfa-code">認證碼／復原碼</label><input id="reset-mfa-code" type="text" maxlength="64" autocomplete="one-time-code" autocapitalize="none" required></div>
+            <button class="primary" type="submit">確認身分</button>
+            <p class="message" id="reset-mfa-message" role="alert" aria-live="polite"></p>
+          </form>
+        </div>
+        <div id="reset-password-step" hidden>
+          <h2 class="step-title">設定新密碼</h2>
+          <p class="step-copy">新密碼最少 10 個字元。為保障帳戶安全，其他登入裝置會被登出。</p>
+          <form id="reset-password-form">
+            <div class="field"><label for="new-password">新密碼</label><div class="password-wrap"><input id="new-password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="new-password" aria-pressed="false">顯示</button></div></div>
+            <div class="field"><label for="new-password-again">再次輸入新密碼</label><div class="password-wrap"><input id="new-password-again" type="password" minlength="10" maxlength="200" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="new-password-again" aria-pressed="false">顯示</button></div></div>
+            <button class="primary" type="submit">確認重設密碼</button>
+            <p class="message" id="reset-password-message" role="alert" aria-live="polite"></p>
+          </form>
+        </div>
+        <div id="reset-complete-step" hidden>
+          <div class="status-card"><h3>密碼已成功更新</h3><p>你嘅店舖資料保持不變。所有現有登入已撤銷，請使用新密碼重新登入。</p></div>
+          <button class="primary" id="back-after-reset" type="button" style="margin-top:20px">返回登入</button>
+        </div>
+        <a class="back-link" href="#" id="back-to-login">← 返回登入</a>
+        <p class="support" id="support-link" hidden></p>
+      </section>
+
+      <section id="verify-panel" hidden>
+        <div class="status-card">
+          <h3>請先驗證登入電郵</h3>
+          <p id="verify-copy">我哋需要確認你可以使用呢個電郵地址。請查看收件箱及垃圾郵件。</p>
+          <button class="primary" id="resend-verification" type="button">重新寄出驗證郵件</button>
+          <p class="message" id="verify-message" role="status" aria-live="polite"></p>
+        </div>
+        <a class="back-link" href="/app">前往店舖</a>
+        <p class="legal"><a href="/privacy">私隱政策</a>　·　<a href="/terms">使用條款</a></p>
+      </section>
+
+      <section id="legacy-panel" hidden>
+        <div class="status-card">
+          <h3>需要使用舊版相容登入</h3>
+          <p>呢個帳戶使用舊版加密資料格式。為保留原有嘅本機解密及資料遷移流程，請使用 Tallymint 原有登入介面完成登入；你可能需要重新輸入登入資料一次。</p>
+          <a class="primary" href="/app#login" style="margin-top:18px">開啟舊版相容登入</a>
+        </div>
+        <a class="back-link" href="/login">返回新登入頁</a>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { challenge: "", proof: "", email: "", supportEmail: "", mfaRequired: false };
+  const panels = ["login-panel", "recovery-panel", "verify-panel", "legacy-panel"];
+  const showPanel = (id) => panels.forEach((name) => { $(name).hidden = name !== id; });
+  const setMessage = (id, message = "", kind = "error") => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = message;
+    el.dataset.kind = kind;
+  };
+  const setBusy = (button, busy, label) => {
+    button.disabled = busy;
+    const spinner = button.querySelector(".spinner");
+    if (spinner) spinner.hidden = !busy;
+    const text = button.querySelector("[id$='-label']");
+    if (text && label) text.textContent = busy ? "處理中…" : label;
+  };
+  async function api(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) {
+      const error = new Error(data.error || "暫時未能完成操作，請稍後再試。");
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+    return data;
+  }
+  async function loadPublicOptions() {
+    try {
+      const response = await fetch("/api/signup/options", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (typeof data.support_email === "string") state.supportEmail = data.support_email;
+      if (state.supportEmail) {
+        const link = document.createElement("a");
+        link.href = "mailto:" + encodeURIComponent(state.supportEmail);
+        link.textContent = state.supportEmail;
+        const help = $("support-link");
+        help.textContent = "無法使用登入電郵或遺失所有復原碼？請聯絡客服：";
+        help.appendChild(document.createTextNode(" "));
+        help.appendChild(link);
+        help.hidden = false;
+      }
+    } catch (_) {}
+  }
+  document.querySelectorAll("[data-toggle-password]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = $(button.dataset.togglePassword);
+      if (!input) return;
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      button.textContent = reveal ? "隱藏" : "顯示";
+      button.setAttribute("aria-pressed", String(reveal));
+      input.focus();
+    });
+  });
+
+  $("login-user").addEventListener("input", () => {
+    $("mfa-field").hidden = true;
+    $("login-code").value = "";
+    $("login-code").required = false;
+    setMessage("login-message");
+  });
+
+  $("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const button = $("login-submit");
+    const user = $("login-user").value.trim().toLowerCase();
+    const password = $("login-password").value;
+    const code = $("login-code").value.trim();
+    setMessage("login-message");
+    setBusy(button, true, "登入");
+    try {
+      const result = await api("/api/login", { user, password, code });
+      if (result.file && result.file.format === "Tallymint-2") {
+        if (result.entitlement && result.entitlement.email_verified === false) {
+          showPanel("verify-panel");
+          $("verify-copy").textContent = "登入成功，但呢個登入電郵尚未驗證。請完成電郵驗證後再進入店舖。";
+          try {
+            await api("/api/auth/verify/request", {});
+            setMessage("verify-message", "驗證郵件已寄出。請查看收件箱及垃圾郵件。", "success");
+          } catch (error) {
+            setMessage("verify-message", error.message);
+          }
+          return;
+        }
+        window.location.assign("/app");
+        return;
+      }
+      if (result.staff === true) {
+        window.location.assign("/app");
+        return;
+      }
+      showPanel("legacy-panel");
+    } catch (error) {
+      if (error.data && error.data.mfa_required === true) {
+        const codeWasAlreadyRequested = !$("mfa-field").hidden;
+        $("mfa-field").hidden = false;
+        $("login-code").required = true;
+        $("login-code").focus();
+        setMessage(
+          "login-message",
+          codeWasAlreadyRequested
+            ? "認證碼或復原碼不正確，請檢查後再試。"
+            : "呢個帳戶已啟用雙重認證，請輸入認證器代碼或一次性復原碼。"
+        );
+      } else if (error.status === 401) {
+        setMessage("login-message", "登入資料不正確，請檢查電郵／登入名稱及密碼。");
+      } else if (error.status === 429) {
+        setMessage("login-message", "嘗試次數過多，請稍後再試。");
+      } else {
+        setMessage("login-message", error.message || "登入暫時未能完成，請稍後再試。");
+      }
+    } finally {
+      setBusy(button, false, "登入");
+    }
+  });
+
+  function showRecoveryStep(step) {
+    const steps = ["email", "code", "mfa", "password", "complete"];
+    steps.forEach((name) => { $("reset-" + name + "-step").hidden = name !== step; });
+    ["email", "code", "mfa", "password"].forEach((name, index) => {
+      $("progress-" + name).classList.toggle("active", index <= steps.indexOf(step));
+    });
+    $("back-to-login").hidden = step === "complete";
+  }
+  $("forgot-link").addEventListener("click", (event) => {
+    event.preventDefault();
+    state.challenge = "";
+    state.proof = "";
+    state.email = "";
+    $("reset-email").value = $("login-user").value.includes("@") ? $("login-user").value.trim() : "";
+    showPanel("recovery-panel");
+    showRecoveryStep("email");
+    $("reset-email").focus();
+  });
+  $("back-to-login").addEventListener("click", (event) => {
+    event.preventDefault();
+    showPanel("login-panel");
+  });
+  $("back-after-reset").addEventListener("click", () => {
+    $("login-password").value = "";
+    showPanel("login-panel");
+    $("login-user").focus();
+  });
+
+  $("reset-email-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = $("reset-email").value.trim();
+    if (!event.currentTarget.reportValidity()) return;
+    const button = $("reset-email-submit");
+    button.disabled = true;
+    setMessage("reset-email-message");
+    try {
+      const result = await api("/api/auth/password/reset/request", { email });
+      state.challenge = result.challenge;
+      state.email = email;
+      $("reset-code-copy").textContent = "如帳戶符合資格，驗證碼會寄到 " + email + "。請同時檢查垃圾郵件。驗證碼 10 分鐘內有效，只可使用一次。";
+      showRecoveryStep("code");
+      $("reset-code").focus();
+    } catch (error) {
+      setMessage("reset-email-message", error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("reset-code-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!event.currentTarget.reportValidity()) return;
+    setMessage("reset-code-message");
+    try {
+      const result = await api("/api/auth/password/reset/verify", {
+        challenge: state.challenge,
+        code: $("reset-code").value.trim()
+      });
+      state.proof = result.token;
+      state.mfaRequired = result.mfa_required === true;
+      showRecoveryStep(state.mfaRequired ? "mfa" : "password");
+      if (state.mfaRequired) $("reset-mfa-code").focus();
+      else $("new-password").focus();
+    } catch (error) {
+      setMessage("reset-code-message", error.message);
+    }
+  });
+  $("reset-mfa-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!event.currentTarget.reportValidity()) return;
+    setMessage("reset-mfa-message");
+    try {
+      const result = await api("/api/auth/password/reset/mfa", {
+        token: state.proof,
+        code: $("reset-mfa-code").value.trim()
+      });
+      state.proof = result.token;
+      showRecoveryStep("password");
+      $("new-password").focus();
+    } catch (error) {
+      setMessage("reset-mfa-message", error.message);
+    }
+  });
+  $("reset-password-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!event.currentTarget.reportValidity()) return;
+    const password = $("new-password").value;
+    if (password.length < 10 || password !== $("new-password-again").value) {
+      setMessage("reset-password-message", "請確認兩次輸入相同，而且新密碼最少 10 個字元。");
+      return;
+    }
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    setMessage("reset-password-message");
+    try {
+      await api("/api/auth/password/reset/confirm", { token: state.proof, new_password: password });
+      state.challenge = "";
+      state.proof = "";
+      $("reset-password-form").reset();
+      showRecoveryStep("complete");
+    } catch (error) {
+      setMessage("reset-password-message", error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("resend-verification").addEventListener("click", async () => {
+    const button = $("resend-verification");
+    button.disabled = true;
+    setMessage("verify-message");
+    try {
+      await api("/api/auth/verify/request", {});
+      setMessage("verify-message", "驗證郵件已寄出。請查看收件箱及垃圾郵件。", "success");
+    } catch (error) {
+      setMessage("verify-message", error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  loadPublicOptions();
+})();
+</script>
+</body>
+</html>
