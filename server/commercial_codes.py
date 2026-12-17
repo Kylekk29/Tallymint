@@ -86,6 +86,11 @@ CREATE TABLE IF NOT EXISTS coupon_claims(
  resolved INTEGER,
  release_reason TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS coupon_cycle_credits(
+ claim_id INTEGER PRIMARY KEY REFERENCES coupon_claims(id),
+ request_id TEXT NOT NULL UNIQUE,
+ credited INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS coupon_claims_coupon ON coupon_claims(coupon_id,state);
 CREATE INDEX IF NOT EXISTS coupon_claims_shop ON coupon_claims(shop_id,coupon_id,state);
 CREATE TABLE IF NOT EXISTS redemption_codes(
@@ -212,7 +217,6 @@ def _raw_policy(policy):
         "standard_price_minor": policy.get("standard_price_minor", 2900),
         "plan_prices": policy.get("plan_prices", {"pro": 2900, "max": 5900}),
         "allow_cross_plan_redeem": bool(policy.get("allow_cross_plan_redeem", False)),
-        "coupon_cycles_approved": policy.get("coupon_cycles_approved") is True,
     }
 
 
@@ -277,10 +281,14 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
     )
     if consumed_total + reserved_total >= row["max_uses"]:
         raise ValueError("code unavailable")
-    shop_limit = row["per_shop_limit"]
-    if raw.get("coupon_cycles_approved") is True:
-        shop_limit = min(shop_limit, row["cycle_limit"])
-    if consumed_shop + reserved_shop >= shop_limit:
+    restored_cycles = c.execute(
+        """SELECT COUNT(*) FROM coupon_cycle_credits credit
+        JOIN coupon_claims claim ON claim.id=credit.claim_id
+        WHERE claim.coupon_id=? AND claim.shop_id=?""", (row["id"], shop_id),
+    ).fetchone()[0]
+    available_cycles = row["cycle_limit"] - consumed_shop + restored_cycles - reserved_shop
+    available_shop_uses = row["per_shop_limit"] - consumed_shop - reserved_shop
+    if min(available_cycles, available_shop_uses) <= 0:
         raise ValueError("code unavailable")
     shop_has_claim = (consumed_shop + reserved_shop) > 0
     if row["max_shops"] and not shop_has_claim and consumed_shops + reserved_shops >= row["max_shops"]:
@@ -316,7 +324,8 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
         "remaining_total": row["max_uses"] - consumed_total - reserved_total,
         "max_shops": row["max_shops"],
         "remaining_shops": max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops) if not shop_has_claim else max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops),
-        "remaining_shop": shop_limit - consumed_shop - reserved_shop,
+        "remaining_shop": min(available_cycles, available_shop_uses),
+        "remaining_cycles": available_cycles,
     }
 
 

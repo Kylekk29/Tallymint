@@ -23,10 +23,8 @@ python local_acceptance.py --core-only
 以最新 task_queue 及逐 ID 規格為準；已 VERIFIED 項只做 regression。既有 test_receipt_fencing_api.py、test_direct_hold_parity_api.py、test_partial_cancel_api.py、test_payment_reversal_api.py、test_app.py、browser.cjs 為基礎，補多進程與 network fault。
 
 ## 2. P0 — CP-02 及 RD-06
-### CP-02 優惠週期（待產品政策確認，不自行啟用）
-現況：cycle_limit (1–12) 已保存及返回，但 quote 未用已消耗週期核算 eligibility 或折扣期截止。per_shop_limit、max_uses、max_shops 與 cycle_limit 不同；歷史付款及預留的 immutable snapshot 不可被修訂改寫。
-推薦模式 A（待確認）：每次成功核實一個付費 billing period 消耗 1 個優惠週期；同店同活動限制、有效期、eligible plan、首付資格、總名額同時符合；不自動續費；預覽不消耗、預留暫佔、過期／拒絕釋放、核款原子消耗。未付款／服務兌換／退款不是新週期；退款是否恢復優惠待定。耗盡後下一張報價回正常價，不自動套碼。若選模式 B（起始日起連續 N 個月時間窗口，不論中途有無付款），另定起訖、間斷及續期規則；不可混用。
-落地：確認 A/B、首付與多週期互斥規則、修訂及退款政策；先補 preview no-write、第二/最後/超限週期、同店兩裝置、過期預留、換方案、version 及舊 snapshot、server 價格測試，再實作 DB claim/snapshot、transaction、UI。未批准前維持 CP-02 現況，不改價或真收款。
+### CP-02 優惠週期
+已確認每次成功核款計一期。預覽不消耗名額，付款預留暫佔一期。累計全額退款追加一次補回紀錄，部分退款仍佔用一期。每店使用次數、活動總使用次數及商戶名額仍各自計算。歷史報價、核銷及收據保留原樣，正式價格須獨立批准。
 ### RD-06 授權疊加
 沿用同方案有效期延長 max(until, now)+duration；跨方案預設拒絕、不可覆寫有效付費期限，service units 與 plan days 分開。已修正重試缺 grant_id/event_id；補 exact result/restart regression。下一步兩個不同同方案 code 並行延長、同 op 重試、不同 payload/shop/code 拒絕、兌換與付款 writer race、到期/暫停/撤銷、service units 不改 plan、補償與退款撤銷。不擅定未批准政策。
 

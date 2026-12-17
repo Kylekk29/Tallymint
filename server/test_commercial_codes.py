@@ -694,7 +694,7 @@ class CommercialCodeTests(unittest.TestCase):
 
     def test_coupon_revision_creates_new_version_and_preserves_history(self):
         self.approve_test_pricing()
-        self.assertEqual(self.create_coupon()["status"], "201 Created")
+        self.assertEqual(self.create_coupon(cycle_limit=2)["status"], "201 Created")
         cookie = self.register("revbuyer")
         before = self.call("/api/commercial/coupon/quote", "POST", {"code": "LAUNCH20", "plan": "pro"}, cookie)
         self.assertEqual(before["status"], "200 OK")

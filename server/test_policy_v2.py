@@ -211,10 +211,8 @@ class PolicyV2Tests(unittest.TestCase):
             commercial_codes.reserve_coupon(c, "SHOPCAP", "pro", 2900, "shopA", op, now + 600, now, policy)
             commercial_codes.consume_coupon(c, op, now + 1)
             again = commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopA", now + 2, policy)
-            self.assertEqual(again["remaining_shop"], 4)
-            policy = {**policy, "coupon_cycles_approved": True}
-            approved_cycles = commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopA", now + 2, policy)
-            self.assertEqual(approved_cycles["remaining_shop"], 2)
+            self.assertEqual(again["remaining_shop"], 2)
+            self.assertEqual(again["remaining_cycles"], 2)
             for cycle in range(2):
                 operation = str(uuid.uuid4())
                 commercial_codes.reserve_coupon(c, "SHOPCAP", "pro", 2900, "shopA", operation, now + 600, now + 2, policy)

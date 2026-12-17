@@ -150,6 +150,18 @@ def migrate(c):
     cols = {x["name"] for x in c.execute("PRAGMA table_info(billing_requests)")}
     if "payment_snapshot" not in cols:
         c.execute("ALTER TABLE billing_requests ADD COLUMN payment_snapshot TEXT NOT NULL DEFAULT ''")
+    # Existing receipts qualify only when their recorded refunds exactly match payment.
+    c.execute("""INSERT INTO coupon_cycle_credits(claim_id, request_id, credited)
+        SELECT claim.id, request.request_id, MAX(adjustment.created)
+        FROM billing_requests request
+        JOIN coupon_claims claim ON claim.operation_id=request.coupon_operation_id AND claim.shop_id=request.shop_id
+        JOIN billing_receipts receipt ON receipt.request_id=request.request_id
+        JOIN billing_adjustments adjustment ON adjustment.request_id=request.request_id AND adjustment.kind='refund'
+        WHERE request.status='approved' AND claim.state='consumed'
+        GROUP BY claim.id, request.request_id, receipt.amount_minor
+        HAVING SUM(adjustment.amount_minor)=receipt.amount_minor
+        ON CONFLICT DO NOTHING""")
+
 
 
 def _event(c, request_id, shop_id, actor, action, detail, now):
@@ -791,14 +803,33 @@ def record_adjustment(c, request_id, kind, amount_minor, reason, admin, now):
         raise BillingError("invalid amount")
     if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 240 or any(ord(ch) < 32 for ch in reason):
         raise BillingError("invalid reason")
-    receipt = c.execute("SELECT receipt_no FROM billing_receipts WHERE request_id=?", (request_id,)).fetchone()
-    receipt_no = receipt["receipt_no"] if receipt else ""
+    receipt = c.execute(
+        "SELECT receipt_no,amount_minor FROM billing_receipts WHERE request_id=?", (request_id,)
+    ).fetchone()
+    if not receipt:
+        raise BillingError("receipt not found")
+    refunded_total = 0
+    if kind == "refund":
+        refunded_total = c.execute(
+            "SELECT COALESCE(SUM(amount_minor),0) FROM billing_adjustments WHERE request_id=? AND kind='refund'",
+            (request_id,),
+        ).fetchone()[0] + amount_minor
+        if refunded_total > receipt["amount_minor"]:
+            raise BillingError("refund exceeds payment")
+    receipt_no = receipt["receipt_no"]
     cur = c.execute(
         """INSERT INTO billing_adjustments(request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created)
         VALUES(?,?,?,?,?,?,?,?)""",
         (request_id, row["shop_id"], receipt_no, kind, amount_minor, reason.strip(), str(admin)[:80], now),
     )
     _event(c, request_id, row["shop_id"], admin, "adjustment." + kind, f"amount={amount_minor}", now)
+    if kind == "refund" and refunded_total == receipt["amount_minor"] and row["coupon_operation_id"]:
+        c.execute("""INSERT INTO coupon_cycle_credits(claim_id,request_id,credited)
+            SELECT id,?,? FROM coupon_claims WHERE operation_id=? AND shop_id=? AND state='consumed'
+            ON CONFLICT DO NOTHING""",
+            (request_id, now, row["coupon_operation_id"], row["shop_id"]),
+        )
+
     return dict(
         c.execute(
             "SELECT id,request_id,shop_id,receipt_no,kind,amount_minor,reason,actor,created FROM billing_adjustments WHERE id=?",

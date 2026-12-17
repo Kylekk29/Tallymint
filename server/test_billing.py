@@ -788,6 +788,73 @@ class BillingTests(unittest.TestCase):
             backup.main()
         self.assertEqual(len(list((app.DATA / "backups").glob("*.enc"))), 1)
 
+    def test_full_refund_restores_one_coupon_cycle_without_rewriting_history(self):
+        merchant = self.register("refund-cycles")
+        self.create_coupon()
+        rid = self.create_request(merchant, code="LAUNCH20")["json"]["request"]["request_id"]
+        self.assertEqual(self.upload(merchant, rid)["status"], "200 OK")
+        receipt = self.approve(rid, verified_amount_minor=2320)["json"]["result"]["receipt"]
+
+        def refund(amount):
+            return self.call("/api/admin/billing/requests/adjust", "POST", {
+                "request_id": rid, "kind": "refund", "amount_minor": amount,
+                "reason": "Synthetic refund",
+            }, self.admin)["status"]
+
+        self.assertEqual(self.create_request(merchant, code="LAUNCH20")["status"], "409 Conflict")
+        self.assertEqual(refund(1000), "201 Created")
+        self.assertEqual(self.create_request(merchant, code="LAUNCH20")["status"], "409 Conflict")
+        self.assertEqual(refund(1320), "201 Created")
+        self.assertEqual(refund(1), "409 Conflict")
+        app.init()
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM coupon_cycle_credits").fetchone()[0], 1)
+            self.assertEqual(c.execute("SELECT state FROM coupon_claims WHERE operation_id=?", (rid,)).fetchone()[0], "consumed")
+        self.assertEqual(self.call("/api/billing/requests/" + rid, cookie=merchant)["json"]["request"]["receipt"], receipt)
+        self.assertEqual(self.create_request(merchant, code="LAUNCH20")["status"], "201 Created")
+        self.assertEqual(self.create_request(merchant, code="LAUNCH20")["status"], "409 Conflict")
+
+    def test_isolated_backup_round_trip_reconciles_coupon_receipt_grant_and_proof(self):
+        import backup
+        import restore
+        import sqlite3
+        import sys
+        from contextlib import closing
+
+        merchant = self.register("recovery-payer")
+        self.create_coupon()
+        request = self.create_request(merchant, code="LAUNCH20")["json"]["request"]
+        rid = request["request_id"]
+        self.assertEqual(self.upload(merchant, rid, declared_amount_minor=2320)["status"], "200 OK")
+        approved = self.approve(rid, verified_amount_minor=2320)["json"]["result"]
+
+        recovery = app.DATA / "recovery-fixture"
+        recovery.mkdir()
+        target = recovery / "recovered.sqlite3"
+        key = base64.b64encode(os.urandom(32)).decode()
+        with (
+            patch.dict(os.environ, {"TALLY_BACKUP_KEY": key, "TALLY_S3_BUCKET": "", "TALLY_BACKUP_S3_BUCKET": ""}),
+            patch.object(backup, "DB", Path(app.DB)),
+            patch.object(backup, "DATA", app.DATA),
+        ):
+            backup.main()
+            archive = next((app.DATA / "backups").glob("*.enc"))
+            with patch.dict(os.environ, {"TALLY_DATA": str(recovery), "TALLY_DB": str(target)}):
+                with patch.object(sys, "argv", ["restore.py", str(archive)]):
+                    restore.main()
+
+        with closing(sqlite3.connect(target)) as db:
+            restored = db.execute("""SELECT r.status,b.amount_minor,g.effective_end,q.state,s.until
+              FROM billing_requests r
+              JOIN billing_receipts b ON b.request_id=r.request_id
+              JOIN entitlement_grants g ON g.id=r.grant_id
+              JOIN coupon_claims q ON q.operation_id=r.coupon_operation_id
+              JOIN shops s ON s.user=r.shop_id WHERE r.request_id=?""", (rid,)).fetchone()
+        self.assertEqual(restored, ("approved", 2320, approved["new_until"], "consumed", approved["new_until"]))
+        proof = recovery / "billing_proofs" / "recovery-payer" / (rid + ".bin")
+        self.assertEqual(proof.read_bytes(), PNG_BYTES)
+        self.assertEqual(self.call("/api/shop", cookie=merchant)["status"], "200 OK")
+
     def test_account_deletion_retains_then_purges_private_billing_proof(self):
         merchant = self.register("deleteme")
         req = self.create_request(merchant)["json"]["request"]

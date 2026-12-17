@@ -17,7 +17,6 @@ DEFAULT_POLICY = {
     "standard_price_minor": 2900,
     "currency": "HKD",
     "pricing_approved": False,
-    "coupon_cycles_approved": False,
     "trial_activation": "registration",
     "activation_deadline_days": None,
     "read_only_after_expiry": True,
@@ -227,8 +226,6 @@ def _validate(policy):
     instructions = policy.get("payment_instructions", "")
     if not _clean_text(instructions, 500, True):
         raise ValueError("invalid payment instructions")
-    if type(policy.get("coupon_cycles_approved", False)) is not bool:
-        raise ValueError("invalid coupon cycle approval")
     _validate_payment_methods(policy.get("payment_methods", {}))
     return policy
 
@@ -349,7 +346,6 @@ def public(c):
         "standard_price_minor": policy["standard_price_minor"],
         "currency": policy["currency"],
         "pricing_approved": policy["pricing_approved"],
-        "coupon_cycles_approved": policy.get("coupon_cycles_approved", False),
         "trial_activation": policy["trial_activation"],
         "activation_deadline_days": policy["activation_deadline_days"],
         "read_only_after_expiry": policy["read_only_after_expiry"],
