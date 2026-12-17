@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · V2 home workflow, server-clock and catalogue/CRM refinement
+
+- Base 684908d011fad999f498c2e79867719a0c829ccd. Inline owner onboarding checklist on Today derives progress from existing endpoint, distinguishes loading/error/skipped/completed and preserves existing demo isolation; no new formal transaction. TM-03 and TM-13 presentation time samples the server clock and monotonic elapsed time, handles unknown hold deadlines, refreshes boundary categories and labels failed sync. Transaction validation remains server authority. Staff login now supplies server time.
+- TM-11 fixes extra-only photo gallery indexing and adds previous/next controls; TM-12 adds session/shop and stale profile checks before edits; no historical order rewrite.
+- Re-executed committed-style V8 source assertions with mocked Node APIs, DOM and clipboard (30 core + 21 UI), plus 5 inline checklist markup fixtures. JS syntax and baseline generated HTML parity passed. Both HTML clients regenerated using the exact build composition; PWA cache v72. Full Node/Python suites, actual browser, SMTP, concurrency and physical devices NOT RUN. Production NO-GO.
+- TM-14/15 remain unlaunched; Kyle requests development through TM-15, but do not publish live merchant data or enable paid/production flags. No CI per existing instruction. Next: full WSGI/browser, then gated handoff and opt-in catalogue implementation and privacy/restore checks.
+
 ## 2026-12-17 · V2 independent verification evidence (no CI)
 
 - Implementation commit `2cad47bff9a1023e545c2f9f4d5d0099b0295802`; 19 actual core/pure UI source checks and 21 additional source-level checks against fetched committed JavaScript passed (40 total). Browser DOM/clipboard/network were mocked for UI checks; not a real browser.

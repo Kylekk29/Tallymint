@@ -888,11 +888,24 @@ function merchantDay(shop,date){
  return {date,...totals,groups:[...groups.values()].map(g=>({...g,names:[...g.names]}))};
 }
 
+// Presentation clock only: authoritative trade validation remains server-side.
+function sampleShopClock(owner,serverTime,mono=globalThis.performance?.now?.()){
+ if(owner&&Number.isSafeInteger(serverTime)&&serverTime>0&&Number.isFinite(mono))
+  owner.shopClock={serverTime,mono};
+}
+function shopClockNow(owner,mono=globalThis.performance?.now?.(),wall=Date.now()){
+ const anchor=owner?.shopClock;
+ return anchor&&Number.isFinite(mono)&&mono>=anchor.mono?anchor.serverTime+Math.floor(mono-anchor.mono):wall;
+}
+const knownHoldDeadline=o=>Number.isSafeInteger(o.until)&&o.until>0;
+function followUpTimeKey(shop,now){
+ return day(now)+'|'+shop.orders.filter(o=>o.state==='hold').map(o=>o.id+':'+(!knownHoldDeadline(o)?'unknown':o.until<=now?'expired':o.until<=now+86400000?'urgent':'due')).join('|');
+}
 function dailyWork(shop,now=Date.now()){
  const today=day(now),deadline=now+24*3600000;
  const byCreated=(a,b)=>a.at-b.at||a.id.localeCompare(b.id);
- const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>a.until-b.until||byCreated(a,b));
- const due=holds.filter(o=>o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&o.until<=now).sort((a,b)=>(b.until||0)-(a.until||0)||byCreated(a,b)),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort(byCreated);
+ const holds=shop.orders.filter(o=>o.state==='hold').sort((a,b)=>(knownHoldDeadline(a)?a.until:Infinity)-(knownHoldDeadline(b)?b.until:Infinity)||byCreated(a,b));
+ const undated=holds.filter(o=>!knownHoldDeadline(o)),due=holds.filter(o=>!knownHoldDeadline(o)||o.until>now),expired=shop.orders.filter(o=>o.state==='expired'||o.state==='hold'&&knownHoldDeadline(o)&&o.until<=now).sort((a,b)=>(b.until||0)-(a.until||0)||byCreated(a,b)),unpaid=shop.orders.filter(o=>o.state==='unpaid').sort(byCreated);
  const paid=shop.orders.filter(readyToDispatch).sort(byCreated);
  const shipping=paid.filter(o=>o.ship!=='自取'),pickup=paid.filter(o=>o.ship==='自取');
  const cash=effectiveMoney(shop).filter(m=>m.date===today),total=(a,f)=>a.reduce((n,x)=>n+f(x),0);
@@ -901,7 +914,7 @@ function dailyWork(shop,now=Date.now()){
  for(const m of effectiveMoney(shop))if(m.order){if(!known.has(m.order)){orphan.push(m.id);continue}let x=ledger.get(m.order)||{in:0,out:0};if(m.amount>0)x.in+=m.amount;else x.out-=m.amount;ledger.set(m.order,x)}
  const reversedOrders=new Set(shop.money.filter(m=>m.paymentEvent==="reversal").map(m=>m.order));
  const discrepancies=shop.orders.flatMap(o=>{let x=ledger.get(o.id)||{in:0,out:0};if(o.paymentVersion===1){const valid=(x.in>0||reversedOrders.has(o.id))&&x.in<=o.total&&x.out>=0&&x.out<=x.in&&({unpaid:x.in<o.total&&!x.out,paid:x.in===o.total&&!x.out,sent:x.in===o.total&&x.out<x.in,refunded:x.in===o.total&&x.out===x.in,cancelled:x.in<o.total&&x.out===x.in}[o.state]);return valid?[]:[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn:o.total,expectOut:0}]}let expectIn=['paid','sent','refunded'].includes(o.state)?o.total:0,expectOut=o.state==='refunded'?o.total:0;return x.in!==expectIn||x.out!==expectOut?[{id:o.id,number:orderNo(o),received:x.in,refunded:x.out,expectIn,expectOut}]:[]});
- return {today,due,expired,unpaid,urgent:due.filter(o=>o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
+ return {today,due,undated,expired,unpaid,urgent:due.filter(o=>knownHoldDeadline(o)&&o.until<=deadline),shipping,pickup,received,spent,net:received-spent,awaiting:total([...due,...unpaid],o=>o.paymentVersion===1?Math.max(0,o.total-(ledger.get(o.id)?.in||0)):o.total),newOrders:shop.orders.filter(o=>day(o.at)===today).length,discrepancies,orphan};
 }
 function pickingList(shop,mode='all'){
  const rows=new Map(),orders=shop.orders.filter(o=>readyToDispatch(o)&&(mode==='all'||(mode==='pickup'?o.ship==='自取':o.ship!=='自取')));
