@@ -2,7 +2,7 @@ const {chromium,request}=require('playwright'),fs=require('node:fs'),os=require(
 const port=process.env.TALLY_TEST_PORT||'8765',root=fs.mkdtempSync(path.join(os.tmpdir(),'tally-browser-')),readyFile=path.join(root,'ready.json'),base='https://localhost:'+port,artifacts=path.resolve('browser-artifacts');
 fs.mkdirSync(artifacts,{recursive:true});
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',path.join(root,'key.pem'),'-out',path.join(root,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
-const server=spawn('python',['tests/browser_server.py',root],{stdio:['ignore','ignore','pipe'],env:{...process.env,TALLY_TEST_READY:readyFile}});
+const server=spawn('python',['tests/browser_server.py',root],{stdio:['ignore','ignore','pipe'],env:{...process.env,TALLY_TEST_READY:readyFile,TALLY_TEST_CUSTOMERS:"1"}});
 let output='',serverExit=null;server.stderr.on('data',b=>{output+=b.toString()});server.on('exit',(code,signal)=>{serverExit={code,signal}});
 let browser,api;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
