@@ -195,11 +195,11 @@ a:hover{text-decoration:underline}
           <div class="success-card">
             <div class="success-mark" aria-hidden="true">✓</div>
             <h3>帳戶已建立</h3>
-            <p id="success-copy">請完成電郵驗證，確認你可以使用此登入電郵。</p>
+            <p id="success-copy">帳戶已建立。你可以先登入使用店舖，稍後再驗證登入電郵。</p>
             <p id="success-email"></p>
             <button class="primary" id="retry-verification" type="button">重新寄出驗證郵件</button>
           </div>
-          <a class="small-link" href="/login">已完成驗證？前往登入 →</a>
+          <a class="small-link" href="/login">前往登入（可先使用店舖，稍後驗證） →</a>
         </section>
 
         <p class="signin">已經有帳戶？<a href="/login">返回登入</a></p>
@@ -279,8 +279,6 @@ a:hover{text-decoration:underline}
   function applyOptions(options) {
     state.options = options;
     if (typeof options.support_email === "string") state.supportEmail = options.support_email;
-    const policy = options.policy || {};
-    const trialDays = Number.isSafeInteger(policy.trial_days) ? policy.trial_days : options.pilot_days;
     if (options.managed_accounts !== true) {
       setBlocked("新帳戶註冊暫未開放", "目前未啟用新版雲端帳戶。你仍可以使用示範店，或稍後再試。");
       $("policy-note").textContent = "目前未能建立新版雲端帳戶。";
@@ -292,12 +290,14 @@ a:hover{text-decoration:underline}
       return;
     }
     if (options.open_signup === true) {
-      $("policy-note").textContent = "目前試用安排：" + (Number.isSafeInteger(trialDays) && trialDays > 0 ? trialDays + " 日" : "以平台設定為準") + "。實際期限以建立帳戶時嘅平台政策為準。";
+      $("policy-note").textContent = "";
+      $("policy-note").hidden = true;
       $("invite-field").hidden = true;
       $("invite-code").required = false;
       $("invite-code").disabled = true;
       $("partner-field").hidden = options.partner_promos !== true;
     } else {
+      $("policy-note").hidden = false;
       $("policy-note").textContent = "目前採用邀請制。請輸入管理員提供嘅有效試用邀請碼；試用期限以邀請設定為準。";
       $("invite-field").hidden = false;
       $("invite-code").required = true;
@@ -388,10 +388,10 @@ a:hover{text-decoration:underline}
       $("success-panel").hidden = false;
       $("success-email").textContent = "登入電郵：" + email;
       if (result.verification_mail_sent === true) {
-        $("success-copy").textContent = "驗證郵件已寄出。請查看收件箱及垃圾郵件，並按電郵內嘅驗證連結。完成驗證後即可登入。";
+        $("success-copy").textContent = "驗證郵件已寄出。你可以先登入使用店舖，稍後再查看收件箱並按驗證連結。";
         $("retry-verification").hidden = true;
       } else {
-        $("success-copy").textContent = "帳戶已建立，但驗證郵件暫時未能寄出。你可以稍後重新發送驗證郵件。";
+        $("success-copy").textContent = "帳戶已建立，但驗證郵件暫時未能寄出。你可以先登入使用店舖，稍後在設定重試驗證。";
         $("retry-verification").hidden = false;
       }
     } catch (error) {

@@ -808,7 +808,7 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"203.0.113.7","REMOTE_ADDR":"172.20.0.2"}),"203.0.113.7")
   self.assertEqual(app.client_ip({"HTTP_X_REAL_IP":"not-an-ip","REMOTE_ADDR":"172.20.0.2"}),"172.20.0.2")
 
- def test_email_verification_blocks_shop_until_confirmed(self):
+ def test_email_verification_is_deferred_and_shop_stays_usable_until_confirmed(self):
   from unittest.mock import patch
   import re
   sent=[]
@@ -826,7 +826,10 @@ class ApiTests(unittest.TestCase):
     reg=self.call("/api/register","POST",{"user":"verifyshop","password":"CorrectHorseBattery1!","email":"merchant@example.com","file":f})
    self.assertEqual(reg["status"].split()[0],"201");self.cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
    self.assertFalse(reg["json"]["entitlement"]["email_verified"])
-   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"403")
+   # Owner-directed deferred verification: the merchant can use the shop,
+   # while the email remains unverified and reminders remain.
+   self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"200")
+   self.assertFalse(self.call("/api/auth/session",cookie=self.cookie)["json"]["email_verified"])
    self.assertTrue(sent[0].is_multipart())
    self.assertIsNotNone(sent[0].get_body(preferencelist=("plain",)))
    token=re.search(r"verify=([A-Za-z0-9_-]+)",sent[0].get_body(preferencelist=("plain",)).get_content()).group(1)
@@ -835,6 +838,7 @@ class ApiTests(unittest.TestCase):
    confirmed=self.call("/api/auth/verify/confirm","POST",{"token":token})
    self.assertEqual(confirmed["status"].split()[0],"200")
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"200")
+   self.assertTrue(self.call("/api/auth/session",cookie=self.cookie)["json"]["email_verified"])
   finally:
    os.environ["TALLY_REQUIRE_EMAIL_VERIFICATION"]="0"
    for k in ("TALLY_SMTP_HOST","TALLY_SMTP_PORT","TALLY_SMTP_FROM","TALLY_SMTP_STARTTLS","TALLY_SMTP_USER","TALLY_SMTP_PASSWORD"):os.environ.pop(k,None)

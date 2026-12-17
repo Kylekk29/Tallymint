@@ -65,8 +65,8 @@ class OnboardingUnitTests(unittest.TestCase):
         self.current = dict(self.shop, user="beta")
         self.assertEqual(self.route()[0], "401 Unauthorized")
         self.current = dict(self.shop, email_verified=0)
-        self.assertEqual(self.route()[0], "401 Unauthorized")
-        self.assertEqual(onboarding.progress(self.connection, "alpha"), (0, "active", 0))
+        self.assertEqual(self.route()[0], "200 OK")
+        self.assertEqual(onboarding.progress(self.connection, "alpha"), (1, "active", 1))
         self.assertEqual(onboarding.progress(self.connection, "beta"), (0, "active", 0))
         self.assertFalse(self.connection.in_transaction)
 

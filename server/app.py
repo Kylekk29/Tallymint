@@ -1190,7 +1190,6 @@ def application(e,start):
     r,_=auth(c,e)
     if not r and "tally.actor" in e:return send("404 Not Found",{"error":"not found"})
     if not r:return send("401 Unauthorized",{"error":"請先登入"})
-    if (managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if e.get("tally.role")=="viewer":
      if path=="/api/images/usage" or not any(item.get("img")==path for item in shop_document(r,"viewer")["data"]["items"]):return send("404 Not Found",{"error":"not found"})
     if path=="/api/images/usage":
@@ -1210,9 +1209,6 @@ def application(e,start):
    if method in ("POST","PUT"):
     action_path=re.sub(r"/[a-f0-9]{16,}(?=/|$)","/:id",path)
     if not account_action_allowed(c,r["user"],method+":"+action_path):return send("429 Too Many Requests",{"error":"此帳戶操作太頻繁，請稍後再試"})
-   require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
-   allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/auth/email/change/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
-   if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
    if path=="/api/shop/order-quote":
     # Preview only: never changes shop documents, stock, orders or cash.
     if not order_pricing_preview_enabled():return send("404 Not Found",{"error":"not found"})
@@ -1242,7 +1238,7 @@ def application(e,start):
     if method!="PUT":return send("405 Method Not Allowed",{"error":"method"})
     if set(p)!=set(EMAIL_PREFERENCES) or any(type(value) is not bool for value in p.values()):return send("400 Bad Request",{"error":"電郵偏好格式不符"})
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
-    if not current or current["user"]!=r["user"] or e.get("tally.role")!="owner" or not current["email_verified"]:
+    if not current or current["user"]!=r["user"] or e.get("tally.role")!="owner":
      c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
     save_email_preferences(c,r["user"],p);c.commit()
     return send("200 OK",p)
@@ -1382,14 +1378,13 @@ def application(e,start):
     if due_document(r,now()*1000)[1]:
      c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
      if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-     if require_verify and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      r,_=expire_locked(c,current,now()*1000);c.commit()
     return send("200 OK",{"file":shop_document(r,e.get("tally.role","owner")),"revision":r["revision"],"entitlement":entitlement(r,c),"role":e.get("tally.role","owner"),**staff_info(e,r),"server_time":now()*1000})
    if path=="/api/customers/export" and method=="POST":
     if set(p)!={"contact"} or type(p["contact"]) is not bool:return send("400 Bad Request",{"error":"請核對欄位"})
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
-    if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("HTTP_X_TALLY_WORKSPACE",current["user"])!=current["user"] or e.get("tally.staff") or not current["email_verified"]:
+    if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("HTTP_X_TALLY_WORKSPACE",current["user"])!=current["user"] or e.get("tally.staff"):
      c.rollback();return send("403 Forbidden",{"error":"只有已驗證店主可匯出客戶資料"})
     doc=json.loads(current["document"])
     if not managed(doc):
@@ -1404,7 +1399,7 @@ def application(e,start):
     return send("200 OK",{"rows":rows})
    if path=="/api/shop/intents" and method in ("GET","POST"):
     if postgres_runtime.configured():return send("200 OK",{"enabled":False,"pending":None})
-    if not access_guards.same_shop_writer(r,r,e.get("tally.role","owner")) or not r["email_verified"]:
+    if not access_guards.same_shop_writer(r,r,e.get("tally.role","owner")):
      return send("403 Forbidden",{"error":"請先驗證帳戶及店舖操作權限"})
     if method=="GET":
      pending=shop_commit.pending_intent(c,r["user"])
@@ -1415,7 +1410,7 @@ def application(e,start):
      return send("400 Bad Request",{"error":"操作識別碼不正確"})
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
-    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")) or not current["email_verified"]:
+    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):
      c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶及店舖操作權限"})
     pending=shop_commit.pending_intent(c,current["user"])
     if action=="begin":
@@ -1438,7 +1433,6 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
     if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
     if receipt:
      state="committed" if receipt["committed_revision"] is not None else "abandoned" if receipt["request_hash"]=="abandoned" else "unverifiable"
@@ -1459,7 +1453,6 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
     if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     receipt=c.execute("SELECT committed_revision,request_hash FROM operations WHERE user=? AND op_id=?",(r["user"],op)).fetchone()
     if receipt:
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
@@ -1549,7 +1542,6 @@ def application(e,start):
     h=hashlib.sha256(b).hexdigest()
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
     if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"授權已到期，請聯絡管理員"})
     try:
      used,count,existing=image_usage(current["user"],h)
@@ -1569,7 +1561,6 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     current,_=auth(c,e)
     if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-    if (managed(json.loads(current["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1") and not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     row=c.execute("SELECT * FROM license_codes WHERE hash=? AND expires>? AND redeemed IS NULL AND (user='' OR user=?)",(digest(code.strip()),now(),r["user"])).fetchone()
     if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
     if not c.execute("UPDATE license_codes SET redeemed=? WHERE hash=? AND redeemed IS NULL",(now(),row["hash"])).rowcount:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
@@ -1583,7 +1574,6 @@ def application(e,start):
    if path.startswith("/api/commercial/"):
     if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
     if e.get("tally.role","owner")!="owner":return send("403 Forbidden",{"error":"只有店主可管理訂閱、優惠碼及服務兌換"})
-    if not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if path in ("/api/commercial/coupon/quote","/api/commercial/redemption/preview","/api/commercial/redemption/redeem"):
      if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
      if not rate(c,"commercial:"+r["user"]+":"+path.rsplit("/",1)[-1],20):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
@@ -1608,7 +1598,6 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE")
      current,_=auth(c,e)
      if not current or current["user"]!=r["user"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-     if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      try:result=commercial_codes.redeem_redemption(c,current,p.get("code"),op,e.get("tally.actor",r["user"]),now(),commercial_policy.active(c))
      except ValueError as ex:
       c.rollback();return send("409 Conflict",{"error":"此方案與目前權益衝突，請聯絡支援" if str(ex)=="cross-plan conflict" else "操作識別碼已用於其他兌換" if str(ex)=="operation conflict" else "兌換碼無效、不適用、已額滿或已過期"})
@@ -1622,7 +1611,6 @@ def application(e,start):
    if path.startswith("/api/billing/") and path not in ("/api/billing/checkout","/api/billing/portal"):
     if postgres_runtime.configured():return send("409 Conflict",{"error":"此功能暫不支援目前的資料庫模式"})
     if e.get("tally.role","owner")!="owner" or e.get("tally.staff"):return send("403 Forbidden",{"error":"只有店主可管理訂閱付款"})
-    if not r["email_verified"]:return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
     if path=="/api/billing/requests" and method=="GET":
      due=c.execute("SELECT 1 FROM billing_requests WHERE shop_id=? AND status IN ('quoted','awaiting_payment') AND quoted_until<? LIMIT 1",(r["user"],now())).fetchone()
      if due:
@@ -1640,7 +1628,6 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE")
      current,_=auth(c,e)
      if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("tally.staff"):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
-     if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
      policy=commercial_policy.active(c)
      if not policy["policy_available"] or not policy["pricing_approved"]:c.rollback();return send("503 Service Unavailable",{"error":"暫停接受新付款要求，請稍後再試"})
      try:req=billing.create_request(c,current,p.get("plan","pro"),code,method,policy,now())

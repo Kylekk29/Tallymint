@@ -316,21 +316,6 @@ a:hover{text-decoration:underline}
     try {
       const result = await api("/api/login", { user, password, code });
       if (result.file && result.file.format === "Tallymint-2") {
-        if (result.entitlement && result.entitlement.email_verified === false) {
-          showPanel("verify-panel");
-          $("verify-copy").textContent = "登入成功，但呢個登入電郵尚未驗證。請完成電郵驗證後再進入店舖。";
-          try {
-            await api("/api/auth/verify/request", {});
-            setMessage("verify-message", "驗證郵件已寄出。請查看收件箱及垃圾郵件。", "success");
-            startVerificationCooldown(60);
-          } catch (error) {
-            setMessage("verify-message", error.message);
-            if (error.status === 429 && Number.isSafeInteger(error.data?.retry_after)) {
-              startVerificationCooldown(error.data.retry_after);
-            }
-          }
-          return;
-        }
         window.location.assign("/app");
         return;
       }

@@ -111,6 +111,9 @@ def local_tls(folder, lan_ip=None):
     return context
 
 DEV_KEYS = ("TALLY_DEV_HOST", "TALLY_DEV_PORT", "TALLY_DEV_HTTP", "TALLY_DEV_ORIGIN")
+SMTP_KEYS = ("TALLY_SMTP_HOST", "TALLY_SMTP_PORT", "TALLY_SMTP_STARTTLS",
+             "TALLY_SMTP_USER", "TALLY_SMTP_PASSWORD", "TALLY_SMTP_FROM",
+             "TALLY_SMTP_REPLY_TO", "TALLY_SUPPORT_EMAIL")
 
 
 def development_settings(path, env):
@@ -134,6 +137,32 @@ def development_settings(path, env):
             settings[key] = value
     settings.update({key: env[key] for key in DEV_KEYS if key in env})
     return settings
+
+
+def development_smtp_settings(path):
+    """Read only explicitly configured local SMTP keys from a root .env file.
+
+    Local development stays in preview mode unless the project owner has put
+    complete SMTP settings in the Git-ignored .env. No other production secret
+    is imported by this helper.
+    """
+    values = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
+        key, sep, value = raw.strip().partition("=")
+        key = key.strip()
+        if not sep or key not in SMTP_KEYS:
+            continue
+        value = value.strip()
+        if value.startswith(("'", '"')):
+            quote = value[0]
+            end = value.find(quote, 1)
+            value = value[1:end] if end >= 0 else value[1:]
+        else:
+            value = value.split("#", 1)[0].strip()
+        values[key] = value
+    return values
 
 
 def default_proxy_settings(args, settings, env):
@@ -252,16 +281,24 @@ def run_development_server(argv=None, *, build_assets=None):
                           TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1",
                           TALLY_REQUIRE_EMAIL_VERIFICATION="1", TALLY_CUSTOMERS="1",
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
+        smtp = development_smtp_settings(ROOT/".env")
+        smtp_ready = bool(smtp.get("TALLY_SMTP_HOST") and smtp.get("TALLY_SMTP_FROM")
+                          and (not smtp.get("TALLY_SMTP_USER") or smtp.get("TALLY_SMTP_PASSWORD")))
+        if smtp_ready:
+            os.environ.update(smtp)
         if args.experience_v2:
             os.environ.update(TALLY_V2_HANDOFF="1", TALLY_V2_CATALOGUE="1")
         if args.plain_http:
             os.environ["TALLY_DEV_INSECURE_HTTP"] = "1"
         sys.path.insert(0, str(ROOT))
         from server import app
-        app.mail_ready = lambda: True
         def local_email(to, subject, body, html_body=None):
             print("\n[LOCAL EMAIL PREVIEW — NOT SENT]\nTo: " + to + "\n" + subject + "\n" + body, flush=True)
-        app.send_email = local_email
+        if smtp_ready:
+            print("Email delivery: SMTP configured in .env (real account emails may be sent).", flush=True)
+        else:
+            app.mail_ready = lambda: True
+            app.send_email = local_email
         app.init()
         if args.reset_admin_password:
             import getpass

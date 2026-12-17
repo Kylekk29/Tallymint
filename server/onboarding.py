@@ -110,7 +110,7 @@ def route(app, connection, env, body, shop, send):
 
     connection.execute("BEGIN IMMEDIATE")
     current, _ = app.auth(connection, env)
-    if (not current or current["user"] != shop["user"] or not current["email_verified"]
+    if (not current or current["user"] != shop["user"]
             or env.get("tally.role") != "owner" or env.get("tally.staff")):
         connection.rollback()
         return send("401 Unauthorized", {"error": "請重新登入"})

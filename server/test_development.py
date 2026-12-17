@@ -4,7 +4,7 @@ import tempfile
 import ssl
 from pathlib import Path
 from argparse import Namespace
-from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, default_proxy_settings, apply_development_settings, run_development_server
+from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, development_smtp_settings, default_proxy_settings, apply_development_settings, run_development_server
 from unittest.mock import Mock, patch
 from contextlib import redirect_stdout
 from io import StringIO
@@ -74,6 +74,21 @@ class DevelopmentTests(unittest.TestCase):
             self.assertEqual(development_settings(Path(tmp)/"missing", {}), {})
             with self.assertRaises(ValueError):
                 apply_development_settings(Namespace(host=None,port=None,http=None,origin=None), {"TALLY_DEV_HTTP":"yes"})
+
+    def test_dotenv_smtp_settings_are_limited_to_explicit_mail_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text(
+                'TALLY_SMTP_HOST=smtp.example.test\nTALLY_SMTP_FROM="Tallymint <mail@example.test>"\n'
+                'TALLY_SMTP_USER=fixture-user\nTALLY_SMTP_PASSWORD=fixture-pass\n'
+                'TALLY_ADMIN_TOKEN=must-not-be-imported\n',
+                encoding="utf-8",
+            )
+            values = development_smtp_settings(path)
+        self.assertEqual(values["TALLY_SMTP_HOST"], "smtp.example.test")
+        self.assertEqual(values["TALLY_SMTP_FROM"], "Tallymint <mail@example.test>")
+        self.assertEqual(values["TALLY_SMTP_USER"], "fixture-user")
+        self.assertNotIn("TALLY_ADMIN_TOKEN", values)
 
     def test_default_proxy_and_explicit_mode_precedence(self):
         def resolve(settings=None, env=None, **overrides):

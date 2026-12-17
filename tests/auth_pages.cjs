@@ -218,6 +218,8 @@ async function runOpenFlow() {
     await page.goto(srv.base + '/register');
     await heading(page, '建立店舖帳戶');
     await page.locator('#register-form').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#policy-note').isHidden(), true);
+    assert.ok(!(await page.locator('body').innerText()).includes('目前試用安排：14 日'));
     const first = {
       owner: '合成店主', store: '重複店名', user: 'firstlogin',
       email: 'first@example.test', password: 'AuthPagePass123!'
@@ -483,11 +485,88 @@ async function runOpenFlow() {
     } finally { await conflictContext.close(); }
     console.log('PASS duplicate login name and duplicate email are rejected while form values survive');
 
+    await runDeferredVerification(browser, srv);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
     await srv.stop();
   }
+}
+
+async function runDeferredVerification(browser, srv) {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true, viewport: { width: 1366, height: 900 },
+    extraHTTPHeaders: { 'X-Real-IP': '127.0.0.107' }
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const email = 'defer@example.test', newEmail = 'defer-new@example.test', password = 'DeferredPass123!';
+  try {
+    await registerShop(page, srv, { owner: '延後驗證店主', store: '延後驗證店', user: 'deferlogin', email, password });
+    await context.clearCookies();
+    await loginShop(page, srv, 'deferlogin', password);
+    await page.waitForURL(/\/shop\/deferlogin$/);
+    await heading(page, '營運總覽');
+    const reminder = page.locator('.email-reminder');
+    await reminder.waitFor({ state: 'visible' });
+    assert.match(await reminder.innerText(), /照常使用店舖、入貨及落單/);
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    let session = await (await context.request.get(srv.base + '/api/auth/session')).json();
+    assert.equal(session.email_verified, false);
+
+    await page.locator('#homeOnboarding progress[value="1"]').waitFor();
+    await page.locator('#homeOnboarding').getByRole('button', { name: '開始', exact: true }).click();
+    await page.locator('dialog [name=name]').fill('未驗證都可開單');
+    await page.locator('dialog [name=price]').fill('88');
+    await page.locator('dialog [name=stock]').fill('2');
+    await page.getByRole('button', { name: '儲存款式' }).click();
+    await page.locator('dialog').waitFor({ state: 'hidden' });
+    await page.locator('#homeOnboarding progress[value="2"]').waitFor();
+
+    await page.locator('nav [data-do="tab:0"]').click();
+    await heading(page, '快速開單');
+    await page.locator('#find').fill('未驗證都可開單');
+    await page.locator('#tiles').getByRole('button', { name: '加入訂單' }).first().click();
+    await page.locator('.basket [data-do="checkout:direct"]').click();
+    await page.locator('dialog [name=customer]').fill('未驗證測試客');
+    await page.getByRole('button', { name: '確認開單', exact: true }).click();
+    await page.getByRole('heading', { name: /TM-\d+/ }).waitFor();
+    let saved = await (await context.request.get(srv.base + '/api/shop')).json();
+    assert.equal(saved.file.data.orders.length, 1);
+    assert.equal(saved.file.data.orders[0].customer, '未驗證測試客');
+    assert.equal(saved.file.data.items.find((item) => item.name === '未驗證都可開單').stock, 2);
+    session = await (await context.request.get(srv.base + '/api/auth/session')).json();
+    assert.equal(session.email_verified, false);
+    await page.locator('dialog [data-do=close]').click();
+
+    await page.locator('nav [data-do="tab:4"]').click();
+    await heading(page, '店舖設定');
+    await page.getByRole('button', { name: '更改登入電郵', exact: true }).click();
+    await heading(page, '更改登入電郵');
+    await page.locator('dialog [name=email]').fill(newEmail);
+    await page.locator('dialog [name=password]').fill(password);
+    await page.locator('dialog').getByRole('button', { name: '寄出確認連結', exact: true }).click();
+    const confirmDialog = page.getByRole('dialog', { name: '確認新登入電郵' });
+    await confirmDialog.waitFor();
+    assert.ok((await confirmDialog.innerText()).includes(newEmail));
+    const changeLink = (await mailFor(srv, newEmail, /https:\/\/localhost:\d+\/app[?#][A-Za-z0-9_=&%-]+/))[0];
+    await page.goto(changeLink);
+    await page.waitForURL(/\/login\?email_changed=1$/);
+    await page.locator('#login-message').filter({ hasText: '登入電郵已更新' }).waitFor();
+    await context.clearCookies();
+    await loginShop(page, srv, newEmail, password);
+    await page.waitForURL(/\/shop\/deferlogin$/);
+    await heading(page, '營運總覽');
+    assert.equal(await page.locator('.email-reminder').count(), 0);
+    session = await (await context.request.get(srv.base + '/api/auth/session')).json();
+    assert.equal(session.email_verified, true);
+    assert.equal(session.account_email, newEmail);
+    saved = await (await context.request.get(srv.base + '/api/shop')).json();
+    assert.equal(saved.file.data.orders.length, 1);
+    assert.deepEqual(errors, []);
+    console.log('PASS deferred verification permits product, direct order and email-change while unverified');
+  } finally { await context.close(); }
 }
 
 async function runInviteFlow() {

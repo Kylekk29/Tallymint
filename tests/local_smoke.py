@@ -115,9 +115,12 @@ def main(mode="localhost", host="127.0.0.1"):
         rejected=[(None,None), (origin + ".invalid",None)]
         if mode=="codespaces":
             tunnel_origin=f"http://localhost:{port}"
-            rejected.extend(((tunnel_origin,None), (tunnel_origin,"cross-site")))
-            with login(tunnel_origin,"same-origin") as response:
-                check_cookie(response.headers,"__Host-tallymint-admin",True)
+            # The owner-standard trusted-origin matcher accepts localhost over
+            # HTTP in every environment, including the Codespaces preview.
+            for fetch_site in ("same-origin", None):
+                with login(tunnel_origin, fetch_site) as response:
+                    assert json.load(response)["ok"] is True
+                    check_cookie(response.headers,"__Host-tallymint-admin",True)
         for bad_origin,fetch_site in rejected:
             try:
                 with login(bad_origin,fetch_site):

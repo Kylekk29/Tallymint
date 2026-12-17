@@ -2,7 +2,10 @@
 import hashlib
 import re
 import secrets
-import email_templates
+try:
+    from . import email_templates
+except ImportError:
+    import email_templates
 
 EMAIL_TTL = 600
 PROOF_TTL = 300
