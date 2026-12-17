@@ -27,6 +27,10 @@ class RuntimeTranslationTests(unittest.TestCase):
     def test_reserved_identifiers_and_literals(self):
         self.assertEqual(translate("SELECT user,window FROM attempts WHERE user=? AND key='user?'"),
                          'SELECT "user","window" FROM attempts WHERE "user"=%s AND key=\'user?\'')
+    def test_percent_from_login_token_query_remains_literal(self):
+        query = "SELECT kind FROM email_tokens WHERE hash=? AND kind LIKE 'email_change:%'"
+        self.assertEqual(translate(query), "SELECT kind FROM email_tokens WHERE hash=%s AND kind LIKE 'email_change:%%'")
+
     def test_missing_dsn_does_not_fall_back_to_sqlite(self):
         with patch.dict(os.environ,{"TALLY_POSTGRES_DSN":"","TALLY_POSTGRES_EXPERIMENTAL":"1"}):
             with self.assertRaisesRegex(RuntimeError,"DSN is missing"):

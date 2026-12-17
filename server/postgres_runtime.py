@@ -44,7 +44,8 @@ def settings():
 def translate(query):
     # Existing application SQL uses positional placeholders and two reserved
     # PostgreSQL column names. Preserve single-quoted literals verbatim.
-    parts = re.split(r"('(?:''|[^'])*')", query)
+    # Psycopg processes percent markers even inside SQL string literals.
+    parts = re.split(r"('(?:''|[^'])*')", query.replace("%", "%%"))
     for i in range(0, len(parts), 2):
         part = parts[i]
         part = re.sub(r'(?<!")\b(user|window)\b(?!")', r'"\1"', part)

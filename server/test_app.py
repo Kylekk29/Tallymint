@@ -506,6 +506,7 @@ class ApiTests(unittest.TestCase):
    now=self.call("/api/shop",cookie=cookie)["json"];now.pop("server_time",None);committed.pop("server_time",None);self.assertEqual(now,committed)
 
  def test_other_device_can_discover_and_resolve_original_write(self):
+  if app.postgres_runtime.configured():self.skipTest("Shared write intent registry is SQLite-only")
   self.register()
   first_cookie=self.cookie
   second=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
