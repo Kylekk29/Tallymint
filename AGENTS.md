@@ -15,7 +15,7 @@ The master plan and tracker now classify the owner-selected inventory, order man
 
 ## Start once, then execute
 1. Run git status --short --branch, git rev-parse HEAD, git fetch origin and check origin/main and exact-head Actions. Inspect existing dirty diffs. Do not assume local changes are yours. If a fast-forward would overwrite them, preserve them and work on a nonconflicting scope; report the conflict. Do not silently stash, discard or include them.
-2. Read HANDOFF.md, DEEPSEEK_HANDOFF.md, the master plan and tracker schema. Run python validate_tracker.py. Use task_queue.py for bounded task context instead of repeatedly loading the entire 488-row register.
+2. Read HANDOFF.md, docs/archive/DEEPSEEK_HANDOFF.md, the master plan and tracker schema. Run python validate_tracker.py. Use task_queue.py for bounded task context instead of repeatedly loading the entire 488-row register.
 3. Bootstrap the actual test environment. Use repository virtualenv and CI-pinned Node browser dependencies; do not treat a missing browser binary as a reason to stop all development.
 4. Choose a coherent set of related IDs and inspect existing source/tests. Implement missing behavior or validate existing behavior. Do not spend a whole round merely mapping files or producing a new roadmap.
 5. Run targeted regression and browser paths, build canonical assets, update evidence for each affected ID, then continue the next executable batch within the available session. If a specific step is blocked, record why, continue an independent task, and keep truthful status.

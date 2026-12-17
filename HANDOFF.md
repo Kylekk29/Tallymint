@@ -847,7 +847,7 @@ Kyle 指定商品及庫存（分類、多圖、複製、規格批量生成、批
 
 ## Agent execution update (2026-12-15)
 
-- Repository-level [AGENTS.md](AGENTS.md) and expanded [DEEPSEEK_HANDOFF.md](DEEPSEEK_HANDOFF.md) define incremental execution of the existing plan (all 270 original P0–P2 and relevant technical/UI rows; P3 excluded). No duplicate tracker or product rewrite.
+- Repository-level [AGENTS.md](AGENTS.md) and expanded [DEEPSEEK_HANDOFF.md](docs/archive/DEEPSEEK_HANDOFF.md) define incremental execution of the existing plan (all 270 original P0–P2 and relevant technical/UI rows; P3 excluded). No duplicate tracker or product rewrite.
 - `python task_queue.py --ids F03 F01 F02 F04 F19 F22 C12 J12` prints precise rows; `python task_queue.py --group original --priority P0 --limit 12` selects bounded work from the canonical register. Continue P1/P2 and technical/micro/page groups. The queue is read-only and does not infer dependencies or verify functionality.
 - Previous local agent report (not independently inspected): ui.js has a small uncommitted F03 change; server/app.py and server/demo.py have unrelated dirty edits. Check current local diff, preserve them, and do not stage unrelated work. Missing Chromium needs environment setup using the CI-pinned Playwright version, not abandonment of all tasks.
 - Checked remote baseline `7186b24dc279ef595595a668c9cad2163e8c3974`: CI 49558341872 and Security 49558341669 both succeeded. Tracker: 4/270 original VERIFIED, 12 pending, 50 partial, 203 not reviewed, 1 blocked. F27/F28 remain partial at that baseline despite successful individual scenarios.
@@ -870,7 +870,7 @@ Kyle 指定商品及庫存（分類、多圖、複製、規格批量生成、批
 
 ## Start here
 
-- [Documentation index](docs/README.md) groups merchant, operations, engineering and test references. [DeepSeek handoff](DEEPSEEK_HANDOFF.md) gives the full scope, acceptance criteria, and do-not-rebuild list.
+- [Documentation index](docs/README.md) groups merchant, operations, engineering and test references. [DeepSeek handoff](docs/archive/DEEPSEEK_HANDOFF.md) gives the full scope, acceptance criteria, and do-not-rebuild list.
 - [Master plan](Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) defines requirements. [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md) records per-ID status and evidence. [Release acceptance](docs/V1_RELEASE_ACCEPTANCE.md) controls release.
 - `python main.py --temporary` runs an isolated local HTTPS test server. The Windows virtual environment entry point is `.venv\Scripts\python.exe`. Use only fictional records. See [deployment and local configuration](docs/VPS.md) for explicit development LAN/proxy modes.
 - Edit `page.html`, `core.js`, and `ui.js` as needed. Run `python build_frontend.py`. Merchant navigation is in `ui.js`, admin is in `web/admin.html`, and public landing is in `web/landing.html`.

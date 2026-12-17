@@ -32,7 +32,7 @@ python -m venv .venv
 - **延後電郵驗證**：未驗證嘅店主可以登入、入貨、落單、用 onboarding、改登入電郵同用設定；畫面會持續提醒驗證。完成驗證或更改電郵確認後，提示會消失。
 - **Origin／CSRF**：`127.0.0.1`、`localhost`、`tallymint.shop` 嘅 HTTP 及 HTTPS Origin（任何有效 port）一律納入 trusted origin；其他來源只可經 `TALLY_ALLOWED_ORIGINS` 加入精確 HTTPS Origin。Wildcard、path、credentials 同錯誤 port 會被拒；所有寫入請求都用同一 server-side guard。
 - **限流**：每個帳戶每個操作有獨立 rolling 15 分鐘 bucket，預設 10 次（`TALLY_ACCOUNT_ACTION_LIMIT` 可調）。登入／註冊分開計算；已登入 POST/PUT 以 method + normalized path 計算。原有 IP、登入、重設、驗證限制保留。
-- **交易不變條件**：持久 SQLite 為準、租戶／角色／權限由 server 驗、整數分金額、庫存分現貨／已預留／可售、留貨唔當收款、退款與實物退貨分開、原單價格不可改寫。詳見 [雲端架構](CLOUD_ARCHITECTURE.md) 及 [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md)。
+- **交易不變條件**：持久 SQLite 為準、租戶／角色／權限由 server 驗、整數分金額、庫存分現貨／已預留／可售、留貨唔當收款、退款與實物退貨分開、原單價格不可改寫。詳見 [雲端架構](docs/CLOUD_ARCHITECTURE.md) 及 [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md)。
 
 ## 上 Server／部署
 

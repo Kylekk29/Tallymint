@@ -17,7 +17,7 @@
 
 - [MERCHANT-GUIDE.md](MERCHANT-GUIDE.md) — 店主由註冊到開單、庫存、付款、交收及訂閱。
 - [V2_PILOT_GUIDE.md](V2_PILOT_GUIDE.md) — Product Experience V2 受控試點設定。
-- [PILOT.md](../PILOT.md) — 試點安排及虛構資料演練。
+- [PILOT.md](PILOT.md) — 試點安排及虛構資料演練。
 
 ## 產品、設計及開發證據
 
@@ -27,9 +27,9 @@
 - [TEST_REPORT.md](TEST_REPORT.md) — 累積測試證據；[CHANGELOG.md](CHANGELOG.md) — 版本歷史。
 - [HANDOFF.md](../HANDOFF.md) — 最新交接（頂部日期段落為準）。
 - [AGENTS.md](../AGENTS.md) — 開發、安全不變條件及 commit／push 規則。
-- [CLOUD_ARCHITECTURE.md](../CLOUD_ARCHITECTURE.md) — WSGI、revisioned documents、API、SQLite 及私隱設計。
+- [CLOUD_ARCHITECTURE.md](CLOUD_ARCHITECTURE.md) — WSGI、revisioned documents、API、SQLite 及私隱設計。
 
 ## 產品負責人決策（方向，不等於已驗收）
 
-- [R01](../Tallymint_Product_Owner_Decisions_R01.md) · [R02](../Tallymint_Product_Owner_Decisions_R02.md) · [R03](../Tallymint_Product_Owner_Decisions_R03.md) · [R04](../Tallymint_Product_Owner_Decisions_R04.md)。
+- [R01](archive/Tallymint_Product_Owner_Decisions_R01.md) · [R02](archive/Tallymint_Product_Owner_Decisions_R02.md) · [R03](archive/Tallymint_Product_Owner_Decisions_R03.md) · [R04](archive/Tallymint_Product_Owner_Decisions_R04.md)。
 - R04 的五項修訂覆蓋舊衝突方向；最新 owner 指示（例如獨立登入名稱與可重複公開店名、延後電郵驗證）以 HANDOFF 頂部及現行測試為準。
