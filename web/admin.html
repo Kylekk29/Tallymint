@@ -695,7 +695,7 @@ $('#payment-dialog').onclose=clearPaymentReview;
 $('#payment-dialog').oncancel=event=>{if(busy)event.preventDefault()};
 
 $('#billing-reload').onclick=()=>run(loadBillingQueue);
-async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy,pl=p.plans||{};const price=k=>pl[k]&&!pl[k].contact_sales?('HK$'+(pl[k].price_minor/100)):k==='ultra'?'聯絡銷售':'—';$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；每期 '+(p.billing_period_days||31)+' 日；Pro '+price('pro')+'／'+((pl.pro&&pl.pro.products)||'—')+' 貨品；Max '+price('max')+'／'+((pl.max&&pl.max.products)||'—')+' 貨品；Ultra 聯絡銷售'+(p.pricing_approved?'（已批准）':'（測試價，未批准對外公布）')+'；舊有授權期限不變。'}
+ async function loadPolicy(){const x=await api('/api/admin/policy'),p=x.policy,pl=p.plans||{};const price=k=>pl[k]&&!pl[k].contact_sales?('HK$'+(pl[k].price_minor/100)):k==='ultra'?'聯絡銷售':'—';$('#policy-info').textContent='目前政策 '+p.version+'：新試用 '+p.trial_days+' 日；每期 '+(p.billing_period_days||31)+' 日；Pro '+price('pro')+'／'+((pl.pro&&pl.pro.products)||'—')+' 貨品；Max '+price('max')+'／'+((pl.max&&pl.max.products)||'—')+' 貨品；Ultra 聯絡銷售'+(p.pricing_approved?'（已批准）':'（價格未批准對外公布）')+'；舊有授權期限不變。'}
 let couponCache=[],couponClaims=[];
 function couponCsvCell(value){let text=String(value??'');if(/^[=+\-@]/.test(text))text="'"+text;return /[",\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text}
 function renderCoupons(){

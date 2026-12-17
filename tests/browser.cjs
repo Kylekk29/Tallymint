@@ -11,7 +11,18 @@ const fill=(p,name,value)=>p.locator('dialog [name="'+name+'"]').fill(value);
 async function auditPages(page,width){
  const pages=[[5,'營運總覽'],[0,'快速開單'],[8,'庫存管理'],[1,'訂單管理'],[4,'店舖設定'],[6,'客戶管理'],[7,'寄件及交收'],[2,'收支帳簿'],[3,'營運報表']];
  await page.setViewportSize({width,height:width<=760?844:900});
- if(width<=760)assert.equal(await page.locator('aside nav button:visible').count(),4);
+ if(width<=760){
+  assert.equal(await page.locator('aside nav button:visible').count(),4);
+  assert.deepEqual((await page.locator('aside nav button:visible .nav-label').allInnerTexts()).sort(),['今日','更多','庫存','開單'].sort());
+  await page.locator('nav [data-do=more]').click();
+  await page.getByRole('dialog',{name:'更多店務功能'}).waitFor();
+  const openY=await page.evaluate(()=>scrollY);
+  await page.mouse.move(5,5);await page.mouse.wheel(0,500);await page.waitForTimeout(40);
+  assert.equal(await page.evaluate(()=>scrollY),openY,'More dialog must lock background scrolling');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog',{name:'更多店務功能'}).waitFor({state:'hidden'});
+  assert.equal(await page.locator('nav [data-do=more]').evaluate(el=>el===document.activeElement),true,'closing More returns focus to its trigger');
+ }
  for(const [tab,title] of pages){
   const secondary=[1,4,6,7,2,3].includes(tab),nav=page.locator('nav [data-do="tab:'+tab+'"]');
   if(width<=760&&secondary){await page.locator('nav [data-do=more]').click();await page.locator('dialog [data-do="tab:'+tab+'"]').click()}
@@ -35,21 +46,49 @@ async function auditPages(page,width){
  }
  if(width>760){
   const toggle=page.locator('[data-do="sidebarToggle"]');
+  if(width===1440){
+   await page.locator('nav [data-do="tab:5"]').click();await heading(page,'營運總覽');
+   await page.evaluate(()=>window.scrollTo(0,Math.min(480,document.documentElement.scrollHeight-innerHeight-20)));
+   await page.waitForTimeout(40);
+   assert.ok(await page.evaluate(()=>scrollY)>0,'long main list should scroll');
+  }
   const scrollCheck=await page.evaluate(()=>{
    const nav=document.querySelector('aside nav'),before=window.scrollY;
    nav.scrollTop=nav.scrollHeight;
-   const result={unchanged:window.scrollY===before,independent:getComputedStyle(nav).overflowY==='auto'};
+   const result={unchanged:window.scrollY===before,independent:getComputedStyle(nav).overflowY==='auto',overflow:nav.scrollHeight-nav.clientHeight,navTop:nav.scrollTop};
    nav.scrollTop=0;return result;
   });
-  assert.deepEqual(scrollCheck,{unchanged:true,independent:true});
-  await toggle.click();
+  assert.equal(scrollCheck.unchanged,true);
+  assert.equal(scrollCheck.independent,true);
+  if(width===1440){
+   assert.equal(scrollCheck.navTop>0,scrollCheck.overflow>0,'sidebar scroll position should match its overflow');
+   await page.setViewportSize({width,height:600});await page.waitForTimeout(40);
+   assert.ok(await page.evaluate(()=>{const nav=document.querySelector('aside nav');return nav.scrollHeight>nav.clientHeight}),'constrained desktop should make the sidebar scroll');
+   const shortBefore=await page.evaluate(()=>scrollY);
+   await page.locator('aside nav').evaluate(el=>{el.scrollTop=el.scrollHeight});
+   const shortAfter=await page.evaluate(()=>({y:scrollY,navTop:document.querySelector('aside nav').scrollTop}));
+   assert.ok(shortAfter.navTop>0,'sidebar scrolled to its last items');
+   assert.equal(shortAfter.y,shortBefore,'scrolling the sidebar must not move the main page');
+   await page.setViewportSize({width,height:900});await page.waitForTimeout(40);
+   await page.evaluate(()=>window.scrollTo(0,480));await page.waitForTimeout(40);
+  }
+  await toggle.focus();await page.keyboard.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('sidebar-collapsed')),true);
   assert.equal(await page.locator('nav [data-do="tab:0"]').getAttribute('aria-label'),'開單');
-  await page.locator('nav [data-do="tab:4"]').click();
+  assert.equal(await page.locator('nav [data-do="tab:0"] .nav-label').evaluate(el=>getComputedStyle(el).display),'none');
+  await page.locator('nav [data-do="tab:4"]').focus();await page.keyboard.press('Enter');
   await heading(page,'店舖設定');
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-  await toggle.click();
+  if(width===1440){
+   await page.locator('nav [data-do="tab:5"]').focus();await page.keyboard.press('Enter');
+   await heading(page,'營運總覽');await page.waitForTimeout(60);
+   assert.ok(Math.abs((await page.evaluate(()=>scrollY))-480)<=2,'returning restores the list scroll position');
+  }
+  await toggle.focus();await page.keyboard.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('sidebar-collapsed')),false);
+  if(width===1440)await page.evaluate(()=>{window.scrollTo(0,0);pageScroll[5]=0});
  }
  await page.locator('nav [data-do="tab:0"]').click();
  const focusedNav=page.locator('nav [data-do="tab:0"]');
@@ -113,6 +152,7 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await auditPages(p,820);
  await auditPages(p,768);
  await auditPages(p,1024);
+ await auditPages(p,1440);
  await p.setViewportSize({width:1366,height:900});
  await p.locator('[data-do="range:30"]').click();
  assert.equal(await p.locator('.probes button').count(),30);
@@ -158,7 +198,7 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'text');
  await p.locator('[data-do="reveal"]').click();
  assert.equal(await p.locator('dialog [name=pw]').getAttribute('type'),'password');
- await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.getByText('Browser Shop',{exact:true}).waitFor();
+ await fill(p,'user','browser@example.com');await fill(p,'pw','BrowserTestPass123!');await p.locator('dialog button[type=submit]').click();await heading(p,'營運總覽');await p.locator('dialog').waitFor({state:'hidden'});await p.locator('.top .who').getByText('Browser Shop',{exact:true}).waitFor();
  await heading(p,'開始營運');
  assert.match(await p.locator('#syncState').innerText(),/最後同步 .* HKT/);
  await p.context().setOffline(true);
@@ -197,6 +237,7 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.locator('#addSpec').click();await p.locator('.spec-label').fill('物料');await p.locator('.spec-value').fill('帆布');
  await p.locator('.product-details summary').click();
  for(let [k,v] of Object.entries({name:'測試帆布袋',sku:'BAG-001',price:'120',cost:'40',stock:'12'}))await fill(p,k,v);await p.getByRole('button',{name:'儲存款式'}).click();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();console.log('PASS live product saved');await p.reload();await heading(p,'營運總覽');await p.locator('nav [data-do="tab:8"]').click();await heading(p,'庫存管理');await p.locator('[data-do="stockView:grid"]').click();await p.getByRole('heading',{name:'測試帆布袋',exact:true}).waitFor();await p.locator('#tiles').getByText(/物料.*帆布/).first().waitFor();
+ await p.evaluate(()=>{const item=d.items.find(i=>i.name==='測試帆布袋');item.extraImages=['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=']});
  await p.getByRole('button',{name:'查看 測試帆布袋',exact:true}).click();
  await p.locator('dialog [data-do^="photo:"]').first().click();
  await p.getByRole('heading',{name:'商品大圖'}).waitFor();
@@ -207,6 +248,7 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  assert.equal(await p.locator('#imgFallbackProbe img').isHidden(),true);
  await p.evaluate(()=>document.getElementById('imgFallbackProbe')?.remove());
  console.log('PASS product image zooms and broken images show fallback');
+ await p.evaluate(()=>{const item=d.items.find(i=>i.name==='測試帆布袋');delete item.extraImages});
  await p.getByRole('button',{name:'新增同款規格'}).click();
  assert.equal(await p.locator('.spec-label').inputValue(),'物料');
  await p.locator('.spec-value').fill('棉');await fill(p,'stock','5');
@@ -506,6 +548,13 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await heading(handset,'庫存管理')
  await handset.reload()
  await heading(handset,'庫存管理')
+ assert.deepEqual((await handset.locator('aside nav button:visible .nav-label').allInnerTexts()).sort(),['庫存','我的帳號'].sort())
+ assert.equal(await handset.locator('nav [data-do="tab:1"],nav [data-do="tab:3"]').count(),0)
+ assert.equal(await handset.evaluate(()=>allowed('tab:1')),false)
+ await handset.evaluate(()=>history.replaceState(null,'','/app#tab=1'))
+ await handset.reload()
+ await heading(handset,'庫存管理')
+ assert.equal(await handset.locator('nav [data-do="tab:1"],nav [data-do="tab:3"]').count(),0)
  const viewer=(await (await handset.request.get(base+'/api/shop')).json()).file.data
  assert.equal(viewer.viewerInventory,true);assert.equal(viewer.orders.length,0);assert.equal(viewer.money.length,0);assert.ok(viewer.items.every(i=>!Object.hasOwn(i,'cost')))
  await handset.locator('nav [data-do="tab:4"]').click()

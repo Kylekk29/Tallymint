@@ -797,7 +797,11 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(reg["status"].split()[0],"201");self.cookie=reg["headers"]["Set-Cookie"].split(";",1)[0]
    self.assertFalse(reg["json"]["entitlement"]["email_verified"])
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"403")
-   token=re.search(r"verify=([A-Za-z0-9_-]+)",sent[0].get_content()).group(1)
+   self.assertTrue(sent[0].is_multipart())
+   self.assertIsNotNone(sent[0].get_body(preferencelist=("plain",)))
+   token=re.search(r"verify=([A-Za-z0-9_-]+)",sent[0].get_body(preferencelist=("plain",)).get_content()).group(1)
+   self.assertIn('text/html', [part.get_content_type() for part in sent[0].walk()])
+   self.assertNotIn('設計測試', sent[0].get_body(preferencelist=("html",)).get_content())
    confirmed=self.call("/api/auth/verify/confirm","POST",{"token":token})
    self.assertEqual(confirmed["status"].split()[0],"200")
    self.assertEqual(self.call("/api/shop",cookie=self.cookie)["status"].split()[0],"200")

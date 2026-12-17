@@ -93,7 +93,7 @@ class EmailDeliveryTests(unittest.TestCase):
         self.assertEqual(self.verify(first), "400 Bad Request")
         self.assertEqual(self.verify(self.token()), "400 Bad Request")
 
-    def test_failed_password_reset_keeps_original_and_generic_response(self):
+    def test_failed_password_reset_is_generic_and_new_request_revokes_old_codes(self):
         self.register()
         self.assertEqual(self.verify(self.token()), "200 OK")
 
@@ -101,17 +101,45 @@ class EmailDeliveryTests(unittest.TestCase):
             result = self.call("/api/auth/password/reset/request", "POST", {"email": email})
             return result["status"], result["json"]
 
+        def code():
+            return re.search(r"驗證碼：([0-9]{8})", self.mail.call_args.args[2]).group(1)
+
+        def verify_reset(challenge, value):
+            return self.call("/api/auth/password/reset/verify", "POST", {
+                "challenge": challenge, "code": value})["status"]
+
+        def shape(result):
+            status, body = result
+            return status, set(body), body["ok"], body["expires_in"], isinstance(body["challenge"], str)
+
         success = request(self.email)
-        first = self.token("reset")
+        first_challenge = success[1]["challenge"]
+        first_code = code()
+        self.assertIn('<html lang="zh-HK">', self.mail.call_args.args[3])
+        self.assertIn('驗證碼：' + first_code, self.mail.call_args.args[2])
+        for term in ('設計測試', '示例', '測試按鈕', 'example.invalid', '4821 9653'):
+            self.assertNotIn(term, self.mail.call_args.args[2] + self.mail.call_args.args[3])
         self.mail.side_effect = TimeoutError()
         with self.assertLogs(app.__name__, level="WARNING"):
             failed = request(self.email)
-        self.assertEqual(failed, ("200 OK", {"ok": True}))
-        self.assertEqual(failed, success)
-        self.assertEqual(failed, request("unknown@example.com"))
-        self.assertEqual(self.reset(self.token("reset")), "400 Bad Request")
-        self.assertEqual(self.reset(first), "200 OK")
-        self.assertEqual(self.reset(first), "400 Bad Request")
+        failed_challenge = failed[1]["challenge"]
+        failed_code = code()
+        calls_before_unknown = self.mail.call_count
+        unknown = request("unknown@example.com")
+        self.assertEqual(self.mail.call_count, calls_before_unknown)
+        self.assertEqual(shape(success), ("200 OK", {"ok", "challenge", "expires_in"}, True, 600, True))
+        self.assertEqual(shape(failed), shape(success))
+        self.assertEqual(shape(unknown), shape(success))
+        self.assertEqual(verify_reset(first_challenge, first_code), "400 Bad Request")
+        self.assertEqual(verify_reset(failed_challenge, failed_code), "400 Bad Request")
+        self.mail.side_effect = None
+        final = request(self.email)
+        verified = self.call("/api/auth/password/reset/verify", "POST", {
+            "challenge": final[1]["challenge"], "code": code()})
+        self.assertEqual(verified["status"], "200 OK")
+        proof = verified["json"]["token"]
+        self.assertEqual(self.reset(proof), "200 OK")
+        self.assertEqual(self.reset(proof), "400 Bad Request")
 
     def test_email_change_requires_current_password_and_confirms_via_new_address(self):
         self.register()

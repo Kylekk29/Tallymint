@@ -102,3 +102,16 @@ class ProductionConfigTests(unittest.TestCase):
             msg = smtp.send_message.call_args.args[0]
             self.assertEqual(str(msg["Reply-To"]), "support@example.com")
             self.assertEqual(str(msg["To"]), "shop@example.com")
+
+    def test_smtp_adds_html_alternative_when_supplied(self):
+        with patch.dict(os.environ, TALLY_SMTP_PORT="587"), patch.object(app.smtplib, "SMTP") as client:
+            app.validate_production_config()
+            app.send_email("shop@example.com", "Verify", "Plain body", "<p>HTML body</p>")
+            smtp = client.return_value.__enter__.return_value
+            message = smtp.send_message.call_args.args[0]
+            self.assertTrue(message.is_multipart())
+            types = [part.get_content_type() for part in message.walk()]
+            self.assertIn("text/plain", types)
+            self.assertIn("text/html", types)
+            html = next(part for part in message.walk() if part.get_content_type() == "text/html")
+            self.assertIn("HTML body", html.get_content())

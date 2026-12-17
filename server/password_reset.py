@@ -2,6 +2,7 @@
 import hashlib
 import re
 import secrets
+import email_templates
 
 EMAIL_TTL = 600
 PROOF_TTL = 300
@@ -89,8 +90,11 @@ def route(app, c, e, p, send):
         c.commit()
         if issued:
             code, secret, previous = issued
-            app.deliver_email_link(c, 'reset-code', secret, previous, row['email'], '重設你的 Tallymint 密碼',
-                                   '你的電郵驗證碼：' + code + '\n\n驗證碼 10 分鐘內有效，只可使用一次。請在原本的重設密碼頁面輸入。切勿向任何人透露驗證碼。如非本人操作，請忽略此郵件。')
+            message = email_templates.password_reset(
+                code, (app.json.loads(row['document']).get('data') or {}).get('ownerName', ''),
+                getattr(app, 'ORIGIN', ''))
+            app.deliver_email_link(c, 'reset-code', secret, previous, row['email'], message.subject,
+                                   message.text, message.html)
         # Do not disclose whether an account exists, has MFA, or received mail.
         return send('200 OK', {'ok': True, 'challenge': challenge, 'expires_in': EMAIL_TTL})
 

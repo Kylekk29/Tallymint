@@ -67,11 +67,12 @@ function modal(title,html,fn,{registration=false}={}){
   try{await fn(Object.fromEntries(new FormData(e.target)),button)}catch(x){fail(x)}
   finally{if(submittingForm===form)submittingForm=null;form.removeAttribute?.('aria-busy');if(button){button.disabled=false;button.textContent=original}}
  };
- if(!box.open)box.showModal();box.scrollTop=0;box.querySelector('#modal-title').focus?.({preventScroll:true});
+ if(!box.open){box.showModal();if(typeof document!=='undefined')document.body?.classList?.add('modal-open')}box.scrollTop=0;box.querySelector('#modal-title').focus?.({preventScroll:true});
 }
 function closeBox(){
  const box=$('dialog'),opener=modalOpener;modalOpener=null;
  if(box.open)box.close();box.innerHTML='';stopScan();
+ if(typeof document!=='undefined')document.body?.classList?.remove('modal-open');
  if(opener?.isConnected)opener.focus?.({preventScroll:true});
  else if(opener?.dataset?.do){const replacement=$$('[data-do]').find(el=>el.dataset?.do===opener.dataset.do&&el.getClientRects?.().length);replacement?.focus?.({preventScroll:true})}
 }
@@ -422,16 +423,14 @@ async function emailChangeDialog(){
    const result=await cloud('/api/auth/email/change/request','POST',{email:f.email.trim(),password:f.password,code:(f.code||'').trim()});
    if(session!==owner)return;
    modal('確認新登入電郵',sub('已寄出確認連結到 '+esc(result.pending_email)+(meta.email_verified?'。確認前，舊登入電郵仍然有效。':'。確認新電郵後才可開始使用店務功能。'))+
-    sub(signupOptions.preview_mail?'開發模式：請在 server 終端或 .tallymint-local/dev-server.out.log 查看 [TEST MAIL] 連結。':'請查看新電郵的收件箱及垃圾郵件。')+
+    sub('請查看新電郵的收件箱及垃圾郵件。')+
     btn('verifyPaste','貼上確認連結／代碼','primary wide')+btn('close','關閉','wide'));
   });
 }
 function showEmailVerification(deliveryFailed=false){
- const message=deliveryFailed?'帳戶已建立。驗證郵件暫時未能寄出，可以在這裡重試。':signupOptions.preview_mail
-  ?'請在執行 python main.py 的終端機或 .tallymint-local/dev-server.out.log 查看 [TEST MAIL] 驗證連結（開發模式不會寄出真郵件）。'
-  :'請在登入電郵的收件箱開啟驗證連結。未收到時，可先查看垃圾郵件。'
+ const message=deliveryFailed?'帳戶已建立。驗證郵件暫時未能寄出，可以在這裡重試。':'請在登入電郵的收件箱開啟驗證連結。未收到時，可先查看垃圾郵件。'
  modal('請先驗證店舖電郵',sub(message)+sub('驗證連結有效期為 24 小時。')+
-  '<p id="verifyStatus" role="status"></p>'+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide')+
+  '<p id="verifyStatus" role="status"></p>'+btn('verifyEmail','重新寄出驗證郵件','primary wide')+
   btn('verifyPaste','貼上驗證連結／代碼','wide')+
   (session?.managed&&session.role==='owner'&&!session.staff?btn('emailChange','電郵地址填錯？更正電郵','wide'):'')+
   btn('supportDesk','使用協助','ghost wide')+btn('out','登出','ghost wide'));
@@ -541,7 +540,7 @@ function forgot(prefill=''){
 }
 function resetEmailCode(challenge,email){
  return modal('驗證電郵',recoveryProgress('email')+
-  sub(signupOptions.preview_mail?'本機測試：請在伺服器 [TEST MAIL] 輸出查看驗證碼。':'如帳戶符合資格，驗證碼會寄到 '+esc(email)+'。請查看收件箱及垃圾郵件。')+
+  sub('如帳戶符合資格，驗證碼會寄到 '+esc(email)+'。請查看收件箱及垃圾郵件。')+
   sub('驗證碼為 8 位數字，10 分鐘內有效，只可使用一次。')+
   '<div class="recovery-code">'+input('email_code','電郵驗證碼','','text','required maxlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"')+'</div>'+
   submit('驗證電郵')+btn('forgot','重新索取驗證碼','ghost wide')+btn('accountRecovery','收不到驗證碼？電郵聯絡客服','ghost wide'),async f=>{
@@ -2790,7 +2789,7 @@ if(a==='verifyEmail'&&session){
    const ent=await cloud('/api/entitlement')
    if(session===owner&&ent.email_verified){applyEntitlement(ent);closeBox();render();toast('店舖電郵已驗證')}
   }else{
-   const message=signupOptions.preview_mail?'已在本機產生新驗證連結':'驗證郵件已重新寄出';
+    const message='驗證郵件已重新寄出';
    if(status?.isConnected)status.textContent=message;
    toast(message);cooldown=60;
   }
@@ -2871,7 +2870,7 @@ if(a==='newBilling'&&session){
 
   return modal('套用優惠碼查價',input('code','優惠碼','','text','required maxlength="40" autocomplete="off" autocapitalize="characters"')+'<label>方案<select name="plan">'+priced.map(k=>'<option value="'+esc(k)+'">'+esc(plans[k].name||k.toUpperCase())+' · '+dollars(plans[k].price_minor)+'</option>').join('')+'</select></label>'+sub('優惠碼只改變 Tallymint 訂閱應付價格，不會自動開通服務；實際付款仍須人工核對。')+submit('計算優惠價')+btn('billing','返回訂閱','ghost wide'),async f=>{
    const r=await cloud('/api/commercial/coupon/quote','POST',{code:f.code.trim(),plan:f.plan}),q=r.quote
-   modal('優惠報價',panel(line(grow('<b>'+esc(q.name)+'</b><br>'+sub('優惠碼 '+esc(q.code)))+dollars(q.payable_minor)),'stack')+line('原價 '+dollars(q.original_minor))+line('優惠減免 '+dollars(q.discount_minor))+line('應付 <b>'+dollars(q.payable_minor)+'</b>')+sub('優惠有效至 '+dt(q.valid_until*1000)+' HKT；優惠期後正常價 '+dollars(q.normal_price_minor)+'；本店餘額 '+q.remaining_shop+' 次。')+(r.pricing_approved?'':'<p class="info">目前為測試價，尚未開放正式付款。</p>')+sub('此報價只供核對，未扣減名額、未開通服務。')+btn('billing','返回訂閱','ghost wide'))
+   modal('優惠報價',panel(line(grow('<b>'+esc(q.name)+'</b><br>'+sub('優惠碼 '+esc(q.code)))+dollars(q.payable_minor)),'stack')+line('原價 '+dollars(q.original_minor))+line('優惠減免 '+dollars(q.discount_minor))+line('應付 <b>'+dollars(q.payable_minor)+'</b>')+sub('優惠有效至 '+dt(q.valid_until*1000)+' HKT；優惠期後正常價 '+dollars(q.normal_price_minor)+'；本店餘額 '+q.remaining_shop+' 次。')+(r.pricing_approved?'':'<p class="info">目前價格尚未批准對外公布，尚未開放正式付款。</p>')+sub('此報價只供核對，未扣減名額、未開通服務。')+btn('billing','返回訂閱','ghost wide'))
   })
  }
  if(a==='redeemCode'&&session){

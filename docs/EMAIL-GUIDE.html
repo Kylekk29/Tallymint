@@ -81,12 +81,12 @@ TALLY_REQUIRE_EMAIL_VERIFICATION=1</code></pre>
 <section id="test">
 <h2>先本機試，再用正式信箱驗收</h2>
 <ol>
-<li>用 <code>python main.py</code> 啟動後打開 <a href="https://localhost:8000/app#register">Tallymint 註冊頁</a>。如改過埠，使用啟動視窗顯示嘅網址。用測試資料，喺啟動視窗搵 <code>TEST MAIL</code>，試驗證同忘記密碼。本機測試信只會顯示喺日誌。</li>
+<li>用 <code>python main.py</code> 啟動後打開 <a href="https://localhost:8000/app#register">Tallymint 註冊頁</a>。如改過埠，使用啟動視窗顯示嘅網址。用虛構資料，喺啟動視窗搵 <code>[LOCAL EMAIL PREVIEW — NOT SENT]</code>，再驗證同忘記密碼。本機電郵只會顯示喺日誌。</li>
 <li>VPS 上線後用第二個信箱註冊。收到信後，核對寄件地址同連結係咪 <code>https://tallymint.shop</code>；再測一次重設密碼。</li>
 <li>用第二個信箱寄一封測試來信去 <code>info@tallymint.shop</code>，再用你揀嘅網頁信箱或 App 覆信。喺第二個信箱確認回信嘅寄件地址符合預期。測試系統信嘅 Reply 去向。</li>
 </ol>
 <details><summary>睇驗證信示範</summary><div class="message"><p><strong>主旨</strong>　驗證你的 Tallymint 店舖電郵</p><p>你好！請開啟郵件內嘅連結完成驗證。連結 24 小時內有效。</p><small>示範。實際信件先會包含可用連結。</small></div></details>
-<details><summary>睇重設密碼信示範</summary><div class="message"><p><strong>主旨</strong>　重設你的 Tallymint 密碼</p><p>你的電郵驗證碼：01234567（示例）。請在原本的重設密碼頁輸入驗證碼，10 分鐘內有效，只可用一次。</p><small>示範。無提出重設要求可忽略。</small></div></details>
+<details><summary>睇重設密碼信示範</summary><div class="message"><p><strong>主旨</strong>　重設你的 Tallymint 密碼</p><p>我們收到密碼重設要求。請在 Tallymint 輸入 8 位數字驗證碼，10 分鐘內有效，只可用一次。</p><small>如已啟用雙重認證，驗證電郵後仍須完成該步驟。無提出重設要求可忽略。</small></div></details>
 <p>繼續部署時，跟 <a href="VPS.md">VPS 手冊</a>設定網域、HTTPS、Nginx 同備份。店主操作可睇 <a href="MERCHANT-GUIDE.md">店主手冊</a>。</p>
 </section>
 </main>

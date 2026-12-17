@@ -34,9 +34,9 @@ from development import DevelopmentServer
 app.mail_ready = lambda: True
 
 
-def capture(to, subject, body):
+def capture(to, subject, body, html_body=None):
     with (root / "mail.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(dict(to=to, subject=subject, body=body)) + "\n")
+        f.write(json.dumps(dict(to=to, subject=subject, body=body, html=html_body)) + "\n")
 
 
 app.send_email = capture

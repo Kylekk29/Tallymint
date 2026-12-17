@@ -577,8 +577,11 @@ async function test(){
  console.log('PASS product large image is available to viewer and owner');
  const wording=JSON.parse(run(`JSON.stringify({pickup:orderStatus({state:'paid',ship:'自取'}),ship:orderStatus({state:'paid',ship:'順豐送貨'}),state:states.paid})`));
  assert.deepEqual(wording,{pickup:'已付款待交收',ship:'已付款待交收',state:'已付款待交收'});
- for(const file of ['ui.js','web/landing.html']){const src=fs.readFileSync(file,'utf8');for(const term of ['待寄件','待交付','待自取'])assert.ok(!src.includes(term),file+' still has '+term)}
- console.log('PASS paid-awaiting-delivery status terminology is unified');
+ const statusSource=fs.readFileSync('ui.js','utf8'),landingSource=fs.readFileSync('web/landing.html','utf8');
+ const statesSource=(statusSource.match(/states=\{[^}]*\}/)||[''])[0],statusFn=statusSource.slice(statusSource.indexOf('function orderStatus('),statusSource.indexOf('function preorderEnabled('));
+ for(const [file,src] of [['ui.js states',statesSource],['ui.js orderStatus',statusFn],['web/landing.html',landingSource]])for(const term of ['待寄件','待交付','待自取'])assert.ok(!src.includes(term),file+' still has '+term);
+ assert.ok(statusSource.includes("summary('待寄件',w.shipping.length,'shipfilter:shipping')")&&statusSource.includes("summary('待交收',w.pickup.length,'shipfilter:pickup')"),'V2 Today task categories must stay explicit');
+ console.log('PASS paid-awaiting-delivery status terminology is unified; V2 Today categories distinguish shipping and pickup');
  const uiSrc=fs.readFileSync('ui.js','utf8'),adminSrc=fs.readFileSync('web/admin.html','utf8'),landingSrc=fs.readFileSync('web/landing.html','utf8');
  assert.ok(uiSrc.includes('stroke-width="1.8"')&&uiSrc.includes('aria-hidden="true"'));
  assert.ok(adminSrc.includes('stroke-width:1.8;stroke-linecap:round')&&!adminSrc.includes('stroke-width:1.7;'));

@@ -258,10 +258,10 @@ def run_development_server(argv=None, *, build_assets=None):
             os.environ["TALLY_DEV_INSECURE_HTTP"] = "1"
         sys.path.insert(0, str(ROOT))
         from server import app
-        app.PREVIEW_MAIL = True
         app.mail_ready = lambda: True
-        app.send_email = lambda to, subject, body: print(
-            "\n[TEST MAIL — NOT DELIVERED]\n" + subject + "\n" + body, flush=True)
+        def local_email(to, subject, body, html_body=None):
+            print("\n[LOCAL EMAIL PREVIEW — NOT SENT]\nTo: " + to + "\n" + subject + "\n" + body, flush=True)
+        app.send_email = local_email
         app.init()
         if args.reset_admin_password:
             import getpass
@@ -305,7 +305,7 @@ def run_development_server(argv=None, *, build_assets=None):
         else:
             print("Temporary admin password:", password, flush=True)
             print("Set your permanent password in Admin > Security after login.", flush=True)
-        print("Use fictional data. Test emails appear here.", flush=True)
+        print("Use fictional data. Local emails appear here.", flush=True)
         print("Database:", data/"tallymint.sqlite3", flush=True)
         print("Database resets on exit." if disposable else "Local records survive restart.", flush=True)
         with make_server(args.host, args.port, application, server_class=DevelopmentServer) as server:

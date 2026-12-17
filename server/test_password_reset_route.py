@@ -38,7 +38,7 @@ class ResetRouteTests(unittest.TestCase):
         self.counts[key] = self.counts.get(key, 0)+1
         return self.counts[key] <= limit
 
-    def deliver(self, c, kind, secret, previous, to, subject, body):
+    def deliver(self, c, kind, secret, previous, to, subject, body, html_body=None):
         self.mail.append(body)
         return True
 

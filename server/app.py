@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 def _allowed_origin_set():
  values={ORIGIN}
@@ -369,7 +369,6 @@ def entitlement(r,c=None,policy=None):
  snap=commercial_policy.shop_limits(c,r["user"],plan) if (c is not None and active) else None
  limits=snap if snap else commercial_policy.plan_limits(policy,plan,modern)
  return {"active":active,"plan":plan,"status":r["status"],"until":r["until"]*1000,"revision":r["revision"],"limits":limits,"document_storage":{"encoded_bytes":document_usage(r),"limit_bytes":document_limit(r)},"email_verified":bool(r["email_verified"]),"stripe_enabled":stripe_enabled(),"policy_version":policy.get("version",commercial_policy.DEFAULT_VERSION)}
-PREVIEW_MAIL=False
 EMAIL_PREFERENCES=("marketing_email","update_email")
 def save_email_preferences(c,user,choices):
  c.execute("""INSERT INTO email_preferences(user,marketing_email,update_email,updated)
@@ -378,7 +377,7 @@ def save_email_preferences(c,user,choices):
               updated=excluded.updated""",(user,choices["marketing_email"],choices["update_email"],now()))
 
 def mail_ready():return bool(os.environ.get("TALLY_SMTP_HOST") and os.environ.get("TALLY_SMTP_FROM"))
-def send_email(to,subject,body):
+def send_email(to,subject,body,html_body=None):
  host=os.environ.get("TALLY_SMTP_HOST","");sender=os.environ.get("TALLY_SMTP_FROM","")
  if not host or not sender:raise RuntimeError("電郵服務尚未設定")
  port=int(os.environ.get("TALLY_SMTP_PORT","587"))
@@ -389,6 +388,7 @@ def send_email(to,subject,body):
  reply_to=os.environ.get("TALLY_SMTP_REPLY_TO","").strip()
  if reply_to:msg["Reply-To"]=reply_to
  msg.set_content(body)
+ if html_body:msg.add_alternative(html_body,subtype="html")
  if port==465:connection=smtplib.SMTP_SSL(host,port,timeout=20,context=ssl.create_default_context())
  else:connection=smtplib.SMTP(host,port,timeout=20)
  with connection as smtp:
@@ -406,10 +406,10 @@ def prepare_email_link(c,user,kind):
  c.execute("INSERT INTO email_tokens VALUES(?,?,?,?)",(digest(token),user,kind,created+(1800 if kind=="reset" else 86400)))
  return token,previous
 
-def deliver_email_link(c,kind,token,previous,to,subject,body):
+def deliver_email_link(c,kind,token,previous,to,subject,body,html_body=None):
  # The issuing transaction is committed. Only retire known hashes, never
  # reinsert a link consumed or revoked by a concurrent request.
- try:send_email(to,subject,body)
+ try:send_email(to,subject,body,html_body)
  except Exception:
   logging.getLogger(__name__).warning("Email delivery failed (%s)",kind)
   c.execute("DELETE FROM email_tokens WHERE hash=?",(digest(token),))
@@ -777,7 +777,7 @@ def application(e,start):
   try:
    with db() as c:pol=commercial_policy.public(c)
   except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
-  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"support_email":support_email(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"v2_handoff":experience_v2.enabled(sys.modules[__name__],"handoff"),"v2_catalogue":experience_v2.enabled(sys.modules[__name__],"catalogue"),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"support_email":support_email(),"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"v2_handoff":experience_v2.enabled(sys.modules[__name__],"handoff"),"v2_catalogue":experience_v2.enabled(sys.modules[__name__],"catalogue"),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -880,7 +880,8 @@ def application(e,start):
      repeated=email_lifecycle.complete_email_change(c,current,new_email,claim_verified_trial)
      audit(c,"email.changed",row["user"],"login email changed");c.commit()
      if old_email and old_email.lower()!=new_email.lower():
-      try:send_email(old_email,"Tallymint 登入電郵已更改","你的 Tallymint 登入電郵已經更改。如非本人操作，請立即聯絡 Tallymint 支援，並檢查帳戶安全。")
+      message=email_templates.email_changed((json.loads(current["document"]).get("data") or {}).get("ownerName",""),ORIGIN)
+      try:send_email(old_email,message.subject,message.text,message.html)
       except Exception:logging.getLogger(__name__).warning("Previous email change notification failed")
      return send("200 OK",{"ok":True,"email_changed":True,"trial_used":repeated})
     repeated=claim_verified_trial(c,row["user"])
@@ -958,7 +959,8 @@ def application(e,start):
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
      result={"file":f,"revision":1,"entitlement":entitlement(r,c),"server_time":now()*1000}
      if require_verify:
-      result["verification_mail_sent"]=deliver_email_link(c,"verify",verify_token,previous,email,"驗證你的 Tallymint 店舖電郵",f"你好！請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}\n\n如果你沒有建立 Tallymint 帳戶，請忽略此郵件。")
+      message=email_templates.verification(verify_url(verify_token),(f.get("data") or {}).get("ownerName",""),ORIGIN)
+      result["verification_mail_sent"]=deliver_email_link(c,"verify",verify_token,previous,email,message.subject,message.text,message.html)
      return send("201 Created",result,[h])
     r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not r and staff_login:return staff.login(sys.modules[__name__],c,e,u,pw,send)
@@ -1294,7 +1296,8 @@ def application(e,start):
     if current["email_verified"] and not force:c.rollback();return send("200 OK",{"ok":True,"verified":True})
     if not current["email"] or not mail_ready():c.rollback();return send("503 Service Unavailable",{"error":"未設定有效聯絡電郵或郵件服務"})
     verify_token,previous=prepare_email_link(c,current["user"],"verify");c.commit()
-    if not deliver_email_link(c,"verify",verify_token,previous,current["email"],"驗證你的 Tallymint 店舖電郵",f"請開啟以下連結完成電郵驗證（24 小時內有效）：\n\n{verify_url(verify_token)}"):
+    message=email_templates.verification(verify_url(verify_token),(json.loads(current["document"]).get("data") or {}).get("ownerName",""),ORIGIN)
+    if not deliver_email_link(c,"verify",verify_token,previous,current["email"],message.subject,message.text,message.html):
      return send("503 Service Unavailable",{"error":"驗證郵件未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True})
    if path=="/api/auth/email/change/request" and method=="POST":
@@ -1317,7 +1320,8 @@ def application(e,start):
      c.rollback();return send("403 Forbidden",{"error":"請輸入有效的雙重認證碼或復原碼"})
     email_lifecycle.revoke_verification_links(c,r["user"])
     change_token,previous=prepare_email_link(c,r["user"],"email_change:"+new_email);c.commit()
-    if not deliver_email_link(c,"email_change",change_token,previous,new_email,"確認你的 Tallymint 新登入電郵",f"請開啟以下連結確認更改 Tallymint 登入電郵（24 小時內有效）：\n\n{verify_url(change_token)}\n\n確認前舊登入電郵仍然有效。如非本人操作，請忽略此郵件。"):
+    message=email_templates.email_change(verify_url(change_token),(json.loads(current["document"]).get("data") or {}).get("ownerName",""),ORIGIN)
+    if not deliver_email_link(c,"email_change",change_token,previous,new_email,message.subject,message.text,message.html):
      return send("503 Service Unavailable",{"error":"確認電郵未能寄出，請稍後重試"})
     return send("200 OK",{"ok":True,"pending_email":new_email})
    if path=="/api/auth/migrate" and method=="POST":

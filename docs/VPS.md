@@ -96,7 +96,7 @@ location / {
 
 ## 3. 開放前驗收
 
-- 從外部測試 HTTPS 的 /api/health 回傳 status ok，/api/signup/options 回傳 managed_accounts、open_signup、email_ready 均為 true，preview_mail 為 false。確認公網無法直接連入 5555。健康檢查不會實寄電郵。
+- 從外部測試 HTTPS 的 /api/health 回傳 status ok，/api/signup/options 回傳 managed_accounts、open_signup、email_ready 均為 true。確認公網無法直接連入 5555。健康檢查不會實寄電郵。
 - 首次從受限網絡開啟 `/admin`，以 `TALLY_ADMIN_TOKEN` 進入設定模式。模式內只可設定管理員，不可操作商戶授權。於「安全設定」設定自訂共用密碼，重新登入後選「啟用個人管理員及雙重驗證」。以獨立個人密碼和驗證器完成註冊後，再以個人帳號、密碼及新驗證碼登入。確認初始密鑰及舊共用密碼均已失效，再測試營運功能。商戶也應保存各自的一次性復原碼。
 - 用兩個測試店舖及測試收件箱，核對自動分配網址、拒絕正規化後的重複店名、收到驗證信、註冊起計 14 日、忘記密碼、兩店隔離、員工權限及撤銷。另核對舊店原到期日及網址，並在手機和桌面操作。
 - 用虛構商品測試圖片、開單、收款、扣庫、退款、分次退貨、匯出、斷線重試、授權及到期。核對庫存及現金各只變動一次。
