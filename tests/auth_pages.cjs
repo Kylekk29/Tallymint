@@ -474,14 +474,16 @@ async function runOpenFlow() {
         owner: '重複名稱測試', store: '另一店名', user: first.user,
         email: 'new-login@example.test', password: 'AuthConflictPass123!'
       }, false);
-      await conflict.locator('#register-message').filter({ hasText: '登入名稱或登入電郵已被使用' }).waitFor();
+      await conflict.locator('#register-message').filter({ hasText: '此登入名稱已被使用' }).waitFor();
       assert.equal(await conflict.locator('#store-name').inputValue(), '另一店名');
       assert.equal(await conflict.locator('#account-email').inputValue(), 'new-login@example.test');
+      assert.equal(await conflict.locator('#login-name').getAttribute('aria-invalid'), 'true');
       await conflict.locator('#login-name').fill('freshlogin');
       await conflict.locator('#account-email').fill(first.email);
       await conflict.locator('#register-submit').click();
-      await conflict.locator('#register-message').filter({ hasText: '登入名稱或登入電郵已被使用' }).waitFor();
+      await conflict.locator('#register-message').filter({ hasText: '此登入電郵已被使用' }).waitFor();
       assert.equal(await conflict.locator('#store-name').inputValue(), '另一店名');
+      assert.equal(await conflict.locator('#account-email').getAttribute('aria-invalid'), 'true');
     } finally { await conflictContext.close(); }
     console.log('PASS duplicate login name and duplicate email are rejected while form values survive');
 

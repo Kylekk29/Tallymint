@@ -396,7 +396,14 @@ a:hover{text-decoration:underline}
       }
     } catch (error) {
       if (error.status === 409) {
-        setMessage("register-message", "登入名稱或登入電郵已被使用，或邀請碼無效／已過期。請檢查資料後再試。");
+        setMessage("register-message", error.message || "資料已被使用或無效，請檢查後再試。");
+        const field = error.data && error.data.field;
+        const target = field === "user" ? $("login-name") : field === "email" ? $("account-email") : field === "invite" ? $("invite-code") : null;
+        if (target) {
+          target.setAttribute("aria-invalid", "true");
+          target.addEventListener("input", () => target.removeAttribute("aria-invalid"), { once: true });
+          target.focus();
+        }
       } else if (error.status === 429) {
         setMessage("register-message", "註冊嘗試太頻繁，請稍後再試。");
       } else if (error.status === 503) {

@@ -147,7 +147,12 @@ class ShopSlugTests(SlugFixture, unittest.TestCase):
         duplicate_login = self.payload("Different Shop", user="unique-login")
         conflict = self.call("/api/register", "POST", duplicate_login)
         self.assertEqual(conflict["status"], "409 Conflict")
+        self.assertEqual((conflict["json"]["code"], conflict["json"]["field"]), ("login_name_taken", "user"))
         self.assertEqual(self.call("/api/register", "POST", duplicate_login)["status"], "409 Conflict")
+        duplicate_email = self.payload("Different Shop", user="email-conflict-login", email=first["email"])
+        email_conflict = self.call("/api/register", "POST", duplicate_email)
+        self.assertEqual(email_conflict["status"], "409 Conflict")
+        self.assertEqual((email_conflict["json"]["code"], email_conflict["json"]["field"]), ("email_taken", "email"))
         same_name = self.payload("Repeated Shop", user="another-login")
         self.assertEqual(self.call("/api/register", "POST", same_name)["status"], "201 Created")
 

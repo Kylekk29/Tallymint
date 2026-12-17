@@ -41,7 +41,7 @@ class EmailLifecycleApiTests(unittest.TestCase):
             self.assertEqual(self.change(ck,"shop.name+alias@gmail.com","wrong-password")["status"].split()[0],"403")
             self.assertEqual(self.change(ck,"shop.name+alias@gmail.com")["status"].split()[0],"200")
             new=self.token(mail,"verify")
-            self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
+            self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"200")
             self.assertEqual(self.confirm(old)["status"].split()[0],"400")
             result=self.confirm(new)
             self.assertEqual(result["status"].split()[0],"200",result)

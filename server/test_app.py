@@ -33,7 +33,8 @@ class ApiTests(unittest.TestCase):
    request=dict(revision=2,lines=[dict(id="SKU1",qty=2)],fee=50,mode="percent",value=5000,overrides={})
    with patch.dict(os.environ,{"TALLY_ORDER_PRICING_PREVIEW":"1"}):
     self.assertEqual(self.call(route,"POST",request)["status"].split()[0],"401")
-    self.assertEqual(self.call(route,"POST",request,ck)["status"].split()[0],"403")
+    # Verification is deferred: this request reaches normal revision checks.
+    self.assertEqual(self.call(route,"POST",request,ck)["status"].split()[0],"409")
    token=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
    self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":token})["status"].split()[0],"200")
    data["items"]=[dict(id="SKU1",sku="BAG-1",name="Bag",color="White",size="M",price=101,cost=20,stock=2,low=1,img="")]
@@ -156,7 +157,7 @@ class ApiTests(unittest.TestCase):
    self.assertTrue(self.call("/api/register","POST",replay)["status"].startswith("409"))
    self.assertIn("/app#verify=",mail.call_args.args[2])
    self.assertEqual(result["json"]["entitlement"]["limits"],{"items":30,"orders":-1})
-   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"403")
+   self.assertEqual(self.call("/api/shop",cookie=ck)["status"].split()[0],"200")
    import re
    verify=re.search(r"verify=([A-Za-z0-9_-]+)",mail.call_args.args[2]).group(1)
    self.assertEqual(self.call("/api/auth/verify/confirm","POST",{"token":verify})["status"].split()[0],"200")

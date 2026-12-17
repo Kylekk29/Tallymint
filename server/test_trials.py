@@ -86,7 +86,9 @@ class PublicTrialTests(unittest.TestCase):
         path = "/api/email/preferences"
         owner = self.register("owner", "merchant@example.com", marketing_email=True)
         cookie = owner[0]
-        self.assertEqual(self.call(path, cookie=cookie)["status"], "403 Forbidden")
+        unverified = self.call(path, cookie=cookie)
+        self.assertEqual(unverified["status"], "200 OK")
+        self.assertEqual(unverified["json"], {"marketing_email": True, "update_email": False})
         self.verify(owner)
         self.assertEqual(self.call(path, cookie=cookie)["json"],
                          {"marketing_email": True, "update_email": False})

@@ -516,14 +516,14 @@ async function test(){
    d=blank('Verify UI');
    session={user:'v',role:'owner',staff:false,managed:true,actor:'v',displayName:'V',entitlement:{active:true,plan:'trial',until:Date.now()+86400000,email_verified:false,limits:{}}};
    const h=settings();
-   const r={section:h.includes('帳戶電郵'),unverified:h.includes('未驗證'),guide:h.includes('重新寄出驗證電郵'),paste:h.includes('data-do="verifyPaste"'),onboardingHidden:!h.includes('data-do="onboarding"')};
+   const r={section:h.includes('帳戶電郵'),unverified:h.includes('未驗證'),guide:h.includes('重新寄出驗證電郵'),paste:h.includes('data-do="verifyPaste"'),onboardingHidden:!h.includes('data-do="onboarding"'),emailChange:!!h.includes('data-do="emailChange"')};
    showEmailVerification();r.popupPaste=document.querySelector('dialog').innerHTML.includes('data-do="verifyPaste"');closeBox();
    verifyTokenDialog();r.tokenInput=document.querySelector('dialog').innerHTML.includes('name="verifyToken"');closeBox();
    r.handler=typeof verifyTokenDialog==='function';
    return JSON.stringify(r);
   }finally{({d,session,pro}=saved)}
  })()`));
- assert.deepEqual(verifyUi,{section:true,unverified:true,guide:true,paste:true,onboardingHidden:true,popupPaste:true,tokenInput:true,handler:true});
+  assert.deepEqual(verifyUi,{section:true,unverified:true,guide:true,paste:true,onboardingHidden:false,emailChange:true,popupPaste:true,tokenInput:true,handler:true});
  const vt=JSON.parse(run(`JSON.stringify({raw:verificationToken('Abc_123-x'),hash:verificationToken('https://x.test/app#verify=abc_123-X'),query:verificationToken('https://x.test/app?verify=querytok'),bad:verificationToken('https://x.test/app#other=1')})`));
  assert.deepEqual(vt,{raw:'Abc_123-x',hash:'abc_123-X',query:'querytok',bad:''});
  assert.ok(!fs.readFileSync('ui.js','utf8').includes('Stripe 訂閱'));

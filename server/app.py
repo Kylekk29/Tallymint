@@ -915,7 +915,12 @@ def application(e,start):
      if modern and (f["data"]["items"] or f["data"]["orders"] or f["data"]["money"] or f["data"]["methods"] or f["data"]["pre"] or f["data"]["moves"] or f["data"]["serial"] or f["data"].get("salesChannels") or f["data"].get("customers") or f["data"].get("preorderBatches")):return send("400 Bad Request",{"error":"請先建立新帳戶，再匯入商品或設定銷售渠道"})
      if require_verify and not mail_ready():return send("503 Service Unavailable",{"error":"電郵驗證已啟用，但 SMTP 郵件服務尚未設定"})
      c.execute("BEGIN IMMEDIATE");open_signup=os.environ.get("TALLY_OPEN_SIGNUP","0")=="1";inv=c.execute("SELECT * FROM invites WHERE hash=? AND expires>? AND until>?",(digest(token),now(),now())).fetchone() if token and not (modern and open_signup) else None
-     if (not open_signup and not inv) or shop_user_taken(c,u) or (email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email))):c.rollback();return send("409 Conflict",{"error":"邀請碼無效或帳號已存在"})
+     if not open_signup and not inv:
+      c.rollback();return send("409 Conflict",{"error":"邀請碼無效、已過期或已使用。","code":"invite_invalid","field":"invite"})
+     if shop_user_taken(c,u):
+      c.rollback();return send("409 Conflict",{"error":"此登入名稱已被使用，請更改登入名稱。","code":"login_name_taken","field":"user"})
+     if email and any(modern or managed(json.loads(x["document"])) for x in email_accounts(c,email)):
+      c.rollback();return send("409 Conflict",{"error":"此登入電郵已被使用，請直接登入或登入後更改登入電郵。","code":"email_taken","field":"email"})
      promo=p.get("partner_code","")
      if not isinstance(promo,str) or (promo.strip() and not (partner_promos_enabled() and modern and open_signup)):
       c.rollback();return send("400 Bad Request",{"error":"合作碼不適用"})

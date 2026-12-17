@@ -23,7 +23,7 @@ class PracticeTests(unittest.TestCase):
     def test_prerequisite(self):
         self.data['items']=[];self.shop['document']=json.dumps({'data':self.data});self.assertTrue(self.call('practice')[0].startswith('409'));self.assertFalse(o.practice_done(self.db,'a'))
     def test_auth_and_tenant(self):
-        self.assertTrue(self.call('practice',role='viewer')[0].startswith('403'));self.assertTrue(self.call('practice',staff=True)[0].startswith('403'));self.auth_shop={**self.shop,'user':'b'};self.assertTrue(self.call('practice')[0].startswith('401'));self.auth_shop={**self.shop,'email_verified':0};self.assertTrue(self.call('practice')[0].startswith('401'));self.assertFalse(o.practice_done(self.db,'a'))
+        self.assertTrue(self.call('practice',role='viewer')[0].startswith('403'));self.assertTrue(self.call('practice',staff=True)[0].startswith('403'));self.auth_shop={**self.shop,'user':'b'};self.assertTrue(self.call('practice')[0].startswith('401'));self.auth_shop={**self.shop,'email_verified':0};self.assertEqual(self.call()[0],'200 OK');self.assertFalse(o.practice_done(self.db,'a'))
     def test_skip_resume_restart_do_not_forge_practice(self):
         for action in ('advance','skip','resume','restart'):
             rev=self.call()[1]['revision']; self.assertEqual(self.call(action,rev)[0],'200 OK')

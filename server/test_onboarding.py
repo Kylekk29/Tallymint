@@ -75,7 +75,8 @@ class OnboardingTests(unittest.TestCase):
         other, _ = self.register("onboard-other", verify=False)
         initial = self.assert_success(self.call(PATH, cookie=owner))
         self.assertEqual(initial["next_step"], "profile_complete")
-        self.assertTrue(self.call(PATH, cookie=other)["status"].startswith("403"))
+        other_view = self.assert_success(self.call(PATH, cookie=other))
+        self.assertFalse(other_view["checklist"]["email_verified"])
         self.assertTrue(self.call(PATH, cookie=owner, headers={
             "HTTP_X_TALLY_WORKSPACE": "onboard-other",
         })["status"].startswith("401"))
