@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · V2 TM-01 mobile / TM-02 checklist / TM-03 follow-ups
+
+- Base HEAD: `824e8be463185bebb3f931c00dffd77305b835b9`. Prior CI runs 49964546970 and 49964546904 both failed; job logs returned HTTP 404 BlobNotFound on retry, so root cause is unknown. Do not claim the failures resolved.
+- Mobile owner navigation: 今日／開單／庫存／更多, with orders/settings/other existing routes in the more dialog. Viewer retains inventory and own-account direct entries, existing server authorization unchanged. Narrow desktop sidebar 184px, collapsed 76px. Browser assertions extended for independent scroll and mobile visibility.
+- Today: use existing dailyWork source; unique orders by ID, overlapping reasons, action hints and clickable category counts, six preview rows plus full-list dialog. Inventory alerts separate. No payment, order, expiration or stock mutation changes.
+- Onboarding: existing API/checklist remains authoritative; 0–3 actual task progress and next incomplete task CTA, separate demo link, existing skip/resume/restart. Server still counts first formal order, not demo practice, and profile completion uses owner name; do not claim V2 isolated practice completion or shop-name task implemented. No schema/auth changes.
+- Actual checks: JS syntax compilation of source and test files, isolated follow-up dedup/order fixture, onboarding real-progress fixture and owner/viewer mobile markup fixture PASS; baseline HTML exact parity and regenerated two HTML clients. Full build script, Node suites, browser, real devices and SMTP NOT RUN here; PWA v70. New exact CI to check after push. Production NO-GO.
+- Next: resolve CI and test live mobile/Today; design a server-backed isolated practice completion event that does not write real orders, then TM-04/05. No old tracker status promotion, production deployment or real charges.
+
 ## 2026-12-17 · Product Experience V2 / TM-01 initial shell
 
 - Base HEAD: `5bd77ad3698607735b2c84d55bb52b46f25d9c21`. New [V2 outcome roadmap](docs/PRODUCT_EXPERIENCE_V2_ROADMAP.md) supersedes the old 488-item queue for prioritization; retain historical evidence, validation and unresolved safety risks. No legacy status promotions.

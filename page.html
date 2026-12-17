@@ -418,4 +418,26 @@ dialog .hero.zoom{padding:0;border:0;width:100%;display:block;cursor:zoom-in}dia
  aside>.sidebar-shop,aside nav .nav-group,.sidebar-toggle{display:none}
  aside nav button .nav-label{white-space:nowrap}
 }
+
+/* V2: responsive navigation, unique follow-up rows and persisted onboarding display. */
+@media(min-width:761px) and (max-width:1190px){body{--sidebar-width:184px}body.sidebar-collapsed{--sidebar-width:76px}}
+@media(max-width:760px){aside nav .nav-more{max-width:none}aside nav>button{min-height:48px}}
+.follow-heading{padding:12px 16px 6px;display:grid;gap:8px}
+.follow-heading h3{font-size:16px}
+.follow-summaries{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px}
+.follow-summary{display:grid;justify-items:start;text-align:left;gap:2px;min-width:0;min-height:58px;padding:7px 10px;background:#f7faf8;border:1px solid var(--line);border-radius:8px;font-size:12px}
+.follow-summary b{font-size:20px;line-height:1.2}
+.follow-rows{padding:0 12px 8px}
+.follow-reasons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.follow-reasons .pill{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.follow-rows .work-value{display:grid;justify-items:end;text-align:right;gap:3px;white-space:normal}
+.onboard-progress{display:grid;gap:8px;padding:12px;background:#f1f7f3;border:1px solid var(--line);border-radius:10px}
+.onboard-progress progress{height:10px}
+.onboarding-checklist.onboard-tasks .onboard-task{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:start;gap:8px;padding:12px 0}
+.onboard-step{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pale);color:var(--ink);font-weight:700}
+.onboard-task .grow small,.onboard-practice small{display:block;margin-top:4px}
+.onboard-action{grid-column:2/-1}
+.onboard-action button{min-height:44px}
+.onboard-practice{display:grid;gap:5px;padding:12px;border:1px solid var(--line);border-radius:10px}
+@media(max-width:480px){.follow-heading{padding-inline:12px}.follow-summaries{grid-template-columns:repeat(2,minmax(0,1fr))}.follow-rows{padding-inline:8px}.onboard-task .pill{font-size:12px;padding-inline:6px}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside id="merchantSidebar"></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>

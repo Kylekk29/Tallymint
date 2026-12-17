@@ -200,6 +200,8 @@ async function test(){
  assert.ok(run("overview().indexOf('今日工作台')<overview().indexOf('收支走勢')"))
  assert.match(run("dailyDesk()"),/aria-label="今日新單，/)
  assert.match(run("dailyDesk()"),/class="work-item" data-do="order:/)
+ const follow=run(`(()=>{const a={id:'a'},b={id:'b'},c={id:'c'};return followUpOrders({expired:[],urgent:[a],due:[a,b],unpaid:[],shipping:[c],pickup:[]}).map(r=>({id:r.order.id,reasons:r.reasons,next:r.next}))})()`);
+ assert.deepEqual(JSON.parse(JSON.stringify(follow)),[{id:'a',reasons:['留貨快到期','留貨待付款'],next:'核對留貨'},{id:'b',reasons:['留貨待付款'],next:'核對收款'},{id:'c',reasons:['已付款待寄件'],next:'安排寄件'}]);
  assert.ok(run("overview().indexOf('今日工作台')<overview().indexOf('收支概況')"))
  run("tab=1;orderQuery='@sample';stage='all';render()")
  assert.match(run("orders()"),/value="@sample"/)

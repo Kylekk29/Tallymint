@@ -11,8 +11,9 @@ const fill=(p,name,value)=>p.locator('dialog [name="'+name+'"]').fill(value);
 async function auditPages(page,width){
  const pages=[[5,'營運總覽'],[0,'快速開單'],[8,'庫存管理'],[1,'訂單管理'],[4,'店舖設定'],[6,'客戶管理'],[7,'寄件及交收'],[2,'收支帳簿'],[3,'營運報表']];
  await page.setViewportSize({width,height:width<=760?844:900});
+ if(width<=760)assert.equal(await page.locator('aside nav button:visible').count(),4);
  for(const [tab,title] of pages){
-  const secondary=[6,7,2,3].includes(tab),nav=page.locator('nav [data-do="tab:'+tab+'"]');
+  const secondary=[1,4,6,7,2,3].includes(tab),nav=page.locator('nav [data-do="tab:'+tab+'"]');
   if(width<=760&&secondary){await page.locator('nav [data-do=more]').click();await page.locator('dialog [data-do="tab:'+tab+'"]').click()}
   else await nav.click();
   await heading(page,title);
@@ -34,6 +35,13 @@ async function auditPages(page,width){
  }
  if(width>760){
   const toggle=page.locator('[data-do="sidebarToggle"]');
+  const scrollCheck=await page.evaluate(()=>{
+   const nav=document.querySelector('aside nav'),before=window.scrollY;
+   nav.scrollTop=nav.scrollHeight;
+   const result={unchanged:window.scrollY===before,independent:getComputedStyle(nav).overflowY==='auto'};
+   nav.scrollTop=0;return result;
+  });
+  assert.deepEqual(scrollCheck,{unchanged:true,independent:true});
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('nav [data-do="tab:0"]').getAttribute('aria-label'),'開單');
@@ -172,7 +180,10 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.getByRole('button',{name:'關閉',exact:true}).click()
  console.log('PASS separate optional email choices and withdrawal')
  await p.getByRole('button',{name:'查看開店指引'}).click();
- await p.getByRole('dialog',{name:'開店指引'}).getByRole('button',{name:'稍後再看'}).click();
+ const guide=p.getByRole('dialog',{name:'開店指引'});
+ assert.equal(await guide.locator('progress').getAttribute('max'),'3');
+ assert.equal(await guide.locator('.onboard-task').count(),3);
+ await guide.getByRole('button',{name:'稍後再看'}).click();
  await p.getByRole('button',{name:'繼續指引'}).waitFor();
  await p.reload();await heading(p,'營運總覽');
  await p.getByRole('button',{name:'查看開店指引'}).click();

@@ -4,9 +4,9 @@ Owner-approved development direction, 2026-12-17. This is the new outcome-based 
 
 | ID | Priority | Outcome | Current evidence / status | Acceptance / next action |
 | --- | --- | --- | --- | --- |
-| TM-01 | P0 | Grouped, collapsible sidebar and responsive shell | Partial implementation in this batch; isolated markup checks only | TM-01-A: desktop independent scroll, keyboard, mobile navigation and viewer/tenant tests |
-| TM-02 | P0 | Own-email registration and three-step onboarding | Existing registration/onboarding; latest flow needs review | TM-02-A: OTP lifecycle, persistent real progress and isolated practice |
-| TM-03 | P0 | Today's follow-ups | Existing Today/due desk; dedup and routing not yet verified | TM-03-A: unique orders, overlapping reasons, correct filters and roles |
+| TM-01 | P0 | Grouped, collapsible sidebar and responsive shell | Desktop grouped/collapsible sidebar and four-entry mobile nav implemented; viewer retains two direct entries; browser acceptance pending | TM-01-A: desktop independent scroll, keyboard, mobile navigation and viewer/tenant tests |
+| TM-02 | P0 | Own-email registration and three-step onboarding | Existing server-backed checklist now displays 0–3 real-task progress, next actual task and separate demo link; isolated practice completion still pending | TM-02-A: OTP lifecycle, persistent real progress and isolated practice |
+| TM-03 | P0 | Today's follow-ups | Unique follow-up list with overlapping reasons, linked summary counts and all-items dialog; isolated fixture passed; live routing pending | TM-03-A: unique orders, overlapping reasons, correct filters and roles |
 | TM-04 | P0 | Account and shop settings | Email lifecycle and staged password reset already present at 5bd77ad | TM-04-A: edit/cancel, conditional MFA, email change and immutable IDs |
 | TM-05 | P0 | Consistent UI and micro-interactions | Existing components; pending review | TM-05-A: dirty/saving/error/conflict, keyboard and mobile |
 | TM-06 | P0 | Fast checkout and independent reservation | Pending current implementation review | TM-06-A: last-item concurrency, unpaid hold, release and conversion |

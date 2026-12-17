@@ -562,11 +562,11 @@ let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(
 let sidebarCollapsed=false;
 const sidebarGroups=[
  ['工作',[5,0,1,7]],
- ['商品',[8]],
+ ['貨品',[8]],
  ['管理',[6,2,3,4]]
 ];
 function sidebarMarkup(){
- const secondary=[6,7,3,2],viewer=session?.role==='viewer';
+ const viewer=session?.role==='viewer',secondary=viewer?[]:[1,4,6,7,3,2];
  const groups=sidebarGroups.map(([name,tabs])=>{
   const links=tabs.filter(j=>allowed('tab:'+j)).map(j=>{
    const label=viewer?(j===4?'我的帳號':j===0?'庫存':labels[j]):j===5?'今日':labels[j];
@@ -820,26 +820,57 @@ function bulkDispatch(){
  const dispatchCount=()=>{const n=$$('dialog input[name^=dispatch_]:checked').length;const out=$('#dispatchSelected'),all=$('#dispatchAll');if(out)out.textContent='已選 '+n+' / '+rows.length+' 張';if(all)all.checked=!!rows.length&&n===rows.length};
  $('dialog form')?.addEventListener('change',dispatchCount);dispatchCount();
 }
+function followUpOrders(work){
+ const byId=new Map();
+ const add=(orders,reason,next)=>{
+  for(const order of orders){
+   let row=byId.get(order.id);
+   if(!row){row={order,reasons:[],next};byId.set(order.id,row)}
+   if(!row.reasons.includes(reason))row.reasons.push(reason);
+  }
+ };
+ add(work.expired,'留貨已到期','查看留貨');
+ add(work.urgent,'留貨快到期','核對留貨');
+ add(work.due,'留貨待付款','核對收款');
+ add(work.unpaid.filter(o=>o.paymentVersion!==1),'待付款','核對收款');
+ add(work.unpaid.filter(o=>o.paymentVersion===1),'訂金尾數待收','核對收款');
+ add(work.shipping,'已付款待寄件','安排寄件');
+ add(work.pickup,'已付款待交收','安排交收');
+ return [...byId.values()];
+}
+function followUpRow({order:o,reasons,next}){
+ const due=o.state==='hold'||o.state==='expired';
+ const amount=o.state==='unpaid'&&o.paymentVersion===1?paymentSummary(d,o).due:o.total;
+ return btn('order:'+o.id,'<span class="work-name"><b>'+esc(orderNo(o))+'</b>'+
+  (o.customer?sub(esc(o.customer)):'')+'<span class="follow-reasons">'+reasons.map(reason=>pill(esc(reason),'quiet')).join('')+'</span>'+
+  (due&&o.until?sub(dt(o.until)+' HKT'):'')+'</span>'+
+  '<span class="work-value"><b>'+dollars(amount)+'</b>'+sub(esc(next))+'</span>','work-item');
+}
+function followUpDesk(){
+ const rows=followUpOrders(dailyWork(d));
+ return modal('今日要跟進',sub('按單據計算，共 '+rows.length+' 張；同一張單可以有多個跟進原因。')+
+  (rows.map(followUpRow).join('')||empty('暫時沒有要跟進的單據。')));
+}
 function dailyDesk(){
  const w=dailyWork(d),issues=w.discrepancies.length+w.orphan.length;
  const products=d.items.filter(i=>!i.archived).map(i=>({id:i.id,name:itemText(i),available:free(d,i),low:i.low})).sort((a,b)=>a.available-b.available||a.name.localeCompare(b.name,'zh-HK')||a.id.localeCompare(b.id));
- const orderItem=(o,detail)=>['order:'+o.id,orderNo(o),o.customer,detail];
  const stockItem=i=>['detail:'+i.id,i.name,'','可售 '+i.available+' 件'];
  const group=(label,items,action,tone='')=>!items.length?'':'<section class="work-group '+tone+'"><div class="work-label"><h3>'+label+'</h3>'+pill(items.length,'quiet')+(items.length>3?btn(action,'查看全部','small ghost','aria-label="查看全部'+label+'"'):'')+'</div>'+
   items.slice(0,3).map(([id,name,hint,detail])=>btn(id,'<span class="work-name"><b>'+esc(name)+'</b>'+(hint?sub(esc(hint)):'')+'</span><span class="work-value">'+esc(detail)+'</span>','work-item')).join('')+'</section>';
- const balance=o=>o.paymentVersion===1?paymentSummary(d,o).due:o.total;
- const groups=group('已到期留貨',w.expired.map(o=>orderItem(o,dt(o.until)+' HKT')),'dueDesk:expired','work-overdue')+
-  group('快到期留貨',w.urgent.map(o=>orderItem(o,dt(o.until)+' HKT')),'dueDesk:urgent','work-attention')+
-  group('待付款',w.unpaid.filter(o=>o.paymentVersion!==1).map(o=>orderItem(o,dollars(balance(o)))),'dueDesk:unpaid')+
-  group('訂金尾數待收',w.unpaid.filter(o=>o.paymentVersion===1).map(o=>orderItem(o,'尚欠 '+dollars(balance(o)))),'dueDesk:balance')+
-  group('已付款待交收（寄件）',w.shipping.map(o=>orderItem(o,o.ship)),'shipfilter:shipping')+
-  group('已付款待交收（自取／面交）',w.pickup.map(o=>orderItem(o,'已付款待交收')),'shipfilter:pickup')+
-  group('缺貨',products.filter(i=>i.available<=0).map(stockItem),'filter:sold','work-attention')+
+ const follow=followUpOrders(w);
+ const stockGroups=group('缺貨',products.filter(i=>i.available<=0).map(stockItem),'filter:sold','work-attention')+
   group('低庫存',products.filter(i=>i.available>0&&i.available<=i.low).map(stockItem),'filter:low');
+ const summary=(label,count,action)=>btn(action,'<b>'+count+'</b><span>'+label+'</span>','follow-summary','aria-label="'+label+'，'+count+' 張"');
  return '<section class="panel daily-workbench"><div class="work-header"><h2>今日工作台</h2>'+sub(w.today+' · 香港時間')+'</div>'+
-  (groups?'<div class="work-groups">'+groups+'</div>':'<p class="work-empty">'+(issues||pendingMarker()?'暫時沒有要跟進嘅訂單或庫存，請先核對未完成嘅提交或收支。':'今日已處理晒，暫時沒有要跟進嘅訂單或庫存。')+'</p>')+
-  row(btn('todayOrders','今日新單 '+w.newOrders+' 張','small ghost','aria-label="今日新單，'+w.newOrders+' 張"')+btn('dueDesk','待收款全表','small ghost')+
-  (w.urgent.length<=3?btn('dueDesk:urgent','快到期留貨','small ghost'):'')+
+  '<div class="follow-heading">'+line('<h3>今日要跟進</h3>'+btn('followUpDesk',follow.length+' 張單據','small ghost','aria-label="查看全部'+follow.length+'張待跟進單據"'))+
+  (session?.offline?sub('離線 · 以下為上次同步的資料'):'')+
+  '<div class="follow-summaries">'+summary('待收款',new Set([...w.due,...w.unpaid].map(o=>o.id)).size,'dueDesk')+
+  summary('已到期',w.expired.length,'dueDesk:expired')+summary('快到期',w.urgent.length,'dueDesk:urgent')+
+  summary('待寄件',w.shipping.length,'shipfilter:shipping')+summary('待交收',w.pickup.length,'shipfilter:pickup')+'</div>'+
+  sub('分類可重疊；總數按單據計算。')+'</div>'+
+  (follow.length?'<div class="follow-rows">'+follow.slice(0,6).map(followUpRow).join('')+'</div>':'<p class="work-empty">'+(issues||pendingMarker()?'暫時沒有要跟進的單據，請先核對未確認提交或收支。':'今日暫無待跟進單據。')+'</p>')+
+  (stockGroups?'<div class="work-groups">'+stockGroups+'</div>':'')+
+  row(btn('todayOrders','今日新單 '+w.newOrders+' 張','small ghost','aria-label="今日新單，'+w.newOrders+' 張"')+
   (w.shipping.length||w.pickup.length?btn('pickList:all','查看備貨清單','small'):'')+
   btn('reconcileDesk',issues?'收支核對 · '+issues+' 項':'訂單收支核對','small ghost'),'work-footer')+'</section>';
 }
@@ -2191,7 +2222,6 @@ const onboardingSteps={
  has_products:['加入貨品','新增款式，或匯入現有貨品 CSV。','new'],
  first_order:['開第一張正式訂單','按真實交易建立訂單，亦可稍後完成。','tab:0'],
 };
-const tutorialGuide={profile:'profile_complete',products:'has_products',first_order:'first_order'};
 async function onboardingGuide(){
  check(session?.managed&&!isStaff(),'只有店主可使用開店指引');
  const owner=session;
@@ -2200,15 +2230,24 @@ async function onboardingGuide(){
 function showOnboarding(progress,owner){
  if(session!==owner)return;
  const {version,revision,tutorial,checklist,next_step}=progress;
- const focusStep=tutorial.state==='active'&&next_step!=='email_verified'
-  ?tutorialGuide[tutorial.step]:next_step;
- const current=onboardingSteps[focusStep];
+ const keys=['profile_complete','has_products','first_order'];
+ const count=keys.filter(key=>checklist[key]===true).length;
+ const active=tutorial.state!=='skipped';
  const actions=tutorial.state==='active'?[['advance','下一步指引'],['skip','稍後再看']]:
   tutorial.state==='skipped'?[['resume','繼續指引'],['restart','重新播放']]:[['restart','重新播放']];
- modal('開店指引','<ol class="onboarding-checklist">'+Object.entries(onboardingSteps).map(([key,[label]])=>
-  '<li>'+esc(label)+' '+pill(checklist[key]?'已完成':'待完成',checklist[key]?'':'quiet')+'</li>').join('')+'</ol>'+
-  (current&&tutorial.state!=='skipped'?panel('<h3>'+current[0]+'</h3>'+sub(current[1])+btn(current[2],'前往'+current[0],'primary'),'stack'):'')+
-  '<p><a href="/demo" target="_blank" rel="noopener noreferrer">先喺示範店練習開單、留貨、收款同交收</a></p>'+
+ const tasks=keys.map((key,index)=>{
+  const [label,hint,action]=onboardingSteps[key],done=checklist[key]===true;
+  const isNext=active&&next_step===key;
+  return '<li class="onboard-task"><span class="onboard-step" aria-hidden="true">'+(done?'✓':index+1)+'</span><div class="grow"><b>'+esc(label)+'</b>'+sub(esc(hint))+'</div>'+pill(done?'已完成':'待完成',done?'':'quiet')+
+   (isNext?'<div class="onboard-action">'+btn(action,key==='first_order'?'開始開單':'前往'+label,'primary small')+'</div>':'')+'</li>';
+ }).join('');
+ modal('開店指引','<section class="onboard-progress"><div class="line"><b>開始管理你的店舖</b><b>'+count+' / 3</b></div><progress value="'+count+'" max="3" aria-label="開店任務完成進度"></progress>'+
+  sub('完成並儲存實際資料才會更新進度。你可以稍後繼續。')+'</section>'+
+  (checklist.email_verified?'':panel('<h3>先驗證帳戶電郵</h3>'+sub(onboardingSteps.email_verified[1])+btn('verifyGuide','前往驗證電郵','primary'),'stack'))+
+  '<ol class="onboarding-checklist onboard-tasks">'+tasks+'</ol>'+
+  (count===3?'<p class="info" role="status">三項開店任務已完成。你可以返回今日工作台。</p>':'')+
+  '<div class="onboard-practice"><b>想先練習？</b>'+sub('示範店與正式店舖分開；練習不會計入正式訂單或上述完成進度。')+
+  '<a href="/demo" target="_blank" rel="noopener noreferrer">先喺示範店練習開單、留貨、收款同交收</a></div>'+
   row(actions.map(([key,label])=>'<button type="submit" name="tutorialAction" value="'+key+'">'+label+'</button>').join('')),async (fields,button)=>{
    const action=button?.value;
    if(!actions.some(([key])=>key===action))return;
@@ -2445,6 +2484,7 @@ if(a==='workspaces'&&session?.managed)return workspaces()
 if(a==='switch'&&session?.managed)return switchShop(k)
 if(a==='mfa'&&session?.managed)return mfaSettings()
 if(a==='close'){if(isHttp()&&!session&&location.pathname!=='/demo'){location.href='/';return}return closeBox()}
+if(a==='followUpDesk')return followUpDesk()
 if(a==='dueDesk')return dueDesk(k||'all')
 if(a==='cashToday'&&['in','out','all'].includes(k))return todayCash(k)
 if(a==='todayOrders')return todayOrders()
@@ -2674,7 +2714,7 @@ if(['batchReceive','batchAllocate','batchDelay','batchComplete'].includes(a))ret
 if(a==='prelist')return modal('到貨候補',sub('先在貨品頁更新實際入庫數，再按批次分配給客人。')+(d.pre.map(p=>{let t=d.items.find(v=>v.id===p.item);return panel(row(thumb(t)+grow(esc(itemText(t)+' × '+p.qty)))+esc(p.customer+' · '+p.batch)+sub('可售 '+free(d,t)) +row(btn('allocate:'+p.id,'轉自取留貨','primary small',free(d,t)<p.qty?'disabled':'')+btn('drop:'+p.id,'移除','small')),'stack')}).join('')||empty('點選貨品相片，再選「登記到貨候補」。')))
 if(a==='drop')return modal('移除候補紀錄',submit('確認移除'),()=>update(n=>n.pre=n.pre.filter(p=>p.id!==k)))
 if(a==='allocate'){check(!Object.keys(cart).length,'請先處理本張訂單');let x=await createOrder(n=>{let order=allocate(n,k,pro);n.pre=n.pre.filter(p=>p.id!==k);return order});orderView(x);return}
-if(a==='more')return modal('更多店務功能', [2,3,4,6,7].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+labels[j],'wide')).join(''))
+if(a==='more')return modal('更多店務功能',[1,7,6,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van'][j])+labels[j],'wide',tab===j?'aria-current="page"':'')).join(''))
 if(a==='crmEdit')return crmDialog(k);
 if(a==='crmFromOrder')return crmDialog(null,k);
 if(a==='clearCustomer')return clearCustomerDialog(k);
