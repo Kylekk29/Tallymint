@@ -1,0 +1,13 @@
+# Tallymint V2 pilot guide · 工作交接及公開貨品目錄
+
+## Private testing
+Run `python main.py --experience-v2` in a private Codespace or local disposable environment. Never enter real merchant data. Both features are disabled by default outside this explicit developer option; production flags TALLY_V2_HANDOFF and TALLY_V2_CATALOGUE must not be enabled without deployment approval. SQLite managed accounts only; experimental PostgreSQL and legacy cross-workspace memberships are not supported.
+
+## TM-14
+Create two editor staff accounts and a viewer. In an order's detail, open 工作交接; assign a person, optionally enter HKT due time, and save. The owner may assign any eligible colleague; an editor may claim an unassigned job or transfer their own job. A colleague cannot take another person's assigned job without the owner. An assigned editor or owner may mark existing work complete without modifying an order's financial or fulfillment state. Today provides 待跟進／我的工作／未分配／已完成 views. A paused, removed or downgraded account loses authorization; their active tasks appear unassigned. Every successful change is revision-fenced and has an actor/history row. Board shows at most 500 recent tasks; order detail shows 50 recent events. Full audit retained in SQLite. This implementation supports one independent handoff task per order, not a multi-step workflow engine.
+
+## TM-15
+Owner settings → 公開貨品目錄. Choose at most 100 active variants; default title is 貨品目錄, store name opt-in. Preview the exact allowed fields (name, color, size, price), tick explicit consent, publish. No SKU, inventory, image, cost or personal data is included; no checkout or customer-data collection. Copy the generated seven-day bearer link; anyone holding it may view/forward it. Raw token is not stored in the database; republishing rotates the link. Revoke at any time, including on an expired subscription. Changing a published field or archiving a variant withdraws it from that publication permanently; reactivation does not republish. Changed store names are not automatically disclosed. Backup snapshots and restored copies strip catalogue publications; recreate only after fresh owner consent. Public endpoint uses explicit projection, expiry, deletion guard, no-store, and rate limits; public page uses textContent and never includes internal records. Do not publicize the preview link.
+
+## Release gate
+Unit tests use real in-memory SQLite with mocked outer authentication. Run full WSGI, browser/physical device, multi-worker, migration and backup/restore drills before approval. User testing and policy approval remain required. Production NO-GO.

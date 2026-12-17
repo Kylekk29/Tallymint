@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 def _allowed_origin_set():
  values={ORIGIN}
@@ -140,6 +140,7 @@ def init():
   commercial_codes.migrate(c)
   billing.migrate(c)
   onboarding.migrate(c)
+  experience_v2.migrate(c)
   shop_commit.migrate_intents(c)
   # A retained deletion request remains authoritative after upgrading old code.
   inconsistent=c.execute(f"""SELECT s.user,d.requested FROM shops s JOIN account_deletions d ON d.user=s.user
@@ -765,15 +766,18 @@ def application(e,start):
   if method!="GET":return send("405 Method Not Allowed",{"error":"method"})
   name="index.html" if path in ("/app","/demo") or re.fullmatch(r"/shop/[a-z0-9_.-]{2,40}",path) or (path in ("","/") and "verify" in urllib.parse.parse_qs(e.get("QUERY_STRING",""))) else "landing.html" if path in ("","/") else "admin.html" if path=="/admin" else "track.html" if path=="/track" else path.lstrip("/")
   if path in ("/privacy","/terms"):name=path[1:]+".html"
-  if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
+  if path in ("/catalogue","/catalogue.html"):
+   if not experience_v2.enabled(sys.modules[__name__],"catalogue"):return send("404 Not Found",{"error":"not found"})
+   name="catalogue.html"
+  if name not in {"qrcode.js","totp.js","privacy.html","terms.html","landing.html","index.html","admin.html","track.html","catalogue.html","app.webmanifest","sw.js","icon-192.png","icon-512.png"}:return send("404 Not Found",{"error":"not found"})
   try:b=(WEB/name).read_bytes()
   except FileNotFoundError:return send("404 Not Found",{"error":"not found"})
-  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html") or (INSECURE_HTTP and name.endswith(".html")) else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
+  return send_file(start,"200 OK",b,mimetypes.guess_type(name)[0] or "application/octet-stream",[("Cache-Control","no-store" if name in ("track.html","admin.html","catalogue.html") or (INSECURE_HTTP and name.endswith(".html")) else "no-cache"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")])
  if path=="/api/signup/options" and method=="GET":
   try:
    with db() as c:pol=commercial_policy.public(c)
   except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
-  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"support_email":support_email(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"support_email":support_email(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"v2_handoff":experience_v2.enabled(sys.modules[__name__],"handoff"),"v2_catalogue":experience_v2.enabled(sys.modules[__name__],"catalogue"),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -841,6 +845,8 @@ def application(e,start):
       return send("200 OK",{"ok":True,**result})
      except demo.DemoError as ex:return send(ex.status,{"error":"示範事件不正確或工作階段已過期","expired":ex.status=="404 Not Found"})
     return send("404 Not Found",{"error":"not found"})
+   if path=="/api/public/catalogue":
+    return experience_v2.public_catalogue(sys.modules[__name__],c,e,p,send)
    if path=="/api/public/order" and method=="POST":
     token=p.get("token")
     if not rate(c,"public:"+client_ip(e),90):return send("429 Too Many Requests",{"error":"請稍後再試"})
@@ -1230,6 +1236,10 @@ def application(e,start):
     try:result=order_pricing.quote_cart(document["data"],{k:v for k,v in p.items() if k!="revision"})
     except ValueError:return send("400 Bad Request",{"error":"請核對貨品、數量及折扣金額"})
     return send("200 OK",{"revision":r["revision"],"quote":result})
+   if path=="/api/handoff":
+    return experience_v2.handoff(sys.modules[__name__],c,e,p,r,send)
+   if path=="/api/catalogue":
+    return experience_v2.catalogue(sys.modules[__name__],c,e,p,r,send)
    if path=="/api/onboarding":
     return onboarding.route(sys.modules[__name__],c,e,p,r,send)
    if path=="/api/email/preferences":
@@ -1519,6 +1529,7 @@ def application(e,start):
      if templates_changed:audit(c,"order_templates.update",r["user"])
      if data.get("salesChannels",[])!=previous.get("salesChannels",[]):audit(c,"sales_channels.update",r["user"])
      p["public_orders"]=managed_validation.public_orders(data,now()*1000)
+     if not postgres_runtime.configured():experience_v2.prune_catalogue(c,r["user"],data)
     if "public_orders" not in p and c.execute("SELECT 1 FROM public_orders WHERE user=? AND expires>?",(r["user"],now())).fetchone():c.rollback();return send("409 Conflict",{"error":"請更新客戶端以同步查單連結"})
     if "public_orders" in p:
      shared=public_projection(p["public_orders"])

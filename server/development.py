@@ -181,6 +181,7 @@ def run_development_server(argv=None, *, build_assets=None):
     parser.add_argument("--origin", help="Exact external HTTPS origin (required with --http)")
     parser.add_argument("--lan-ip", help="Private IPv4 address used by the phone/browser for HTTPS and exact Origin checks")
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
+    parser.add_argument("--experience-v2", action="store_true", help="Enable experimental handoff and public catalogue in a disposable test store")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
     if os.environ.get("TALLY_PRODUCTION", "0") != "0":
@@ -236,7 +237,7 @@ def run_development_server(argv=None, *, build_assets=None):
             del os.environ[key]
     with ExitStack() as stack:
         scratch = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tallymint-dev-")))
-        disposable = args.temporary or not local
+        disposable = args.temporary or not local or args.experience_v2
         if args.reset_admin_password and disposable:
             parser.error("Password recovery requires the persistent local database")
         data = scratch if disposable else ROOT/".tallymint-local"
@@ -251,6 +252,8 @@ def run_development_server(argv=None, *, build_assets=None):
                           TALLY_DATA=str(data), TALLY_ACCOUNT_V2="1",TALLY_OPEN_SIGNUP="1",
                           TALLY_REQUIRE_EMAIL_VERIFICATION="1", TALLY_CUSTOMERS="1",
                           TALLY_ADMIN_TOKEN=password, TALLY_ENABLE_STRIPE="0")
+        if args.experience_v2:
+            os.environ.update(TALLY_V2_HANDOFF="1", TALLY_V2_CATALOGUE="1")
         if args.plain_http:
             os.environ["TALLY_DEV_INSECURE_HTTP"] = "1"
         sys.path.insert(0, str(ROOT))

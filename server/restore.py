@@ -130,6 +130,7 @@ def main():
    if "email_tokens" in tables:check.execute("DELETE FROM email_tokens")
    # Never reinstate opt-ins withdrawn after the snapshot.
    if "email_preferences" in tables:check.execute("DELETE FROM email_preferences")
+   if "v2_catalogues" in tables:check.execute("DELETE FROM v2_catalogues")
   images=out/"images";live=data/"images"
   proofs=out/"billing-proofs";live_proofs=data/"billing_proofs"
   if live_proofs.is_symlink() or live_proofs.resolve() in db.resolve().parents or (live_proofs.exists() and not live_proofs.is_dir()):raise ValueError("Unsafe live billing proof directory")

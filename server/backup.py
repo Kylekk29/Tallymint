@@ -142,6 +142,8 @@ def main():
    if "email_tokens" in tables:dst.execute("DELETE FROM email_tokens")
    # Never reinstate opt-ins withdrawn after the snapshot.
    if "email_preferences" in tables:dst.execute("DELETE FROM email_preferences")
+   # A backup must never restore previously public bearer links.
+   if "v2_catalogues" in tables:dst.execute("DELETE FROM v2_catalogues")
    dst.commit()
    required=image_references(dst,bool(os.environ.get("TALLY_S3_BUCKET")))
    required_proofs={

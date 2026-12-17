@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>貨品目錄 · Tallymint</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8f7;color:#172521;font:16px/1.6 system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}main{max-width:760px;margin:auto;padding:24px 16px}header{border-bottom:1px solid #cddbd5;padding:18px 0;margin-bottom:24px;color:#196450;font-weight:700}h1{font-size:1.7rem;overflow-wrap:anywhere}ul{list-style:none;padding:0;display:grid;gap:12px}li{padding:16px;border:1px solid #cddbd5;background:white;border-radius:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;overflow-wrap:anywhere}small{display:block;color:#4e6159}strong{font-variant-numeric:tabular-nums}button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #196450;background:#196450;color:white;padding:8px 16px;cursor:pointer}button:focus-visible{outline:3px solid #1457a8;outline-offset:3px}footer{color:#4e6159;font-size:.9rem;margin-top:24px} @media(max-width:360px){li{grid-template-columns:1fr}}
+</style></head><body><main><header>Tallymint · 唯讀貨品目錄</header><h1 id="title">貨品目錄</h1><p id="status" role="status">正在載入…</p><ul id="products"></ul><button type="button" id="retry" hidden>重新載入</button><footer>此頁只展示店主已確認公開的貨品資料，不能落單、付款或查閱內部庫存。</footer></main>
+<script>
+const title=document.getElementById('title'),status=document.getElementById('status'),products=document.getElementById('products'),retry=document.getElementById('retry');
+const token=location.hash.slice(1);
+async function load(){
+ title.textContent='貨品目錄';products.replaceChildren();retry.hidden=true;status.textContent='正在載入…';
+ if(!/^[a-f0-9]{64}$/.test(token)){status.textContent='目錄連結無效、已撤回或已過期。';return}
+ try{
+ const res=await fetch('/api/public/catalogue',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+ if(res.status===404){status.textContent='目錄未公開、已撤回或已過期。';return}
+ if(!res.ok)throw Error('load');
+ const data=await res.json();if(!Array.isArray(data.items)||typeof data.title!=='string')throw Error('format');
+ title.textContent=data.title;status.textContent=data.items.length?'共 '+data.items.length+' 款貨品':'目前沒有可公開貨品。';
+ for(const item of data.items){const li=document.createElement('li'),desc=document.createElement('div'),name=document.createElement('b'),spec=document.createElement('small'),price=document.createElement('strong');name.textContent=item.name;spec.textContent=[item.color,item.size].filter(Boolean).join(' · ');price.textContent='HK$'+(item.price/100).toLocaleString('en-US',{minimumFractionDigits:item.price%100?2:0,maximumFractionDigits:2});desc.append(name,spec);li.append(desc,price);products.append(li)}
+ }catch{status.textContent='暫未能載入目錄，請稍後重試。';retry.hidden=false}
+}
+retry.addEventListener('click',load);window.addEventListener('pageshow',e=>{if(e.persisted)load()});load();
+</script></body></html>
