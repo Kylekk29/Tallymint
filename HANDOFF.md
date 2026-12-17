@@ -1,5 +1,14 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · 基本功能缺口修正（本機有限驗收）
+
+- C07：未驗證店主可更正地址；新電郵確認前仍禁止營運寫入，使用原試用期限及 trial claim。電郵確認時清除舊 verify/reset/change links；密碼更改/重設取消 pending change；已驗證帳戶改址要求現有密碼及已啟用的 MFA；嘗試通知舊已驗證地址。新增 helper unit/API regression。
+- MFA：沿用現有驗證及 writer lock，可重新產生八個復原碼；舊碼失效，其他 session 撤銷；安全設定變更取消待確認電郵更改。新增 test_workspaces regression。
+- A09/C17/M12/TR-04：設定/驗證頁加入使用協助、非敏感支援摘要、獲批准的可配置 TALLY_SUPPORT_EMAIL（預設空白）及店內七日到期提示。未開啟新旗標、未改收費或正式部署。
+- [基本功能發布清單](docs/BASIC_FEATURE_RELEASE_CHECKLIST.md) 記錄餘下高風險功能及旗標。更新店主手冊，PWA v67。
+- 實際本機：新 email_lifecycle helper 的 5/5 SQLite 單元測試及 py_compile PASS。Connector 隔離執行實際 UI 函式 mock fixture 10/10 assertions PASS，完整 JS 語法解析 PASS。以 build_frontend.py 既有 HTML 組合演算法生成兩份 HTML，未改動其他生成資產；舊 HEAD 兩份輸出逐字一致驗證 PASS；本環境不能 clone 或直接跑完整 Python build。新增 WSGI 與 MFA 回歸尚未實際執行；勿視為全產品驗收。
+- No Actions；[skip ci]。Tracker 狀態不升級。下一輪本機 pull，先跑 python build_frontend.py、python local_acceptance.py、獨立新電郵 API/MFA tests、真機驗證、SMTP（測試信箱）；再處理完整資料可攜性、店舖品牌、帳戶人工復原與支援/通知、批准政策。Production NO-GO。
+
 ## 2026-12-17 · Owner 指示：獨立本機驗收、兌換重試、私隱及 Landing Page
 
 - 本輪按 owner 指示不使用 GitHub Actions；所有新 commits 使用 `[skip ci]`，原 workflow 保留，無正式部署、真實收費或新商業政策批准。

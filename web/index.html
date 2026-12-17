@@ -1398,7 +1398,7 @@ const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAF
 if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
 const isStaff=()=>session?.role==='viewer'||session?.role==='editor'
-const ownerOnly=new Set(['reversePayment','groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
+const ownerOnly=new Set(['reversePayment','groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','emailChange','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
 const writes=new Set(['stockCount','receiveStock','discardCount','copyProduct','variantGrid','batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmArchive','crmRestore','crmFromOrder','clearCustomer','memo','batchTags','repeatBasket','extendHold','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
@@ -1752,7 +1752,7 @@ function verifyTokenDialog(){
    const result=await cloud('/api/auth/verify/confirm','POST',{token});
    if(session!==owner)return;
    const ent=await cloud('/api/entitlement');if(session!==owner)return;applyEntitlement(ent);
-   if(ent.email_verified){closeBox();render();toast(result.email_changed?'登入電郵已更新':result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':'店舖電郵已驗證')}
+   if(ent.email_verified){closeBox();render();toast(result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':result.email_changed?'登入電郵已更新':'店舖電郵已驗證')}
   });
 }
 async function emailChangeDialog(){
@@ -1762,13 +1762,14 @@ async function emailChangeDialog(){
  if(session!==owner)return;
  if(owner.role!=='owner'||meta.user!==owner.user){fail(Error('只有店主可更改登入電郵'));return}
  modal('更改登入電郵',sub('目前登入電郵：'+esc(meta.account_email||'未設定'))+
-  sub('新電郵會收到 24 小時有效的確認連結。在新電郵確認前，舊登入電郵仍然有效。')+
+  sub(meta.email_verified?'新電郵會收到 24 小時有效的確認連結。確認前，舊登入電郵仍然有效。':'如果註冊時輸入錯誤電郵，可以更正地址。新電郵驗證前仍不可使用店務功能，試用期不會重新計算。')+
   input('email','新登入電郵','','email','required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"')+
   input('password','目前密碼','','password','required maxlength="200" autocomplete="current-password"')+
+  (meta.email_verified?input('code','雙重認證碼或復原碼（已啟用才需填寫）','','text','maxlength="64" autocomplete="one-time-code" autocapitalize="none"'):'')+
   submit('寄出確認連結'),async f=>{
-   const result=await cloud('/api/auth/email/change/request','POST',{email:f.email.trim(),password:f.password});
+   const result=await cloud('/api/auth/email/change/request','POST',{email:f.email.trim(),password:f.password,code:(f.code||'').trim()});
    if(session!==owner)return;
-   modal('確認新登入電郵',sub('已寄出確認連結到 '+esc(result.pending_email)+'。確認前，舊登入電郵仍然有效。')+
+   modal('確認新登入電郵',sub('已寄出確認連結到 '+esc(result.pending_email)+(meta.email_verified?'。確認前，舊登入電郵仍然有效。':'。確認新電郵後才可開始使用店務功能。'))+
     sub(signupOptions.preview_mail?'開發模式：請在 server 終端或 .tallymint-local/dev-server.out.log 查看 [TEST MAIL] 連結。':'請查看新電郵的收件箱及垃圾郵件。')+
     btn('verifyPaste','貼上確認連結／代碼','primary wide')+btn('close','關閉','wide'));
   });
@@ -1779,7 +1780,9 @@ function showEmailVerification(deliveryFailed=false){
   :'請在登入電郵的收件箱開啟驗證連結。未收到時，可先查看垃圾郵件。'
  modal('請先驗證店舖電郵',sub(message)+sub('驗證連結有效期為 24 小時。')+
   '<p id="verifyStatus" role="status"></p>'+btn('verifyEmail',signupOptions.preview_mail?'重新產生驗證連結':'重新寄出驗證郵件','primary wide')+
-  btn('verifyPaste','貼上驗證連結／代碼','wide')+btn('out','登出','ghost wide'));
+  btn('verifyPaste','貼上驗證連結／代碼','wide')+
+  (session?.managed&&session.role==='owner'&&!session.staff?btn('emailChange','電郵地址填錯？更正電郵','wide'):'')+
+  btn('supportDesk','使用協助','ghost wide')+btn('out','登出','ghost wide'));
  if(session?.verifyRetryAt>Date.now())verificationCooldown(session,Math.ceil((session.verifyRetryAt-Date.now())/1000));
 }
 let pageScroll={};
@@ -1872,7 +1875,7 @@ if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
 if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
 $('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,8,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van','box'][j])+(session?.role==='viewer'?(j===4?'我的帳號':j===0?'庫存':labels[j]):labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':isDemo()?'獨立示範資料 · 自動保存':'示範模式')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
 $('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.displayName||session?.actor||session?.user||'示範店主')+' · <span id="syncState">'+esc(syncStatusText())+'</span>':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
-$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+demoBanner()+(session&&session.offline?'<section id="offlineBanner" class="panel stack" role="alert"><b>離線 · 未連接到伺服器</b><br>'+sub('目前不接受交易修改。重新連線後請先核對未確認提交；系統唔會當已經同步。')+'</section>':'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping,catalog][tab]()+(tab===4?legalLinks:'')
+$('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+demoBanner()+subscriptionReminder()+(session&&session.offline?'<section id="offlineBanner" class="panel stack" role="alert"><b>離線 · 未連接到伺服器</b><br>'+sub('目前不接受交易修改。重新連線後請先核對未確認提交；系統唔會當已經同步。')+'</section>':'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping,catalog][tab]()+(tab===4?legalLinks:'')
 if(tab===0||tab===8){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()};const sortSelect=$('#catalogSort');if(sortSelect)sortSelect.onchange=e=>{catalogSort=e.target.value;showTiles()}}
 if(tab===1){
  $('#orderFind').oninput=e=>{orderPage=1;showOrders(orderQuery=e.target.value)};
@@ -3382,8 +3385,12 @@ async function mfaSettings(){
  const password=input('password','登入密碼','','password','required autocomplete="current-password"')
  const code=input('code',enabled?'認證碼或復原碼':'認證碼','','text','required maxlength="80" autocomplete="one-time-code"')
  const send=body=>cloud('/api/auth/mfa','POST',body)
- if(enabled)return modal('停用雙重認證',sub('停用後只需密碼即可登入。')+password+code+submit('確認停用'),async f=>{
-  await send({action:'disable',...f});closeBox();toast('雙重認證已停用')
+ if(enabled)return modal('雙重認證管理',sub('重新產生復原碼會立即令所有舊復原碼失效，不會停用雙重認證。')+
+  '<label>安全操作<select name="action"><option value="rotate_recovery">重新產生復原碼</option><option value="disable">停用雙重認證</option></select></label>'+
+  password+code+submit('確認安全操作'),async f=>{
+   const result=await send({action:f.action,password:f.password,code:f.code.trim()});if(current!==session)return;
+   if(f.action==='rotate_recovery')return modal('新的復原碼',sub('所有舊復原碼已失效。請離線安全保存以下一次性復原碼。')+'<pre>'+result.codes.map(esc).join('\n')+'</pre>'+btn('close','已安全保存','primary'));
+   closeBox();toast('雙重認證已停用')
  })
  modal('啟用雙重認證',sub('請準備支援一次性密碼的認證器應用程式。')+password+submit('顯示 QR Code'),async f=>{
   const {secret}=await send({action:'start',...f})
@@ -3395,6 +3402,24 @@ async function mfaSettings(){
   })
   window.renderTotpQR?.(document.getElementById('merchantQr'),secret,session.user)
  })
+}
+function supportDesk(){
+ const email=signupOptions.support_email;
+ const contact=typeof email==='string'&&email?'<a class="primary wide" href="mailto:'+esc(encodeURIComponent(email))+'">電郵聯絡支援</a>':sub('客服電郵暫未設定。請使用你原有的 Tallymint 聯絡渠道。');
+ return modal('使用協助',sub('請先記下問題發生時間及操作步驟。切勿提供密碼、驗證連結、復原碼或客戶資料。')+
+  contact+(session?btn('supportCopy','複製支援資料','wide'):'')+
+  row('<a href="/terms" target="_blank" rel="noopener noreferrer">使用條款</a> · <a href="/privacy" target="_blank" rel="noopener noreferrer">私隱政策</a>')+btn('close','關閉','wide'));
+}
+function supportSummary(){
+ return ['Tallymint 支援資料','店舖識別：'+(session?.user||'未登入'),'角色：'+(session?.role||'未登入'),'時間：'+new Date().toISOString()].join('\n');
+}
+function subscriptionReminder(){
+ const ent=session?.entitlement;
+ if(!session||session.role!=='owner'||session.staff||!ent?.email_verified||!Number.isFinite(ent.until))return '';
+ const days=Math.ceil((ent.until-Date.now())/86400000);
+ if(ent.active&&days>7)return '';
+ const message=ent.active?'訂閱或試用尚餘 '+Math.max(0,days)+' 日':'訂閱或試用已到期';
+ return panel(line(grow('<b>'+esc(message)+'</b><br>'+sub('請查看目前授權及續期安排。'))+btn('tab:4','查看訂閱','small'),'pad'),'stack');
 }
 function settings(){
  if(session?.staff)return title('我的帳號',esc(d.name))+panel(
@@ -3415,7 +3440,7 @@ function settings(){
    row(btn('staffNew',icon('plus')+'新增員工','small')+btn('workspaces','管理員工及切換店舖','small'))]]:[]),
   ...(session?.managed&&session.role==='owner'&&!isStaff()&&session.entitlement?.email_verified===false?[['account-email','帳戶電郵',
    pill('未驗證','amber')+sub('驗證電郵後才可使用店舖功能。系統會寄出 24 小時有效的驗證連結（不是短碼）。')+
-   row(btn('verifyGuide','重新寄出驗證電郵','primary small')+btn('verifyPaste','貼上驗證連結／代碼','small'))]]:[]),
+   row(btn('verifyGuide','重新寄出驗證電郵','primary small')+btn('verifyPaste','貼上驗證連結／代碼','small')+btn('emailChange','更正電郵地址','small'))]]:[]),
   ['customer-payments','給客人的收款資料',sub('用於記帳和複製付款訊息。只收現金可略過。')+
    (d.methods.length?d.methods.map(m=>line(grow('<b>'+esc(m.type+' · '+m.label)+'</b><br>'+sub('•••• '+esc(m.ref.slice(-4))))+
     btn('method:'+m.id,'修改','small')+btn('delmethod:'+m.id,'刪除','small warn'),'pad')).join(''):sub('未有收款資料。'))+
@@ -3434,6 +3459,7 @@ function settings(){
    row((session?btn('backup',session.managed?'匯出完整店舖資料':'下載加密備份')+btn('pending','下載未同步的草稿','small ghost'):'')+btn('restore','還原到新帳號','small'))+
    sub(session?.managed?'完整匯出檔未加密，包含客戶及收款資料。圖片保留連結。':'加密備份包含已同步記錄，圖片保留連結。請分開保存備份密碼。')+'</div></details>'+
    (session?btn('imageUsage','查看雲端圖片用量','ghost small'):'')],
+  ['support','使用協助',sub('有疑問或遇到錯誤？先核對安全提示及支援資料。')+btn('supportDesk','使用協助及聯絡支援','small')],
   ['privacy','通知及私隱',(session?.managed?btn('emailPreferences','電郵通知設定','small'):'')+sub('訂單完成後，可在原單清除客戶資料。')+
    (!session?btn('reset','重設示範店舖','small'):'<details class="shop-details"><summary>刪除店舖</summary>'+btn('deleteAccount','永久刪除店舖','small warn')+'</details>')]
  ];
@@ -3689,6 +3715,8 @@ if(a==='staffPassword'&&session?.staff)return staffPassword()
 if(a==='staffNew'&&session?.managed)return staffNew()
 if(a==='staffManage'&&session?.managed)return staffManage(k,b.dataset.role,b.dataset.paused==='true',b.dataset.name||k)
 if(['staffPause','staffResume','staffRemove','staffReset'].includes(a)&&session?.managed)return staffAction(k,a.slice(5).toLowerCase())
+if(a==='supportDesk')return supportDesk()
+if(a==='supportCopy'&&session)return copy(supportSummary(),false)
 if(a==='onboarding')return onboardingGuide()
 if(a==='demoGuide')return demoGuide()
 if(a==='verifyGuide'&&session?.managed&&!isStaff())return showEmailVerification()
@@ -4070,7 +4098,7 @@ async function startHostedApp(initial=false){
     applyEntitlement(ent)
     if(ent.email_verified){closeBox();render()}
    }else auth('login')
-   toast(result.email_changed?'登入電郵已更新':result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':'店舖電郵已驗證，現在可以登入')
+   toast(result.trial_used?'電郵已驗證，此信箱已使用免費試用。請聯絡管理員開通付費方案。':result.email_changed?'登入電郵已更新':'店舖電郵已驗證，現在可以登入')
   }catch(error){if(navigation===hostedNavigation)invalidVerifyLink(error.message)}
  }else if(resetToken!==null){
   if(resetToken)resetPassword(resetToken)

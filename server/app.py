@@ -10,9 +10,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 def _allowed_origin_set():
  values={ORIGIN}
@@ -419,6 +419,18 @@ def deliver_email_link(c,kind,token,previous,to,subject,body):
   c.commit()
  return True
 
+def claim_verified_trial(c,user):
+ repeated=False
+ if not postgres_runtime.configured():
+  repeated=trials.confirm(c,user,now(),os.environ.get("TALLY_MFA_KEY","").encode())
+  trial=c.execute("SELECT 1 FROM shops WHERE user=? AND plan='trial' AND status='trialing' AND until>?",(user,now())).fetchone()
+  partner_promos.verify(c,user,now(),not repeated and bool(trial))
+ return repeated
+
+def support_email():
+ value=os.environ.get("TALLY_SUPPORT_EMAIL","").strip()
+ return value if len(value)<=254 and EMAIL.fullmatch(value) and not any(x in value for x in ("?","#","%","<",">",'"')) else ""
+
 def audit(c,action,target,detail=""):
  c.execute("INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)",(now(),action,str(target)[:80],str(detail)[:240]))
  c.execute("DELETE FROM admin_audit WHERE created<?",(now()-180*86400,))
@@ -761,7 +773,7 @@ def application(e,start):
   try:
    with db() as c:pol=commercial_policy.public(c)
   except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
-  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"support_email":support_email(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -852,20 +864,21 @@ def application(e,start):
     if not isinstance(token,str) or not 20<=len(token)<=200:return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
     c.execute("BEGIN IMMEDIATE");row=c.execute("SELECT user,kind FROM email_tokens WHERE hash=? AND (kind='verify' OR kind LIKE 'email_change:%') AND expires>?",(digest(token),now())).fetchone()
     if not row:c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
+    current=c.execute("SELECT * FROM shops WHERE user=?",(row["user"],)).fetchone()
+    if not access_guards.shop_accessible(current):c.rollback();return send("400 Bad Request",{"error":"驗證連結無效或已過期"})
     if row["kind"].startswith("email_change:"):
      new_email=row["kind"][len("email_change:"):]
-     if not EMAIL.fullmatch(new_email) or any(x["user"]!=row["user"] for x in email_accounts(c,new_email)):
+     if not managed(json.loads(current["document"])) or not EMAIL.fullmatch(new_email) or any(x["user"]!=row["user"] for x in email_accounts(c,new_email)):
       c.rollback();return send("409 Conflict",{"error":"此電郵已被使用或資料已變更，請重新申請"})
-     c.execute("UPDATE shops SET email=?,email_verified=1 WHERE user=?",(new_email,row["user"]))
-     c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(row["user"],))
+     old_email=current["email"] if current["email_verified"] else ""
+     repeated=email_lifecycle.complete_email_change(c,current,new_email,claim_verified_trial)
      audit(c,"email.changed",row["user"],"login email changed");c.commit()
-     return send("200 OK",{"ok":True,"email_changed":True})
-    repeated=False
-    if not postgres_runtime.configured():
-     repeated=trials.confirm(c,row["user"],now(),os.environ.get("TALLY_MFA_KEY","").encode())
-     trial=c.execute("SELECT 1 FROM shops WHERE user=? AND plan='trial' AND status='trialing' AND until>?",(row["user"],now())).fetchone()
-     partner_promos.verify(c,row["user"],now(),not repeated and bool(trial))
-    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='verify'",(row["user"],));audit(c,"email.verified",row["user"],"email address verified");c.commit()
+     if old_email and old_email.lower()!=new_email.lower():
+      try:send_email(old_email,"Tallymint 登入電郵已更改","你的 Tallymint 登入電郵已經更改。如非本人操作，請立即聯絡 Tallymint 支援，並檢查帳戶安全。")
+      except Exception:logging.getLogger(__name__).warning("Previous email change notification failed")
+     return send("200 OK",{"ok":True,"email_changed":True,"trial_used":repeated})
+    repeated=claim_verified_trial(c,row["user"])
+    c.execute("UPDATE shops SET email_verified=1 WHERE user=?",(row["user"],));email_lifecycle.revoke_verification_links(c,row["user"]);audit(c,"email.verified",row["user"],"email address verified");c.commit()
     return send("200 OK",{"ok":True,"trial_used":repeated})
    if path=="/api/auth/password/reset/request" and method=="POST":
     email=p.get("email")
@@ -888,10 +901,10 @@ def application(e,start):
     c.execute("BEGIN IMMEDIATE")
     t=c.execute("SELECT user FROM email_tokens WHERE hash=? AND kind='reset' AND expires>?",(digest(raw),now())).fetchone()
     r=c.execute("SELECT * FROM shops WHERE user=?",(t["user"],)).fetchone() if t else None
-    if not r or not r["email_verified"] or not managed(json.loads(r["document"])):c.rollback();return send("400 Bad Request",{"error":"重設連結無效或已過期"})
+    if not access_guards.shop_accessible(r) or not r["email_verified"] or not managed(json.loads(r["document"])):c.rollback();return send("400 Bad Request",{"error":"重設連結無效或已過期"})
     salt=secrets.token_bytes(16)
     c.execute("UPDATE shops SET salt=?,pw=? WHERE user=?",(salt.hex(),derive(new,salt),r["user"]))
-    c.execute("DELETE FROM email_tokens WHERE user=? AND kind='reset'",(r["user"],))
+    email_lifecycle.revoke_password_links(c,r["user"])
     c.execute("DELETE FROM sessions WHERE user=?",(r["user"],));audit(c,"password.reset",r["user"]);c.commit()
     return send("200 OK",{"ok":True},[cookie()])
    if path in ("/api/register","/api/login") and method=="POST":
@@ -1226,7 +1239,7 @@ def application(e,start):
    r,token=auth(c,e)
    if not r:return send("401 Unauthorized",{"error":"請重新登入"})
    require_verify=managed(json.loads(r["document"])) or os.environ.get("TALLY_REQUIRE_EMAIL_VERIFICATION","0")=="1"
-   allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
+   allowed_unverified={"/api/auth/session","/api/auth/verify/request","/api/auth/email/change/request","/api/entitlement","/api/logout","/api/account/delete","/api/auth/password/change","/api/auth/sessions","/api/auth/sessions/revoke"}
    if require_verify and not r["email_verified"] and path not in allowed_unverified:return send("403 Forbidden",{"error":"請先驗證帳戶電郵，完成後才可使用店舖功能"})
    if path=="/api/shop/order-quote":
     # Preview only: never changes shop documents, stock, orders or cash.
@@ -1306,15 +1319,18 @@ def application(e,start):
     new_email=new_email.strip().lower()
     if not EMAIL.fullmatch(new_email):return send("400 Bad Request",{"error":"請輸入有效電郵"})
     if not isinstance(pw,str) or not 10<=len(pw)<=200:return send("400 Bad Request",{"error":"請輸入目前密碼"})
-    if not r["email_verified"]:return send("409 Conflict",{"error":"請先驗證目前電郵"})
+    if not managed(json.loads(r["document"])):return send("409 Conflict",{"error":"請先升級帳戶資料"})
     if new_email==r["email"].strip().lower():return send("400 Bad Request",{"error":"新電郵與目前登入電郵相同"})
     if not rate(c,"email-change:"+r["user"],3):return send("429 Too Many Requests",{"error":"更改電郵要求太頻繁，請稍後再試"})
     if not mail_ready():return send("503 Service Unavailable",{"error":"電郵服務暫時未能使用"})
     if not hmac.compare_digest(derive(pw,bytes.fromhex(r["salt"])),r["pw"]):return send("403 Forbidden",{"error":"目前密碼不正確"})
     c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
-    if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if not current or current["user"]!=r["user"] or current["pw"]!=r["pw"] or e.get("tally.role","owner")!="owner" or e.get("tally.staff") or not managed(json.loads(current["document"])):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
+    if new_email==current["email"].strip().lower():c.rollback();return send("400 Bad Request",{"error":"新電郵與目前登入電郵相同"})
     if any(x["user"]!=r["user"] for x in email_accounts(c,new_email)):c.rollback();return send("409 Conflict",{"error":"此電郵已被其他帳戶使用"})
-    c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(r["user"],))
+    if not postgres_runtime.configured() and not workspaces.second_factor(sys.modules[__name__],c,r["user"],p.get("code","")):
+     c.rollback();return send("403 Forbidden",{"error":"請輸入有效的雙重認證碼或復原碼"})
+    email_lifecycle.revoke_verification_links(c,r["user"])
     change_token,previous=prepare_email_link(c,r["user"],"email_change:"+new_email);c.commit()
     if not deliver_email_link(c,"email_change",change_token,previous,new_email,"確認你的 Tallymint 新登入電郵",f"請開啟以下連結確認更改 Tallymint 登入電郵（24 小時內有效）：\n\n{verify_url(change_token)}\n\n確認前舊登入電郵仍然有效。如非本人操作，請忽略此郵件。"):
      return send("503 Service Unavailable",{"error":"確認電郵未能寄出，請稍後重試"})
@@ -1349,7 +1365,7 @@ def application(e,start):
      c.execute("BEGIN IMMEDIATE");current,_=auth(c,e)
      if not current or current["pw"]!=r["pw"]:c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
      salt=secrets.token_bytes(16);c.execute("UPDATE shops SET salt=?,pw=? WHERE user=?",(salt.hex(),derive(new,salt),r["user"]))
-     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));c.execute("DELETE FROM email_tokens WHERE user=? AND kind='reset'",(r["user"],));c.commit()
+     c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(r["user"],digest(token)));email_lifecycle.revoke_password_links(c,r["user"]);c.commit()
      return send("200 OK",{"ok":True,"revision":current["revision"]})
     old,new=p.get("current_password"),p.get("new_password");f,rev=p.get("file"),p.get("revision")
     if not isinstance(old,str) or not 10<=len(old)<=200 or not isinstance(new,str) or not 10<=len(new)<=200 or not valid_file(f,r["user"]) or managed(f) or type(rev) is not int or rev<1:return send("400 Bad Request",{"error":"密碼或加密資料格式不符"})

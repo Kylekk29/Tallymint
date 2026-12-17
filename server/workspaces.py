@@ -149,11 +149,17 @@ def route(app,c,e,p,r,send):
             codes = [secrets.token_hex(12) for _ in range(8)]
             c.executemany("INSERT INTO recovery_codes VALUES(?,?)",[(user,app.digest(x)) for x in codes])
             result = {"codes":codes}
+        elif action=="rotate_recovery" and active and second_factor(app,c,user,code):
+            c.execute("DELETE FROM recovery_codes WHERE login=?", (user,))
+            codes = [secrets.token_hex(12) for _ in range(8)]
+            c.executemany("INSERT INTO recovery_codes VALUES(?,?)",[(user,app.digest(x)) for x in codes])
+            result = {"codes":codes}
         elif action=="disable" and active and second_factor(app,c,user,code):
             c.execute("DELETE FROM factors WHERE login=?",(user,))
         else:
             return reject()
         if action!="start":
+            c.execute("DELETE FROM email_tokens WHERE user=? AND kind LIKE 'email_change:%'",(user,))
             c.execute("DELETE FROM pending_factors WHERE login=?",(user,))
             c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(user,app.digest(token)))
         app.audit(c,"mfa."+action,user)

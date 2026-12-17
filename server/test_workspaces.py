@@ -118,7 +118,12 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(login(admin_identity.totp(secret,step+1))["status"],"200 OK")
         self.assertEqual(login(codes[0])["status"],"200 OK")
         self.assertEqual(login(codes[0])["status"],"401 Unauthorized")
-        self.assertEqual(change("disable",codes[1])["status"],"200 OK")
+        rotated = change("rotate_recovery",codes[1])
+        self.assertEqual(rotated["status"],"200 OK")
+        fresh = rotated["json"]["codes"]
+        self.assertEqual(len(set(fresh)),8)
+        self.assertEqual(login(codes[2])["status"],"401 Unauthorized")
+        self.assertEqual(change("disable",fresh[0])["status"],"200 OK")
         self.assertEqual(login()["status"],"200 OK")
 
     def test_migration_rollback_restart_and_account_reuse(self):
