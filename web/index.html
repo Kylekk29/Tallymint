@@ -440,6 +440,14 @@ dialog .hero.zoom{padding:0;border:0;width:100%;display:block;cursor:zoom-in}dia
 .onboard-action button{min-height:44px}
 .onboard-practice{display:grid;gap:5px;padding:12px;border:1px solid var(--line);border-radius:10px}
 @media(max-width:480px){.follow-heading{padding-inline:12px}.follow-summaries{grid-template-columns:repeat(2,minmax(0,1fr))}.follow-rows{padding-inline:8px}.onboard-task .pill{font-size:12px;padding-inline:6px}}
+
+/* V2 guided practice, name editing and separate checkout paths. */
+.checkout-choices{display:grid;gap:6px}
+.checkout-choices button{min-height:44px}
+.checkout-choices small{margin-bottom:6px}
+.checkout-mode{display:grid;gap:6px;justify-items:start;padding:12px;background:#f4f8f5;border:1px solid var(--line);border-radius:10px}
+#nameDirty{font-size:13px;color:var(--muted)}
+@media(max-width:480px){.onboard-task{overflow-wrap:anywhere}.onboard-action button{width:100%}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">
 <defs>
  <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#aadfcd"/><stop offset="1" stop-color="#e0f3d9"/></linearGradient>
@@ -1461,7 +1469,7 @@ const demoPlan=()=>location.pathname==='/demo'?{plan:'demo',until:Number.MAX_SAF
 if(!session)pro=demoPlan();
 const roleName={owner:'店主',editor:'編輯',viewer:'唯讀'}
 const isStaff=()=>session?.role==='viewer'||session?.role==='editor'
-const ownerOnly=new Set(['reversePayment','groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','emailChange','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
+const ownerOnly=new Set(['onboarding','onboardingPractice','reversePayment','groupManager','newGroup','editGroup','retireGroup','suppliersCsv','emailPreferences','emailChange','billing','newBilling','billingRequests','uploadProof','cancelBilling','viewReceipt','redeemCode','couponQuote','commercialAccount','imageUsage','password','backup','customerExport','shopResetPassword','sessions','imageUsage','deleteAccount','rename','profile','method','delmethod','mfa','staffNew','staffManage','staffPause','staffResume','staffRemove','staffReset','buy','activate','portal','restore'])
 const writes=new Set(['stockCount','receiveStock','discardCount','copyProduct','variantGrid','batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmArchive','crmRestore','crmFromOrder','clearCustomer','memo','batchTags','repeatBasket','extendHold','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
@@ -1508,9 +1516,10 @@ function closeBox(){
  const box=$('dialog'),opener=modalOpener;modalOpener=null;
  if(box.open)box.close();box.innerHTML='';stopScan();
  if(opener?.isConnected)opener.focus?.({preventScroll:true});
+ else if(opener?.dataset?.do){const replacement=$$('[data-do]').find(el=>el.dataset?.do===opener.dataset.do&&el.getClientRects?.().length);replacement?.focus?.({preventScroll:true})}
 }
 function download(name,s,mime='text/plain'){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:mime+';charset=utf-8'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-async function copy(s,close=true){try{await navigator.clipboard.writeText(s)}catch{modal('請手動複製','<p role="status">未能自動複製。請長按文字或使用全選，再複製。</p><textarea aria-label="待手動複製的文字" rows="8" readonly>'+esc(s)+'</textarea>');const field=$('dialog textarea');field.focus();field.select();return false}if(close&&$('dialog').open)closeBox();toast('已複製');if(isDemo())demoEvent('copy_reply');return true}
+async function copy(s,close=true,successMessage='已複製'){try{await navigator.clipboard.writeText(s)}catch{modal('請手動複製','<p role="status">未能自動複製。請長按文字或使用全選，再複製。</p><textarea aria-label="待手動複製的文字" rows="8" readonly>'+esc(s)+'</textarea>');const field=$('dialog textarea');field.focus();field.select();return false}if(close&&$('dialog').open)closeBox();toast(successMessage);if(isDemo())demoEvent('copy_reply');return true}
 async function vault(){return new Promise((ok,no)=>{let r=indexedDB.open('TallymintShop1',3);r.onupgradeneeded=()=>{let db=r.result;if(!db.objectStoreNames.contains('shops'))db.createObjectStore('shops');if(!db.objectStoreNames.contains('pending'))db.createObjectStore('pending');if(!db.objectStoreNames.contains('images'))db.createObjectStore('images')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function readUser(user){let db=await vault();return new Promise((ok,no)=>{let r=db.transaction('shops').objectStore('shops').get(user);r.onsuccess=()=>{let x=r.result;ok(x?.file?x:{file:x||null,revision:0})};r.onerror=()=>no(r.error);db.close()})}
 const memoryPending=new Map();let writeIntent=null;let signupOptions={managed_accounts:false,open_signup:false,pilot_days:14};
@@ -1850,7 +1859,7 @@ function showEmailVerification(deliveryFailed=false){
  if(session?.verifyRetryAt>Date.now())verificationCooldown(session,Math.ceil((session.verifyRetryAt-Date.now())/1000));
 }
 let pageScroll={};
-function reset(){crmReturn=null;groupFilters=[];catalogSort='recent';pageScroll={};writeIntent=null;orderQuery=customerQuery=ordersFrom=ordersUntil='';orderPage=1;orderSort='recent';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;stockView=session?.role==='viewer'?'list':'grid';cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
+function reset(){sidebarCollapsed=false;crmReturn=null;groupFilters=[];catalogSort='recent';pageScroll={};writeIntent=null;orderQuery=customerQuery=ordersFrom=ordersUntil='';orderPage=1;orderSort='recent';checkoutDraft={};if(!session)pro=demoPlan();closeBox();tab=session?.role==='viewer'?0:5;stockView=session?.role==='viewer'?'list':'grid';cart={};selected={};q=shippingQuery='';shippingFilter='pending';filter=stage='all';period=day().slice(0,7);reportRange=null;render();window.scrollTo(0,0)}
 function auth(mode='login'){
 if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
 let reg=mode==='register';if(signupOptions.managed_accounts||!reg&&isHttp())return modernAuth(mode);modal(reg?'建立店舖帳戶':'登入 Tallymint','<div class="info">登入後，Windows、網站及手機會共用同一間店舖的雲端資料庫。貨品圖片會獨立儲存並快取於裝置。</div><div class="info">登入密碼亦用於加密店舖資料。系統不設忘記密碼重設；請使用密碼管理器保存，並定期下載加密備份。'+(reg?'試用註冊需要管理員邀請碼。':'')+'</div>'+(reg?input('name','店舖名稱')+input('email','聯絡電郵（必須用於驗證及帳戶通知）','','email','required maxlength="254" autocomplete="email"')+input('invite','試用邀請碼','','text','required maxlength="100" autocomplete="off"'):'')+input('user','店舖帳號 · 3–40 個英文字母、數字或 . _ -','','text','required autocomplete="username" maxlength="40"')+input('pw','密碼 · 最少 10 個字元','','password','minlength="10" required maxlength="200" autocomplete="'+(reg?'new':'current')+'-password"')+(reg?input('again','再次輸入密碼','','password','required maxlength="200" autocomplete="new-password"'):'')+(reg?registrationNotice:'')+submit(reg?'建立店舖帳戶':'登入')+btn(reg?'login':'register',reg?'已有帳號？登入':'首次使用？建立店舖')+btn('restore','匯入舊版加密備份','ghost small'),async f=>{
@@ -2013,8 +2022,28 @@ function sidebarMarkup(){
  }).join('');
  const more=btn('more',icon('more')+'<span class="nav-label">更多</span>','nav-more '+(secondary.includes(tab)?'active':''),secondary.includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"');
  const collapseLabel=sidebarCollapsed?'展開側欄':'收合側欄';
- const account=esc(session?.displayName||session?.actor||session?.user||'示範店主');
+ const account=esc(merchantDisplayName());
  return brand+'<div class="sidebar-shop">'+esc(d.name)+'</div><nav aria-label="主要店務導覽">'+groups+more+'</nav><div class="asideEnd"><div class="sidebar-account">'+sub(account)+'</div>'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':isDemo()?'獨立示範資料 · 自動保存':'示範模式')+btn(session?'backup':'register',icon(session?'download':'plus')+'<span class="nav-label">'+(session?'下載備份':'建立我的店舖')+'</span>','small sidebar-backup','title="'+(session?'下載備份':'建立我的店舖')+'" aria-label="'+(session?'下載備份':'建立我的店舖')+'"')+btn('sidebarToggle',icon('sidebar')+'<span class="nav-label">'+collapseLabel+'</span>','small sidebar-toggle','aria-label="'+collapseLabel+'" title="'+collapseLabel+'" aria-expanded="'+(!sidebarCollapsed)+'" aria-controls="merchantSidebar"')+'</div>';
+}
+function nameChangeValue(value,original){
+ const next=clean(value);
+ check(next!==original,'名稱未有變更');
+ return next;
+}
+function displayNameEditor(field,heading,label,extra=''){
+ check(allowed(field==='name'?'rename':'profile'),'目前權限無法修改名稱');
+ const owner=session,shopId=d.id,original=d[field]||'',inputName=field==='name'?'name':'owner';
+ modal(heading,input(inputName,label,original)+extra+
+  '<p id="nameDirty" role="status">尚未修改</p><button class="primary wide" type="submit" id="nameSave" disabled>儲存</button>'+btn('close','取消','ghost wide'),async f=>{
+   check(session===owner&&d.id===shopId,'店舖已切換，請重新開啟設定');
+   const next=nameChangeValue(f[inputName],original);
+   return update(n=>{check(n.id===shopId&&(n[field]||'')===original,'名稱已在其他裝置更新，請重新核對');n[field]=next},'名稱已儲存');
+  });
+ const fieldNode=$('dialog [name='+inputName+']'),save=$('#nameSave'),status=$('#nameDirty');
+ fieldNode.oninput=()=>{let changed=false;try{changed=!!nameChangeValue(fieldNode.value,original)}catch{}save.disabled=!changed;status.textContent=changed?'尚未儲存':fieldNode.value.trim()===original?'尚未修改':'請輸入有效名稱'};
+}
+function merchantDisplayName(){
+ return session?.role==='owner'?(d.ownerName||session.displayName||session.user||'店主'):(session?.displayName||session?.actor||session?.user||'示範店主');
 }
 function renderSidebar(){
  const aside=$('aside'),scroll=aside.querySelector?.('nav')?.scrollTop||0;
@@ -2029,7 +2058,7 @@ const caret=focusId&&focused.type==='search'?[focused.selectionStart,focused.sel
 if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
 if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
 renderSidebar()
-$('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.displayName||session?.actor||session?.user||'示範店主')+' · <span id="syncState">'+esc(syncStatusText())+'</span>':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
+$('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(merchantDisplayName())+' · <span id="syncState">'+esc(syncStatusText())+'</span>':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
 $('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+demoBanner()+subscriptionReminder()+(session&&session.offline?'<section id="offlineBanner" class="panel stack" role="alert"><b>離線 · 未連接到伺服器</b><br>'+sub('目前不接受交易修改。重新連線後請先核對未確認提交；系統唔會當已經同步。')+'</section>':'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping,catalog][tab]()+(tab===4?legalLinks:'')
 if(tab===0||tab===8){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()};const sortSelect=$('#catalogSort');if(sortSelect)sortSelect.onchange=e=>{catalogSort=e.target.value;showTiles()}}
 if(tab===1){
@@ -2613,7 +2642,7 @@ function photoDialog(i,index=0){
 function detail(i){let a=d.items.filter(x=>x.name===i.name&&(inventoryMode()||!x.archived))
  const moves=(d.moves||[]).filter(m=>m.itemId===i.id).slice(0,10)
 modal(session?.role==='viewer'?'貨品資料':'選擇款式','<div class="hero">'+btn('photo:'+i.id,img(i),'hero zoom','data-index="0" aria-label="查看大圖，第 1 張"')+'</div>'+(i.extraImages||[]).map((url,j)=>'<div class="hero">'+btn('photo:'+i.id,img({...i,img:url}),'hero zoom','data-index="'+(j+1)+'" aria-label="查看大圖，第 '+(j+2)+' 張"')+'</div>').join('')+line('<h2 class="wrap">'+esc(i.name)+'</h2><b class="amount">'+dollars(i.price)+'</b>')+sub(esc([visibleCode(i),i.barcode?'條碼 '+i.barcode:'',i.supplier].filter(Boolean).join(' · ')))+sub(esc(['狀態：'+(i.archived?'已下架':'上架中'),'低庫存提示線：'+(i.low??0),...(session?.role==='viewer'?[]:['成本：'+(i.costKnown?'HK$0（已核實）':i.cost?dollars(i.cost):'未確認')])].join(' · ')))+'<div class="stack">'+a.map(x=>btn('detail:'+x.id,thumb(x)+grow(esc(specText(x)||visibleCode(x)||'標準款'))+(x.archived?'已下架':'可售 '+free(d,x)),'wide '+(x===i?'active':''))).join('')+'</div>'+line('現貨 '+i.stock+'　已預留 '+held(d,i.id)+'　可售 '+(i.archived?0:free(d,i)))+sub(groupsFor(i).map(g=>esc(g.name)).join(' · '))+(moves.length?btn('movementLog:'+i.id,'全部庫存異動','small')+'<details class="product-details"><summary>庫存移動歷史（最近 '+moves.length+' 筆）</summary><div class="stack">'+moves.map(m=>sub(esc(new Date(m.at).toLocaleString('zh-HK',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+esc(m.sku)+' · 現貨 '+(m.after-m.delta)+' → '+m.after+'（'+(m.delta>0?'+':'')+m.delta+'）· '+esc(m.reason)+(m.batch?' · '+esc(m.actor):'')))).join('')+'</div></details>':sub('未有庫存移動紀錄。'))+(session?.role==='viewer'?sub('只可查閱貨品及庫存，不能修改或開單。'):inventoryMode()?pair(btn('edit:'+i.id,'修改／補貨')+btn('variant:'+i.id,'新增同款規格'))+pair(btn('copyProduct:'+i.id,'複製貨品')+btn('variantGrid:'+i.id,'批量建立規格')):btn('plus:'+i.id,'加入訂單','primary',i.archived||free(d,i)<=(cart[i.id]||0)?'disabled':'')+btn('pre:'+i.id,'登記到貨候補')))}
-function basket(){let ls=cartList(),blocked=ls.some(i=>i.archived||!i.id||i.qty>free(d,i));return line('<h3>本張訂單</h3>'+pill(sum(ls,l=>l.qty)+' 件'))+(ls.length?ls.map(i=>row(thumb(i)+grow('<b>'+esc(i.name)+'</b><br>'+sub(esc([specText(i),dollars(i.price),i.archived?'已下架':i.qty>free(d,i)?'可售數量不足':''].filter(Boolean).join(' · '))))+line(btn('minus:'+i.id,'−','qty','aria-label="減少 '+esc(itemText(i))+' 數量"')+btn('cartQty:'+i.id,i.qty,'qty cart-qty','aria-label="輸入 '+esc(itemText(i))+' 數量，目前 '+i.qty+' 件"')+btn('plus:'+i.id,'+','qty',(i.archived||i.qty>=Math.min(free(d,i),9999)?'disabled ':'')+'aria-label="增加 '+esc(itemText(i))+' 數量"')),'pad')).join(''):empty('點選貨品相片揀款，<br>按 ＋ 加入訂單。'))+line('貨品小計<b class="amount">'+dollars(cartTotal())+'</b>')+(blocked?sub('有貨品已下架或庫存不足，請先調整本單數量。'):'')+btn('checkout:direct','直接開單','primary wide',ls.length&&!blocked?'':'disabled')+btn('checkout','建立留貨單','wide',ls.length&&!blocked?'':'disabled')+sub('正式訂單及留貨各自分配庫存；交付時才扣現貨。')+(ls.length?btn('clear','清空本單','ghost small'):'')}
+function basket(){let ls=cartList(),blocked=ls.some(i=>i.archived||!i.id||i.qty>free(d,i));return line('<h3>本張訂單</h3>'+pill(sum(ls,l=>l.qty)+' 件'))+(ls.length?ls.map(i=>row(thumb(i)+grow('<b>'+esc(i.name)+'</b><br>'+sub(esc([specText(i),dollars(i.price),i.archived?'已下架':i.qty>free(d,i)?'可售數量不足':''].filter(Boolean).join(' · '))))+line(btn('minus:'+i.id,'−','qty','aria-label="減少 '+esc(itemText(i))+' 數量"')+btn('cartQty:'+i.id,i.qty,'qty cart-qty','aria-label="輸入 '+esc(itemText(i))+' 數量，目前 '+i.qty+' 件"')+btn('plus:'+i.id,'+','qty',(i.archived||i.qty>=Math.min(free(d,i),9999)?'disabled ':'')+'aria-label="增加 '+esc(itemText(i))+' 數量"')),'pad')).join(''):empty('點選貨品相片揀款，<br>按 ＋ 加入訂單。'))+line('貨品小計<b class="amount">'+dollars(cartTotal())+'</b>')+(blocked?sub('有貨品已下架或庫存不足，請先調整本單數量。'):'')+'<div class="checkout-choices">'+btn('checkout:direct','直接開單','primary wide',ls.length&&!blocked?'':'disabled')+sub('建立正式訂單，按實際情況記錄付款。')+btn('checkout','建立留貨單','wide',ls.length&&!blocked?'':'disabled')+sub('毋須先付款；暫時預留可售庫存。交付時才扣現貨。')+'</div>'+(ls.length?btn('clear','清空本單','ghost small'):'')}
 function editCartQuantity(item){
  const available=item.archived?0:Math.min(free(d,item),9999)
  modal('更改訂單數量',row(thumb(item)+grow(esc(itemText(item))))+
@@ -2857,7 +2886,7 @@ function orderPricingDetails(o){
 function checkout(mode='hold'){
 const direct=mode==='direct';
 check(cartList().length&&cartList().every(i=>i.id&&!i.archived&&i.qty<=free(d,i)),'請先調整已下架或庫存不足的貨品');
-modal(direct?'直接開單':'建立留貨單',cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+customerPicker(direct)+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+'<details class="shop-details"'+(direct?' open':'')+'><summary>'+(direct?'付款方式及運費':'預設付款方式及運費（留貨不用付款）')+'</summary>'+pair(select('method',direct?'客人付款方式':'日後付款方式',methodList())+price('fee','向客人收取運費',0))+'</details>'+(orderDiscountsEnabled()?checkoutPricingFields():'')+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{const pricing=orderDiscountsEnabled()?checkoutPricing(f,cartList(),cents(f.fee||'0',true),true).pricing:null;let o=await createOrder(n=>place(n,cart,{...f,customerId:checkoutCustomer(n,f),pricing,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};stashCheckoutDraft();orderQuery=ordersFrom=ordersUntil='';orderPage=1;stage='all';tab=1;render();orderView(o,true)})
+modal(direct?'直接開單':'建立留貨單','<div class="checkout-mode">'+pill(direct?'正式訂單':'限時留貨',direct?'':'amber')+sub(direct?'按客人的實際付款情況開單。':'毋須付款，先為客人預留貨品。')+'</div>'+cartList().map(i=>row(thumb(i)+grow(esc(i.name)+' × '+i.qty+'<br>'+sub(esc(specText(i))))+dollars(i.qty*i.price))).join('')+customerPicker(direct)+channelPicker()+pair(select('ship','交收方式',['自取','順豐送貨','順豐自提點','順豐智能櫃','香港郵政','其他速遞'])+ (direct?select('payment','付款及交付',['待付款','已付款','已付款及已自取']):input('hours','留貨時數',24,'number','required min="1" max="720"')))+'<div class="stack" id="delivery" hidden>'+pair(input('receiver','收件人')+input('tel','聯絡電話','','tel','required maxlength="24" autocomplete="off"'))+input('where','地址／取件點編號','','text','required maxlength="240"')+sub('只收集寄件所需資料。交付後可清除。')+'</div>'+'<details class="shop-details"'+(direct?' open':'')+'><summary>'+(direct?'付款方式及運費':'預設付款方式及運費（留貨不用付款）')+'</summary>'+pair(select('method',direct?'客人付款方式':'日後付款方式',methodList())+price('fee','向客人收取運費',0))+'</details>'+(orderDiscountsEnabled()?checkoutPricingFields():'')+'<small id="holdUntil" role="status"></small><b id="due" role="status" class="amount"></b>'+sub(direct?'請先核對實際收款及交付情況；Tallymint 只記錄，不代收款。返回本張訂單後須重新確認付款狀態。':'留貨不會向客人扣款。確認購買後可轉正式訂單。')+submit(direct?'確認開單':'確認留貨')+btn('basket','返回本張訂單','ghost wide'),async f=>{const pricing=orderDiscountsEnabled()?checkoutPricing(f,cartList(),cents(f.fee||'0',true),true).pricing:null;let o=await createOrder(n=>place(n,cart,{...f,customerId:checkoutCustomer(n,f),pricing,mode,directState:{待付款:'unpaid',已付款:'paid',已付款及已自取:'sent'}[f.payment]},pro),direct?'已建立正式訂單':'已建立留貨');cart={};checkoutDraft={};stashCheckoutDraft();orderQuery=ordersFrom=ordersUntil='';orderPage=1;stage='all';tab=1;render();orderView(o,true)})
 // Restore this cart's non-payment details only; always reconfirm payment.
 for(const field of $$('dialog input[name],dialog select[name]'))if(field.name!=='payment'&&Object.hasOwn(checkoutDraft,field.name))field.value=checkoutDraft[field.name];
 const capture=()=>{
@@ -3307,19 +3336,25 @@ function orderMessage(o,type,useCustom=true){
  return [fields.shop+' ｜ '+fields.order,fields.items,
   '運費 '+dollars(o.fee)+'，合計 '+fields.total,body,'多謝支持！'].join('\n')
 }
+function replySnapshot(o){
+ return {order:structuredClone(o),payment:structuredClone(paymentSummary(d,o)),shop:d.name,methods:structuredClone(d.methods),templates:structuredClone(d.orderMessageTemplates||{}),custom:customOrderMessages()};
+}
 function dm(o){
- const options=orderMessageOptions(o)
- check(options.length&&o.customer!=='已刪除','此訂單沒有可用的訊息範本')
+ const options=orderMessageOptions(o);
+ check(options.length&&o.customer!=='已刪除','此訂單沒有可用的訊息範本');
+ const owner=session,shopId=d.id,original=replySnapshot(o);
+ const messages=Object.fromEntries(options.map(type=>[type,orderMessage(o,type)]));
  modal('覆核後複製',select('messageType','訊息範本',options)+
-  '<textarea rows="9" name="msg" aria-label="待複製訊息">'+esc(orderMessage(o,options[0]))+'</textarea>'+
-  sub('請核對內容及收件人，再自行貼上。只有預設的「付款通知」會帶入收款帳號。')+
+  '<textarea rows="9" name="msg" aria-label="待複製訊息">'+esc(messages[options[0]])+'</textarea>'+
+  sub('請核對內容及收件人，再自行貼上 Instagram 或 WhatsApp。複製不代表已發送。只有預設的「付款通知」會帶入收款帳號。')+
   submit('複製訊息')+(canEditOrderTemplates()?btn('editOrderTemplate:'+o.id,'自訂店舖範本','wide ghost'):''),f=>{
    const latest=d.orders.find(row=>row.id===o.id);
-   check(latest&&mergeEqual(latest,o)&&orderMessageOptions(latest).includes(f.messageType),'訂單或收款狀態已更新，請重新開啟訊息核對');
-   return copy(f.msg);
-  })
- const type=$('dialog [name=messageType]')
- type.onchange=()=>{$('dialog [name=msg]').value=orderMessage(o,type.value)}
+   check(allowed('dm')&&session===owner&&d.id===shopId&&latest&&mergeEqual(replySnapshot(latest),original)&&orderMessageOptions(latest).includes(f.messageType)&&orderMessage(latest,f.messageType)===messages[f.messageType],'訂單或收款狀態已更新，請重新開啟訊息核對');
+   check(typeof f.msg==='string'&&f.msg.trim().length>0,'請先填寫要複製的訊息');
+   return copy(f.msg,true,'已複製，請在原對話貼上');
+  });
+ const type=$('dialog [name=messageType]');
+ type.onchange=()=>{$('dialog [name=msg]').value=messages[type.value]||''};
 }
 function editOrderTemplate(o){
  check(canEditOrderTemplates(),'此帳戶沒有修改範本的權限')
@@ -3620,8 +3655,9 @@ function settings(){
  const sections=[
   ['shop','店舖資料',line(grow('<b>'+esc(d.name)+'</b>')+btn('rename','改名','small'))+
    sub(session?(session.managed?'店舖網址 /shop/':'店舖帳號 ')+esc(session.user):'示範資料會獨立保存，到期或重設時清除。')+
-   (session?.managed?sub('店主：'+esc(d.ownerName||'未設定'))+btn('profile','查看及修改帳戶資料','small')+(session.entitlement?.email_verified===false?'':btn('onboarding','查看開店指引','small')):'')+
+   (session?.managed&&session.entitlement?.email_verified!==false?btn('onboarding','查看開店指引','small'):'')+
    (!session?btn('register','建立店舖帳戶','small'):'')],
+  ...(session?.managed?[['personal','我的資料',line(grow('<b>'+esc(merchantDisplayName())+'</b>'+sub('店主顯示名稱'))+btn('profile','查看及修改帳戶資料','small'))]]:[]),
   ...(team?[['staff','員工及權限',line(grow(esc(session.user))+pill(roleName[session.role]))+
    row(btn('staffNew',icon('plus')+'新增員工','small')+btn('workspaces','管理員工及切換店舖','small'))]]:[]),
   ...(session?.managed&&session.role==='owner'&&!isStaff()&&session.entitlement?.email_verified===false?[['account-email','帳戶電郵',
@@ -3654,11 +3690,43 @@ function settings(){
   sections.map(([id,heading,body])=>section(id,heading,body)).join('')+'</div></div>';
 }
 const onboardingSteps={
+ shop_name:['確認店舖名稱','註冊時已儲存名稱即可完成；可在設定修改。','rename'],
+ practice:['練習開單或留貨','使用虛構貨品練習，不會建立正式訂單。','onboardingPractice'],
  email_verified:['驗證帳戶電郵','驗證電郵後可使用店務功能。','verifyGuide'],
  profile_complete:['填寫店舖資料','填寫店主名稱，方便核對店舖帳戶。','profile'],
  has_products:['加入貨品','新增款式，或匯入現有貨品 CSV。','new'],
  first_order:['開第一張正式訂單','按真實交易建立訂單，亦可稍後完成。','tab:0'],
 };
+function simulateOnboardingOrder(mode){
+ check(['hold','direct'].includes(mode),'請選擇練習方式');
+ const sample=blank('Tallymint 練習店');
+ const item={id:'practice-item',sku:'PRACTICE-1',name:'示範帆布袋',color:'標準',size:'均碼',price:12800,cost:0,stock:1,low:0,img:''};
+ upsert(sample,item,true);
+ const order=place(sample,{[item.id]:1},{mode,directState:'unpaid',customer:'示範客人',ship:'自取',method:'現金',hours:24,fee:'0'},true);
+ check(free(sample,item)===0&&sample.money.length===0&&sample.orders.length===1,'未能完成練習');
+ return {state:order.state,available:free(sample,item),reserved:held(sample,item.id),total:order.total};
+}
+async function onboardingPractice(){
+ const owner=session;
+ check(owner?.managed&&owner.role==='owner'&&!isStaff(),'只有店主可完成開店練習');
+ const progress=await cloud('/api/onboarding');
+ if(owner!==session)return;
+ const tasks=progress.v2_checklist;
+ check(tasks?.shop_name&&tasks.has_products,'請先完成店舖名稱及第一件貨品');
+ modal('練習開單或留貨',panel('<b>示範帆布袋</b>'+sub('虛構貨品 · 可售 1 件 · HK$128'),'stack')+
+  sub('練習在獨立記憶體中進行，不會使用你的貨品、正式單號、庫存或收款。')+
+  select('mode','練習方式',['留貨（毋須付款）','直接開單（待付款）'])+submit('預覽練習')+btn('onboarding','返回開店指引','ghost wide'),f=>{
+   check(owner===session,'店舖已切換，請重新開始');
+   const mode=f.mode==='留貨（毋須付款）'?'hold':f.mode==='直接開單（待付款）'?'direct':'';
+   const result=simulateOnboardingOrder(mode);
+   modal('確認模擬'+(mode==='hold'?'留貨':'開單'),panel('<b>'+dollars(result.total)+'</b>'+sub('示範可售 1 → '+result.available+' 件 · 已預留 '+result.reserved+' 件 · 未收款'),'stack')+
+    sub('確認後只保存開店練習進度，並不建立正式交易。')+submit('完成練習')+btn('onboardingPractice','重新練習','ghost wide'),async()=>{
+     check(owner===session,'店舖已切換，請重新開始');
+     try{const next=await cloud('/api/onboarding','PUT',{version:progress.version,revision:progress.revision,action:'practice'});if(owner!==session)return;check(next.v2_checklist?.practice===true,'未能確認練習進度');showOnboarding(next,owner)}
+     catch(e){if(e.status!==409||!e.data?.tutorial)throw e;showOnboarding(e.data,owner);fail(e)}
+    });
+  });
+}
 async function onboardingGuide(){
  check(session?.managed&&!isStaff(),'只有店主可使用開店指引');
  const owner=session;
@@ -3667,23 +3735,26 @@ async function onboardingGuide(){
 function showOnboarding(progress,owner){
  if(session!==owner)return;
  const {version,revision,tutorial,checklist,next_step}=progress;
- const keys=['profile_complete','has_products','first_order'];
- const count=keys.filter(key=>checklist[key]===true).length;
+ const v2=progress.v2_checklist;
+ const tasksData=v2||checklist;
+ const keys=v2?['shop_name','has_products','practice']:['profile_complete','has_products','first_order'];
+ const next=checklist.email_verified?keys.find(key=>tasksData[key]!==true):'email_verified';
+ const count=keys.filter(key=>tasksData[key]===true).length;
  const active=tutorial.state!=='skipped';
  const actions=tutorial.state==='active'?[['advance','下一步指引'],['skip','稍後再看']]:
   tutorial.state==='skipped'?[['resume','繼續指引'],['restart','重新播放']]:[['restart','重新播放']];
  const tasks=keys.map((key,index)=>{
-  const [label,hint,action]=onboardingSteps[key],done=checklist[key]===true;
-  const isNext=active&&next_step===key;
+  const [label,hint,action]=onboardingSteps[key],done=tasksData[key]===true;
+  const isNext=active&&next===key;
   return '<li class="onboard-task"><span class="onboard-step" aria-hidden="true">'+(done?'✓':index+1)+'</span><div class="grow"><b>'+esc(label)+'</b>'+sub(esc(hint))+'</div>'+pill(done?'已完成':'待完成',done?'':'quiet')+
-   (isNext?'<div class="onboard-action">'+btn(action,key==='first_order'?'開始開單':'前往'+label,'primary small')+'</div>':'')+'</li>';
+   (isNext?'<div class="onboard-action">'+btn(action,key==='first_order'?'開始開單':key==='practice'?'開始練習':'前往'+label,'primary small')+'</div>':'')+'</li>';
  }).join('');
  modal('開店指引','<section class="onboard-progress"><div class="line"><b>開始管理你的店舖</b><b>'+count+' / 3</b></div><progress value="'+count+'" max="3" aria-label="開店任務完成進度"></progress>'+
   sub('完成並儲存實際資料才會更新進度。你可以稍後繼續。')+'</section>'+
   (checklist.email_verified?'':panel('<h3>先驗證帳戶電郵</h3>'+sub(onboardingSteps.email_verified[1])+btn('verifyGuide','前往驗證電郵','primary'),'stack'))+
   '<ol class="onboarding-checklist onboard-tasks">'+tasks+'</ol>'+
   (count===3?'<p class="info" role="status">三項開店任務已完成。你可以返回今日工作台。</p>':'')+
-  '<div class="onboard-practice"><b>想先練習？</b>'+sub('示範店與正式店舖分開；練習不會計入正式訂單或上述完成進度。')+
+  '<div class="onboard-practice"><b>想先練習？</b>'+sub('示範店與正式店舖分開；另開示範店不會計入正式訂單或上述完成進度。')+(v2&&count===3?btn('onboardingPractice','再練習一次','small'):'')+
   '<a href="/demo" target="_blank" rel="noopener noreferrer">先喺示範店練習開單、留貨、收款同交收</a></div>'+
   row(actions.map(([key,label])=>'<button type="submit" name="tutorialAction" value="'+key+'">'+label+'</button>').join('')),async (fields,button)=>{
    const action=button?.value;
@@ -3913,6 +3984,7 @@ if(['staffPause','staffResume','staffRemove','staffReset'].includes(a)&&session?
 if(a==='supportDesk')return supportDesk()
 if(a==='supportCopy'&&session)return copy(supportSummary(),false)
 if(a==='onboarding')return onboardingGuide()
+if(a==='onboardingPractice')return onboardingPractice()
 if(a==='demoGuide')return demoGuide()
 if(a==='verifyGuide'&&session?.managed&&!isStaff())return showEmailVerification()
  if(a==='verifyPaste'&&session?.managed&&!isStaff())return verifyTokenDialog()
@@ -3952,7 +4024,7 @@ if(a==='forecastCsv'){let a=inventoryInsights(d);return download('Tallymint-reor
 if(a==='login'||a==='register')return auth(a)
 if(a==='forgot')return forgot()
 if(a==='accountRecovery')return recoveryHelp()
-if(a==='profile'&&session?.managed){const current=session,meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&current.role==='owner','店舖已切換或沒有權限');return modal('店舖帳戶資料',input('owner','店主名稱',d.ownerName||'')+sub('店舖帳戶電郵：'+esc(meta.account_email||'未設定'))+sub('用於登入、電郵驗證及重設密碼。')+submit('儲存'),f=>update(n=>{n.ownerName=clean(f.owner)}))}
+if(a==='profile'&&session?.managed){const current=session,meta=await cloud('/api/auth/session');check(current===session&&meta.user===current.user&&current.role==='owner','店舖已切換或沒有權限');return displayNameEditor('ownerName','店舖帳戶資料','店主名稱',sub('店舖帳戶電郵：'+esc(meta.account_email||'未設定'))+sub('用於登入、電郵驗證及重設密碼。'))}
 if(a==='verifyMigration'&&session&&!session.managed){await cloud('/api/auth/verify/request','POST',{force:true});return toast('請開啟驗證電郵，再返回店舖設定升級')}
 if(a==='migrate'&&session&&!session.managed)return modal('升級帳戶資料',sub('請先完成電郵驗證及備份。升級後登入密碼不再加密店舖資料，其他裝置會登出。')+btn('verifyMigration','重新驗證電郵','small')+input('pw','目前密碼','','password','required autocomplete="current-password"')+submit('確認升級'),async f=>{let r=await cloud('/api/auth/migrate','POST',{password:f.pw,revision:session.revision});let key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await enter(r.file,key,r.file.data,{revision:r.revision});toast('帳戶已升級')})
 if(a==='out')return signout()
@@ -4097,7 +4169,7 @@ if(a==='reset'&&!session){
  finally{busy=false}
  return
 }
-if(a==='rename')return modal('店舖名稱',input('name','店名',d.name)+submit('儲存'),f=>update(n=>{n.name=clean(f.name)}))
+if(a==='rename')return displayNameEditor('name','店舖名稱','店名',sub('只會更改顯示名稱，原有店舖網址及交易紀錄不變。'))
 if(a==='activate'&&session)return modal('兌換店舖授權碼',input('token','管理員提供的授權碼','','text','required maxlength="100" autocomplete="off"')+sub('授權碼只能使用一次，並限於指定店舖。成功後所有裝置會共用新的授權。')+submit('確認開通'),async f=>{let r=await cloud('/api/licenses/redeem','POST',{code:f.token.trim()});applyEntitlement(r.entitlement);closeBox();render();toast('店舖授權已開通')})
 if(a==='copyid')return copy(d.id)
 if(a==='dateRange')return dateRangeDialog()

@@ -1,5 +1,13 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · V2 TM-01/02/04/05/06/07 · independent checks, no CI
+
+- Base HEAD `09051ac555927a2bc81a1bc9caa167c81d3575a0`. Kyle requested local verification, not CI; this commit uses [skip ci]. Direct clone attempt failed DNS resolution in isolated environment; full app/real browser/WSGI/SMTP and cross-worker tests remain NOT RUN. No production deployment.
+- TM-02: V2 server snapshot preserves legacy checklist and adds shop name, actual product and independent practice completion. Practice uses the same core place/stock functions on an isolated in-memory fictional shop; confirmed practice writes only tenant-scoped onboarding progress, not any trade records. SQLite migration idempotent; PostgreSQL onboarding remains unsupported. Local isolated SQLite route harness (mocked app auth) 5/5 passed including stale/duplicate, role, tenant and no trade mutation. New full API regression is added but NOT RUN.
+- TM-01/04/05: reset sidebar preference on session reset, dialog focus fallback after rerender, distinct personal settings and shop display name, disabled unchanged/invalid save, cancellation and stale-name guard; owner name updates rendered header/sidebar. Existing email/password/MFA flows unchanged.
+- TM-06/07: clearly distinguish formal order versus payment-free reservation; reply preview snapshots shop, order, payment, payment methods and templates, rejects stale/blank/cross-session copy; copy success explicitly asks merchant to paste, not sent. Core transaction semantics unchanged.
+- Actual 19 source checks PASS in V8 on fetched core.js and patched pure UI functions; Node reproduction: `node tests/v2_smoke.cjs` (Node invocation here NOT RUN). JS syntax compilation PASS, baseline HTML parity PASS and both HTML bundles regenerated, PWA v71. These results do not qualify as full TM acceptance. Roadmap and historical acceptance retained; Production NO-GO.
+
 ## 2026-12-17 · V2 TM-01 mobile / TM-02 checklist / TM-03 follow-ups
 
 - Base HEAD: `824e8be463185bebb3f931c00dffd77305b835b9`. Prior CI runs 49964546970 and 49964546904 both failed; job logs returned HTTP 404 BlobNotFound on retry, so root cause is unknown. Do not claim the failures resolved.

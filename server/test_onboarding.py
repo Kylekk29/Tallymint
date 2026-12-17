@@ -120,3 +120,19 @@ class OnboardingTests(unittest.TestCase):
         self.assertTrue(self.call(PATH, cookie=staff, headers={
             "HTTP_X_TALLY_WORKSPACE": "onboard-owner",
         })["status"].startswith("401"))
+
+    def test_v2_practice_requires_product_and_is_idempotent(self):
+        owner, file = self.register("practice-owner")
+        self.assertTrue(self.action(owner, "practice", 0)["status"].startswith("409"))
+        file["data"]["items"] = [dict(id="Item", sku="PRACTICE-1", name="Bag", color="Standard", size="One",
+                                      price=12800, cost=0, stock=1, low=0, img="")]
+        self.assert_success(self.call("/api/shop", "PUT", {"file": file, "revision": 1,
+                                                          "operation_id": str(uuid.uuid4())}, owner))
+        before = self.assert_success(self.call("/api/shop", cookie=owner))
+        done = self.assert_success(self.action(owner, "practice", 0))
+        self.assertEqual(done["v2_checklist"], {"shop_name": True, "has_products": True, "practice": True})
+        self.assertFalse(done["checklist"]["first_order"])
+        self.assertTrue(self.action(owner, "practice", 0)["status"].startswith("409"))
+        self.assertEqual(self.assert_success(self.action(owner, "practice", done["revision"])), done)
+        after = self.assert_success(self.call("/api/shop", cookie=owner))
+        self.assertEqual(before["file"], after["file"])
