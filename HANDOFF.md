@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · V2 independent verification evidence (no CI)
+
+- Implementation commit `2cad47bff9a1023e545c2f9f4d5d0099b0295802`; 19 actual core/pure UI source checks and 21 additional source-level checks against fetched committed JavaScript passed (40 total). Browser DOM/clipboard/network were mocked for UI checks; not a real browser.
+- The committed `server/onboarding.py` SHA-256 `26f916c42e33412b6f2747b89a037ab9d7547570018726b3a55045778fe30f50` matched the locally executed Python copy exactly. Five independent SQLite route tests passed with mocked application auth, including persistence, idempotence, stale revision, prerequisite, tenant/role and no formal trade mutation.
+- Added reproducible Node tests `node tests/v2_smoke.cjs` and `node tests/v2_ui_smoke.cjs`, plus `python -m unittest discover -s server -p test_onboarding_practice_unit.py`. Node wrappers/full local acceptance are not run here; source assertions executed in V8. `local_acceptance.py` now includes the two Node source checks. Full API, browser, auth/MFA, concurrency, actual clipboard, SMTP and physical devices remain NOT RUN.
+- GitHub direct clone failed DNS in the isolated environment. GitHub Connector code retrieval and commit succeeded. Private Codespaces/local launcher is the next manual preview route; no hosted preview was started. No CI requested, no deployment, Production NO-GO.
+
 ## 2026-12-17 · V2 TM-01/02/04/05/06/07 · independent checks, no CI
 
 - Base HEAD `09051ac555927a2bc81a1bc9caa167c81d3575a0`. Kyle requested local verification, not CI; this commit uses [skip ci]. Direct clone attempt failed DNS resolution in isolated environment; full app/real browser/WSGI/SMTP and cross-worker tests remain NOT RUN. No production deployment.

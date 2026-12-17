@@ -92,7 +92,7 @@ def run(argv=None):
             step('tracker-tests', [py, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_tracker.py'])
             step('python-syntax', [py, '-m', 'compileall', '-q', 'server'])
             step('server-tests', [py, '-m', 'unittest', 'discover', '-v'], root / 'server')
-            for name in ('test.cjs', 'tests/merchant_ui.cjs', 'tests/specs.cjs', 'tests/workbook.cjs'):
+            for name in ('test.cjs', 'tests/merchant_ui.cjs', 'tests/specs.cjs', 'tests/workbook.cjs', 'tests/v2_smoke.cjs', 'tests/v2_ui_smoke.cjs'):
                 step(name.replace('/', '-'), ['node', name])
             if not args.core_only:
                 for name in ('landing', 'track', 'browser', 'p2_browser'):
