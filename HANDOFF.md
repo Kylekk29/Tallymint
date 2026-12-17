@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · Standalone `/login` and `/register` integration, R04 public-name rule
+
+- Commit `9d7f3c881b9ccf9c8cb7bc81d0ea1423b5613481` (pushed to `origin/main`; normal fast-forward, no force). Added the owner-supplied `web/login.html` and `web/register.html`; `/login` and `/register` now serve those files through the WSGI static allowlist. Landing links point to the new pages. Legacy `/app#login` remains only for the Tallymint-1 client-side compatibility path and old verification links.
+- R04 decision applied: unique shop login name and public shop name are separate; public shop names may repeat. Removed registration and rename rejection through `shop_name_taken`, plus the now-unused helper. Explicit `user` remains the unique login name; existing auto-slug allocation remains for callers that omit it. The supplied registration page sends explicit `user`, file user, separate owner/store names and uses the current `/api/register` contract.
+- Targeted validation in the repository venv passed: 8 tests (`test_shop_slug.ShopSlugTests` including concurrent same-public-name registrations and duplicate-name rename, plus `test_app.ApiTests.test_landing_and_app_routes`). The complete server suite was started but cancelled after it stopped producing progress; it is NOT a pass. Browser validation of `/login`, `/register`, open/invite/disabled signup, verification retry, MFA and reset on the new pages is NOT RUN. Exact-head CI is NOT RUN (`[skip ci]`).
+- Next: run the new-page browser integration matrix from `INTEGRATION_NOTES.md`, then redesign onboarding (the supplied integration only covers login/register). No production deployment or real charging.
+
 ## 2026-12-17 · TM-01 browser acceptance, email design integration and shared-intent fix
 
 - Base `3dee43fa6786f6d4d3d8cf2f53e59888a6e5ee87`; scoped code commits `e1b5fcba7d9eb66e26bf441ae44de7dab312e10d` and `7bfad8a2576dfc64be61b058f7148add4b0092f4`.
