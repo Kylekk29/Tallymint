@@ -12,6 +12,7 @@ TM-*.json
 .env*
 __pycache__/
 .venv/
+node_modules/
 
 .tallymint-local/
 
