@@ -328,6 +328,11 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
   }finally{busy=false}
  }
  if(session&&navigator.onLine===false)session.offline=true;check(session&&!session.offline,'請連接網絡後登入，雲端離線時暫不接受資料修改');
+ if(session?.sharedPending&&!writeIntent){
+  const owner=session;busy=true;
+  try{await refreshSharedIntent(owner)}catch{}finally{busy=false}
+  check(session===owner,'請重新登入核對原提交')
+ }
  const prior=pendingMarker();
  if(prior){
   // Only the very same form may resume its own original submission.

@@ -316,7 +316,17 @@ async function mailCode(to){for(let i=0;i<50;i++){const p=path.join(root,'mail.j
  await p.getByRole('combobox',{name:/^銷售渠道/}).selectOption({label:'Instagram'});
  await p.getByRole('button',{name:'確認開單'}).click();await p.getByRole('heading',{name:/TM-00003/}).waitFor();
  assert.match(await p.getByRole('dialog').innerText(),/銷售渠道[：:·\s]*Instagram/);
- await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.locator('#error').filter({hasText:/庫存不足/}).waitFor();
+ await otherPage.evaluate(()=>{session.sharedPending={op:'00000000-0000-0000-0000-000000000000',at:Date.now(),order:null,shared:true}});
+ const concurrentTraffic=[];
+ const onConcurrentRequest=request=>{if(request.url().includes('/api/shop'))concurrentTraffic.push(request.method()+' '+new URL(request.url()).pathname)};
+ const onConcurrentResponse=response=>{if(response.url().includes('/api/shop'))concurrentTraffic.push(response.status()+' '+new URL(response.url()).pathname)};
+ otherPage.on('request',onConcurrentRequest);otherPage.on('response',onConcurrentResponse);
+ try{
+  await otherPage.getByRole('button',{name:'確認留貨'}).click();await otherPage.locator('#error').filter({hasText:/庫存不足/}).waitFor();
+ }catch(error){
+  console.log('CONCURRENT-DIAGNOSTIC',JSON.stringify({traffic:concurrentTraffic,state:await otherPage.evaluate(()=>({error:document.querySelector('#error')?.textContent||'',dialogOpen:!!document.querySelector('dialog')?.open,formBusy:document.querySelector('dialog form')?.getAttribute('aria-busy')||'',invalid:[...document.querySelectorAll('dialog :invalid')].map(el=>el.name),pending:typeof pendingMarker==='function'?pendingMarker():null,busy:typeof busy==='undefined'?null:busy}))}));
+  throw error;
+ }finally{otherPage.off('request',onConcurrentRequest);otherPage.off('response',onConcurrentResponse)}
  saved=await snapshot(p);const one=saved.items.find(i=>i.name==='試用單品');assert.equal(one.stock,1);assert.equal(saved.orders.filter(o=>o.lines.some(l=>l.id===one.id)).length,1);assert.equal(saved.orders.find(o=>o.customer==='@desktop-last').state,'unpaid');
  assert.deepEqual(saved.orders.find(o=>o.customer==='@desktop-last').salesChannel,{id:'instagram',name:'Instagram'});
  await otherDevice.close();await p.locator('dialog [data-do=close]').click();

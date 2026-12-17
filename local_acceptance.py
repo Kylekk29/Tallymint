@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import socket
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ('Tallymint.html', 'License-Desk.html', 'web/index.html',
@@ -35,6 +36,12 @@ def clean_environment(root):
     if qr.is_file():
         env['TALLY_TEST_QR_DECODER'] = str(qr)
     return env
+
+
+def free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
 
 
 def run(argv=None):
@@ -95,7 +102,10 @@ def run(argv=None):
             for name in ('test.cjs', 'tests/merchant_ui.cjs', 'tests/specs.cjs', 'tests/workbook.cjs', 'tests/v2_smoke.cjs', 'tests/v2_ui_smoke.cjs'):
                 step(name.replace('/', '-'), ['node', name])
             if not args.core_only:
-                for name in ('landing', 'track', 'catalogue', 'browser', 'p2_browser'):
+                for name in ('landing', 'track', 'catalogue'):
+                    step('browser-' + name, ['node', f'tests/{name}.cjs'])
+                for name in ('browser', 'p2_browser'):
+                    env['TALLY_TEST_PORT'] = str(free_port())
                     step('browser-' + name, ['node', f'tests/{name}.cjs'])
     except (OSError, subprocess.SubprocessError, tarfile.TarError) as error:
         report['setup_error'] = str(error)
