@@ -9,8 +9,10 @@ from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 import re
 import secrets
+import sqlite3
 import sys
 import tempfile
+import time
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer, make_server
@@ -165,6 +167,38 @@ def development_smtp_settings(path):
     return values
 
 
+def backup_local_database(data):
+    """Snapshot the persistent local SQLite DB into db/backups/<timestamp>/."""
+    source = Path(data) / "tallymint.sqlite3"
+    if not source.is_file():
+        return None
+    backups = Path(data) / "backups"
+    backups.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    folder = backups / stamp
+    suffix = 1
+    while folder.exists():
+        folder = backups / f"{stamp}-{suffix}"
+        suffix += 1
+    folder.mkdir(mode=0o700, parents=False, exist_ok=False)
+    target = folder / "tallymint.sqlite3"
+    src = sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
+    dst = sqlite3.connect(target)
+    try:
+        src.backup(dst)
+        if dst.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+            raise RuntimeError("Local database backup integrity check failed")
+    except Exception:
+        dst.close()
+        src.close()
+        target.unlink(missing_ok=True)
+        folder.rmdir()
+        raise
+    dst.close()
+    src.close()
+    return target
+
+
 def default_proxy_settings(args, settings, env):
     """Default local startup to a private HTTP upstream; explicit modes win."""
     if args.plain_http and args.http is not None:
@@ -269,8 +303,12 @@ def run_development_server(argv=None, *, build_assets=None):
         disposable = args.temporary or not local or args.experience_v2
         if args.reset_admin_password and disposable:
             parser.error("Password recovery requires the persistent local database")
-        data = scratch if disposable else ROOT/".tallymint-local"
+        data = scratch / "db" if disposable else ROOT / "db"
         data.mkdir(parents=True, exist_ok=True)
+        if not disposable:
+            local_backup = backup_local_database(data)
+            if local_backup is not None:
+                print("Local database backup:", local_backup, flush=True)
         key_path = data/"mfa.key"
         if not key_path.exists():
             with key_path.open("xb") as stream:

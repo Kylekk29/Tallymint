@@ -75,7 +75,7 @@ def main():
  parser.add_argument("--recover-local",action="store_true",help="roll back an interrupted restore before restarting writers")
  parser.add_argument("--verify-only",action="store_true",help="check the archive without writing to the target database or image stores")
  args=parser.parse_args()
- data=Path(os.environ.get("TALLY_DATA","/data"));db=Path(os.environ.get("TALLY_DB","/data/tallymint.sqlite3"))
+ data=Path(os.environ.get("TALLY_DATA","/db"));db=Path(os.environ.get("TALLY_DB","/db/tallymint.sqlite3"))
  if args.recover_local:
   if args.archive or args.verify_only:parser.error("--recover-local must be used alone")
   if not recover_local(data,db):raise SystemExit("No pending restore to roll back")

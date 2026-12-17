@@ -4,7 +4,7 @@ import tempfile
 import ssl
 from pathlib import Path
 from argparse import Namespace
-from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, development_smtp_settings, default_proxy_settings, apply_development_settings, run_development_server
+from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, development_smtp_settings, backup_local_database, default_proxy_settings, apply_development_settings, run_development_server
 from unittest.mock import Mock, patch
 from contextlib import redirect_stdout
 from io import StringIO
@@ -89,6 +89,30 @@ class DevelopmentTests(unittest.TestCase):
         self.assertEqual(values["TALLY_SMTP_FROM"], "Tallymint <mail@example.test>")
         self.assertEqual(values["TALLY_SMTP_USER"], "fixture-user")
         self.assertNotIn("TALLY_ADMIN_TOKEN", values)
+
+    def test_local_database_backup_uses_timestamp_folder_and_keeps_a_valid_snapshot(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "db"
+            data.mkdir()
+            source = sqlite3.connect(data / "tallymint.sqlite3")
+            source.execute("CREATE TABLE sample(value TEXT)")
+            source.execute("INSERT INTO sample VALUES('kept')")
+            source.commit()
+            source.close()
+            first = backup_local_database(data)
+            second = backup_local_database(data)
+            self.assertIsNotNone(first)
+            self.assertIsNotNone(second)
+            self.assertNotEqual(first.parent, second.parent)
+            self.assertRegex(first.parent.name, r"^\d{8}-\d{6}(?:-\d+)?$")
+            self.assertEqual(first.parent.parent, data / "backups")
+            snap = sqlite3.connect(first)
+            try:
+                self.assertEqual(snap.execute("SELECT value FROM sample").fetchall(), [("kept",)])
+                self.assertEqual(snap.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+            finally:
+                snap.close()
 
     def test_default_proxy_and_explicit_mode_precedence(self):
         def resolve(settings=None, env=None, **overrides):

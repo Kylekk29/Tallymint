@@ -17,4 +17,5 @@ __pycache__/
 
 .local-pilot/
 data/
+db/
 browser-artifacts/

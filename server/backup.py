@@ -4,7 +4,7 @@ import os,sqlite3,time,tarfile,tempfile,base64,secrets,sys,hashlib,json,re,hmac
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-DB=Path(os.environ.get("TALLY_DB","/data/tallymint.sqlite3"));DATA=Path(os.environ.get("TALLY_DATA","/data"))
+DB=Path(os.environ.get("TALLY_DB","/db/tallymint.sqlite3"));DATA=Path(os.environ.get("TALLY_DATA","/db"))
 MAGIC=b"TALLYBK1";AAD=b"TallymintBackupV1"
 def backup_key():
  try:key=base64.b64decode(os.environ["TALLY_BACKUP_KEY"],validate=True)

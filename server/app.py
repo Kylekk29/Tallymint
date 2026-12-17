@@ -12,7 +12,7 @@ try:
  from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
 except ImportError:
  import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
-DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
+DB=os.environ.get("TALLY_DB","db/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","db"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 TRUSTED_ORIGIN_HOSTS=frozenset({"127.0.0.1","localhost","tallymint.shop"})
 TRUSTED_ORIGINS=frozenset(f"{scheme}://{host}" for host in TRUSTED_ORIGIN_HOSTS for scheme in ("http","https"))
 def _allowed_origin_set():

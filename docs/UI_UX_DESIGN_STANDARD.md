@@ -9,7 +9,7 @@
 
 ## 1. 文件用途及執行權責
 
-本文件是所有後續 Codex、DeepSeek、人工開發者必須閱讀的 UI/UX 實作及驗收指引。與 [商業 Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)、[Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md)、[歷史 UI/UX 審查](UI_UX_AUDIT.md)、[AGENTS](../AGENTS.md) 一起使用。沿用現有 64 個 UX 微項、28 個 PAGE-UX 項及相關 P0–P2 ID，不建立重複追蹤表、不擅自增加 P3、不將設計核准當作實作驗收。若本文件示例與實際已批准商業政策、資料模型或安全規則不一致，先維持安全及現行業務規則，記錄差異，不能為迎合示意改壞交易邏輯。所有時間目標及版面示意均屬設計目標，未經實測不作宣傳。
+本文件是所有後續 Codex、DeepSeek、人工開發者必須閱讀的 UI/UX 實作及驗收指引。與 [商業 Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)、[Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md)、[AGENTS](../AGENTS.md) 一起使用。沿用現有 64 個 UX 微項、28 個 PAGE-UX 項及相關 P0–P2 ID，不建立重複追蹤表、不擅自增加 P3、不將設計核准當作實作驗收。若本文件示例與實際已批准商業政策、資料模型或安全規則不一致，先維持安全及現行業務規則，記錄差異，不能為迎合示意改壞交易邏輯。所有時間目標及版面示意均屬設計目標，未經實測不作宣傳。
 
 ## 2. 產品體驗目標
 

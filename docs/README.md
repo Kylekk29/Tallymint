@@ -1,36 +1,35 @@
 # Tallymint 文件索引
 
-**快速接手：** [統一專案總覽及改善優先級](PROJECT_CONSOLIDATED_SUMMARY.md) — 產品定位、現況數字、能力／缺口、架構、政策、文件導讀及下一步。[Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md) 係逐 ID 狀態及證據嘅唯一權威；[Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md) 定義需求。`TEST_REPORT`、`P0_COMMERCIAL_ACCEPTANCE_REPORT`、workflow／UI audit、`CHANGELOG` 係歷史證據，唔代表現行狀態。
-
-## 產品負責人決策及執行指示
-
-- [v3.1 全產品精修執行指示](../Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md) — 最新工作方式、§0.1 文件治理、P0 疊代次序及安全界線。
-- [R01 產品方向及核心 UI/UX](../Tallymint_Product_Owner_Decisions_R01.md) ・ [R02 資訊架構、設計系統及回饋](../Tallymint_Product_Owner_Decisions_R02.md) ・ [R03 帳戶、登入及 Onboarding](../Tallymint_Product_Owner_Decisions_R03.md) ・ [R04 最新修訂及貨品／庫存／匯入決策](../Tallymint_Product_Owner_Decisions_R04.md) — 169 項方向，R04 五項覆蓋衝突舊答案；**決策係方向，唔等於已實作或已驗收，亦唔新增 Tracker ID**。
-- [商戶體驗與現代介面設計規範（UI/UX）](UI_UX_DESIGN_STANDARD.md) — owner 同意嘅長期設計方向；所有 UI/UX 工作必讀。
-- [工作狀態快照](WORKING_STATUS.html) — 2026-12-16 HKT 嘅開發狀態頁；非驗收證明。
-
-## 店主及試用
-
-- [店主使用手冊](MERCHANT-GUIDE.md) — 註冊、開單、貨品／庫存、寄件、員工及訂閱付款。
-- [試點指引](../PILOT.md) — 示範步驟、試用安排及商戶驗收。
+由 [README.md](../README.md) 開始：入門、本機啟動、帳戶行為及安全標準。部署就睇 [DEPLOY.md](../DEPLOY.md) 及 [VPS.md](VPS.md)。
 
 ## 部署及營運
 
-- [系統架構](../CLOUD_ARCHITECTURE.md) — WSGI、revisioned documents、API、SQLite、實驗 PostgreSQL、交易及私隱。
-- [VPS 上線手冊](VPS.md) — Nginx、Docker Compose、SQLite 及日常巡檢。
-- [電郵操作指南](EMAIL-GUIDE.html) — SMTP、收件、驗證及重設密碼流程。
-- [部署驗收清單](DEPLOYMENT_CHECKLIST.md) — 逐次部署演練。
-- [正式放行條件](V1_RELEASE_ACCEPTANCE.md) — 真實商戶資料及收費嘅放行要求，目前 **NO-GO**。
-- [遷移與資料相容](MIGRATION.md) 及 [回退與還原](ROLLBACK.md) — 版本升級、備份驗證及復原演練。
-- [PostgreSQL 還原演練](POSTGRES_RECOVERY.md) — 只供隔離實驗；正式環境沿用 SQLite。
+- [DEPLOY.md](../DEPLOY.md) — GitHub → Server 最短部署流程，環境變數、Nginx、首次管理員、SMTP 及更新。
+- [VPS.md](VPS.md) — 完整 VPS／Docker Compose／Nginx／SQLite runbook、巡檢及故障排除。
+- [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) — 每次部署及開放試點前逐項檢查。
+- [ROLLBACK.md](ROLLBACK.md) — 備份、回退、還原步驟。
+- [POSTGRES_RECOVERY.md](POSTGRES_RECOVERY.md) — 實驗性 PostgreSQL adapter 隔離還原演練；正式環境仍用 SQLite。
+- [MIGRATION.md](MIGRATION.md) — 版本升級、資料相容及 schema 注意事項。
+- [EMAIL-GUIDE.html](EMAIL-GUIDE.html) — SMTP、寄件、驗證／重設電郵及送達檢查。
+- [V1_RELEASE_ACCEPTANCE.md](V1_RELEASE_ACCEPTANCE.md) — 正式放行條件；現時 **NO-GO**。
 
-## 開發、驗收及歷史紀錄
+## 商戶及試點
 
-- [AGENTS](../AGENTS.md) — 開發規則、ID 驗收、build／commit 及安全不變條件。
-- [HANDOFF](../HANDOFF.md) — 最新交接（以頂部日期段落為準）；舊段落按日期保存為歷史。
-- [DEEPSEEK_HANDOFF](../DEEPSEEK_HANDOFF.md) — 代理執行入口及歷史提示；狀態以 HANDOFF 頂部及 Tracker 為準。
-- [商業開發追蹤（Tracker）](COMMERCIAL_DEVELOPMENT_TRACKER.md) — 488 個 ID 嘅逐項狀態同證據；功能要求見 [商業開發計劃（Master Plan）](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)。
-- [測試報告](TEST_REPORT.md) — 累積批次測試證據；[變更紀錄](CHANGELOG.md) — 版本歷史。
-- [P0 商業驗收紀錄](P0_COMMERCIAL_ACCEPTANCE_REPORT.md) — **歷史快照（6a88905）**；靜態數字已過時，現況以 Tracker 為準。
-- [店主日常營運體驗審查](MERCHANT_WORKFLOW_AUDIT.md) — **歷史快照（2026-12-16，bec4f4a）**；部分 gap 已被及後批次修正，唔係現行 gap 清單。
-- [UI/UX 審查（2026-12-14）](UI_UX_AUDIT.md) — **歷史快照**；同 2026-12-16 workflow audit 係不同文件。
+- [MERCHANT-GUIDE.md](MERCHANT-GUIDE.md) — 店主由註冊到開單、庫存、付款、交收及訂閱。
+- [V2_PILOT_GUIDE.md](V2_PILOT_GUIDE.md) — Product Experience V2 受控試點設定。
+- [PILOT.md](../PILOT.md) — 試點安排及虛構資料演練。
+
+## 產品、設計及開發證據
+
+- [PRODUCT_EXPERIENCE_V2_ROADMAP.md](PRODUCT_EXPERIENCE_V2_ROADMAP.md) — 現行 outcome-based 工作隊列（TM-01–TM-15）。
+- [COMMERCIAL_DEVELOPMENT_TRACKER.md](COMMERCIAL_DEVELOPMENT_TRACKER.md) — 488 個 ID 的逐項狀態及驗收證據；需求見 [Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)。
+- [UI_UX_DESIGN_STANDARD.md](UI_UX_DESIGN_STANDARD.md) — 商戶體驗及 UI/UX 實作／驗收標準。
+- [TEST_REPORT.md](TEST_REPORT.md) — 累積測試證據；[CHANGELOG.md](CHANGELOG.md) — 版本歷史。
+- [HANDOFF.md](../HANDOFF.md) — 最新交接（頂部日期段落為準）。
+- [AGENTS.md](../AGENTS.md) — 開發、安全不變條件及 commit／push 規則。
+- [CLOUD_ARCHITECTURE.md](../CLOUD_ARCHITECTURE.md) — WSGI、revisioned documents、API、SQLite 及私隱設計。
+
+## 產品負責人決策（方向，不等於已驗收）
+
+- [R01](../Tallymint_Product_Owner_Decisions_R01.md) · [R02](../Tallymint_Product_Owner_Decisions_R02.md) · [R03](../Tallymint_Product_Owner_Decisions_R03.md) · [R04](../Tallymint_Product_Owner_Decisions_R04.md)。
+- R04 的五項修訂覆蓋舊衝突方向；最新 owner 指示（例如獨立登入名稱與可重複公開店名、延後電郵驗證）以 HANDOFF 頂部及現行測試為準。

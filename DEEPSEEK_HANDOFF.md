@@ -1,6 +1,6 @@
 # Tallymint 最新接手 Prompt — Complete P0–P2 execution
 
-> **先讀最新交接：** 本文係代理執行入口，唔係狀態來源。先讀 [HANDOFF.md](HANDOFF.md) 最頂日期段落、[統一總覽](docs/PROJECT_CONSOLIDATED_SUMMARY.md) 同 [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md)；現行數字以 `python validate_tracker.py`／`task_queue.py` 輸出為準。以下舊日期小段、固定數字及舊 commit 屬**歷史紀錄**。
+> **先讀最新交接：** 本文係代理執行入口，唔係狀態來源。先讀 [HANDOFF.md](HANDOFF.md) 最頂日期段落、[README](README.md)、[部署指南](DEPLOY.md) 同 [Tracker](docs/COMMERCIAL_DEVELOPMENT_TRACKER.md)；現行數字以 `python validate_tracker.py`／`task_queue.py` 輸出為準。以下舊日期小段、固定數字及舊 commit 屬**歷史紀錄**。
 >
 > **2026-12-16 最新權威：** [v3.1 全產品精修執行指示](Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md)（先完成 §0.1 文件治理）、[R01](Tallymint_Product_Owner_Decisions_R01.md)–[R04](Tallymint_Product_Owner_Decisions_R04.md)（R04 五項覆蓋衝突舊答案；169 項方向，非實作或驗收證據）、[UI/UX Standard](docs/UI_UX_DESIGN_STANDARD.md)。R04：只做單店；唯一店舖登入名稱同可重複公開店名分開；保留電郵驗證；唔自動建立第一張正式訂單；登入錯誤统一提示。全站正式介面統一用「貨品」。Owner 2026-12-16：本輪不以「經手人閉環」為焦點，先做其他可執行 P0。
 
