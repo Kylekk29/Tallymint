@@ -248,6 +248,7 @@ def validate(d,user):
         if len(set([image,*extra]))!=len(extra)+1:return False
         if "art" in i and (not isinstance(i["art"],list) or len(i["art"])!=3 or i["art"][0] not in ("tee","bag","cap","mug","pack","scarf") or not all(isinstance(c,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",c) for c in i["art"][1:])):return False
         if "barcode" in i and (not isinstance(i['barcode'],str) or (i['barcode'] and not re.fullmatch(r"[A-Z0-9._-]{1,64}",i['barcode']))):return False
+        if "customCode" in i and (not isinstance(i['customCode'],str) or len(i['customCode'])>40 or i['customCode']!=i['customCode'].strip() or re.search(r"[\x00-\x1f\x7f]",i['customCode'])):return False
         history=i.get("skuHistory",[])
         if not isinstance(history,list) or any(not text(code,40) for code in history):return False
         if len({code.upper() for code in history})!=len(history):return False
@@ -784,6 +785,7 @@ def valid_transition(previous, data, now_ms, *, pricing_enabled=False, payments_
     # Priced orders must use the locked prior catalogue, not a simultaneous
     # catalogue edit submitted by the client. Existing snapshots are immutable.
     prior_items={i["id"]:i for i in previous["items"]}
+    if any(key in items and items[key].get("sku")!=old.get("sku") for key,old in prior_items.items()):return False
     for key,order in orders.items():
         if key in old_orders or "pricing" not in order:continue
         if not pricing_enabled:return False

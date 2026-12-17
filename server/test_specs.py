@@ -180,7 +180,14 @@ class SkuHistoryTests(unittest.TestCase):
         old=shop(product(sku="OLD-A"))
         renamed=shop(product(sku="NEW-A",skuHistory=["OLD-A"]))
         self.assertTrue(ledger.validate(renamed,"demo"))
-        self.assertTrue(ledger.valid_transition(old,renamed,1000,actor="owner"))
+        # Existing legacy documents remain readable, but SKU is immutable now.
+        self.assertFalse(ledger.valid_transition(old,renamed,1000,actor="owner"))
+        coded=shop(product(sku="OLD-A",customCode="門市-A1"))
+        self.assertTrue(ledger.validate(coded,"demo"))
+        self.assertTrue(ledger.valid_transition(old,coded,1000,actor="owner"))
+        for code in ("x"*41,"bad\ncode"," leading"):
+            with self.subTest(customCode=code):
+                self.assertFalse(ledger.validate(shop(product(sku="OLD-A",customCode=code)),"demo"))
         for history in ("OLD-A",{"OLD-A":1},[1],[""],["x"*41],["NEW-A"],["old-a","OLD-A"]):
             with self.subTest(history=history):
                 self.assertFalse(ledger.validate(shop(product(sku="NEW-A",skuHistory=history)),"demo"))

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · SKU immutable business key + merchant custom code
+
+- Owner direction (supersedes R04 controlled SKU rename): `sku` is the merchant-visible business key and is immutable after a product/variant has been created. Both `upsert` in `core.js` and `managed_validation.valid_transition` reject a SKU change; the edit dialog makes SKU read-only for existing products. Legacy `skuHistory` documents remain structurally readable and keep their old-code collision protection, but no new SKU history is generated.
+- `barcode` stays a separate optional editable code. Added optional `customCode` (`店舖自訂代碼`, up to 40 chars, trimmed, no control chars) for the merchant's own reference; it is editable, searchable in inventory, shown in product detail, and is not a primary key or part of SKU/barcode uniqueness.
+- Verification after this delta: `node test.cjs` 60 groups PASS, `tests/merchant_ui.cjs` PASS (immutable SKU, legacy history uniqueness/search, editable/searchable customCode), `server/test_specs.py` 13 PASS (immutable transition + customCode validation), `server/test_app.py` 55 PASS. Build assets regenerated and PWA cache is v79. Full `local_acceptance.py` was not rerun for this delta; its last full green run was `7bebde6` before the storage/docs tidy and this SKU change. No production claim.
+
 ## 2026-12-17 · Early Finish: standalone auth, R04, deferred verification, origin and account-action limits
 
 - Base `aa962d7602ab4e6397acd018cda4f9eb95eab151`; implementation commits `611a1f7f35b5a62bfcc235ce64c0e2730f491de9` (standalone auth/R04/origin/limits/onboarding UI), `8066d18b20ae0803eae4c54007e8e804b62c575b` (deferred verification, local SMTP, HTTP-default launcher and package import fix) and `7bebde67841ad0e7cd20b78dfe00791982812ec0` (field-specific registration conflicts and deferred-verification test alignment). The storage/tidy/deployment-guide commit is the commit containing this section.

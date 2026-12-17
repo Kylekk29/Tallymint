@@ -175,7 +175,8 @@ function variantGrid(source,prefix,axes){
 function upsert(d,i,pro,stockReason,stockReasonType){
 let old=d.items.find(v=>v.id===i.id)
 check(!Object.hasOwn(i,'archived')||typeof i.archived==='boolean','貨品上架狀態有誤');
-i.sku=clean(i.sku,40).toUpperCase();i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');i.skuHistory=cleanSkuHistory(i.skuHistory);const ownCodes=skuCodeSet(i);check(new Set(ownCodes).size===ownCodes.length,'貨號、條碼及舊貨號紀錄不可重複');const usedCodes=new Set(d.items.filter(v=>v.id!==i.id).flatMap(skuCodeSet));check(!ownCodes.some(code=>usedCodes.has(code)),'此貨號、條碼或舊貨號與其他貨品重複')
+i.sku=clean(i.sku,40).toUpperCase();i.customCode=typeof i.customCode==='string'?i.customCode.trim():'';check(!i.customCode||i.customCode.length<=40&&!/[\x00-\x1f\x7f]/.test(i.customCode),'店舖自訂代碼最多 40 字，且不可包含控制字元');i.name=clean(i.name,60);i.barcode=typeof i.barcode==='string'?i.barcode.trim().toUpperCase():'';check(!i.barcode||/^[A-Z0-9._-]{1,64}$/.test(i.barcode),'請輸入有效條碼（英文字母、數字、._-，最多64字）');i.skuHistory=cleanSkuHistory(i.skuHistory);const ownCodes=skuCodeSet(i);check(new Set(ownCodes).size===ownCodes.length,'貨號、條碼及舊貨號紀錄不可重複');const usedCodes=new Set(d.items.filter(v=>v.id!==i.id).flatMap(skuCodeSet));check(!ownCodes.some(code=>usedCodes.has(code)),'此貨號、條碼或舊貨號與其他貨品重複')
+if(old)check(i.sku===old.sku,'貨號建立後不可修改；請使用條碼或店舖自訂代碼')
 if(Object.hasOwn(i,'specs'))Object.assign(i,specFields(i.specs))
 else{i.color=clean(i.color,40);i.size=clean(i.size,30)}
 check(!d.items.some(v=>v.id!==i.id&&(v.sku===i.sku||v.barcode===i.sku)),'此貨號已使用')

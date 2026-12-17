@@ -336,23 +336,25 @@ async function test(){
   try{
    tab=8;filter='all';q='';catalogSort='recent';d=blank('SKU History');
    const base={price:100,cost:0,low:0,stock:1,color:'黑',size:'M'};
-   upsert(d,{...base,id:'a',sku:'OLD-A',name:'Bag A'},null);
    upsert(d,{...base,id:'a',sku:'NEW-A',name:'Bag A',skuHistory:['OLD-A']},null);
    const hist=d.items[0].skuHistory;
-   let dupSku=false,dupBarcode=false,historyUsesOther=false,malformed=false,dupHistory=false,mergeReject=false;
+   let renameRejected=false,dupSku=false,dupBarcode=false,historyUsesOther=false,malformed=false,dupHistory=false,mergeReject=false;
+   try{upsert(d,{...base,id:'a',sku:'RENAMED-A',name:'Bag A'},null)}catch(e){renameRejected=/不可修改/.test(e.message)}
    try{upsert(d,{...base,id:'b',sku:'OLD-A',name:'Bag B'},null)}catch(e){dupSku=/重複/.test(e.message)}
    try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',barcode:'OLD-A'},null)}catch(e){dupBarcode=/重複/.test(e.message)}
    try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:['NEW-A']},null)}catch(e){historyUsesOther=/重複/.test(e.message)}
    try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:'OLD-A'},null)}catch(e){malformed=/格式/.test(e.message)}
    try{upsert(d,{...base,id:'b',sku:'OLD-B',name:'Bag B',skuHistory:['OLD-X','old-x']},null)}catch(e){dupHistory=/重複/.test(e.message)}
+   upsert(d,{...base,id:'a',sku:'NEW-A',name:'Bag A',skuHistory:['OLD-A'],customCode:'自家-A1'},null);
    const merged=structuredClone(d);merged.items.push({...merged.items[0],id:'b',sku:'OLD-A',name:'Bag B'});
    try{validateMergedShop(merged)}catch(e){mergeReject=/重複/.test(e.message)}
    q='OLD-A';const found=stockRows().map(r=>r.i.id);
-   return JSON.stringify({hist,dupSku,dupBarcode,historyUsesOther,malformed,dupHistory,mergeReject,found,count:d.items.length});
+   q='自家-A1';const foundCustom=stockRows().map(r=>r.i.id);
+   return JSON.stringify({hist,renameRejected,dupSku,dupBarcode,historyUsesOther,malformed,dupHistory,mergeReject,found,foundCustom,count:d.items.length,sku:d.items[0].sku,customCode:d.items[0].customCode});
   }finally{({d,q,filter,tab,catalogSort}=saved)}
  })()`));
- assert.deepEqual(skuh,{hist:['OLD-A'],dupSku:true,dupBarcode:true,historyUsesOther:true,malformed:true,dupHistory:true,mergeReject:true,found:['a'],count:1});
- console.log('PASS skuHistory blocks old-SKU/barcode reuse and remains exactly searchable');
+ assert.deepEqual(skuh,{hist:['OLD-A'],renameRejected:true,dupSku:true,dupBarcode:true,historyUsesOther:true,malformed:true,dupHistory:true,mergeReject:true,found:['a'],foundCustom:['a'],count:1,sku:'NEW-A',customCode:'自家-A1'});
+ console.log('PASS SKU is immutable, legacy history remains unique/searchable and custom code is editable/searchable');
  const redeemUi=JSON.parse(await run(`(async()=>{
    const prev={d,session,modal,cloud};let m={},billingHas=false,redeemCopy=false,confirmTitle='',confirmHtml='',afterTitle='',afterHtml='';
   try{

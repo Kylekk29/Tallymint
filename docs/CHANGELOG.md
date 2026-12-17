@@ -1,5 +1,9 @@
 # Tallymint 變更紀錄
 
+## 2026-12-17 · SKU immutable business key + merchant custom code
+
+- SKU (`貨號`) is now immutable after creation on both client and server validation; the merchant edit dialog marks it read-only. Existing legacy `skuHistory` remains readable and collision-checked. Barcode remains independently editable, and a new optional `customCode` (`店舖自訂代碼`) field is editable/searchable for the shop's own reference without becoming an identity or uniqueness key. PWA cache v79; targeted tests PASS; full local acceptance not rerun for this delta.
+
 ## 2026-12-17 · Standalone auth, R04 identity, onboarding and account action limits
 
 - `/login` and `/register` are now the only normal sign-in and registration entry points. `/app#login` and `/app#register` redirect to the standalone pages; the old auth modal and the legacy Tallymint-1 encrypted-account compatibility login UI were removed by owner direction.
