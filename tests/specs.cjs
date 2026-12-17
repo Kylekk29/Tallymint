@@ -56,13 +56,13 @@ doubled.items.push({...doubled.items[1],id:'new',sku:'NEW'})
 assert.throws(()=>validateMergedShop(doubled),/重複貨品/)
 
 const legacyRows=productCSV([legacy])
-assert.equal(legacyRows[0].length,8)
+assert.equal(legacyRows[0].length,9)
 const imported=blank('Import')
 loadCSV(imported,csv(legacyRows))
 assert.equal(Object.hasOwn(imported.items[0],'specs'),false)
 upsert(d,{...legacy,id:'d',sku:'D',specs:[pair('=標籤',"'=SUM(1,2)"),pair('圖案','花"朵'),...max.slice(2)]})
 const rows=productCSV(d.items)
-assert.equal(rows[0].length,20)
+assert.equal(rows[0].length,21)
 assert.match(csv(rows),/"'=標籤"/)
 loadCSV(imported,csv(rows))
 assert.deepEqual(json(productCSV(imported.items)),json(rows))
@@ -75,7 +75,7 @@ assert.throws(()=>loadCSV(blank('Test'),csv(bad)))
 const listings=blank('Listings');
 const archived={...legacy,archived:true},active={...named,archived:false};
 const listingRows=productCSV([archived,active]);
-assert.equal(listingRows[0].at(-1),'上架狀態');
+assert.equal(listingRows[0].at(-2),'上架狀態');
 loadCSV(listings,csv(listingRows));
 assert.equal(listings.items[0].archived,true);assert.equal(listings.items[1].archived,false);
 assert.deepEqual(json(productCSV(listings.items)),json(listingRows));

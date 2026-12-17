@@ -82,6 +82,46 @@ class BackupSecurityTests(unittest.TestCase):
             backup.main()
         self.assertEqual(list(self.folder.iterdir()), [])
 
+    def test_failed_restore_rolls_back_database_and_both_attachment_stores(self):
+        root = self.db.parent
+        target = root / "target.sqlite3"
+        data = root / "live"
+        images, proofs = root / "new-images", root / "new-proofs"
+        for directory in (data / "images", data / "billing_proofs", images, proofs):
+            directory.mkdir(parents=True)
+            (directory / "state").write_text(str(directory))
+        with closing(sqlite3.connect(target)) as db, db:
+            db.execute("CREATE TABLE original (value TEXT)")
+        copy = restore.copy_database
+
+        def fail_after_database_write(source, destination):
+            copy(source, destination)
+            if source == self.db:
+                raise OSError("injected activation failure")
+
+        with patch.object(restore, "copy_database", side_effect=fail_after_database_write):
+            with self.assertRaisesRegex(OSError, "injected activation failure"):
+                restore.activate_local(data, target, self.db, images, proofs)
+        with closing(sqlite3.connect(target)) as db:
+            self.assertIsNotNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='original'").fetchone())
+        for name in ("images", "billing_proofs"):
+            directory = data / name
+            self.assertEqual((directory / "state").read_text(), str(directory))
+        self.assertFalse((data / ".restore-local").exists())
+
+    def test_deletion_journal_rejects_an_older_account_snapshot(self):
+        data = self.db.parent / "live"
+        restore.deletion_journal.record(data, "deleted", 10)
+        with closing(sqlite3.connect(":memory:")) as snapshot:
+            snapshot.execute("CREATE TABLE shops (user TEXT)")
+            snapshot.execute("CREATE TABLE trial_records (user TEXT, started INTEGER)")
+            snapshot.execute("INSERT INTO shops VALUES ('deleted')")
+            snapshot.execute("INSERT INTO trial_records VALUES ('deleted', 5)")
+            with self.assertRaisesRegex(ValueError, "deletion request"):
+                restore.deletion_journal.check_restore(data, snapshot)
+            snapshot.execute("UPDATE trial_records SET started=15")
+            restore.deletion_journal.check_restore(data, snapshot)
+
     def test_verify_and_restore_to_an_independent_target(self):
         with closing(sqlite3.connect(self.db)) as connection, connection:
             connection.execute("INSERT INTO sample VALUES ('backup record')")

@@ -14,8 +14,9 @@ import time
 import uuid
 
 try:
-    from . import commercial_codes, commercial_policy
+    from . import access_guards, commercial_codes, commercial_policy
 except ImportError:
+    import access_guards
     import commercial_codes
     import commercial_policy
 
@@ -212,6 +213,34 @@ def _release_coupon(c, row, now, reason):
             pass
 
 
+def close_deleted_shop_requests(c, shop_id, now):
+    """Prevent entitlement issuance while preserving evidence for manual settlement."""
+    rows = c.execute(
+        """SELECT * FROM billing_requests WHERE shop_id=?
+        AND status IN ('quoted','awaiting_payment','submitted','reviewing','manual_exception')""",
+        (shop_id,),
+    ).fetchall()
+    for row in rows:
+        status = "cancelled" if row["status"] in ("quoted", "awaiting_payment") else "manual_exception"
+        _release_coupon(c, row, now, "account_deleted")
+        c.execute(
+            "UPDATE billing_requests SET status=?,updated=? WHERE request_id=?",
+            (status, now, row["request_id"]),
+        )
+        _event(c, row["request_id"], shop_id, "system", status, "account deletion", now)
+
+
+def detach_deleted_shop_history(c, shop_id, now):
+    """Retain administrative accounting under an ID that a new shop cannot use."""
+    close_deleted_shop_requests(c, shop_id, now)
+    historical_id = "deleted:" + str(uuid.uuid4())
+    for table in (
+        "billing_requests", "billing_receipts", "billing_events", "billing_adjustments",
+        "entitlement_grants", "redemption_events", "coupon_claims",
+    ):
+        c.execute(f"UPDATE {table} SET shop_id=? WHERE shop_id=?", (historical_id, shop_id))
+
+
 def expire_due(c, now, shop_id=None, request_id=None):
     """Expire overdue unpaid requests and release their coupon reservations.
 
@@ -246,8 +275,15 @@ def expire_due(c, now, shop_id=None, request_id=None):
     return changed
 
 
+def has_other_active_paid_plan(shop, plan, now):
+    return (shop["status"] in ("active", "trialing") and shop["until"] > now
+            and shop["plan"] in ("pro", "max", "ultra") and shop["plan"] != plan)
+
+
 def create_request(c, shop_row, plan, code, method, policy, now):
     """Create a server-priced billing request and optionally reserve a coupon."""
+    if not access_guards.shop_accessible(shop_row):
+        raise BillingError("shop not found")
     raw = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
     plans = raw.get("plans", {})
     if plan in plans and plans[plan].get("contact_sales"):
@@ -258,6 +294,8 @@ def create_request(c, shop_row, plan, code, method, policy, now):
         raise BillingError("plan unavailable")
     if type(base) is not int or base <= 0:
         raise BillingError("plan unavailable")
+    if has_other_active_paid_plan(shop_row, plan, now):
+        raise BillingError("cross-plan conflict")
     period_days = raw.get("billing_period_days", 31)
     if type(period_days) is not int or not 1 <= period_days <= 3660:
         raise BillingError("invalid billing period")
@@ -348,6 +386,8 @@ def create_request(c, shop_row, plan, code, method, policy, now):
 
 
 def confirm_request(c, request_id, shop_id, method, now, policy=None):
+    if not policy or not policy.get("policy_available") or not policy.get("pricing_approved"):
+        raise BillingError("pricing unavailable")
     validate_method(method, policy)
     row = _row(c, request_id)
     if not row or row["shop_id"] != shop_id:
@@ -356,6 +396,8 @@ def confirm_request(c, request_id, shop_id, method, now, policy=None):
         raise BillingError("quote expired", persist=False)
     if row["status"] != "quoted":
         raise BillingError("invalid state")
+    if not commercial_policy.pricing_version_approved(c, row["policy_version"]):
+        raise BillingError("pricing unavailable")
     raw = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
     cfg = (raw.get("payment_methods") or {}).get(method) or {}
     snapshot = json.dumps(
@@ -472,22 +514,19 @@ def approve_request(
         raise BillingError("already approved")
     if row["status"] not in ("submitted", "reviewing"):
         raise BillingError("invalid state")
-    if now > row["quoted_until"]:
-        _release_coupon(c, row, now, "expired")
+    shop = c.execute("SELECT * FROM shops WHERE user=?", (row["shop_id"],)).fetchone()
+    if not access_guards.shop_accessible(shop):
+        raise BillingError("shop not found")
+    expired = now > row["quoted_until"]
+    if expired or has_other_active_paid_plan(shop, row["plan"], now):
+        reason = "quote expired" if expired else "cross-plan conflict"
+        _release_coupon(c, row, now, reason)
         c.execute(
             "UPDATE billing_requests SET status='manual_exception',updated=? WHERE request_id=?",
             (now, request_id),
         )
-        _event(
-            c,
-            request_id,
-            row["shop_id"],
-            admin,
-            "manual_exception",
-            "quote expired before approval",
-            now,
-        )
-        raise BillingError("quote expired", persist=True)
+        _event(c, request_id, row["shop_id"], admin, "manual_exception", reason, now)
+        raise BillingError(reason, persist=True)
     duplicate = c.execute(
         "SELECT 1 FROM billing_requests WHERE request_id<>? AND method=? AND verified_reference=? AND status='approved'",
         (request_id, row["method"], verified_reference),
@@ -516,50 +555,30 @@ def approve_request(
         )
         raise BillingError("amount mismatch", persist=True)
     if row["coupon_operation_id"]:
+        operation = row["coupon_operation_id"]
+        claim = c.execute(
+            "SELECT shop_id,price_snapshot FROM coupon_claims WHERE operation_id=?",
+            (operation,),
+        ).fetchone()
+        reason = "coupon unavailable"
         try:
-            consumed = commercial_codes.consume_coupon(
-                c, row["coupon_operation_id"], now
-            )
+            snapshot = json.loads(claim["price_snapshot"]) if claim else None
+            keys = ("coupon_id", "payable_minor", "discount_minor")
+            if (not claim or claim["shop_id"] != row["shop_id"]
+                    or not isinstance(snapshot, dict)
+                    or any(snapshot.get(key) != row[key] for key in keys)):
+                reason = "coupon snapshot mismatch"
+                raise ValueError(reason)
+            commercial_codes.consume_coupon(c, operation, now)
         except ValueError as exc:
             _release_coupon(c, row, now, "approval_failed")
             c.execute(
                 "UPDATE billing_requests SET status='manual_exception',updated=? WHERE request_id=?",
                 (now, request_id),
             )
-            _event(
-                c,
-                request_id,
-                row["shop_id"],
-                admin,
-                "manual_exception",
-                "coupon unavailable",
-                now,
-            )
-            raise BillingError("coupon unavailable", persist=True) from exc
-        if (
-            consumed.get("coupon_id") != row["coupon_id"]
-            or consumed.get("payable_minor") != row["payable_minor"]
-            or consumed.get("discount_minor") != row["discount_minor"]
-        ):
-            _release_coupon(c, row, now, "approval_failed")
-            c.execute(
-                "UPDATE billing_requests SET status='manual_exception',updated=? WHERE request_id=?",
-                (now, request_id),
-            )
-            _event(
-                c,
-                request_id,
-                row["shop_id"],
-                admin,
-                "manual_exception",
-                "coupon snapshot mismatch",
-                now,
-            )
-            raise BillingError("coupon snapshot mismatch", persist=True)
-    shop = c.execute("SELECT * FROM shops WHERE user=?", (row["shop_id"],)).fetchone()
-    if not shop:
-        raise BillingError("shop not found")
-    new_until = max(shop["until"], now) + row["period_days"] * 86400
+            _event(c, request_id, row["shop_id"], admin, "manual_exception", reason, now)
+            raise BillingError(reason, persist=True) from exc
+    grant_started, new_until = commercial_policy.grant_period(now, row["period_days"], shop["until"])
     c.execute(
         "UPDATE shops SET until=?,plan=?,status='active' WHERE user=?",
         (new_until, row["plan"], row["shop_id"]),
@@ -585,7 +604,7 @@ def approve_request(
             row["method"],
             verified_reference,
             row["period_days"],
-            now,
+            grant_started,
             new_until,
             row["coupon_code"],
             row["policy_version"],
@@ -602,6 +621,7 @@ def approve_request(
             "discount_minor": row["discount_minor"],
             "amount_minor": row["payable_minor"],
             "period_days": row["period_days"],
+            "grant_started": grant_started,
             "grant_until": new_until,
             "method": row["method"],
             "reference": verified_reference,
@@ -618,7 +638,7 @@ def approve_request(
             receipt_no,
             row["plan"],
             "subscription",
-            now,
+            grant_started,
             new_until,
             row["period_days"],
             snapshot,

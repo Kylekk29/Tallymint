@@ -112,6 +112,22 @@ class StockBatchTests(unittest.TestCase):
         second=dict(shop(product(stock=10)),moves=[dict(event,before=0,after=10,delta=10),event])
         self.assertFalse(ledger.valid_transition(done,second,1000,actor="owner"))
 
+    def test_count_cannot_remove_the_last_unit_after_reservation(self):
+        before = shop(product(stock=1))
+        batch = "B" * 16
+        count = dict(id=batch, reason="count", rows=[dict(id="A", sku="A-1", before=1, after=0)])
+        draft = dict(before, stockCount=count)
+        self.assertTrue(ledger.valid_transition(before, draft, 1000))
+        held = reserve(draft)
+        self.assertTrue(ledger.valid_transition(draft, held, 2000))
+        event = dict(itemId="A", sku="A-1", batch=batch, at=3000, actor="owner", before=1,
+                     delta=-1, after=0, reason="盤點調整：盤點 " + batch + " count")
+        counted = dict(shop(product(stock=0)), moves=[event])
+        self.assertTrue(ledger.valid_transition(draft, counted, 3000, actor="owner"))
+        failed_count = dict(counted, serial=held["serial"], orders=held["orders"])
+        self.assertFalse(ledger.validate(failed_count, "merchant"))
+        self.assertFalse(ledger.validate(reserve(counted), "merchant"))
+
 
 class CatalogGroupTests(unittest.TestCase):
     def test_scoped_associations_and_retirement(self):

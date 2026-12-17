@@ -57,7 +57,7 @@ class BillingTests(unittest.TestCase):
         configured = self.call(
             "/api/admin/policy",
             "POST",
-            {"version": "test-billing-methods", "policy": {**policy, "payment_methods": methods}},
+            {"version": "test-billing-methods", "policy": {**policy, "pricing_approved": True, "payment_methods": methods}},
             self.admin,
         )
         self.assertEqual(configured["status"].split()[0], "200", configured)
@@ -279,7 +279,7 @@ class BillingTests(unittest.TestCase):
     def test_private_proof_review_atomic_approve_and_duplicate_rules(self):
         merchant = self.register("payer")
         other = self.register("payer2")
-        self.create_coupon(max_uses=5, per_shop_limit=2)
+        self.create_coupon(max_uses=5, per_shop_limit=2, cycle_limit=2)
         before = self.call("/api/entitlement", cookie=merchant)["json"]
         other_before = self.call("/api/entitlement", cookie=other)["json"]["until"]
         created = self.create_request(merchant, code="LAUNCH20")["json"]["request"]
@@ -778,6 +778,16 @@ class BillingTests(unittest.TestCase):
             self.assertEqual(tar.extractfile(member_name).read(), PNG_BYTES)
             backup.verify_archive(tar)
 
+        (app.DATA / "billing_proofs" / "backuppayer" / (rid + ".bin")).write_bytes(PNG_BYTES + b"changed")
+        with (
+            patch.dict(os.environ, env),
+            patch.object(backup, "DB", Path(app.DB)),
+            patch.object(backup, "DATA", app.DATA),
+            self.assertRaisesRegex(ValueError, "differ from database snapshot"),
+        ):
+            backup.main()
+        self.assertEqual(len(list((app.DATA / "backups").glob("*.enc"))), 1)
+
     def test_account_deletion_retains_then_purges_private_billing_proof(self):
         merchant = self.register("deleteme")
         req = self.create_request(merchant)["json"]["request"]
@@ -792,6 +802,11 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(deleted["json"]["data_retention_days"], 90)
         self.assertEqual(deleted["json"]["backup_retention_days"], 30)
         self.assertTrue(proof.exists())
+        self.assertEqual(self.approve(rid)["status"].split()[0], "409")
+        self.assertEqual(self.call("/api/shop", cookie=merchant)["status"].split()[0], "401")
+        with app.db() as c:
+            old = c.execute("SELECT status FROM billing_requests WHERE request_id=?", (rid,)).fetchone()
+            self.assertEqual(old["status"], "manual_exception")
         self.assertEqual(app.purge_due_accounts(app.now() + 89 * 86400), 0)
         self.assertTrue(proof.exists())
         self.assertEqual(app.purge_due_accounts(app.now() + 91 * 86400), 1)
@@ -805,6 +820,109 @@ class BillingTests(unittest.TestCase):
             )
             self.assertIsNone(c.execute("SELECT 1 FROM shops WHERE user='deleteme'").fetchone())
             self.assertIsNone(c.execute("SELECT 1 FROM account_deletions WHERE user='deleteme'").fetchone())
+
+        replacement = self.register("deleteme")
+        requests = self.call("/api/billing/requests", cookie=replacement)
+        self.assertEqual(requests["json"]["requests"], [])
+        self.assertEqual(self.approve(rid)["status"].split()[0], "409")
+
+    def test_reinitialization_repairs_preupgrade_reactivation(self):
+        merchant = self.register("oldreactivated")
+        self.assertEqual(self.call("/api/account/delete", "POST", {"password": self.password}, merchant)["status"], "200 OK")
+        with app.db() as c:
+            c.execute("UPDATE shops SET status='active' WHERE user='oldreactivated'")
+        app.init()
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT status FROM shops WHERE user='oldreactivated'").fetchone()[0], "deletion_scheduled")
+
+    def test_delete_and_approval_race_never_reactivates_account(self):
+        merchant = self.register("deletion-race")
+        rid = self.create_request(merchant)["json"]["request"]["request_id"]
+        self.upload(merchant, rid, declared_amount_minor=2900)
+        barrier = threading.Barrier(2)
+        results = {}
+
+        def run(action, request):
+            barrier.wait(timeout=5)
+            results[action] = request()
+
+        approval = threading.Thread(target=run, args=("approve", lambda: self.approve(rid)))
+        deletion = threading.Thread(target=run, args=("delete", lambda: self.call(
+            "/api/account/delete", "POST", {"password": self.password}, merchant,
+        )))
+        for thread in (approval, deletion):
+            thread.start()
+        for thread in (approval, deletion):
+            thread.join(timeout=10)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual(results["delete"]["status"].split()[0], "200")
+        self.assertIn(results["approve"]["status"].split()[0], ("200", "409"))
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT status FROM shops WHERE user='deletion-race'").fetchone()[0], "deletion_scheduled")
+        login = self.call("/api/login", "POST", {"user": "deletion-race", "password": self.password})
+        self.assertEqual(login["status"].split()[0], "401")
+        self.assertEqual(app.purge_due_accounts(app.now() + 91 * 86400), 1)
+
+    def test_independent_same_plan_renewals_append_both_periods(self):
+        merchant = self.register("renewals")
+        with app.db() as c:
+            before = app.now() + 86400
+            c.execute("UPDATE shops SET until=?,plan='pro',status='active' WHERE user='renewals'", (before,))
+        requests = [self.create_request(merchant)["json"]["request"]["request_id"] for _ in range(2)]
+        for request in requests:
+            self.upload(merchant, request, declared_amount_minor=2900)
+        barrier = threading.Barrier(2)
+        results = []
+
+        def approve(index):
+            barrier.wait(timeout=5)
+            results.append(self.approve(requests[index], verified_reference=f"RENEW-{index}"))
+
+        threads = [threading.Thread(target=approve, args=(index,)) for index in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual([response["status"] for response in results], ["200 OK", "200 OK"])
+        duration = 31 * 86400
+        with app.db() as c:
+            periods = c.execute("""SELECT effective_start,effective_end FROM entitlement_grants
+                                   WHERE shop_id='renewals' ORDER BY effective_start""").fetchall()
+        self.assertEqual([tuple(row) for row in periods], [
+            (before, before + duration), (before + duration, before + 2 * duration),
+        ])
+
+    def test_admin_grant_opaque_id_allows_safe_retry(self):
+        merchant = self.register("grant-retry")
+        op = str(uuid.uuid4())
+        path = "/api/admin/shops/grant-retry/grant"
+        grant = dict(plan="pro", days=5, operation_id=op)
+        self.assertEqual(self.call(path, "POST", grant, self.admin)["status"], "200 OK")
+        until = self.call("/api/entitlement", cookie=merchant)["json"]["until"]
+        self.assertTrue(self.call(path, "POST", grant, self.admin)["json"]["duplicate"])
+        self.assertEqual(self.call(path, "POST", dict(grant, days=6), self.admin)["status"], "409 Conflict")
+        self.assertEqual(self.call("/api/entitlement", cookie=merchant)["json"]["until"], until)
+
+    def test_conflicting_paid_plan_at_review_requires_manual_settlement(self):
+        merchant = self.register("plan-conflict")
+        rid = self.create_request(merchant)["json"]["request"]["request_id"]
+        self.upload(merchant, rid, declared_amount_minor=2900)
+        with app.db() as c:
+            c.execute("UPDATE shops SET status='active',plan='max' WHERE user='plan-conflict'")
+        self.assertEqual(self.approve(rid)["json"]["code"], "cross-plan conflict")
+        self.assertEqual(self.call("/api/entitlement", cookie=merchant)["json"]["plan"], "max")
+        self.assertEqual(self.create_request(merchant)["status"].split()[0], "409")
+
+    def test_corrupt_active_policy_blocks_new_requests_without_locking_shop(self):
+        merchant = self.register("policystore")
+        with app.db() as c:
+            c.execute("UPDATE commercial_policy_versions SET policy='bad json' WHERE version='test-billing-methods'")
+        self.assertEqual(self.create_request(merchant)["status"].split()[0], "503")
+        response = self.call("/api/shop", cookie=merchant)
+        self.assertEqual(response["status"].split()[0], "200")
+        self.assertTrue(response["json"]["entitlement"]["active"])
+        self.assertFalse(self.call("/api/signup/options")["json"]["policy"]["pricing_approved"])
 
 
 if __name__ == "__main__":

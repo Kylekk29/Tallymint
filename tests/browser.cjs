@@ -79,6 +79,15 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  p.on('pageerror',e=>errors.push(e.message));
  await p.goto(base);await p.getByText('14 日免費試用 · 毋須信用卡或邀請碼').waitFor();await p.screenshot({path:path.join(artifacts,'landing-desktop.png'),fullPage:true});
  await p.goto(base+'/demo');await heading(p,'營運總覽');await heading(p,'今日工作台');
+ await p.getByRole('button',{name:'練習指引'}).click();
+ const demoGuide=p.getByRole('dialog',{name:'示範店練習指引'});
+ assert.equal(await demoGuide.getByText('待練習',{exact:true}).count(),4);
+ for(const width of [320,390,768,1024]){
+  await p.setViewportSize({width,height:844});
+  assert.ok(await demoGuide.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'demo guide overflow at '+width);
+ }
+ await demoGuide.getByRole('button',{name:'稍後再練習'}).click();
+ await p.setViewportSize({width:1366,height:900});
  await p.screenshot({path:path.join(artifacts,'overview.png')});
  await auditPages(p,1366);
  await auditPages(p,820);
@@ -324,6 +333,16 @@ async function mailLink(kind){for(let i=0;i<50;i++){let p=path.join(root,'mail.j
  await p.route('**/api/shop',loseResponse);await p.getByRole('button',{name:'確認開單'}).click();
  await p.locator('#error').filter({hasText:'上次提交結果未確認'}).waitFor();await p.unroute('**/api/shop',loseResponse);
  afterLost=await snapshot(p);
+ const recoveryContext=await browser.newContext({ignoreHTTPSErrors:true,storageState:await context.storageState(),viewport:{width:390,height:844}});
+ try{
+  const recovery=await recoveryContext.newPage();
+  await recovery.goto(base+'/app');
+  await recovery.getByText('有一筆提交需要核對',{exact:true}).waitFor();
+  await recovery.getByRole('button',{name:'核對原結果（未儲存則取消）'}).click();
+  await recovery.getByRole('heading',{name:/TM-00005/}).waitFor();
+  assert.deepEqual(await snapshot(recovery),afterLost);
+  console.log('PASS separate browser context discovers and resolves the committed order without a local marker');
+ }finally{await recoveryContext.close()}
  await p.reload();await heading(p,'營運總覽');await p.getByRole('button',{name:'核對原結果（未儲存則取消）'}).click();
  await p.getByRole('heading',{name:/TM-00005/}).waitFor();assert.deepEqual(await snapshot(p),afterLost);
  assert.equal(afterLost.orders.filter(o=>o.customer==='@reload-lost').length,1);

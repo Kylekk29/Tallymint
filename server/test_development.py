@@ -1,14 +1,22 @@
+import os
 import unittest
 import tempfile
 import ssl
 from pathlib import Path
 from argparse import Namespace
 from development import development_origin, codespaces_application, local_tls, lan_origin, proxy_origin, development_settings, default_proxy_settings, apply_development_settings, run_development_server
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from contextlib import redirect_stdout
 from io import StringIO
 
 class DevelopmentTests(unittest.TestCase):
+    def test_development_launcher_rejects_production_before_build(self):
+        build_assets = Mock()
+        with patch.dict(os.environ, {"TALLY_PRODUCTION": "1"}):
+            with self.assertRaises(SystemExit):
+                run_development_server([], build_assets=build_assets)
+        build_assets.assert_not_called()
+
     def test_codespaces_origin(self):
         self.assertEqual(development_origin({"CODESPACE_NAME":"test-123","GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN":"app.github.dev"}), "https://test-123-8000.app.github.dev")
     def test_missing_or_invalid_environment(self):

@@ -183,6 +183,8 @@ def run_development_server(argv=None, *, build_assets=None):
     parser.add_argument("--temporary", action="store_true", help="Delete test records when the process stops")
     parser.add_argument("--reset-admin-password", action="store_true", help="Offline reset of persistent local administrator password (stop the server first)")
     args = parser.parse_args(argv)
+    if os.environ.get("TALLY_PRODUCTION", "0") != "0":
+        parser.error("Development launcher cannot run with TALLY_PRODUCTION enabled")
     try:
         settings = {} if args.reset_admin_password else development_settings(ROOT/".env", os.environ)
         settings = default_proxy_settings(args, settings, os.environ)

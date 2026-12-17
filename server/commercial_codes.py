@@ -12,8 +12,9 @@ import re
 import secrets
 
 try:
-    from . import commercial_policy
+    from . import access_guards, commercial_policy
 except ImportError:
+    import access_guards
     import commercial_policy
 
 COUPON = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,39}$")
@@ -211,6 +212,7 @@ def _raw_policy(policy):
         "standard_price_minor": policy.get("standard_price_minor", 2900),
         "plan_prices": policy.get("plan_prices", {"pro": 2900, "max": 5900}),
         "allow_cross_plan_redeem": bool(policy.get("allow_cross_plan_redeem", False)),
+        "coupon_cycles_approved": policy.get("coupon_cycles_approved") is True,
     }
 
 
@@ -275,7 +277,10 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
     )
     if consumed_total + reserved_total >= row["max_uses"]:
         raise ValueError("code unavailable")
-    if consumed_shop + reserved_shop >= row["per_shop_limit"]:
+    shop_limit = row["per_shop_limit"]
+    if raw.get("coupon_cycles_approved") is True:
+        shop_limit = min(shop_limit, row["cycle_limit"])
+    if consumed_shop + reserved_shop >= shop_limit:
         raise ValueError("code unavailable")
     shop_has_claim = (consumed_shop + reserved_shop) > 0
     if row["max_shops"] and not shop_has_claim and consumed_shops + reserved_shops >= row["max_shops"]:
@@ -311,7 +316,7 @@ def quote_coupon(c, code, plan, base_minor, shop_id, now, policy=None):
         "remaining_total": row["max_uses"] - consumed_total - reserved_total,
         "max_shops": row["max_shops"],
         "remaining_shops": max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops) if not shop_has_claim else max(0, (row["max_shops"] or row["max_uses"]) - consumed_shops - reserved_shops),
-        "remaining_shop": row["per_shop_limit"] - consumed_shop - reserved_shop,
+        "remaining_shop": shop_limit - consumed_shop - reserved_shop,
     }
 
 
@@ -751,6 +756,8 @@ def _redemption_usage(c, code_id, shop_id, now):
 
 
 def _validate_redemption(c, shop_row, code, now):
+    if not access_guards.shop_accessible(shop_row):
+        raise ValueError("shop unavailable")
     digest_value, row = _redemption_row(c, code)
     if row["status"] != "active":
         raise ValueError("code unavailable")
@@ -796,8 +803,8 @@ def preview_redemption(c, shop_row, code, now, policy=None):
         base_until = (
             shop_row["until"] if active and shop_row["plan"] == row["plan"] else now
         )
-        end = max(base_until, now) + row["duration_days"] * 86400
-        result.update(new_plan=row["plan"], new_until=end, effective_end=end)
+        start, end = commercial_policy.grant_period(now, row["duration_days"], base_until)
+        result.update(new_plan=row["plan"], new_until=end, effective_start=start, effective_end=end)
     return result
 
 
@@ -831,7 +838,7 @@ def redeem_redemption(c, shop_row, code, operation_id, actor, now, policy=None):
         "service_key": row["service_key"],
         "duration_days": row["duration_days"],
         "units": row["units"],
-        "effective_start": now,
+        "effective_start": preview["effective_start"],
         "effective_end": preview["effective_end"],
         "new_plan": preview["new_plan"],
         "new_until": preview["new_until"],
@@ -861,7 +868,7 @@ def redeem_redemption(c, shop_row, code, operation_id, actor, now, policy=None):
             str(event_id),
             row["plan"],
             row["service_key"] or "plan_days",
-            now,
+            result["effective_start"],
             result["effective_end"],
             row["units"],
             snapshot,
@@ -874,25 +881,14 @@ def redeem_redemption(c, shop_row, code, operation_id, actor, now, policy=None):
         (str(event_id),),
     ).fetchone()["id"]
     if row["benefit_type"] == "plan_days":
-        new_until = (
-            max(shop_row["until"], now) + row["duration_days"] * 86400
-            if (
-                shop_row["until"] > now
-                and shop_row["status"] in ("active", "trialing")
-                and shop_row["plan"] == row["plan"]
-            )
-            else now + row["duration_days"] * 86400
-        )
         c.execute(
             "UPDATE shops SET until=?,plan=?,status='active' WHERE user=?",
-            (new_until, row["plan"], shop_row["user"]),
+            (preview["new_until"], row["plan"], shop_row["user"]),
         )
         pol = {**commercial_policy.DEFAULT_POLICY, **(policy or {})}
         commercial_policy.record_shop_limits(
             c, shop_row["user"], row["plan"], commercial_policy.plan_limits(pol, row["plan"], True), now
         )
-        result["new_until"] = new_until
-        result["new_plan"] = row["plan"]
     c.execute(
         "UPDATE redemption_events SET grant_id=?,result=? WHERE id=?",
         (grant_id, json.dumps(result, ensure_ascii=False, sort_keys=True), event_id),

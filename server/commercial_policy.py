@@ -16,7 +16,8 @@ DEFAULT_POLICY = {
     "legacy_trial_days": 60,
     "standard_price_minor": 2900,
     "currency": "HKD",
-    "pricing_approved": True,
+    "pricing_approved": False,
+    "coupon_cycles_approved": False,
     "trial_activation": "registration",
     "activation_deadline_days": None,
     "read_only_after_expiry": True,
@@ -226,6 +227,8 @@ def _validate(policy):
     instructions = policy.get("payment_instructions", "")
     if not _clean_text(instructions, 500, True):
         raise ValueError("invalid payment instructions")
+    if type(policy.get("coupon_cycles_approved", False)) is not bool:
+        raise ValueError("invalid coupon cycle approval")
     _validate_payment_methods(policy.get("payment_methods", {}))
     return policy
 
@@ -287,14 +290,35 @@ def trial_record(c, user):
 
 def active(c):
     try:
-        row = c.execute("""SELECT v.version,v.policy FROM commercial_policy_state s
+        row = c.execute("""SELECT v.version,v.policy,v.activated_by FROM commercial_policy_state s
             JOIN commercial_policy_versions v ON v.version=s.version WHERE s.id=1""").fetchone()
         if row:
             policy = _validate(json.loads(row["policy"]))
-            return {**policy, "version": row["version"]}
+            if row["activated_by"] == "system-seed":
+                policy["pricing_approved"] = False
+            return {**policy, "version": row["version"], "policy_available": True}
     except Exception:
         pass
-    return {**DEFAULT_POLICY, "version": DEFAULT_VERSION}
+    return {
+        **DEFAULT_POLICY, "version": DEFAULT_VERSION, "policy_available": False,
+        "plan_prices": {}, "standard_price_minor": 0, "payment_methods": {},
+        "plans": {
+            name: {**plan, "price_minor": None}
+            for name, plan in DEFAULT_POLICY["plans"].items()
+        },
+    }
+
+
+def pricing_version_approved(c, version):
+    row = c.execute(
+        "SELECT policy,activated_by FROM commercial_policy_versions WHERE version=?", (version,)
+    ).fetchone()
+    if not row or row["activated_by"] == "system-seed":
+        return False
+    try:
+        return _validate(json.loads(row["policy"]))["pricing_approved"]
+    except ValueError:
+        return False
 
 
 def activate(c, version, policy, actor, now):
@@ -325,6 +349,7 @@ def public(c):
         "standard_price_minor": policy["standard_price_minor"],
         "currency": policy["currency"],
         "pricing_approved": policy["pricing_approved"],
+        "coupon_cycles_approved": policy.get("coupon_cycles_approved", False),
         "trial_activation": policy["trial_activation"],
         "activation_deadline_days": policy["activation_deadline_days"],
         "read_only_after_expiry": policy["read_only_after_expiry"],
@@ -342,6 +367,8 @@ def public(c):
 
 
 def price_for(policy, plan):
+    if policy.get("policy_available") is not True or policy.get("pricing_approved") is not True:
+        raise ValueError("pricing unavailable")
     if plan not in PAID_PLANS:
         raise ValueError("plan unavailable")
     plans = policy.get("plans", {})
@@ -354,6 +381,11 @@ def price_for(policy, plan):
     ):
         raise ValueError("plan unavailable")
     return row["price_minor"]
+
+
+def grant_period(now, days, previous_end=0):
+    effective_start = max(now, previous_end)
+    return effective_start, effective_start + days * 86400
 
 
 def plan_products(policy, plan):

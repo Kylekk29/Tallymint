@@ -47,6 +47,12 @@ class CommercialCodeTests(unittest.TestCase):
         self.assertEqual(login["status"].split()[0], "200")
         self.admin = login["headers"]["Set-Cookie"].split(";", 1)[0]
 
+    def approve_test_pricing(self):
+        response = self.call("/api/admin/policy", "POST", {
+            "version": "approved-fixture", "policy": {"pricing_approved": True},
+        }, self.admin)
+        self.assertEqual(response["status"], "200 OK", response)
+
     def register(self, user, email=None):
         email = email or (user + "@example.test")
         doc = {
@@ -152,7 +158,7 @@ class CommercialCodeTests(unittest.TestCase):
         options = self.call("/api/signup/options")["json"]
         self.assertEqual(options["pilot_days"], 14)
         self.assertEqual(options["policy"]["trial_days"], 14)
-        self.assertTrue(options["policy"]["pricing_approved"])
+        self.assertFalse(options["policy"]["pricing_approved"])
         cookie = self.register("newshop")
         entitlement = self.call("/api/entitlement", cookie=cookie)["json"]
         self.assertAlmostEqual(
@@ -207,6 +213,7 @@ class CommercialCodeTests(unittest.TestCase):
         )
 
     def test_coupon_preview_is_read_only_and_matches_quote_arithmetic(self):
+        self.approve_test_pricing()
         now = app.now()
         body = {
             "name": "Preview 15", "code": "PREVIEW15", "kind": "percent", "bps": 1500,
@@ -246,6 +253,7 @@ class CommercialCodeTests(unittest.TestCase):
         self.assertEqual(quote["json"]["quote"]["payable_minor"], quotes["pro"]["payable_minor"])
 
     def test_coupon_creation_quote_roles_limits_and_no_side_effects(self):
+        self.approve_test_pricing()
         for invalid in (
             {"kind": "percent", "bps": 10000},
             {"kind": "amount", "amount_minor": 6800},
@@ -371,6 +379,7 @@ class CommercialCodeTests(unittest.TestCase):
         )
 
     def test_coupon_reservation_quota_release_and_idempotency(self):
+        self.approve_test_pricing()
         self.create_coupon(
             code="ONCE10",
             kind="fixed_price",
@@ -515,7 +524,9 @@ class CommercialCodeTests(unittest.TestCase):
         for key in ("grant_id", "event_id", "new_until", "new_plan", "redeemed_at"):
             self.assertEqual(replay_after_restart["json"]["result"][key], redeemed["json"]["result"][key])
         account = self.call("/api/commercial/account", cookie=cookie)["json"]
-        self.assertEqual(len(account["grants"]), 1)
+        self.assertEqual([grant["source_type"] for grant in account["grants"]], ["redemption", "admin"])
+        self.assertEqual(account["grants"][0]["effective_start"], before // 1000)
+        self.assertEqual(account["grants"][1]["effective_end"], before // 1000)
         self.assertEqual(len(account["events"]), 1)
         # Another shop cannot reuse the exhausted code and gains no access to this shop's grants.
         other_cookie = self.register("othershop")
@@ -530,7 +541,7 @@ class CommercialCodeTests(unittest.TestCase):
         other_account = self.call("/api/commercial/account", cookie=other_cookie)[
             "json"
         ]
-        self.assertEqual(other_account["grants"], [])
+        self.assertEqual([grant["source_type"] for grant in other_account["grants"]], ["admin"])
         self.assertEqual(other_account["events"], [])
         # Reusing an operation ID for a different code/shop is rejected.
         second_code = self.create_redemption()["json"]["code"]
@@ -682,6 +693,7 @@ class CommercialCodeTests(unittest.TestCase):
             )
 
     def test_coupon_revision_creates_new_version_and_preserves_history(self):
+        self.approve_test_pricing()
         self.assertEqual(self.create_coupon()["status"], "201 Created")
         cookie = self.register("revbuyer")
         before = self.call("/api/commercial/coupon/quote", "POST", {"code": "LAUNCH20", "plan": "pro"}, cookie)

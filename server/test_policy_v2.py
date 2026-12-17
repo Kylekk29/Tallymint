@@ -66,7 +66,7 @@ class PolicyV2Tests(unittest.TestCase):
 
     def configure_methods(self, methods=None, version="test-methods-1", extra=None):
         policy = self.call("/api/admin/policy", cookie=self.admin)["json"]["policy"]
-        candidate = {**policy, "payment_methods": methods if methods is not None else METHODS}
+        candidate = {**policy, "pricing_approved": True, "payment_methods": methods if methods is not None else METHODS}
         if extra:
             candidate.update(extra)
         result = self.call("/api/admin/policy", "POST", {"version": version, "policy": candidate}, self.admin)
@@ -81,7 +81,7 @@ class PolicyV2Tests(unittest.TestCase):
         self.assertEqual(policy["month_definition"], "31_days")
         self.assertEqual(policy["retention_days"], 90)
         self.assertEqual(policy["backup_retention_days"], 30)
-        self.assertTrue(policy["pricing_approved"])
+        self.assertFalse(policy["pricing_approved"])
         self.assertEqual(policy["plan_prices"], {"pro": 2900, "max": 5900})
         self.assertEqual(policy["plans"]["trial"]["products"], 30)
         self.assertEqual(policy["plans"]["pro"]["products"], 300)
@@ -142,6 +142,7 @@ class PolicyV2Tests(unittest.TestCase):
         self.assertEqual(ent["limits"]["items"], 100)
 
     def test_unconfigured_payment_method_is_rejected(self):
+        self.configure_methods(commercial_policy.DEFAULT_POLICY["payment_methods"], version="approved-no-method")
         customer = self.register("unconfigured")
         before = self.call("/api/billing/requests", cookie=customer)["json"]["requests"]
         rejected = self.call("/api/billing/requests", "POST", {"plan": "pro", "method": "FPS"}, customer)
@@ -211,6 +212,15 @@ class PolicyV2Tests(unittest.TestCase):
             commercial_codes.consume_coupon(c, op, now + 1)
             again = commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopA", now + 2, policy)
             self.assertEqual(again["remaining_shop"], 4)
+            policy = {**policy, "coupon_cycles_approved": True}
+            approved_cycles = commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopA", now + 2, policy)
+            self.assertEqual(approved_cycles["remaining_shop"], 2)
+            for cycle in range(2):
+                operation = str(uuid.uuid4())
+                commercial_codes.reserve_coupon(c, "SHOPCAP", "pro", 2900, "shopA", operation, now + 600, now + 2, policy)
+                commercial_codes.consume_coupon(c, operation, now + 3)
+            with self.assertRaises(ValueError):
+                commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopA", now + 4, policy)
             with self.assertRaises(ValueError):
                 commercial_codes.quote_coupon(c, "SHOPCAP", "pro", 2900, "shopB", now + 2, policy)
             c.commit()
@@ -221,6 +231,7 @@ class PolicyV2Tests(unittest.TestCase):
         self.assertEqual(row["cycle_limit"], 3)
 
     def test_igshop50_launch_coupon_seeds_50_shops_and_50_uses(self):
+        self.configure_methods()
         cookie = self.register("igshopbuyer")
         quote = self.call("/api/commercial/coupon/quote", "POST", {"code": "IGSHOP50", "plan": "pro"}, cookie)
         self.assertEqual(quote["status"], "200 OK", quote)
@@ -259,9 +270,8 @@ class PolicyV2Tests(unittest.TestCase):
         self.register("consentshop")
         with app.db() as c:
             rows = c.execute("SELECT document,version,accepted FROM legal_consents WHERE user='consentshop' ORDER BY document").fetchall()
-            active = commercial_policy.active(c)["version"]
-        self.assertEqual([r["document"] for r in rows], ["privacy", "terms"])
-        self.assertTrue(all(r["version"] == active and r["accepted"] > 0 for r in rows))
+        self.assertEqual({row["document"]: row["version"] for row in rows}, app.LEGAL_VERSIONS)
+        self.assertTrue(all(row["accepted"] > 0 for row in rows))
 
     def test_adjustments_are_append_only_and_preserve_receipts(self):
         self.configure_methods(METHODS, version="adj-methods")

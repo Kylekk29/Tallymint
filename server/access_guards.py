@@ -1,6 +1,8 @@
 """Shared server-side access guards for retained and active shop records."""
 
 
+SHOP_NOT_DELETING = "status<>'deletion_scheduled'"
+
 def shop_accessible(shop):
     return shop is not None and shop["status"] != "deletion_scheduled"
 

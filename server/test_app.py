@@ -505,6 +505,38 @@ class ApiTests(unittest.TestCase):
    self.assertEqual(self.call("/api/shop","PUT",bodies[loser],cookie)["status"].split()[0],"409")
    now=self.call("/api/shop",cookie=cookie)["json"];now.pop("server_time",None);committed.pop("server_time",None);self.assertEqual(now,committed)
 
+ def test_other_device_can_discover_and_resolve_original_write(self):
+  self.register()
+  first_cookie=self.cookie
+  second=self.call("/api/login","POST",{"user":"merchant","password":"CorrectHorseBattery1!"})
+  second_cookie=second["headers"]["Set-Cookie"].split(";",1)[0]
+  self.register("another")
+  other_cookie=self.cookie
+  op=str(uuid.uuid4())
+  route="/api/shop/intents"
+  def action(action,operation,cookie):
+   return self.call(route,"POST",dict(operation_id=operation,action=action),cookie)
+  self.assertEqual(action("begin",op,first_cookie)["status"],"200 OK")
+  self.assertIsNone(self.call(route,cookie=other_cookie)["json"]["pending"])
+  self.assertEqual(self.call(route,cookie=second_cookie)["json"]["pending"]["operation_id"],op)
+  self.assertEqual(action("acknowledge",op,second_cookie)["status"],"409 Conflict")
+  payload=dict(file=self.makefile("merchant"),revision=1,operation_id=op)
+  competing=dict(payload,operation_id=str(uuid.uuid4()))
+  self.assertEqual(self.call("/api/shop","PUT",competing,second_cookie)["status"],"409 Conflict")
+  self.assertEqual(self.call("/api/shop","PUT",payload,first_cookie)["json"]["revision"],2)
+  app.init()
+  with app.db() as c:c.execute("DELETE FROM operations WHERE user='merchant'")
+  recovered=self.call("/api/shop/reconcile","POST",dict(operation_id=op,abandon=True),second_cookie)
+  self.assertEqual(recovered["json"],dict(state="committed",revision=2))
+  self.assertEqual(action("acknowledge",op,second_cookie)["status"],"200 OK")
+  delayed=str(uuid.uuid4())
+  self.assertEqual(action("begin",delayed,first_cookie)["status"],"200 OK")
+  stopped=self.call("/api/shop/reconcile","POST",dict(operation_id=delayed,abandon=True),second_cookie)
+  self.assertEqual(stopped["json"]["state"],"abandoned")
+  self.assertEqual(action("acknowledge",delayed,second_cookie)["status"],"200 OK")
+  self.assertEqual(self.call("/api/shop","PUT",dict(payload,revision=2,operation_id=delayed),first_cookie)["status"],"409 Conflict")
+  self.assertIsNone(self.call(route,cookie=second_cookie)["json"]["pending"])
+
  def test_reconcile_receipt_and_abandon_fences_delayed_write(self):
   self.register()
   first={"file":self.makefile("merchant"),"revision":1,"operation_id":str(uuid.uuid4())}

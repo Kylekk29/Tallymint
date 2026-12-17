@@ -66,7 +66,9 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(skipped["tutorial"], {"step": None, "state": "completed"})
         restarted = self.assert_success(self.action(second_device, "restart", skipped["revision"]))
         self.assertEqual(restarted["tutorial"], first["tutorial"])
-        self.assertEqual(self.assert_success(self.call("/api/shop", cookie=owner)), before)
+        after = self.assert_success(self.call("/api/shop", cookie=owner))
+        self.assertEqual({k: v for k, v in after.items() if k != "server_time"},
+                         {k: v for k, v in before.items() if k != "server_time"})
 
     def test_checklist_reflects_only_committed_owner_data_and_is_tenant_scoped(self):
         owner, file = self.register("onboard-owner")

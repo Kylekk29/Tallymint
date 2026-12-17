@@ -144,6 +144,10 @@ def main():
    if "email_preferences" in tables:dst.execute("DELETE FROM email_preferences")
    dst.commit()
    required=image_references(dst,bool(os.environ.get("TALLY_S3_BUCKET")))
+   required_proofs={
+    f"billing-proofs/{shop}/{rid}.bin":(size,sha256)
+    for rid,shop,size,sha256 in dst.execute("SELECT request_id,shop_id,size,sha256 FROM billing_proofs")
+   } if "billing_proofs" in tables else {}
   finally:dst.close();src.close()
   s3_images=None;image_bucket=os.environ.get("TALLY_S3_BUCKET","")
   if image_bucket:
@@ -166,10 +170,20 @@ def main():
    images=DATA/"images"
    if images.is_dir():archive.add(images,arcname="images",filter=lambda m:None if m.name.split("/")[-1].startswith(".upload-") else m)
    proofs=DATA/"billing_proofs"
-   if proofs.is_dir():archive.add(proofs,arcname="billing-proofs",filter=lambda m:None if m.name.split("/")[-1].startswith(".proof-") else m)
+   for name in required_proofs:
+    parts=safe_parts(name)
+    proof=proofs.joinpath(*parts[1:])
+    if proof.is_symlink() or not proof.is_file() or proofs.resolve() not in proof.resolve().parents:
+     raise ValueError("Missing or unsafe billing proof in backup")
+    archive.add(proof,arcname=name,recursive=False)
    if s3_images and any(s3_images.rglob("*")):archive.add(s3_images,arcname="s3-images")
   with tarfile.open(archive_path,"r:gz") as archive:
-   if not required<=verify_archive(archive):raise ValueError("Missing managed image in backup")
+   archived=verify_archive(archive)
+   if not required<=archived:raise ValueError("Missing managed image in backup")
+   for name,(size,sha256) in required_proofs.items():
+    with archive.extractfile(name) as member:proof=member.read()
+    if len(proof)!=size or hashlib.sha256(proof).hexdigest()!=sha256:
+     raise ValueError("Billing proof bytes differ from database snapshot")
   nonce=secrets.token_bytes(12);ciphertext=AESGCM(key).encrypt(nonce,archive_path.read_bytes(),AAD)
   atomic_write(target,MAGIC,nonce,ciphertext)
  bucket=os.environ.get("TALLY_BACKUP_S3_BUCKET","")

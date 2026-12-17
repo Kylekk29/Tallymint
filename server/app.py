@@ -10,13 +10,15 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal
 DB=os.environ.get("TALLY_DB","data/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","data"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 def _allowed_origin_set():
- values={ORIGIN,"https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"}
- values.update(x.strip().rstrip("/") for x in os.environ.get("TALLY_ALLOWED_ORIGINS","").split(",") if x.strip())
+ values={ORIGIN}
+ if os.environ.get("TALLY_PRODUCTION","0")=="0":
+  values.update({"https://tallymint.shop","http://localhost:5555","http://127.0.0.1:5555","http://localhost:8000","http://127.0.0.1:8000"})
+ values.update(x.strip() for x in os.environ.get("TALLY_ALLOWED_ORIGINS","").split(",") if x.strip())
  values.discard("")
  return frozenset(values)
 ALLOWED_ORIGINS=_allowed_origin_set()
@@ -24,19 +26,20 @@ def _valid_extra_origin(value):
  if not isinstance(value,str):return False
  label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
  origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",value)
- if origin:return not(origin[1] and (int(origin[1])>65535 or origin[1]=="443"))
- local=re.fullmatch(r"(http|https)://(?:localhost|127\.0\.0\.1)(?::([1-9][0-9]{0,4}))?",value)
- return bool(local and not(local[2] and (int(local[2])>65535 or (local[1]=="https" and local[2]=="443"))))
+ if not origin:return False
+ host=urllib.parse.urlsplit(value).hostname
+ return not (host.endswith(".localhost") or all(part.isdecimal() for part in host.split("."))
+             or (origin[1] and (int(origin[1])>65535 or origin[1]=="443")))
 USER=re.compile(r"^[a-z0-9_.-]{2,40}$");EMAIL=re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$");HASH=re.compile(r"^[a-f0-9]{64}$");INSECURE_HTTP=os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1";COOKIE="tallymint-dev" if INSECURE_HTTP else "__Host-tallymint";PLANS=("pro","max","ultra")
+# Versions displayed on the currently published legal pages.
+LEGAL_VERSIONS={"terms":"2026-12-15","privacy":"2026-12-14"}
 def validate_production_config():
  # Only the web service receives production credentials. Offline workers and
  # local development also import this module, without TALLY_PRODUCTION.
  if os.environ.get("TALLY_PRODUCTION","0")=="0":return
  if os.environ.get("TALLY_DEV_INSECURE_HTTP")=="1":raise ValueError("Development HTTP mode cannot be used in production")
  if os.environ["TALLY_PRODUCTION"]!="1":raise ValueError("TALLY_PRODUCTION must be 0 or 1")
- label=r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
- origin=re.fullmatch(rf"https://(?:{label}\.)+{label}(?::([1-9][0-9]{{0,4}}))?",ORIGIN)
- if not origin or (origin[1] and (int(origin[1])>65535 or origin[1]=="443")):
+ if not _valid_extra_origin(ORIGIN):
   raise ValueError("TALLY_ORIGIN must be a lowercase HTTPS origin without a path or default port")
  for allowed in ALLOWED_ORIGINS:
   if allowed==ORIGIN:continue
@@ -89,6 +92,8 @@ def db():
  try:yield c
  finally:c.close()
 def init():
+ if (DATA/".restore-local"/"rollback.json").is_file():
+  raise RuntimeError("Complete or roll back the interrupted local restore before starting Tallymint")
  if postgres_runtime.configured():
   postgres_runtime.initialize();return
  with db() as c:
@@ -135,6 +140,16 @@ def init():
   commercial_codes.migrate(c)
   billing.migrate(c)
   onboarding.migrate(c)
+  shop_commit.migrate_intents(c)
+  # A retained deletion request remains authoritative after upgrading old code.
+  inconsistent=c.execute(f"""SELECT s.user,d.requested FROM shops s JOIN account_deletions d ON d.user=s.user
+    WHERE s.{access_guards.SHOP_NOT_DELETING}""").fetchall()
+  for deletion in inconsistent:
+   user=deletion["user"]
+   deletion_journal.record(DATA,user,deletion["requested"])
+   c.execute("UPDATE shops SET status='deletion_scheduled' WHERE user=?",(user,))
+   billing.close_deleted_shop_requests(c,user,now())
+   access_guards.revoke_deleted_shop_access(c,user,staff_enabled=True)
   backfill_entitlement_snapshots(c)
   demo.migrate(DATA)
   c.commit()
@@ -263,6 +278,17 @@ def shop_name_taken(c,name,exclude_user=""):
   rows=c.execute("SELECT json_extract(document,'$.data.name') AS name FROM shops WHERE user<>? AND json_extract(document,'$.format')='Tallymint-2'",(exclude_user,))
  return any(isinstance(row["name"],str) and shop_name_key(row["name"])==key for row in rows)
 
+
+def grant_manual_access(c,shop,plan,days,source,source_id,actor):
+ ts=now();start,end=commercial_policy.grant_period(ts,days,shop["until"])
+ updated=c.execute(f"UPDATE shops SET until=?,plan=?,status='active' WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(end,plan,shop["user"]))
+ if not updated.rowcount:raise ValueError("shop unavailable")
+ if not postgres_runtime.configured():
+  c.execute("""INSERT INTO entitlement_grants
+    (shop_id,source_type,source_id,plan,benefit,effective_start,effective_end,units,snapshot,created_by,created)
+    VALUES (?,?,?,?,'subscription',?,?,?,'{}',?,?)""",
+    (shop["user"],source,source_id,plan,start,end,days,actor,ts))
+ return end
 
 def shop_user_taken(c,user):
  if c.execute("SELECT 1 FROM shops WHERE user=?",(user,)).fetchone():return True
@@ -592,17 +618,26 @@ def purge_due_accounts(at=None):
   rows=c.execute("SELECT user FROM account_deletions WHERE purge_after<=? ORDER BY purge_after LIMIT 100",(at,)).fetchall()
   for row in rows:
    user=row["user"]
-   try:delete_images(user);delete_billing_proofs(user)
-   except Exception:
-    logging.getLogger(__name__).warning("Scheduled account purge file cleanup failed");continue
    c.execute("BEGIN IMMEDIATE")
    try:
-    if not postgres_runtime.configured():c.execute("DELETE FROM billing_proofs WHERE shop_id=?",(user,))
+    due=c.execute("SELECT s.status,d.requested FROM account_deletions d JOIN shops s ON s.user=d.user WHERE d.user=? AND d.purge_after<=?",(user,at)).fetchone()
+    if not due or access_guards.shop_accessible(due):
+     c.rollback();continue
+    deletion_journal.record(DATA,user,due["requested"])
+    delete_images(user);delete_billing_proofs(user)
+    if not postgres_runtime.configured():
+     c.execute("DELETE FROM billing_proofs WHERE shop_id=?",(user,))
+     billing.detach_deleted_shop_history(c,user,at)
     c.execute("DELETE FROM sessions WHERE user=?",(user,));c.execute("DELETE FROM operations WHERE user=?",(user,));c.execute("DELETE FROM email_tokens WHERE user=?",(user,));c.execute("DELETE FROM license_codes WHERE user=?",(user,));c.execute("DELETE FROM public_orders WHERE user=?",(user,));c.execute("DELETE FROM trial_records WHERE user=?",(user,));c.execute("DELETE FROM shop_entitlement_snapshots WHERE user=?",(user,));c.execute("DELETE FROM account_deletions WHERE user=?",(user,));c.execute("DELETE FROM shops WHERE user=?",(user,))
     c.commit();purged+=1
    except Exception:
     c.rollback();logging.getLogger(__name__).warning("Scheduled account purge transaction failed")
  return purged
+def stripe_shop_matches(c,user,subscription):
+ if not deletion_journal.contains(DATA,user):return True
+ shop=c.execute("SELECT stripe_subscription FROM shops WHERE user=?",(user,)).fetchone()
+ return bool(shop and subscription and shop["stripe_subscription"]==subscription)
+
 def stripe_webhook(e,start,send):
  raw=e["wsgi.input"].read(10_000_001);secret=os.environ.get("STRIPE_WEBHOOK_SECRET","")
  if len(raw)>10_000_000 or not secret:return send("503 Service Unavailable",{"error":"webhook not configured"})
@@ -621,30 +656,30 @@ def stripe_webhook(e,start,send):
   if c.execute("SELECT 1 FROM webhook_events WHERE id=?",(eid,)).fetchone():c.commit();return send("200 OK",{"received":True})
   if typ=="checkout.session.completed":
    u=obj.get("client_reference_id") or obj.get("metadata",{}).get("shop_user");plan=obj.get("metadata",{}).get("plan","starter")
-   if u and plan in PLANS:
-    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status='active' WHERE user=?",(obj.get("customer") or "",obj.get("subscription") or "",plan,u))
+   if u and plan in PLANS and stripe_shop_matches(c,u,obj.get("subscription")):
+    c.execute(f"UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status='active' WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(obj.get("customer") or "",obj.get("subscription") or "",plan,u))
     audit(c,"stripe.checkout.completed",u,f"plan={plan}")
   elif typ in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
    u=obj.get("metadata",{}).get("shop_user");sub=obj.get("id","");status=obj.get("status","canceled");price=(((obj.get("items") or {}).get("data") or [{}])[0].get("price") or {}).get("id","")
    plan=plan_for_price(price);until=int(obj.get("current_period_end") or now())
    if plan=="free":status="past_due"
-   if u:
-    c.execute("UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=?",(obj.get("customer") or "",sub,plan,status,until,u))
+   if u and stripe_shop_matches(c,u,sub):
+    c.execute(f"UPDATE shops SET stripe_customer=?,stripe_subscription=?,plan=?,status=?,until=? WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(obj.get("customer") or "",sub,plan,status,until,u))
     audit(c,"stripe.subscription.updated",u,f"plan={plan}; status={status}")
-   elif sub:
-    c.execute("UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=?",(plan,status,until,sub))
+   elif not u and sub:
+    c.execute(f"UPDATE shops SET plan=?,status=?,until=? WHERE stripe_subscription=? AND {access_guards.SHOP_NOT_DELETING}",(plan,status,until,sub))
     owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
     if owner:audit(c,"stripe.subscription.updated",owner["user"],f"plan={plan}; status={status}")
   elif typ=="invoice.payment_failed":
    sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
    if sub:
-    c.execute("UPDATE shops SET status='past_due' WHERE stripe_subscription=?",(sub,))
+    c.execute(f"UPDATE shops SET status='past_due' WHERE stripe_subscription=? AND {access_guards.SHOP_NOT_DELETING}",(sub,))
     owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
     if owner:audit(c,"stripe.invoice.payment_failed",owner["user"],"status=past_due")
   elif typ=="invoice.paid":
    sub=obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
    if sub:
-    c.execute("UPDATE shops SET status='active' WHERE stripe_subscription=?",(sub,))
+    c.execute(f"UPDATE shops SET status='active' WHERE stripe_subscription=? AND {access_guards.SHOP_NOT_DELETING}",(sub,))
     owner=c.execute("SELECT user FROM shops WHERE stripe_subscription=?",(sub,)).fetchone()
     if owner:audit(c,"stripe.invoice.paid",owner["user"],"status=active")
   c.execute("INSERT INTO webhook_events VALUES(?,?)",(eid,now()))
@@ -726,7 +761,7 @@ def application(e,start):
   try:
    with db() as c:pol=commercial_policy.public(c)
   except Exception:pol={**commercial_policy.DEFAULT_POLICY,"version":""}
-  return send("200 OK",{"managed_accounts":account_v2_enabled(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
+  return send("200 OK",{"managed_accounts":account_v2_enabled(),"shared_write_intents":not postgres_runtime.configured(),"open_signup":os.environ.get("TALLY_OPEN_SIGNUP","0")=="1","pilot_months":None,"pilot_days":pol["trial_days"] if account_v2_enabled() else 14,"email_ready":mail_ready(),"preview_mail":PREVIEW_MAIL,"custom_order_messages":custom_order_messages_enabled(),"sales_channels":sales_channels_enabled(),"order_discounts":order_discounts_enabled(),"order_payments":order_payments_enabled(),"customers":customers_enabled(),"preorders":preorders_enabled(),"partner_promos":partner_promos_enabled(),"policy":{k:pol[k] for k in ("trial_days","standard_price_minor","currency","pricing_approved","trial_activation","read_only_after_expiry","retention_days","backup_retention_days","month_definition","plans","plan_prices","billing_period_days","version")}})
  if path=="/api/health" and method=="GET":
   try:
    with db() as c:c.execute("SELECT 1 FROM shops LIMIT 1").fetchone()
@@ -907,6 +942,11 @@ def application(e,start):
      policy=commercial_policy.active(c) if not postgres_runtime.configured() else {**commercial_policy.DEFAULT_POLICY,"version":commercial_policy.DEFAULT_VERSION}
      started=now();until=inv["until"] if inv else trials.deadline(started,policy["trial_days"]) if modern else started+14*86400
      verified=0 if require_verify else 1
+     if not postgres_runtime.configured() and c.execute("""SELECT 1 FROM billing_requests WHERE shop_id=?
+         UNION ALL SELECT 1 FROM entitlement_grants WHERE shop_id=?
+         UNION ALL SELECT 1 FROM redemption_events WHERE shop_id=?
+         UNION ALL SELECT 1 FROM coupon_claims WHERE shop_id=? LIMIT 1""",(u,u,u,u)).fetchone():
+      billing.detach_deleted_shop_history(c,u,started)
      c.execute("INSERT INTO shops(user,salt,pw,document,iv,until,revision,email,email_verified,plan,status) VALUES(?,?,?,?,?,?,1,?,?,'trial','trialing')",(u,salt.hex(),pw_hash,json.dumps(f,separators=(",",":")),file_iv(f),until,email.lower() if modern else email,verified))
      if not postgres_runtime.configured():
       commercial_policy.record_trial(c,u,started,until,policy["version"],"invite" if inv else "public_signup" if modern else "legacy_signup")
@@ -917,8 +957,8 @@ def application(e,start):
       if modern:save_email_preferences(c,u,choices)
       if modern and open_signup:c.execute("INSERT INTO pending_trials VALUES(?)",(u,))
       commercial_policy.record_shop_limits(c,u,"trial",commercial_policy.plan_limits(policy,"trial",True),started)
-     for document in ("terms","privacy"):
-      c.execute("INSERT INTO legal_consents(user,document,version,accepted) VALUES(?,?,?,?) ON CONFLICT(user,document) DO UPDATE SET version=excluded.version,accepted=excluded.accepted",(u,document,policy["version"],started))
+     for document,version in LEGAL_VERSIONS.items():
+      c.execute("INSERT INTO legal_consents(user,document,version,accepted) VALUES(?,?,?,?) ON CONFLICT(user,document) DO UPDATE SET version=excluded.version,accepted=excluded.accepted",(u,document,version,started))
      if require_verify:verify_token,previous=prepare_email_link(c,u,"verify")
      if inv:c.execute("DELETE FROM invites WHERE hash=?",(digest(token),))
      h=issue(c,u,e);c.commit();r=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
@@ -1082,7 +1122,7 @@ def application(e,start):
      except billing.BillingError as ex:
       if ex.persist:c.commit()
       else:c.rollback()
-      message={"quote expired":"付款要求已過期，已轉人工處理","amount mismatch":"實收金額與應付不符，已轉人工處理","duplicate reference":"參考編號已用於其他付款，未有延長授權"}.get(str(ex),"付款要求已處理或狀態不正確")
+      message={"quote expired":"付款要求已過期，已轉人工處理","cross-plan conflict":"店舖已有另一付費方案，已轉人工處理","amount mismatch":"實收金額與應付不符，已轉人工處理","duplicate reference":"參考編號已用於其他付款，未有延長授權"}.get(str(ex),"付款要求已處理或狀態不正確")
       return send("409 Conflict",{"error":message,"code":str(ex)})
      audit(c,"billing.approve",str(rid),"receipt="+result["receipt"]["receipt_no"]+"; amount="+str(result["receipt"]["amount_minor"])+" by "+e.get("tally.admin","admin"));c.commit()
      updated=c.execute("SELECT * FROM shops WHERE user=?",(result["request"]["shop_id"],)).fetchone()
@@ -1143,12 +1183,21 @@ def application(e,start):
      audit(c,"license.create",u or "通用",f"plan={plan}; days={days}; valid_days={valid}; scope={'shop:'+u if u else 'any-shop'}"+(" by "+e["tally.admin"] if "tally.admin" in e else ""));c.commit()
      return send("201 Created",{"code":code,"user":u,"plan":plan,"days":days,"expires":created+valid*86400})
     if re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{2,40}/grant",path) and method=="POST":
-     u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro")
+     u=path.split("/")[4];days=p.get("days",30);plan=p.get("plan","pro");op=p.get("operation_id")
      if not USER.fullmatch(u) or type(days) is not int or not 1<=days<=3660 or plan not in (*PLANS,"trial"):return send("400 Bad Request",{"error":"設定不正確"})
+     if op is not None and (not isinstance(op,str) or not billing.ID.fullmatch(op)):
+      return send("400 Bad Request",{"error":"操作識別碼不正確"})
      c.execute("BEGIN IMMEDIATE")
      if not admin_ok(e,c):c.rollback();return send("403 Forbidden",{"error":"管理員驗證失敗"})
-     if not c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),days*86400,plan,u)).rowcount:c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
-     granted=c.execute("SELECT document FROM shops WHERE user=?",(u,)).fetchone()
+     granted=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
+     if not access_guards.shop_accessible(granted):c.rollback();return send("404 Not Found",{"error":"找不到店舖"})
+     if op and not postgres_runtime.configured():
+      existing=c.execute("SELECT shop_id,plan,units FROM entitlement_grants WHERE source_type='admin' AND source_id=?",(op,)).fetchone()
+      if existing:
+       c.rollback()
+       if (existing["shop_id"],existing["plan"],existing["units"])!=(u,plan,days):return send("409 Conflict",{"error":"此授權識別碼已用於其他設定"})
+       return send("200 OK",{"ok":True,"duplicate":True})
+     grant_manual_access(c,granted,plan,days,"admin",op or secrets.token_hex(16),e.get("tally.admin","admin"))
      try:modern=managed(json.loads(granted["document"]))
      except Exception:modern=True
      commercial_policy.record_shop_limits(c,u,plan,commercial_policy.plan_limits(commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c),plan,modern),now())
@@ -1327,8 +1376,10 @@ def application(e,start):
     if current["stripe_subscription"] and current["status"] in ("active","trialing","past_due","unpaid"):
      stripe_delete("subscriptions/"+urllib.parse.quote(current["stripe_subscription"],safe=""))
     policy=commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c);retention_days=policy.get("retention_days",90);backup_days=policy.get("backup_retention_days",30);requested=now()
+    deletion_journal.record(DATA,current["user"],requested)
     c.execute("UPDATE shops SET status='deletion_scheduled' WHERE user=?",(current["user"],))
     c.execute("INSERT INTO account_deletions(user,requested,purge_after,backup_until) VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET requested=excluded.requested,purge_after=excluded.purge_after,backup_until=excluded.backup_until",(current["user"],requested,requested+retention_days*86400,requested+backup_days*86400))
+    if not postgres_runtime.configured():billing.close_deleted_shop_requests(c,current["user"],requested)
     access_guards.revoke_deleted_shop_access(c,current["user"],staff_enabled=not postgres_runtime.configured())
     audit(c,"shop.delete",digest(r["user"])[:16],f"merchant-requested account deletion scheduled; data retention {retention_days} days; backups expire within {backup_days} days")
     c.commit()
@@ -1357,6 +1408,35 @@ def application(e,start):
     audit(c,"customers.export",current["user"],"contacts" if extra else "basic")
     c.commit()
     return send("200 OK",{"rows":rows})
+   if path=="/api/shop/intents" and method in ("GET","POST"):
+    if postgres_runtime.configured():return send("200 OK",{"enabled":False,"pending":None})
+    if not access_guards.same_shop_writer(r,r,e.get("tally.role","owner")) or not r["email_verified"]:
+     return send("403 Forbidden",{"error":"請先驗證帳戶及店舖操作權限"})
+    if method=="GET":
+     pending=shop_commit.pending_intent(c,r["user"])
+     return send("200 OK",{"enabled":True,"pending":dict(pending) if pending else None})
+    if not rate(c,"write-intent:"+r["user"],240):return send("429 Too Many Requests",{"error":"操作太頻繁，請稍後再試"})
+    op=p.get("operation_id");action=p.get("action")
+    if set(p)!={"operation_id","action"} or action not in ("begin","acknowledge") or not isinstance(op,str) or not billing.ID.fullmatch(op):
+     return send("400 Bad Request",{"error":"操作識別碼不正確"})
+    c.execute("BEGIN IMMEDIATE")
+    current,_=auth(c,e)
+    if not access_guards.same_shop_writer(current,r,e.get("tally.role","owner")) or not current["email_verified"]:
+     c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶及店舖操作權限"})
+    pending=shop_commit.pending_intent(c,current["user"])
+    if action=="begin":
+     if pending and pending["operation_id"]!=op:
+      c.rollback();return send("409 Conflict",{"error":"店舖已有一筆提交需要核對","pending":dict(pending)})
+     prior=c.execute("SELECT 1 FROM operations WHERE user=? AND op_id=?",(current["user"],op)).fetchone()
+     if prior:
+      c.rollback();return send("409 Conflict",{"error":"此提交識別碼已使用"})
+     if not pending:c.execute("INSERT INTO shop_write_intents (user,operation_id,started) VALUES(?,?,?)",(current["user"],op,now()))
+    elif pending and pending["operation_id"]==op:
+     fenced=c.execute("SELECT 1 FROM operations WHERE user=? AND op_id=? AND request_hash='abandoned'",(current["user"],op)).fetchone()
+     if pending["committed_revision"] is None and not fenced:
+      c.rollback();return send("409 Conflict",{"error":"請先核對原提交"})
+     c.execute("DELETE FROM shop_write_intents WHERE user=?",(current["user"],))
+    c.commit();return send("200 OK",{"enabled":True})
    if path=="/api/shop/reconcile" and method=="POST":
     op=p.get("operation_id");abandon=p.get("abandon")
     if set(p)!={"operation_id","abandon"} or type(abandon) is not bool or not isinstance(op,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",op):return send("400 Bad Request",{"error":"操作識別碼不正確"})
@@ -1369,6 +1449,9 @@ def application(e,start):
     if receipt:
      state="committed" if receipt["committed_revision"] is not None else "abandoned" if receipt["request_hash"]=="abandoned" else "unverifiable"
      c.commit();return send("200 OK",{"state":state,"revision":receipt["committed_revision"]})
+    pending=shop_commit.pending_intent(c,current["user"]) if not postgres_runtime.configured() else None
+    if pending and pending["operation_id"]==op and pending["committed_revision"] is not None:
+     c.commit();return send("200 OK",{"state":"committed","revision":pending["committed_revision"]})
     if abandon:
      # A tombstone takes the same writer lock as PUT. A delayed PUT with
      # this operation ID cannot commit after abandonment.
@@ -1387,6 +1470,9 @@ def application(e,start):
     if receipt:
      if receipt["committed_revision"] is None or receipt["request_hash"]!=fingerprint:c.rollback();return send("409 Conflict",{"error":"同步操作識別碼已使用，請重新載入並核對資料"})
      c.commit();return send("200 OK",{"ok":True,"revision":receipt["committed_revision"],"duplicate":True,"server_time":now()*1000})
+    pending=shop_commit.pending_intent(c,current["user"]) if not postgres_runtime.configured() else None
+    if pending and (pending["operation_id"]!=op or pending["committed_revision"] is not None):
+     c.rollback();return send("409 Conflict",{"error":"店舖已有一筆提交需要核對","pending":dict(pending)})
     if managed(f)!=managed(json.loads(current["document"])):c.rollback();return send("409 Conflict",{"error":"資料格式已變更，請重新登入及更新應用程式"})
     current,expired=expire_locked(c,current,now()*1000)
     if current["revision"]!=rev or expired:
@@ -1396,9 +1482,14 @@ def application(e,start):
     if current["until"]<=now() or current["status"] not in ("active","trialing"):c.rollback();return send("402 Payment Required",{"error":"試用或訂閱已到期，請更新方案"})
     if not document_allowed(current,f,c):c.rollback();return send("413 Content Too Large",{"error":"資料不符合用量、店舖識別碼或訂單流水號限制"})
     actor_stamp=None
+    committed_order_id=None
     if managed(f):
      previous=json.loads(current["document"])["data"]
      data=f["data"]
+     if pending:
+      previous_order_ids={order["id"] for order in previous["orders"]}
+      new_order_ids=[order["id"] for order in data["orders"] if order["id"] not in previous_order_ids]
+      if len(new_order_ids)==1:committed_order_id=new_order_ids[0]
      # Existing duplicate names remain readable and writable; only a new name
      # claim is checked. Never rename or merge historical shops automatically.
      if shop_name_key(data["name"])!=shop_name_key(previous["name"]) and shop_name_taken(c,data["name"],r["user"]):
@@ -1448,6 +1539,8 @@ def application(e,start):
      c.executemany("INSERT INTO public_orders VALUES(?,?,?,?)",[(h,r["user"],expiry,body) for h,(expiry,body) in shared.items()])
     if not shop_commit.write_revision(c,r["user"],rev,json.dumps(f,separators=(",",":")),file_iv(f),op,fingerprint,now()):
      c.rollback();return send("409 Conflict",{"error":"資料版本已變更，請重新載入並核對原提交"})
+    if pending:
+     c.execute("UPDATE shop_write_intents SET committed_revision=?,order_id=? WHERE user=? AND operation_id=?",(rev+1,committed_order_id,current["user"],op))
     c.commit()
     return send("200 OK",{"ok":True,"revision":rev+1,**({"actor_stamp":actor_stamp} if actor_stamp else {}),"server_time":now()*1000})
    if path=="/api/images" and method=="POST":
@@ -1487,7 +1580,7 @@ def application(e,start):
     row=c.execute("SELECT * FROM license_codes WHERE hash=? AND expires>? AND redeemed IS NULL AND (user='' OR user=?)",(digest(code.strip()),now(),r["user"])).fetchone()
     if not row:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
     if not c.execute("UPDATE license_codes SET redeemed=? WHERE hash=? AND redeemed IS NULL",(now(),row["hash"])).rowcount:c.rollback();return send("409 Conflict",{"error":"授權碼無效、過期、已使用或不適用於此店舖"})
-    c.execute("UPDATE shops SET until=max(until,?)+?,plan=?,status='active' WHERE user=?",(now(),row["days"]*86400,row["plan"],r["user"]))
+    grant_manual_access(c,current,row["plan"],row["days"],"legacy_license",row["hash"],r["user"])
     try:modern=managed(json.loads(current["document"]))
     except Exception:modern=True
     commercial_policy.record_shop_limits(c,r["user"],row["plan"],commercial_policy.plan_limits(commercial_policy.DEFAULT_POLICY if postgres_runtime.configured() else commercial_policy.active(c),row["plan"],modern),now())
@@ -1505,6 +1598,7 @@ def application(e,start):
      if method!="POST":return send("405 Method Not Allowed",{"error":"method"})
      plan=p.get("plan","pro")
      policy=commercial_policy.active(c)
+     if not policy["policy_available"] or not policy["pricing_approved"]:return send("503 Service Unavailable",{"error":"暫停提供新報價，請稍後再試"})
      try:base=commercial_policy.price_for(policy,plan);quote=commercial_codes.quote_coupon(c,p.get("code"),plan,base,r["user"],now(),policy)
      except ValueError:return send("409 Conflict",{"error":"優惠碼無效、不適用、已額滿或已過期"})
      return send("200 OK",{"quote":quote,"policy_version":policy["version"],"pricing_approved":policy["pricing_approved"]})
@@ -1554,9 +1648,11 @@ def application(e,start):
      current,_=auth(c,e)
      if not current or current["user"]!=r["user"] or e.get("tally.role","owner")!="owner" or e.get("tally.staff"):c.rollback();return send("401 Unauthorized",{"error":"請重新登入"})
      if not current["email_verified"]:c.rollback();return send("403 Forbidden",{"error":"請先驗證帳戶電郵"})
-     try:req=billing.create_request(c,current,p.get("plan","pro"),code,method,commercial_policy.active(c),now())
+     policy=commercial_policy.active(c)
+     if not policy["policy_available"] or not policy["pricing_approved"]:c.rollback();return send("503 Service Unavailable",{"error":"暫停接受新付款要求，請稍後再試"})
+     try:req=billing.create_request(c,current,p.get("plan","pro"),code,method,policy,now())
      except billing.BillingError as ex:
-      c.rollback();message={"invalid method":"付款方式不正確","method unavailable":"收款方式尚未設定，請先確認收款資料","contact sales":"Ultra 方案請聯絡銷售人員開通"}.get(str(ex),"方案、優惠碼或有效期不正確，請重新核對")
+      c.rollback();message={"invalid method":"付款方式不正確","cross-plan conflict":"店舖已有另一付費方案，請聯絡支援","method unavailable":"收款方式尚未設定，請先確認收款資料","contact sales":"Ultra 方案請聯絡銷售人員開通"}.get(str(ex),"方案、優惠碼或有效期不正確，請重新核對")
       return send("400 Bad Request" if str(ex)=="invalid method" else "409 Conflict",{"error":message})
      audit(c,"billing.request.create",req["request_id"],"plan="+req["plan"]+"; payable="+str(req["payable_minor"]));c.commit()
      return send("201 Created",{"request":billing.request_for_shop(c,req["request_id"],r["user"])})
@@ -1667,4 +1763,4 @@ if __name__=="__main__":
  elif args.command=="renew":
   if not 1<=args.days<=3660:raise SystemExit("invalid days")
   with db() as c:
-   if not c.execute("UPDATE shops SET until=max(until,?)+?,status='active' WHERE user=?",(now(),args.days*86400,args.user)).rowcount:raise SystemExit("unknown shop")
+   if not c.execute(f"UPDATE shops SET until=max(until,?)+?,status='active' WHERE user=? AND {access_guards.SHOP_NOT_DELETING}",(now(),args.days*86400,args.user)).rowcount:raise SystemExit("unknown shop")

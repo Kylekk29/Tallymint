@@ -11,7 +11,7 @@
 正式 Compose 已使用純 HTTP upstream `http://127.0.0.1:5555`，Nginx 負責對外 HTTPS，不需要在 Gunicorn 安裝憑證。不要將 upstream port 對外開放。若只在受限測試網域試用 Python 開發入口，可用 `python main.py --http --origin https://test.example.com --port 8000`，並將該測試 Nginx 代理到 `http://127.0.0.1:8000`。此入口仍是虛構資料及模擬郵件的開發模式，不可替代正式部署。
 
 開發入口的 host／port／HTTP 模式／外部 HTTPS Origin 亦可寫入專案根目錄 `.env`：`TALLY_DEV_HOST`、`TALLY_DEV_PORT`、`TALLY_DEV_HTTP`（0／1）、`TALLY_DEV_ORIGIN`。設定後只需執行 `python main.py`；不會讀取正式憑證或改動 Compose。詳見 README。
-正式環境的寫入 Origin allowlist 除 `TALLY_ORIGIN`（`https://TALLY_DOMAIN`）外，預設包括 `https://tallymint.shop` 及 `http://localhost`／`http://127.0.0.1` 的 5555、8000 origins。可用逗號分隔的 `TALLY_ALLOWED_ORIGINS` 加入其他 exact origins；wildcard、path、credentials 或 `:443` 會被拒。寫入 request 仍須有 allowlisted `Origin`，沒有關閉 CSRF 防護。
+正式環境預設只接受 `TALLY_ORIGIN`（`https://TALLY_DOMAIN`）發出的寫入請求。只有確實需要信任額外 HTTPS 網域時，才在 `TALLY_ALLOWED_ORIGINS` 加入完整 Origin。移除舊設定內的 localhost 及 loopback 項目後才啟動新版本。Staging 使用獨立網域、資料卷和憑證。
 
 ## 上線次序
 
