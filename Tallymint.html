@@ -1724,9 +1724,31 @@ async function initDemo(){
   render();demoEvent('start')
  }catch(e){toast(e.message||'示範店暫時未能載入');render()}
 }
+function demoLastState(shop,basket){
+ const item=shop.items.find(i=>i.sku==='DEMO-LAST-1'&&!i.archived);
+ if(!item)return {state:'missing'};
+ const available=free(shop,item),keys=Object.keys(basket).filter(k=>basket[k]>0);
+ if(keys.some(k=>k!==item.id)||Number(basket[item.id]||0)>1)return {state:'draft',item,available};
+ return {state:available<1?'unavailable':'ready',item,available};
+}
+function demoLastItem(){
+ check(isDemo(),'只可在示範店練習');
+ if(!demoMeta&&location.protocol!=='file:')return modal('未能載入示範店',sub('請重新連線。未建立示範工作階段前，不會建立任何留貨。')+btn('demoRetry','重新載入','primary wide')+btn('close','稍後再試','wide ghost'));
+ const current=demoLastState(d,cart);
+ if(current.state==='missing')return modal('示範貨品未找到',sub('可以重設虛構示範資料，再試一次。')+btn('reset','重設示範資料','wide')+btn('close','返回','wide ghost'));
+ if(current.state==='draft')return modal('已有一張未完成的草稿',sub('請先處理原有草稿；系統不會清除已選貨品。')+btn('basket','查看本張訂單','primary wide')+btn('close','返回','wide ghost'));
+ if(current.state==='unavailable')return modal('最後一件貨已被預留或售出',sub('目前可售 '+current.available+' 件。請查看示範訂單，或重設示範資料後再練習。')+btn('tab:1','查看示範訂單','primary wide')+btn('reset','重設示範資料','wide ghost'));
+ const item=current.item;demoEvent('search_last');
+ return modal('試留最後一件貨',row(thumb(item)+grow('<b>'+esc(item.name)+'</b><br>'+sub(esc(specText(item))))+dollars(item.price))+sub('目前可售 '+current.available+' 件。試為虛構客人預留一件貨，不需付款。確認留貨前不會建立訂單。')+submit('開始留貨')+btn('close','稍後再試','wide ghost'),()=>{
+  check(isDemo()&&(demoMeta||location.protocol==='file:'),'示範工作階段已變更');
+  const latest=demoLastState(d,cart);check(latest.state==='ready'&&latest.item.id===item.id,'貨品或草稿已變更，請重新開啟練習');
+  if(!Object.keys(cart).some(k=>cart[k]>0))checkoutDraft={customer:'示範客人',ship:'自取',hours:'24'};
+  cart={[item.id]:1};tab=0;render();checkout('hold');
+ });
+}
 function demoBanner(){
  if(!isDemo())return ''
- return '<section class="demo-notice" aria-label="示範店">'+grow('<b>示範店｜請勿輸入真實客戶資料</b>'+sub(demoMeta?'自動保存至 '+dt(demoMeta.expires*1000)+' HKT':'示範資料會在此瀏覽器保留'))+row((demoMeta?btn('demoGuide','練習指引','small primary'):'')+btn('reset','重設示範資料','small ghost')+btn('register','申請試用','small')+btn('leaveDemo','退出示範','small ghost'))+'</section>'
+ return '<section class="demo-notice" aria-label="示範店">'+grow('<b>示範店｜請勿輸入真實客戶資料</b>'+sub(demoMeta?'自動保存至 '+dt(demoMeta.expires*1000)+' HKT':'示範資料會在此瀏覽器保留'))+row((demoMeta?btn('demoLastItem','試留最後一件貨','small primary')+btn('demoGuide','練習指引','small'):'')+btn('reset','重設示範資料','small ghost')+btn('register','申請試用','small')+btn('leaveDemo','退出示範','small ghost'))+'</section>'
 }
 function demoGuide(){
  check(isDemo(),'請在示範店開啟練習指引');
@@ -1758,7 +1780,7 @@ async function update(fn,msg='已儲存',dismiss=true,allowRebase=true){
     throw err
    }
    d=n;demoMeta={...(demoMeta||{}),revision:x.revision}
-   if(result&&result.id){const added=n.orders?.find(o=>o.id===result.id);if(added)demoEvent(added.lines?.some(l=>l.sku==='DEMO-LAST-1')?'hold_last':'direct_order')}
+   if(result&&result.id){const added=n.orders?.find(o=>o.id===result.id);if(added?.state==='hold'&&added.lines?.some(l=>l.sku==='DEMO-LAST-1'))demoEvent('hold_last');else if(added?.kind==='direct')demoEvent('direct_order')}
    if(dismiss)closeBox();render();if(msg)toast(msg+' · 已保存至示範資料庫');return result
   }finally{busy=false}
  }
@@ -4154,6 +4176,8 @@ if(a==='supportCopy'&&session)return copy(supportSummary(),false)
 if(a==='onboarding')return onboardingGuide()
 if(a==='onboardingPractice')return onboardingPractice()
 if(a==='demoGuide')return demoGuide()
+if(a==='demoLastItem')return demoLastItem()
+if(a==='demoRetry'&&isDemo()){await initDemo();return demoLastItem()}
 if(a==='verifyGuide'&&session?.managed&&!isStaff())return showEmailVerification()
  if(a==='verifyPaste'&&session?.managed&&!isStaff())return verifyTokenDialog()
  if(a==='emailChange'&&session?.managed&&!isStaff())return emailChangeDialog()
@@ -4517,8 +4541,8 @@ async function startHostedApp(initial=false){
  const mode=location.hash
  const verify=hash.get('verify')??query.get('verify')
  const resetToken=hash.get('reset')
- const authRoute=['#login','#register'].includes(mode)
- if(!initial&&verify===null&&resetToken===null&&!authRoute)return
+ const authRoute=['#login','#register'].includes(mode),reserveRoute=location.pathname==='/demo'&&mode==='#reserve'
+ if(!initial&&verify===null&&resetToken===null&&!authRoute&&!reserveRoute)return
  const navigation=++hostedNavigation
  if(verify!==null||resetToken!==null)history.replaceState(null,'',location.pathname)
  try{signupOptions=await cloud('/api/signup/options')}
@@ -4550,7 +4574,10 @@ async function startHostedApp(initial=false){
   auth(mode.slice(1))
  }else if(location.pathname!=='/demo'){
   try{if(!await resumeSession()&&navigation===hostedNavigation)auth('login')}catch{if(navigation===hostedNavigation)auth('login')}
- }else await initDemo()
+ }else{
+  if(initial||!demoMeta)await initDemo();
+  if(reserveRoute&&navigation===hostedNavigation&&isDemo()){history.replaceState(null,'',location.pathname+location.search);demoLastItem()}
+ }
 }
 if(isHttp()&&typeof fetch==='function'){
  window.addEventListener?.('hashchange',()=>startHostedApp())

@@ -1,5 +1,11 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · TM-09 guided demo and catalogue browser verification
+
+- Base f3b519a23cd3e728e161a95f90a2ab4f2ef38dd7. Landing CTA opens /demo#reserve; guided last-item reservation uses existing isolated demo checkout and requires explicit confirmation. Protects existing drafts, missing/unavailable items and failed demo sessions, distinguishes actual last-item hold analytics from direct-order analytics. No real transaction path or commercial price change.
+- Actual V8 source checks: 37 core (seven new demo guards) + 21 UI; JS syntax and baseline bundle parity passed. Both HTML clients regenerated and cache v74. Actual Chromium with mocked API on exact committed catalogue blob fd509f00e258f2fa4b60c6ae297acae231aa0779: 320/390/768/1440 layout, HTML injection rendered as text, currency, retry/revoked and malformed-token no-request; six cases passed. Equivalent Node Playwright test added to local acceptance, Node browser wrapper and full WSGI/merchant app tests NOT RUN.
+- All TM-01 through TM-15 have implementation activity or existing functionality, but no full-release claim: full merchant browser, SMTP, real devices, cross-worker concurrency, backup/restore, pricing/policy and deployment acceptance remain open. Both experimental flags remain off. No CI per prior instruction. Production NO-GO.
+
 ## 2026-12-17 · TM-14/15 opt-in end-to-end implementation
 
 - Base 12a32df93f42a26248e8550c227ca643120d43aa. Owner requests development through TM-15. Implemented separate SQLite handoff and publication tables, scoped routes, role gates, revision conflicts, assignee eligibility, independent work status and history; Today board, order handoff dialog, owner catalogue selection/preview/consent/revoke and public read-only page. No mutation of trade state. Catalogue allows only name/color/size/price and optional explicit store name; seven-day link rotates and can be withdrawn, changed fields/archived variants permanently withdraw on shop writes. Backup and restore strip public links. Default flags off; disposable preview `python main.py --experience-v2`.

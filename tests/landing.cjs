@@ -21,7 +21,7 @@ async function verify(browser,width){
   assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
   assert.equal(await page.locator('#features button').first().evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
   assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\D|$)/i);
-  for(const href of ['/demo','/app#login']){
+  for(const href of ['/demo#reserve','/app#login']){
    const link=page.locator(`a[href="${href}"]:visible`).first()
    await link.click({trial:true})
    assert.ok((await link.innerText()).trim(),`${width}px missing link text for ${href}`)
@@ -64,7 +64,7 @@ async function verifyPolicy(browser,options,expected){
   assert.equal(await page.locator('a.signup:visible').count(),expected.signup?2:0)
   if(expected.signup)assert.equal((await page.locator('a.signup:visible').first().innerText()).trim(),expected.label)
   assert.equal(await page.locator('#plan-pro').innerText(),expected.price||'待公布')
-  assert.ok(await page.locator('a[href="/demo"]').first().isVisible())
+  assert.ok(await page.locator('a[href="/demo#reserve"]').first().isVisible())
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.deepEqual(errors,[])
   console.log('PASS landing policy: '+expected.note)
