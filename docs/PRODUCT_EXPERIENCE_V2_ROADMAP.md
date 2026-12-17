@@ -1,0 +1,23 @@
+# Tallymint Product Experience V2 Roadmap
+
+Owner-approved development direction, 2026-12-17. This is the new outcome-based work queue; the original 488-row tracker remains historical evidence and a source of unresolved safety, data and release blockers. Do not delete it or promote any historic status. Inboks informs grouped navigation, calm workspace and independent scrolling; WoWlix informs stepwise onboarding, not visual branding. Preserve the existing zh-HK brand, data model, authentication, tenant/role guards and commercial policy. No production deployment or real charging.
+
+| ID | Priority | Outcome | Current evidence / status | Acceptance / next action |
+| --- | --- | --- | --- | --- |
+| TM-01 | P0 | Grouped, collapsible sidebar and responsive shell | Partial implementation in this batch; isolated markup checks only | TM-01-A: desktop independent scroll, keyboard, mobile navigation and viewer/tenant tests |
+| TM-02 | P0 | Own-email registration and three-step onboarding | Existing registration/onboarding; latest flow needs review | TM-02-A: OTP lifecycle, persistent real progress and isolated practice |
+| TM-03 | P0 | Today's follow-ups | Existing Today/due desk; dedup and routing not yet verified | TM-03-A: unique orders, overlapping reasons, correct filters and roles |
+| TM-04 | P0 | Account and shop settings | Email lifecycle and staged password reset already present at 5bd77ad | TM-04-A: edit/cancel, conditional MFA, email change and immutable IDs |
+| TM-05 | P0 | Consistent UI and micro-interactions | Existing components; pending review | TM-05-A: dirty/saving/error/conflict, keyboard and mobile |
+| TM-06 | P0 | Fast checkout and independent reservation | Pending current implementation review | TM-06-A: last-item concurrency, unpaid hold, release and conversion |
+| TM-07 | P0 | Preview and copy reply | Existing copy workflow; pending review | TM-07-A: accurate state, privacy and clipboard fallback |
+| TM-08 | P0 | Mobile and iPad | Physical device tests NOT RUN | TM-08-A: full flow, 320px, zoom and keyboard |
+| TM-09 | P0 | Landing, demo and plans | Existing isolated demo/landing; pending review | TM-09-A: demo isolation, accurate pricing and signup |
+| TM-10 | P0 | Transaction integrity, safety and release gate | NO-GO; unresolved historical safety evidence retained | TM-10-A: full regression, tenancy, concurrency, restore, SMTP, true devices, exact CI |
+| TM-11 | P1 | Product images, variants and stock display | Existing product/catalogue; pending review | TM-11-A: archived variants, images, CSV and history |
+| TM-12 | P1 | Customers and historical orders | Existing CRM; pending review | TM-12-A: role, privacy and history |
+| TM-13 | P1 | Reliable reporting | Existing reports; pending review | TM-13-A: API/UI/export totals, HKT and isolation |
+| TM-14 | P2 | Staff handoff | Deferred until approved pilot need | TM-14-A: handoff independent of transactions |
+| TM-15 | P2 | Optional public catalogue | Deferred until approved demand and privacy review | TM-15-A: explicit allowlist, publication and withdrawal |
+
+Next: verify TM-01 in browser and real devices, then TM-02/03/04/05. Pull any unresolved safety and data integrity issues forward into TM-10 immediately. The legacy tracker and its validator continue to operate; V2 is the prioritization queue, not a replacement for safety gates or acceptance evidence. Existing approved brand tokens and commercial policies take precedence over candidate values. No item is accepted solely from source changes.

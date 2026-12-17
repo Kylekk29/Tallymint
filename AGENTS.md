@@ -1,5 +1,9 @@
 # Tallymint — repository agent instructions
 
+## V2 owner priority override (2026-12-17)
+
+Use [Product Experience V2 roadmap](docs/PRODUCT_EXPERIENCE_V2_ROADMAP.md) as the active outcome-based queue (TM-01–TM-15). The 488-item tracker remains historical evidence and a source of safety/release blockers; keep its validator and existing acceptance requirements. Prioritize TM-01–05, advance TM-10 blockers immediately, then remaining P0. Keep existing approved commercial policies and architecture; no unverified status promotions. Earlier queue instructions below are subordinate to this override.
+
 ## Objective and authority
 Deliver the existing P0–P2 commercial master plan incrementally, with evidence for every ID. This is a Hong Kong IG/WhatsApp small-shop operations product, not an e-commerce storefront. Preserve the green brand, natural zh-HK wording, HKD, HKT presentation and the existing Python WSGI/SQLite/Vanilla JS stack. Do not invent prices, launch dates, test outcomes or commercial approvals.
 

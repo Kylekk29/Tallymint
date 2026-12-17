@@ -4,6 +4,10 @@
 >
 > **2026-12-16 最新權威：** [v3.1 全產品精修執行指示](Tallymint_Full_Product_Refinement_Master_Prompt_v3.1.md)（先完成 §0.1 文件治理）、[R01](Tallymint_Product_Owner_Decisions_R01.md)–[R04](Tallymint_Product_Owner_Decisions_R04.md)（R04 五項覆蓋衝突舊答案；169 項方向，非實作或驗收證據）、[UI/UX Standard](docs/UI_UX_DESIGN_STANDARD.md)。R04：只做單店；唯一店舖登入名稱同可重複公開店名分開；保留電郵驗證；唔自動建立第一張正式訂單；登入錯誤统一提示。全站正式介面統一用「貨品」。Owner 2026-12-16：本輪不以「經手人閉環」為焦點，先做其他可執行 P0。
 
+## 2026-12-17 · V2 工作主線
+
+以 [Product Experience V2 roadmap](docs/PRODUCT_EXPERIENCE_V2_ROADMAP.md) 15 個工作包為新開發排序。先 TM-01–05，安全及資料 blocker 先處理 TM-10。保留舊 488 項歷史、驗收及政策，不用舊完成率判斷上線。以下舊隊列只作歷史參考。
+
 ## 歷史紀錄（以下日期小段已過時，只作來源）
 
 ## 2026-12-16 · 商品、客戶及報表

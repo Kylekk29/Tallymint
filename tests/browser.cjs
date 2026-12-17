@@ -32,6 +32,17 @@ async function auditPages(page,width){
   if(width<=760&&secondary)assert.equal(await page.locator('nav [data-do=more]').getAttribute('aria-current'),'true');
   if(width===390||width===1366)await page.screenshot({path:path.join(artifacts,'audit-'+width+'-tab-'+tab+'.png')});
  }
+ if(width>760){
+  const toggle=page.locator('[data-do="sidebarToggle"]');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('nav [data-do="tab:0"]').getAttribute('aria-label'),'開單');
+  await page.locator('nav [data-do="tab:4"]').click();
+  await heading(page,'店舖設定');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ }
  await page.locator('nav [data-do="tab:0"]').click();
  const focusedNav=page.locator('nav [data-do="tab:0"]');
  // Use actual keyboard navigation to establish :focus-visible modality.

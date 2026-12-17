@@ -3,6 +3,10 @@
 版本：1.0｜2026-12-16｜產品負責人已同意設計方向；未代表功能已完成或正式上線獲批。
 參考基準：main 7e47133；每輪實作前必須重新確認最新 main、HANDOFF、Tracker 及測試證據。
 
+## V2 開發排序（2026-12-17）
+
+新工作主線為 [Product Experience V2 roadmap](PRODUCT_EXPERIENCE_V2_ROADMAP.md)。Inboks 式平靜工作空間、分組側欄、收合及獨立捲動為主要互動參考；WoWlix 僅參考分步 onboarding。保留 Tallymint 品牌及本文件安全、無障礙、香港用語要求。舊 Tracker 保留歷史及未解決風險。
+
 ## 1. 文件用途及執行權責
 
 本文件是所有後續 Codex、DeepSeek、人工開發者必須閱讀的 UI/UX 實作及驗收指引。與 [商業 Master Plan](../Tallymint_Commercial_Master_Plan_v2.1_P0-P2.md)、[Tracker](COMMERCIAL_DEVELOPMENT_TRACKER.md)、[歷史 UI/UX 審查](UI_UX_AUDIT.md)、[AGENTS](../AGENTS.md) 一起使用。沿用現有 64 個 UX 微項、28 個 PAGE-UX 項及相關 P0–P2 ID，不建立重複追蹤表、不擅自增加 P3、不將設計核准當作實作驗收。若本文件示例與實際已批准商業政策、資料模型或安全規則不一致，先維持安全及現行業務規則，記錄差異，不能為迎合示意改壞交易邏輯。所有時間目標及版面示意均屬設計目標，未經實測不作宣傳。

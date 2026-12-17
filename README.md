@@ -6,6 +6,8 @@ Shop inventory, orders, shipping and cashbook web application for independent In
 
 ## Documentation
 
+**Active development queue:** [Product Experience V2 roadmap](docs/PRODUCT_EXPERIENCE_V2_ROADMAP.md). The legacy tracker is retained as evidence and a source of unresolved risks; it is not the primary development queue.
+
 [docs/README.md](docs/README.md) is the complete index; the table below lists selective starting points.
 
 | Reader | Start here |

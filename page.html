@@ -385,4 +385,37 @@ main{min-width:0}
  body.printing .print-report{display:block!important;white-space:normal;overflow-wrap:anywhere}
  body.printing .print-report .line{break-inside:avoid}
 }
-dialog .hero.zoom{padding:0;border:0;width:100%;display:block;cursor:zoom-in}dialog .hero.hero-large{height:min(70vh,620px)}.hero.img-broken,.thumb.img-broken{position:relative}.hero.img-broken::after,.thumb.img-broken::after{content:"圖片未能載入";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;background:#edf3f1;pointer-events:none}</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>
+dialog .hero.zoom{padding:0;border:0;width:100%;display:block;cursor:zoom-in}dialog .hero.hero-large{height:min(70vh,620px)}.hero.img-broken,.thumb.img-broken{position:relative}.hero.img-broken::after,.thumb.img-broken::after{content:"圖片未能載入";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;background:#edf3f1;pointer-events:none}
+/* Product Experience V2 / TM-01: keep document scroll for existing route restoration. */
+@media(min-width:761px){
+ body{--sidebar-width:224px}
+ body.sidebar-collapsed{--sidebar-width:76px}
+ aside{width:var(--sidebar-width);padding:20px 12px 12px;overflow:hidden;min-height:0;gap:0}
+ aside>.brand{flex:none;min-width:0;padding-inline:6px;white-space:nowrap}
+ aside>.brand span{flex:none}
+ .sidebar-shop{flex:none;margin:12px 6px 2px;color:#d6e9df;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ aside nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;display:flex;flex-direction:column;gap:3px;margin:12px 0;padding:5px 4px;scrollbar-width:thin;scrollbar-color:#70958a transparent}
+ aside nav .nav-group{flex:none;color:#c1d7d0;font-size:12px;font-weight:600;padding:13px 10px 3px;letter-spacing:.04em}
+ aside nav button{flex:none;min-height:44px;min-width:0;padding:10px 12px;justify-content:flex-start;white-space:nowrap}
+ aside nav button .ic,.asideEnd button .ic{flex:none;width:20px;height:20px}
+ aside .asideEnd{flex:none;margin-top:0;padding:10px 4px 2px;gap:7px;min-width:0}
+ .sidebar-account{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ aside .asideEnd button{min-height:44px;justify-content:center}
+ aside .asideEnd .sidebar-toggle{background:transparent;border:1px solid #70958a;color:#e1f1e9}
+ aside .asideEnd .sidebar-toggle:hover{background:#254741}
+ .body{margin-left:var(--sidebar-width);min-width:0}
+ .sidebar-collapsed aside{padding-inline:9px}
+ .sidebar-collapsed aside>.brand{font-size:0;gap:0;justify-content:center;padding:0}
+ .sidebar-collapsed .sidebar-shop,.sidebar-collapsed .nav-group,.sidebar-collapsed .nav-label,.sidebar-collapsed .sidebar-account,.sidebar-collapsed .asideEnd>small,.sidebar-collapsed .asideEnd>.pill{display:none}
+ .sidebar-collapsed aside nav button{justify-content:center;padding:10px 0}
+ .sidebar-collapsed aside .asideEnd{padding-inline:0}
+ .sidebar-collapsed .sidebar-toggle .ic{transform:rotate(180deg)}
+}
+@media(min-width:761px) and (max-width:980px){
+ .mobile{left:calc(var(--sidebar-width) + 16px)}
+}
+@media(max-width:760px){
+ aside>.sidebar-shop,aside nav .nav-group,.sidebar-toggle{display:none}
+ aside nav button .nav-label{white-space:nowrap}
+}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tm-store" viewBox="0 0 620 520">__STOREFRONT__</symbol></svg><a class="skip" href="#main">跳至主要內容</a><aside id="merchantSidebar"></aside><div class="body"><header class="top"></header><main id="main" tabindex="-1"></main></div><dialog></dialog><div class="toast" role="status"></div><script>__CODE__</script></body></html>

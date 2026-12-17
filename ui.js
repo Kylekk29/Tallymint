@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const paths={gear:'M9 2h6l1 3 3 1 3 5-2 3 1 3-4 4-3-1-3 2-5-2v-3l-4-2V9l4-2V4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',more:'M4 12h.5M12 12h.5M20 12h.5',logo:'M4 7H20L22 22H2Z M8 10V6a4 4 0 0 1 8 0V10 M9 15l2 2 4-4',box:'M3 6 12 2 21 6V18L12 22 3 18Z M3 6 12 11 21 6 M12 11V22 M7 4 16 9',orders:'M5 3H19V22L15 20 12 22 8 20 5 22Z M9 8H15 M9 12H15 M9 16H12',cash:'M20 8V5H3V20H21V8H3 M21 12H15V16H21',chart:'M4 3V21H22 M9 17V12 M14 17V6 M19 17V10',shop:'M3 10 5 3H19L21 10Q19 15 15 10Q12 15 9 10Q6 15 3 10 M5 13V21H19V13 M10 21V16H14V21',settings:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6 M5 19Q12 9 19 19',plus:'M12 4V20M4 12H20',search:'M10 3A7 7 0 1 0 10 17A7 7 0 1 0 10 3 M15 15L21 21',clock:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6V12L16 14',van:'M2 17V5H15V17H8 M15 10H19L22 14V17H21 M17 17H15 M4 17A2 2 0 1 0 8 17A2 2 0 1 0 4 17 M17 17A2 2 0 1 0 21 17A2 2 0 1 0 17 17',warn:'M12 3 22 21H2Z M12 10V14M12 17V17.3',scan:'M3 8V3H8M16 3H21V8M3 16V21H8M21 16V21H16M7 8V16M12 8V16M16 8V16',edit:'M4 16 17 3 21 7 8 20 3 21Z M14 6 18 10',copy:'M9 9H21V21H9Z M15 9V3H3V15H9',download:'M12 3V15 M7 10L12 15 17 10 M4 16V21H20V16',close:'M5 5 19 19 M5 19 19 5'}
+const paths={gear:'M9 2h6l1 3 3 1 3 5-2 3 1 3-4 4-3-1-3 2-5-2v-3l-4-2V9l4-2V4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',more:'M4 12h.5M12 12h.5M20 12h.5',logo:'M4 7H20L22 22H2Z M8 10V6a4 4 0 0 1 8 0V10 M9 15l2 2 4-4',box:'M3 6 12 2 21 6V18L12 22 3 18Z M3 6 12 11 21 6 M12 11V22 M7 4 16 9',orders:'M5 3H19V22L15 20 12 22 8 20 5 22Z M9 8H15 M9 12H15 M9 16H12',cash:'M20 8V5H3V20H21V8H3 M21 12H15V16H21',chart:'M4 3V21H22 M9 17V12 M14 17V6 M19 17V10',shop:'M3 10 5 3H19L21 10Q19 15 15 10Q12 15 9 10Q6 15 3 10 M5 13V21H19V13 M10 21V16H14V21',settings:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6 M5 19Q12 9 19 19',plus:'M12 4V20M4 12H20',search:'M10 3A7 7 0 1 0 10 17A7 7 0 1 0 10 3 M15 15L21 21',clock:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2 M12 6V12L16 14',van:'M2 17V5H15V17H8 M15 10H19L22 14V17H21 M17 17H15 M4 17A2 2 0 1 0 8 17A2 2 0 1 0 4 17 M17 17A2 2 0 1 0 21 17A2 2 0 1 0 17 17',warn:'M12 3 22 21H2Z M12 10V14M12 17V17.3',scan:'M3 8V3H8M16 3H21V8M3 16V21H8M21 16V21H16M7 8V16M12 8V16M16 8V16',edit:'M4 16 17 3 21 7 8 20 3 21Z M14 6 18 10',copy:'M9 9H21V21H9Z M15 9V3H3V15H9',download:'M12 3V15 M7 10L12 15 17 10 M4 16V21H20V16',close:'M5 5 19 19 M5 19 19 5',sidebar:'M3 4H21V20H3Z M9 4V20 M15 8L12 12 15 16'}
 const icon=k=>'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 const brand='<div class="brand"><span>'+icon('logo')+'</span>Tallymint</div>'
 const art=(key,c,b)=>{if(!/^[#][a-fA-F0-9]{6}$/.test(c)||!/^[#][a-fA-F0-9]{6}$/.test(b))return '';let p={
@@ -28,6 +28,7 @@ const ownerOnly=new Set(['reversePayment','groupManager','newGroup','editGroup',
 const writes=new Set(['stockCount','receiveStock','discardCount','copyProduct','variantGrid','batchNew','batchOrder','batchReceive','batchAllocate','batchDelay','batchComplete','crmEdit','crmArchive','crmRestore','crmFromOrder','clearCustomer','memo','batchTags','repeatBasket','extendHold','correctAddress','amendOrder','bulkListing','bulkPrices','bulkDispatch','return','convert','new','edit','variant','plus','minus','checkout','basket','import','manual','allocate','drop','pre','pay','cancel','refund','send','erase','publishOrder','revokeOrder'])
 function allowed(action){
  const key=action.split(':')[0]
+ if(key==='sidebarToggle')return true
  if(session?.staff&&['workspaces','switch'].includes(key))return false
  if(key==='staffPassword'&&!session?.staff)return false
  if(session?.role==='viewer')return key==='tab'?['tab:0','tab:4'].includes(action):new Set(['close','out','workspaces','switch','staffPassword','filter','stockView','stockReset','scan','camera','detail','choose','photo']).has(key)
@@ -558,13 +559,39 @@ check(f.file.size<100000000,'備份檔案過大');let old=JSON.parse(await f.fil
 check(/^[a-z0-9_.-]{2,40}$/.test(user),'帳號格式不符');for(const o of opened.data.orders)delete o.portal;let file=await seal(opened.data,opened.key,old.salt,user)
 let r=await cloud('/api/register','POST',{user,password:f.pw,email:f.email.trim(),invite:f.invite.trim(),file});await enter(file,opened.key,opened.data,r)
 })}
+let sidebarCollapsed=false;
+const sidebarGroups=[
+ ['工作',[5,0,1,7]],
+ ['商品',[8]],
+ ['管理',[6,2,3,4]]
+];
+function sidebarMarkup(){
+ const secondary=[6,7,3,2],viewer=session?.role==='viewer';
+ const groups=sidebarGroups.map(([name,tabs])=>{
+  const links=tabs.filter(j=>allowed('tab:'+j)).map(j=>{
+   const label=viewer?(j===4?'我的帳號':j===0?'庫存':labels[j]):j===5?'今日':labels[j];
+   return btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van','box'][j])+'<span class="nav-label">'+esc(label)+'</span>',(tab===j?'active ':'')+(secondary.includes(j)?'nav-secondary':''),'title="'+esc(label)+'" aria-label="'+esc(label)+'"'+(tab===j?' aria-current="page"':''));
+  }).join('');
+  return links?'<span class="nav-group" aria-hidden="true">'+name+'</span>'+links:'';
+ }).join('');
+ const more=btn('more',icon('more')+'<span class="nav-label">更多</span>','nav-more '+(secondary.includes(tab)?'active':''),secondary.includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"');
+ const collapseLabel=sidebarCollapsed?'展開側欄':'收合側欄';
+ const account=esc(session?.displayName||session?.actor||session?.user||'示範店主');
+ return brand+'<div class="sidebar-shop">'+esc(d.name)+'</div><nav aria-label="主要店務導覽">'+groups+more+'</nav><div class="asideEnd"><div class="sidebar-account">'+sub(account)+'</div>'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':isDemo()?'獨立示範資料 · 自動保存':'示範模式')+btn(session?'backup':'register',icon(session?'download':'plus')+'<span class="nav-label">'+(session?'下載備份':'建立我的店舖')+'</span>','small sidebar-backup','title="'+(session?'下載備份':'建立我的店舖')+'" aria-label="'+(session?'下載備份':'建立我的店舖')+'"')+btn('sidebarToggle',icon('sidebar')+'<span class="nav-label">'+collapseLabel+'</span>','small sidebar-toggle','aria-label="'+collapseLabel+'" title="'+collapseLabel+'" aria-expanded="'+(!sidebarCollapsed)+'" aria-controls="merchantSidebar"')+'</div>';
+}
+function renderSidebar(){
+ const aside=$('aside'),scroll=aside.querySelector?.('nav')?.scrollTop||0;
+ document.body?.classList?.toggle('sidebar-collapsed',sidebarCollapsed);
+ aside.innerHTML=sidebarMarkup();
+ const nav=aside.querySelector?.('nav');if(nav)nav.scrollTop=scroll;
+}
 const labels=['開單','訂單','收支','報表','設定','總覽','客戶','寄件','庫存'],states={hold:'留貨中',unpaid:'待付款',paid:'已付款待交收',sent:'已寄出／交收',expired:'已逾期',cancelled:'已取消',refunded:'已退款'}
 function render(){
 const focused=document.activeElement,focusId=['find','orderFind','customerFind','shippingFind','period'].includes(focused?.id)?focused.id:null;
 const caret=focusId&&focused.type==='search'?[focused.selectionStart,focused.selectionEnd]:null;
 if(session?.role==='viewer'&&tab!==0&&tab!==4)tab=0;
 if(document.body?.classList)document.body.classList.toggle('auth-only',isHttp()&&!session&&location.pathname!=='/demo');
-$('aside').innerHTML=brand+'<nav aria-label="主要店務導覽">'+[5,0,8,1,6,7,2,3,4].map(j=>btn('tab:'+j,icon(['box','orders','cash','chart','gear','shop','settings','van','box'][j])+(session?.role==='viewer'?(j===4?'我的帳號':j===0?'庫存':labels[j]):labels[j]),(tab===j?'active ':'')+([6,7,3,2].includes(j)?'nav-secondary':''),tab===j?'aria-current="page"':'')).join('')+btn('more',icon('more')+'更多','nav-more '+([6,7,3,2].includes(tab)?'active':''),[6,7,3,2].includes(tab)?'aria-current="true" aria-label="更多店務功能，目前：'+labels[tab]+'"':'aria-label="更多店務功能"')+'</nav><div class="asideEnd">'+pill(session?(pro?pro.plan.toUpperCase()+' 方案':'雲端試用'):'互動示範')+sub(session?'手機、電腦同步':isDemo()?'獨立示範資料 · 自動保存':'示範模式')+btn(session?'backup':'register',session?'下載備份':'建立我的店舖','small')+'</div>'
+renderSidebar()
 $('header').innerHTML=brand+row('<div class="avatar">'+esc(Array.from(d.name)[0])+'</div><div class="who wrap"><b>'+esc(d.name)+'</b><br>'+sub(session?esc(session.displayName||session?.actor||session?.user||'示範店主')+' · <span id="syncState">'+esc(syncStatusText())+'</span>':'示範店舖 · 虛構資料')+'</div>','desk')+row(pill(session?(pro?pro.plan.toUpperCase():'雲端試用 '+d.serial+'/30'):'示範模式')+btn(session?'out':'login',icon('settings')+(session?'登出':'登入'),'small'))
 $('main').innerHTML=(isStaff()?line(grow('<b>'+esc(d.name)+'</b> · '+roleName[session.role])+btn('workspaces','切換店舖','small'),'workspace'):'')+demoBanner()+subscriptionReminder()+(session&&session.offline?'<section id="offlineBanner" class="panel stack" role="alert"><b>離線 · 未連接到伺服器</b><br>'+sub('目前不接受交易修改。重新連線後請先核對未確認提交；系統唔會當已經同步。')+'</section>':'')+(pendingMarker()?panel('<b>有一筆提交需要核對</b>'+pendingControls(),'stack'):'')+(tab!==0&&Object.keys(cart).length?panel(line(grow('<b>尚有未完成的訂單</b><br>'+sub(sum(cartList(),i=>i.qty)+' 件 · '+dollars(cartTotal())))+btn('tab:0','返回開單','small primary'),'draft-banner'),'draft-panel'):'')+[catalog,orders,money,report,settings,overview,customers,shipping,catalog][tab]()+(tab===4?legalLinks:'')
 if(tab===0||tab===8){showTiles();$('#find').oninput=e=>{q=e.target.value;showTiles()};const sortSelect=$('#catalogSort');if(sortSelect)sortSelect.onchange=e=>{catalogSort=e.target.value;showTiles()}}
@@ -2392,6 +2419,7 @@ function billingPaymentPage(req,policy){
 async function dispatch(id,b){
 let [a,k]=id.split(':'),i=d.items.find(x=>x.id===k),o=d.orders.find(x=>x.id===k),m=d.methods.find(x=>x.id===k)
 check(allowed(id),'目前權限無法使用此功能')
+if(a==='sidebarToggle'){sidebarCollapsed=!sidebarCollapsed;renderSidebar();$('[data-do="sidebarToggle"]')?.focus?.({preventScroll:true});return}
 if(pendingMarker()&&['plus','minus','cartQty','clear','checkout','allocate','repeatBasket'].includes(a))throw pendingError();
 if(a==='range'&&['7','14','30'].includes(k)){
  chartDays=Number(k);$('.cash-chart').outerHTML=cashChart();$('.ranges .active').focus({preventScroll:true});return

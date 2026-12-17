@@ -1,5 +1,12 @@
 # Tallymint — commercial development handoff
 
+## 2026-12-17 · Product Experience V2 / TM-01 initial shell
+
+- Base HEAD: `5bd77ad3698607735b2c84d55bb52b46f25d9c21`. New [V2 outcome roadmap](docs/PRODUCT_EXPERIENCE_V2_ROADMAP.md) supersedes the old 488-item queue for prioritization; retain historical evidence, validation and unresolved safety risks. No legacy status promotions.
+- Source: grouped navigation, independent desktop nav scrolling, collapsible sidebar, persistent collapse for current page session, accessible names and active state, shop/account context. Existing mobile navigation and server auth, orders, stock and payment rules retained. Existing document scroll restoration preserved. Mobile four-entry redesign, complete focus restoration and physical-device acceptance remain pending.
+- Actual checks: connector JS syntax compilation for ui.js, web/sw.js and browser test; isolated sidebar markup fixture for owner/viewer, escaping, active route and collapse; old HTML output exactly matched existing build algorithm, both generated HTML clients regenerated. Browser assertions added but NOT RUN; full build script and repo tests NOT RUN (private clone unavailable in this environment). PWA v69. Exact CI must be checked after push. Production NO-GO; no deployment.
+- Next: TM-01-A browser/physical-device independent scroll, navigation and layout; then TM-02/03/04/05, or TM-10 blocker first.
+
 ## 2026-12-17 · 分步忘記密碼及條件式 MFA
 - Owner 確認：先電郵驗證碼，只有已啟用 MFA 的帳戶再驗證認證碼／復原碼；未啟用者完全省略該步。每個成功狀態以真實 API 結果顯示，完成頁返回登入。失去必要驗證方式電郵聯絡客服，不設 bypass；正式客服信箱仍須設定及驗收。
 - 後端 password_reset.py：8 位數字，10 分鐘，隨機 challenge 綁定、雜湊保存；各後續一次性證明 5 分鐘、每階段 5 次及 IP/mailbox rate limits；重新申請撤銷舊證明；MFA/密碼/電郵變更撤銷 reset proofs；舊 link 無法重設，商業文件不改，撤銷店主 sessions。SQLite MFA；實驗 PostgreSQL 仍未支援 merchant MFA。相同申請回應不披露帳戶/MFA 狀態，SMTP 時序等完整安全驗收仍待跑。
