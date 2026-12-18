@@ -20,6 +20,21 @@ def record(data, user, requested):
                   (_key(user), requested))
 
 
+def remove(data, user):
+    """Forget an operator-cancelled deletion intent.
+
+    Only call this after the same account's deletion schedule has been
+    recovered in a committed transaction. Kept as a separate journal file so
+    a restored pre-deletion database cannot silently revive a deleted shop.
+    """
+    journal = data / "deletion-journal.sqlite3"
+    if not journal.exists():
+        return
+    with closing(sqlite3.connect(journal, timeout=20)) as c, c:
+        c.execute("CREATE TABLE IF NOT EXISTS deletion_intents (shop_hash TEXT PRIMARY KEY, requested INTEGER NOT NULL)")
+        c.execute("DELETE FROM deletion_intents WHERE shop_hash=?", (_key(user),))
+
+
 def contains(data, user):
     journal = data / "deletion-journal.sqlite3"
     if not journal.exists():
