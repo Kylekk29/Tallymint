@@ -1,6 +1,17 @@
 # Tallymint — commercial development handoff
 
-## 2026-12-19 · Real SMTP failure/retry acceptance（最新）
+## 2026-12-19 · Operator 商戶帳戶 CLI：list／check／delete／recover／log（最新）
+
+- 實作 commit `c0abf98087849cb54408464300107ef0741390eb`（base `833f727`）。今次只加 server 模組、host shell wrapper、tests 及 docs；冇改 web/PWA 資產、冇改 production 設定、冇喺任何 server 執行刪除。之前 user 執行舊手動 script 時因 project 名錯而 service not running；後來已確認實際 project `tallymint`、唯一商戶 `kkkk`；本次 CLI 未喺該 server 執行。
+- 新 [admin_accounts.sh](admin_accounts.sh)（host wrapper，executable）：由 `/opt/tallymint` 執行，經 `docker compose exec app python server/admin_accounts.py` 入容器；支援 `TALLY_COMPOSE_PROJECT`（可選，會先驗證 project name）及 `ADMIN_ACTOR` audit 標籤；stdin TTY／pipe 自動加減 `-T`。更新程式後要 `git pull --ff-only && docker compose -p tallymint up -d --build` 才會有新 module 喺 image。
+- 新 [server/admin_accounts.py](server/admin_accounts.py) 互動 menu：**1 列出商戶、2 檢查單一商戶、3 安排刪除商戶、4 復原由 operator CLI 安排嘅刪除、5 查看近期 operator CLI 紀錄、0 離開**。另支援只讀 `--list`、`--check USER`、`--log [N]`；刻意冇 `--delete`／`--recover` 一鍵參數。
+- 刪除流程：先列全庫商戶，接受編號或登入帳號；顯示所選店名／店主／狀態；必須完整輸入 `DELETE <登入帳號>`，可選原因；之後 `schedule_deletion` 在 `BEGIN IMMEDIATE` 單一 transaction 內寫 deletion_journal、`shops.status='deletion_scheduled'`、`account_deletions`、關閉 pending billing、撤銷 sessions／staff sessions／email tokens／public orders、寫 `admin_audit` `shop.delete`（含 `previous_status`）。保留期跟 policy（預設 90 日）、備份 30 日；舊 business document 保留到 expiry worker purge。成功後追加 JSONL `/db/admin-cli-audit.jsonl`（0600；actor、user、時間、原因、retention；不含密碼／email 全文／token／客戶資料）。
+- 復原流程：只列出 `deletion_scheduled` 商戶；必須完整輸入 `RECOVER <登入帳號>` 加可選原因。安全限制：只在商戶紀錄仍存在、未到 `purge_after`、而且最新 `admin_audit` `shop.delete` 係由呢個 operator CLI 建立（有 `previous_status`）才准；會還原原 status、刪 `account_deletions`、刪除 `/db/deletion-journal.sqlite3` 對應 intent（`deletion_journal.remove`），並寫 `shop.delete.recover` audit＋JSONL。**商戶自己在 UI 要求嘅刪除不由 CLI 復原**；已過 purge／已清除亦唔會假裝復原。成功只恢復帳戶狀態，唔會重建舊 sessions、email tokens、已關 billing 或已移除附件；商戶需重新登入。
+- 檢查流程使用 `admin_directory.detail` 安全 DTO：只顯示遮罩 email、店名／店主、方案／授權、到期、用量、MFA、現存 sessions、最近登入、刪除排程及近期 CLI 紀錄；唔顯示密碼 hash、secret、token 或客戶資料。操作紀錄 menu 讀取 JSONL；JSONL 只作 operator CLI 紀錄，持久 DB `admin_audit` 同步有 delete／recover。
+- 測試：`cd server && python -m unittest test_admin_accounts -v` → **4 tests OK**（原子 schedule／audit／保留商業文件；interactive 錯誤字串取消再成功刪除／records／--list 唔露 email；operator-CLI recover 還原 status、刪 schedule、清 journal、禁止錯確認；merchant-requested 或已過 purge_after 不可 CLI recover）。`py_compile`、`bash -n admin_accounts.sh`、`python server/admin_accounts.py --help` PASS。今次只加新模組，冇重跑 14 分鐘 full local_acceptance／全 server suite（先前 clean snapshot `b73f882` full PASS 仍係上次 production-code baseline）；PWA cache 仍 v80。Docs：[ADMIN_CLI.md](docs/ADMIN_CLI.md) 已加入 docs README。
+- **CI／visibility**：commit 用 `[skip ci]`；exact-SHA GitHub Actions **NOT RUN**（GitHub billing/spending limit 仍阻塞，上一次 `b73f882` runs 未開始）。Repo 仍 private；ignored `token.txt` 未讀取，公開程序 STOP。Production 仍 **NO-GO**；今次未部署。
+
+## 2026-12-19 · Real SMTP failure/retry acceptance（前一批）
 
 - 基準 `eee858b`；測試／harness commit `ab65f6c184e8c6cf59b7d9b8cda9259f7754ca68`。Owner 指示 go ahead 做真實 SMTP failure/retry；未做 production deployment、未寄第三方客戶電郵、未改 production。生產程式碼冇改；只加測試及 test-only harness。
 - `server/test_smtp_transport.py` 用真正 loopback TCP SMTP protocol server（冇 mock `send_email`），第一次 `MAIL FROM` 回實際 transient `451 4.3.0`，令真 `smtplib` 路徑失敗，再由下一 request 成功送達。4 tests PASS：1) 初始註冊驗證寄件失敗：201、`verification_mail_sent:false`、email_verified 未變、無 verify token、log 無收件地址；resend 成功後真 SMTP MIME 內含 token 並可確認電郵。2) 已有驗證 link 時 resend 失敗：503、舊 link 仍存在；成功 resend 後舊 link 失效、新 link 有效。3) password reset SMTP 失敗：response 保持 generic 200/shape、未存 reset token；retry 成功後真 code 完成重設。4) email change SMTP 失敗：503、舊 email 未變、無 pending token；retry 成功 confirm 新 email 並寄出舊地址通知（經真 SMTP）。

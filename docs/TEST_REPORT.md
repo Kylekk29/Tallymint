@@ -1,5 +1,17 @@
 # V1.0 測試證據
 
+## 2026-12-19 · Operator 商戶帳戶 CLI
+
+- Commit `c0abf98087849cb54408464300107ef0741390eb`（base `833f727`）。只加 operator CLI、host wrapper、tests 及 docs；無 production deployment，無喺 user server 執行刪除，無 web/PWA build 變更。
+- `cd server && python -m unittest test_admin_accounts -v` → **4 tests OK**：
+  - `schedule_deletion` 單 transaction：成功寫 deletion_journal、status、account_deletions、保留 business document、撤銷 sessions/email tokens、admin_audit、previous_status；已排程／不存在帳號會拒絕。
+  - Interactive menu 真 `input` flow：選「3 安排刪除」→列商戶→選編號→錯誤確認字串會取消→再選→`DELETE alpha`→原因→成功 schedule；`--list` 顯示兩個商戶、唔顯示未遮罩 email；JSONL 記錄 actor、user、previous_status、原因、outcome。
+  - `RECOVER alpha` flow：選「4」→列出 scheduled→錯確認字串會取消→再輸入正確→還原 previous_status、刪 account_deletions 及 deletion_journal intent、寫 `shop.delete.recover` audit＋JSONL；`--check` 顯示遮罩 email 及「刪除排程：未有」。
+  - 安全邊界：merchant-requested deletion 唔可由 CLI recover；`purge_after` 已到唔可 recover。
+- `python -m py_compile server/admin_accounts.py server/deletion_journal.py server/test_admin_accounts.py`、`bash -n admin_accounts.sh`、`python server/admin_accounts.py --help` PASS。舊 clean-snapshot `b73f882` full local acceptance PASS 唔包括今次新模組；今次 delta 未重跑 full acceptance（owner 要求 fewer tests）。
+- 功能：`admin_accounts.sh` host wrapper（Compose exec、TTY/pipe、optional `TALLY_COMPOSE_PROJECT`、`ADMIN_ACTOR`）；`--list`／`--check USER`／`--log [N]` 只讀，互動 menu 1 list、2 check、3 schedule delete（typed `DELETE <user>`）、4 recover（typed `RECOVER <user>`、只限 operator-CLI-scheduled 且未 purge）、5 JSONL operation log。Doc：`docs/ADMIN_CLI.md`。
+- CI／visibility：exact-SHA Actions 今次 **NOT RUN**（commit `[skip ci]`；billing/spending limit 仍阻塞）。Repo private；ignored `token.txt` 未讀取，公開程序停止；Production NO-GO。
+
 ## 2026-12-19 · Real SMTP failure/retry
 
 - Test/harness commit `ab65f6c184e8c6cf59b7d9b8cda9259f7754ca68`（base `eee858b`；只新增／修改測試，冇 production 程式變更）。Owner 授權 go ahead；無 third-party customer email、無 production deployment。
