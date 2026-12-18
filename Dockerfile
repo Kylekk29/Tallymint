@@ -6,7 +6,9 @@ RUN pip install --no-cache-dir -r /app/server/requirements.txt && useradd --syst
 COPY server /app/server
 COPY web /app/web
 COPY core.js ui.js page.html public.json issuer.html build_frontend.py /app/
-RUN python build_frontend.py && python -m compileall -q server && chown tally:tally /db
+RUN chmod -R a+rX /app/server /app/web \
+    && chmod a+r /app/core.js /app/ui.js /app/page.html /app/public.json /app/issuer.html /app/build_frontend.py \
+    && python build_frontend.py && python -m compileall -q server && chown tally:tally /db
 USER tally
 ENV TALLY_DB=/db/tallymint.sqlite3 TALLY_DATA=/db
 EXPOSE 8000
