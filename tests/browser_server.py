@@ -32,15 +32,17 @@ for flag in (
 import app
 from development import DevelopmentServer
 
-app.mail_ready = lambda: os.environ.get("TALLY_TEST_MAIL_READY", "1") == "1"
+if os.environ.get("TALLY_TEST_REAL_SMTP") == "1":
+    # Use the application's real smtplib transport against the test SMTP sink.
+    pass
+else:
+    app.mail_ready = lambda: os.environ.get("TALLY_TEST_MAIL_READY", "1") == "1"
 
+    def capture(to, subject, body, html_body=None):
+        with (root / "mail.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(to=to, subject=subject, body=body, html=html_body)) + "\n")
 
-def capture(to, subject, body, html_body=None):
-    with (root / "mail.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(dict(to=to, subject=subject, body=body, html=html_body)) + "\n")
-
-
-app.send_email = capture
+    app.send_email = capture
 app.init()
 with make_server(
     "127.0.0.1", port, app.application, server_class=DevelopmentServer

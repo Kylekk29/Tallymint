@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
+const readline = require('node:readline');
 const { spawn, execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 
@@ -13,6 +14,95 @@ const tempRoot = path.resolve('.local-pilot', 'auth-tests');
 fs.mkdirSync(tempRoot, { recursive: true });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const heading = (page, text) => page.getByRole('heading', { name: text, exact: true }).waitFor();
+
+class LocalSMTPServer {
+  constructor() {
+    this.failNext = 0;
+    this.failedAttempts = 0;
+    this.messages = [];
+    this.sockets = new Set();
+  }
+
+  async start() {
+    this.server = net.createServer((socket) => {
+      this.sockets.add(socket);
+      socket.on('close', () => this.sockets.delete(socket));
+      socket.on('error', () => {});
+      socket.write('220 localhost Tallymint SMTP test\r\n');
+      const state = { inData: false, data: [], sender: '', recipients: [] };
+      const input = readline.createInterface({ input: socket });
+      input.on('line', (line) => {
+        if (state.inData) {
+          if (line === '.') {
+            state.inData = false;
+            this.messages.push({ from: state.sender, to: state.recipients.slice(), data: state.data.concat('').join('\r\n') });
+            state.data = [];
+            socket.write('250 2.0.0 queued\r\n');
+          } else {
+            state.data.push(line.startsWith('..') ? line.slice(1) : line);
+          }
+          return;
+        }
+        const upper = line.toUpperCase();
+        if (upper.startsWith('EHLO ')) socket.write('250-localhost\r\n250 SIZE 1048576\r\n');
+        else if (upper.startsWith('HELO ')) socket.write('250 localhost\r\n');
+        else if (upper.startsWith('MAIL FROM:')) {
+          state.sender = line.slice(10).trim();
+          state.recipients = [];
+          if (this.failNext > 0) {
+            this.failNext -= 1;
+            this.failedAttempts += 1;
+            socket.write('451 4.3.0 temporary SMTP failure\r\n');
+          } else socket.write('250 2.1.0 OK\r\n');
+        } else if (upper.startsWith('RCPT TO:')) {
+          state.recipients.push(line.slice(8).trim());
+          socket.write('250 2.1.5 OK\r\n');
+        } else if (upper === 'DATA') {
+          state.inData = true;
+          state.data = [];
+          socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+        } else if (upper === 'RSET') {
+          state.sender = '';
+          state.recipients = [];
+          socket.write('250 2.0.0 reset\r\n');
+        } else if (upper === 'NOOP') socket.write('250 2.0.0 ok\r\n');
+        else if (upper === 'QUIT') {
+          socket.write('221 2.0.0 bye\r\n');
+          socket.end();
+        } else socket.write('502 5.5.1 unsupported command\r\n');
+      });
+    });
+    await new Promise((resolve, reject) => {
+      this.server.once('error', reject);
+      this.server.listen(0, '127.0.0.1', resolve);
+    });
+    this.port = this.server.address().port;
+    return this;
+  }
+
+  close() {
+    for (const socket of this.sockets) socket.destroy();
+    this.server.close();
+  }
+}
+
+const MIME_TOKEN_SCRIPT = [
+  'import base64, email, re, sys',
+  'message = email.message_from_bytes(base64.b64decode(sys.argv[1]))',
+  'texts = []',
+  'for part in message.walk():',
+  "    if part.get_content_type() == 'text/plain':",
+  "        texts.append((part.get_payload(decode=True) or b'').decode(part.get_content_charset() or 'utf-8', 'replace'))",
+  "match = re.search(r'#verify=([A-Za-z0-9_-]+)', '\\n'.join(texts))",
+  "print(match.group(1) if match else '')",
+].join('\n');
+
+function verificationTokenFromMessage(message) {
+  const token = execFileSync('python', ['-c', MIME_TOKEN_SCRIPT, Buffer.from(message.data, 'utf8').toString('base64')],
+    { encoding: 'utf8' }).trim();
+  assert.ok(token, 'verification token missing from real SMTP message');
+  return token;
+}
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -753,9 +843,60 @@ async function runBlockedFlows() {
   }
 }
 
+async function runRealSmtpFlow() {
+  const smtp = await new LocalSMTPServer().start();
+  smtp.failNext = 1;
+  const srv = await startServer({
+    TALLY_TEST_REAL_SMTP: '1',
+    TALLY_SMTP_HOST: '127.0.0.1',
+    TALLY_SMTP_PORT: String(smtp.port),
+    TALLY_SMTP_FROM: 'shop@example.test',
+    TALLY_SMTP_REPLY_TO: '',
+    TALLY_SMTP_STARTTLS: '0',
+    TALLY_SMTP_USER: '',
+    TALLY_SMTP_PASSWORD: '',
+  });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { 'X-Real-IP': '127.0.0.131' }
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await registerShop(page, srv, {
+      owner: 'SMTP 店主', store: 'SMTP 店', user: 'smtpshop',
+      email: 'smtp-owner@example.test', password: 'SmtpBrowserPass123!'
+    });
+    await page.locator('#success-copy').filter({ hasText: '暫時未能寄出' }).waitFor();
+    assert.equal(await page.locator('#retry-verification').isVisible(), true);
+    assert.equal(smtp.failedAttempts, 1);
+    assert.equal(smtp.messages.length, 0);
+    await page.locator('#retry-verification').click();
+    await page.locator('#success-copy').filter({ hasText: '已重新寄出' }).waitFor();
+    assert.equal(await page.locator('#retry-verification').isHidden(), true);
+    for (let i = 0; i < 40 && smtp.messages.length === 0; i++) await wait(50);
+    assert.equal(smtp.messages.length, 1);
+    assert.ok(smtp.messages[0].to.some((address) => address.includes('smtp-owner@example.test')));
+    const token = verificationTokenFromMessage(smtp.messages[0]);
+    await page.goto(srv.base + '/app#verify=' + encodeURIComponent(token));
+    await page.waitForURL(/\/login\?verified=1$/);
+    await heading(page, '登入帳戶');
+    await page.locator('#login-message').filter({ hasText: '電郵已驗證成功' }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS real SMTP failure/retry on /register sends retry mail and verifies the account');
+  } finally {
+    await browser.close();
+    await srv.stop();
+    smtp.close();
+  }
+}
+
 (async () => {
   try {
     await runOpenFlow();
+    await runRealSmtpFlow();
     await runInviteFlow();
     await runBlockedFlows();
     console.log('PASS standalone auth pages, R04 identity rules, reset, MFA and onboarding acceptance');
