@@ -150,6 +150,15 @@ em svg,.title-wrap svg{position:absolute;width:100%;height:14px;bottom:-9px;left
 #coupon-versions-list p{overflow-wrap:anywhere}
 summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #payment-dialog .warn-action{color:#762a20;border-color:#a45244}
+#shop-error{margin-top:8px;white-space:pre-wrap}
+#shop-retry{min-height:44px}
+#merchant-detail-dialog{width:min(680px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+#merchant-detail-dialog .detail-section{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:6px}
+#merchant-detail-dialog .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:0}
+#merchant-detail-dialog dt{color:var(--muted);font-size:12px}
+#merchant-detail-dialog dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+#merchant-detail-dialog p,#merchant-detail-dialog li{overflow-wrap:anywhere}
+#merchant-detail-dialog ul{margin:0;padding-left:18px;display:grid;gap:8px}
 @media(max-width:700px){
  .top{margin-bottom:12px;padding-bottom:10px}
  .metric .ico{display:none}
@@ -158,6 +167,23 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
  .shop-pagination{justify-content:center}
  .billing-record-head{flex-wrap:wrap}
  .billing-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-page="overview"] table{display:block;min-width:0;width:100%}
+ #shops{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0}
+ #shops tr{display:block;min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+ #shops td,#shops td:first-child,#shops td:nth-child(5),#shops td:last-child:not(.empty){display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px 14px;width:100%;min-width:0;border:0;padding:5px 0;text-align:right}
+ #shops td::before{content:attr(data-label);color:var(--muted);font-weight:650;text-align:left;flex:0 1 92px;min-width:0;max-width:45%;white-space:normal;overflow-wrap:anywhere}
+ #shops td .pill{white-space:normal;max-width:100%}
+ #shops td:nth-child(5){color:var(--ink)}
+ #shops td:nth-child(5)::before{content:attr(data-label)}
+ #shops td.merchant-cell{display:block;text-align:left;padding-bottom:10px;border-bottom:1px solid var(--line)}
+ #shops td.merchant-cell::before{display:none}
+ #shops td.empty{display:block;text-align:center}
+ #shops td.empty::before{display:none}
+ #shops td[data-label="操作"]{display:block;text-align:left}
+ #shops td[data-label="操作"]::before{display:none}
+ #shops td[data-label="操作"] .row{width:100%;flex-wrap:wrap}
+ #shops button{width:100%;min-height:44px}
+ #merchant-detail-dialog .detail-grid{grid-template-columns:1fr}
 }
 </style><script defer src="/qrcode.js"></script><script defer src="/totp.js"></script></head><body>
 <section id="login-panel" hidden><div class="welcome"><div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103d34"/><path d="M10 15h20l2 17H8zM16 17v-6a4 4 0 0 1 8 0v6M16 23l3 3 6-6" fill="none" stroke="#aff4ce" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Tallymint</div><div class="headline"><div class="eyebrow">Tallymint Admin</div><h1>平台<em>管理中心<svg viewBox="0 0 260 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q120 -6 255 9Q127 5 8 16Z" fill="#f7b948"/></svg></em></h1><p>掌握商戶授權與試用進度，管理平台存取權限。</p></div>
@@ -221,16 +247,19 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <p id="ops-db"></p><p id="ops-disk"></p><p id="ops-backup" role="status"></p>
 <details><summary>備份核對資料</summary><p id="ops-hash" style="overflow-wrap:anywhere"></p>
 <p>摘要在備份完成時產生。上載成功不代表已驗證異地副本或完成還原演練。</p></details></section>
-<p id="sample-warning" class="notice" hidden>目前只載入首 1,000 間商戶。搜尋、分頁及統計涵蓋已載入商戶。</p>
 <section class="card" aria-labelledby="merchant-list-title">
  <div class="row"><h2 id="merchant-list-title">商戶管理</h2><button type="button" class="secondary" data-view="payments">前往付款審核</button></div>
+ <p class="muted">涵蓋全資料庫，不設 1,000 間上限。可搜尋帳號、店名、店主、完整電郵、方案、狀態、用量、授權或日期；電郵只顯示遮罩。</p>
  <div class="toolbar merchant-tools">
-  <label>搜尋商戶<input id="search" type="search" placeholder="帳號或電郵"></label>
+  <label>搜尋商戶<input id="search" type="search" maxlength="160" autocomplete="off" placeholder="帳號／店名／店主／完整電郵／方案／狀態／用量／日期"></label>
   <label>狀態<select id="shopFilter"><option value="all">全部商戶</option><option value="trial">有效試用</option><option value="subscription">有效訂閱授權</option><option value="soon">7 日內到期</option><option value="expired">無有效授權</option><option value="unverified">未驗證電郵</option></select></label>
-  <label>排序<select id="shop-sort"><option value="account">帳號 A–Z</option><option value="expiry">最早到期</option><option value="latest">最遲到期</option></select></label>
+  <label>用量<select id="shop-usage"><option value="all">全部用量</option><option value="within">正常</option><option value="near">接近上限</option><option value="over">超額</option><option value="unknown">未知（舊版／未能讀取）</option></select></label>
+  <label>排序<select id="shop-sort"><option value="account">帳號 A–Z</option><option value="expiry">最早到期</option><option value="latest">最遲到期</option><option value="created">建立／試用開始（新至舊）</option><option value="activity">最近登入（新至舊）</option></select></label>
  </div>
  <p id="shop-count" class="muted" role="status"></p>
- <div class="tablewrap"><table><thead><tr><th scope="col">帳號／電郵</th><th scope="col">電郵驗證</th><th scope="col">方案</th><th scope="col">授權狀態</th><th scope="col">到期（香港時間）</th><th scope="col">操作</th></tr></thead><tbody id="shops"></tbody></table></div>
+ <p id="shop-error" class="status bad" role="alert" hidden></p>
+ <button type="button" class="secondary" id="shop-retry" hidden>重試載入商戶</button>
+ <div class="tablewrap"><table aria-describedby="shop-count"><thead><tr><th scope="col">商戶</th><th scope="col">電郵驗證</th><th scope="col">方案／授權</th><th scope="col">用量／配額</th><th scope="col">到期（香港時間）</th><th scope="col">操作</th></tr></thead><tbody id="shops" aria-busy="false"></tbody></table></div>
  <div class="shop-pagination" id="shop-pagination" role="group" aria-label="商戶清單分頁" hidden>
   <button type="button" class="secondary" id="shop-prev" aria-controls="shops">上一頁</button>
   <span id="shop-page" aria-live="polite"></span>
@@ -324,6 +353,15 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <div class="row"><button type="button" class="secondary" id="coupon-versions-close">關閉</button></div>
  </div>
 </dialog>
+<dialog id="merchant-detail-dialog" aria-labelledby="merchant-detail-title">
+ <div class="stack">
+  <div class="row"><h2 id="merchant-detail-title" tabindex="-1">商戶詳情</h2><button type="button" class="secondary" id="merchant-detail-close">關閉</button></div>
+  <p id="merchant-detail-loading" class="muted" role="status">正在載入授權及用量資料…</p>
+  <p id="merchant-detail-error" class="status bad" role="alert" hidden></p>
+  <div id="merchant-detail-content" class="stack"></div>
+  <div class="row"><button type="button" class="secondary" id="merchant-detail-retry" hidden>重試載入詳情</button></div>
+ </div>
+</dialog>
 <section data-page="coupons" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">COUPON</div><h2>建立優惠碼</h2><p class="muted">通用 Coupon 只改變 Tallymint 訂閱應付價格，不會自動開通服務；與商戶買家訂單折扣及來源追蹤分開。零元及未批准政策保持關閉。</p><form id="coupon-form" class="stack"><div class="formgrid"><label>優惠碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}" autocapitalize="characters"></label><label>名稱<input name="name" required maxlength="120"></label><label>類型<select name="kind"><option value="percent">百分比（basis points）</option><option value="amount">固定減額（分）</option><option value="fixed_price">固定優惠價（分）</option></select></label><label>數值（分或 bps；20% = 2000）<input name="value" type="number" required min="1" max="999999"></label><label>有效日數<input name="days" type="number" required min="1" max="3650" value="30"></label><label>總名額<input name="max_uses" type="number" required min="1" max="1000000" value="10"></label><label>每店上限<input name="per_shop_limit" type="number" required min="1" max="1000" value="1"></label><label>獨立店舖名額<input name="max_shops" type="number" required min="1" max="1000000" value="50"></label><label>優惠週期（期）<input name="cycle_limit" type="number" required min="1" max="12" value="1"></label><label>適用方案<select name="eligible_plan"><option value="">全部已定價方案</option><option value="pro">Pro</option><option value="max">Max</option><option value="ultra">Ultra</option></select></label></div><button>建立優惠碼</button><button type="button" id="coupon-preview" class="secondary">預覽（唔建立）</button><pre id="coupon-preview-result" class="codebox" role="status" hidden style="white-space:pre-wrap;margin:0;width:100%"></pre></form><details><summary>修訂優惠碼（建立新版本）</summary><form id="coupon-revise-form" class="stack"><p class="muted">舊版本、已使用報價及已核銷紀錄不可改寫；已封存優惠碼不可修訂。留空欄位沿用目前版本。</p><div class="formgrid"><label>優惠碼<input name="code" required maxlength="40" autocapitalize="characters"></label><label>新名稱<input name="name" maxlength="120"></label><label>新折扣類型<select name="kind"><option value="">沿用</option><option value="percent">百分比（basis points）</option><option value="amount">固定減額（分）</option><option value="fixed_price">固定優惠價（分）</option></select></label><label>新數值（分或 bps）<input name="value" type="number" min="1" max="999999"></label><label>新總名額<input name="max_uses" type="number" min="1" max="1000000"></label><label>新截止日<input name="valid_to" type="date"></label></div><label>修訂原因（必填）<input name="reason" required maxlength="160"></label><button>儲存新版本</button></form></details><p id="policy-info" class="muted">讀取政策中…</p></div><div class="card stack"><h2>優惠碼清單</h2><p class="muted">已使用及預留名額由資料庫即時計算；已封存活動不可重新啟用。</p><div class="toolbar"><label>搜尋優惠碼<input id="coupon-search" type="search" placeholder="代碼或名稱" maxlength="120"></label><label>狀態<select id="coupon-filter"><option value="all">全部</option><option value="active">啟用</option><option value="paused">暫停</option><option value="archived">封存</option></select></label><button type="button" id="coupon-export" class="secondary">匯出 CSV</button></div><p id="coupon-count" class="muted" role="status"></p><div id="coupon-list" class="stack"></div><button id="coupon-reload" class="secondary">重新載入</button></div></div></section>
 <section data-page="redemptions" hidden><div class="split"><div class="card stack"><div class="eyebrow muted">SERVICE REDEMPTION</div><h2>建立服務兌換碼</h2><p class="muted">直接授予方案日數或指定服務，不是折扣；明碼只在建立時顯示一次，資料庫只保存 digest。</p><form id="redemption-form" class="stack"><div class="formgrid"><label>權益類型<select name="benefit_type"><option value="plan_days">方案日數</option><option value="service">指定服務</option></select></label><label>方案<select name="plan"><option value="pro">Pro</option><option value="max">Max</option><option value="ultra">Ultra</option></select></label><label>日數<input name="duration_days" type="number" min="0" max="3660" value="30"></label><label>服務代號<input name="service_key" maxlength="60" placeholder="setup-import"></label><label>服務次數／單位<input name="units" type="number" min="0" max="1000" value="0"></label><label>總名額<input name="max_uses" type="number" min="1" max="100000" value="1"></label><label>每店上限<input name="per_shop_limit" type="number" min="1" max="1000" value="1"></label><label>指定店舖（選填）<input name="allowed_shop_id" maxlength="40"></label><label>有效日數<input name="days" type="number" min="1" max="3650" value="30"></label></div><button>產生兌換碼（只顯示一次）</button></form><code class="codebox" id="redemption-code"></code><button type="button" id="redemption-copy" class="secondary" disabled>複製兌換碼</button><p class="muted">兌換碼不可用作現金收入；已核銷歷史不可改寫。</p></div><div class="card stack"><h2>兌換碼及核銷紀錄</h2><div class="toolbar"><label>搜尋兌換碼<input id="redemption-search" type="search" placeholder="提示、方案、服務代號或狀態" maxlength="120"></label><button type="button" id="redemption-export" class="secondary">匯出 CSV</button></div><p id="redemption-count" class="muted" role="status"></p><div id="redemption-list" class="stack"></div><button id="redemption-reload" class="secondary">重新載入</button></div></div></section>
 <section data-page="invite" hidden><div class="card stack"><div class="eyebrow muted">ONBOARDING</div><h2>建立試用邀請</h2><p class="muted">關閉公開註冊時，新店須使用一次性邀請碼。試用期由產生邀請碼當日起計。</p><div class="formgrid"><label>試用日數<input id="days" type="number" value="14" min="1" max="3660"></label><label>邀請有效期（日）<input id="valid" type="number" value="7" min="1" max="30"></label></div><button id="invite">產生邀請碼</button><code id="code" class="codebox"></code><button id="copyInvite" class="secondary">複製邀請碼</button></div><div id="partner-panel" class="card stack" hidden><h2>合作推廣來源</h2><p>只記錄來源及轉化，不提供價格優惠或額外試用。名額於註冊時扣除；未驗證亦佔名額。</p><form id="partner-form" class="stack"><div class="formgrid"><label>合作碼<input name="code" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,39}"></label><label>活動<input name="campaign" required maxlength="120"></label><label>來源<input name="source" required maxlength="120"></label><label>有效日數<input name="days" type="number" value="30" min="1" max="3650" required></label><label>註冊名額<input name="quota" type="number" value="100" min="1" max="1000000" required></label></div><button>建立合作碼（即時生效）</button></form><div id="partner-campaigns" class="stack"></div><h3>近期來源紀錄</h3><div id="partner-uses" class="stack"></div><button id="partner-reload" class="secondary">重新載入</button></div></section>
@@ -354,9 +392,9 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <script>
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let shops=[],truncated=false,view='overview',generation=0,busy=false,grantDraft=null;
+let shops=[],shopState=null,shopDetailUser=null,shopRequest=0,shopDetailRequest=0,view='overview',generation=0,busy=false,grantDraft=null;
 const shopsPerPage=20;
-let shopPage=1,paymentDraft=null;
+let shopPage=1,shopSearchTimer=0,paymentDraft=null;
 const labels={overview:'營運總覽',billing:'訂閱及授權',payments:'付款審核',policy:'政策設定',paymentmethods:'收款設定',retention:'資料保留',coupons:'優惠碼',redemptions:'服務兌換碼',invite:'試用邀請',audit:'操作紀錄',security:'安全設定'},plans={trial:'Trial',free:'Free',starter:'Pro（舊）',pro:'Pro',max:'Max',business:'Max（舊）',ultra:'Ultra'},fmt=t=>new Date(t*1000).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false});
 function say(msg,bad=false){let el=$('#workspace').hidden?$('#login-error'):$('#error');el.setAttribute('role',bad?'alert':'status');el.textContent=msg;el.classList.toggle('bad',bad);if(bad&&msg){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}}
 function namedLogin(enabled){
@@ -369,47 +407,68 @@ function namedLogin(enabled){
 }
 function locked(){$('#partner-panel').hidden=true;$('#partner-campaigns').replaceChildren();$('#partner-uses').replaceChildren();$('#partner-form').reset();$('#identity-dialog').close();$('#team-form').reset();$('#team-list').textContent=$('#team-code').textContent='';document.body.classList.remove('auditor');generation++;$('#workspace').hidden=true;$('#login-panel').hidden=false;$('#redemption-copy').disabled=true;shops=[];grantDraft=null;shopPage=1;$('#shop-sort').value='account';$('#payment-dialog').close();$('#coupon-versions-dialog').close();clearPaymentReview();$('#ring').style.background='';if($('#grant-confirm').open)$('#grant-confirm').close();for(const id of ['shops','summary','auditRows','ring','legend','horizon','operator','coupon-list','redemption-list','policy-info','billing-queue','billing-exceptions','billing-history','license-list','coupon-versions-list'])$('#'+id).innerHTML='';for(const id of ['code','licenseCode','shop-count','redemption-count','error','login-error','redemption-code','billing-count'])$('#'+id).textContent='';for(const id of ['token','admin-name','admin-code','grantUser','search','current-password','new-password','confirm-password','payment-instructions','coupon-search','redemption-search','policy-trial-days','policy-trial-products','policy-period-days','policy-pro-products','policy-pro-price','policy-max-products','policy-max-price','policy-retention-days','policy-backup-days','fps-label','fps-ref','alipay-label','alipay-ref','fps-qr','alipay-qr'])$('#'+id).value='';for(const id of ['policy-pricing-approved','fps-enabled','alipay-enabled'])$('#'+id).checked=false;qrData.FPS='';qrData.ALIPAYHK='';$('#shopFilter').value='all';$('#coupon-filter').value='all';$('#setup-notice').hidden=true;}
 async function api(path,method='GET',body){let g=generation,r=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'}),x=await r.json();if(g!==generation)throw Error('登入狀態已改變');if(!r.ok){if(path==='/api/admin/security'&&r.status===403)namedLogin(!!x.named_login);if(r.status===403&&path!=='/api/admin/login')locked();throw Object.assign(Error(x.error||r.status),{status:r.status})}return x}
-const active=(s,t=Date.now()/1000)=>s.until>t&&['active','trialing'].includes(s.status);
-const match=(s,k,t)=>k==='all'||k==='trial'&&active(s,t)&&s.plan==='trial'||k==='subscription'&&active(s,t)&&['pro','max','ultra','starter','business'].includes(s.plan)||k==='soon'&&active(s,t)&&s.until<=t+7*86400||k==='expired'&&!active(s,t)||k==='unverified'&&!s.email_verified;
+const fmtOrUnknown=t=>Number.isFinite(t)?fmt(t):'未知';
+const usageStatusText={available:'',legacy_encrypted:'未知（舊版加密資料，未能讀取用量）',invalid_document:'未知（商戶文件格式無效）',unavailable:'未知（未能計算用量）'};
+const usageLevelText={within:'正常',near:'接近上限',over:'超額',unknown:'未知'};
+function usageLine(used,limit,unit){if(!Number.isFinite(used))return unit+'：未知';return unit+' '+used+' / '+(limit===-1?'不限':String(limit))}
+function usageHtml(usage){
+ const u=usage||{};
+ if(u.status==='available'){
+  const note=usageLevelText[u.level]||'未知';
+  return '<span>'+esc(usageLine(u.items?.used,u.items?.limit,'貨品'))+'</span><br><span>'+esc(usageLine(u.orders?.used,u.orders?.limit,'開單'))+'</span>'+
+   (['over','near'].includes(u.level)?'<br><span class="pill '+(u.level==='over'?'warn':'quiet')+'">'+esc(note)+'</span>':'');
+ }
+ return '<small>'+esc(usageStatusText[u.status]||'未知（未能讀取用量）')+'</small>';
+}
+function shopHasFilters(){return !!($('#search').value.trim()||$('#shopFilter').value!=='all'||$('#shop-usage').value!=='all')}
 function renderShops(){
- const now=Date.now()/1000,query=$('#search').value.trim().toLowerCase(),filter=$('#shopFilter').value,sort=$('#shop-sort').value;
- const rows=shops.filter(shop=>match(shop,filter,now)&&[shop.user,shop.email].join(' ').toLowerCase().includes(query));
- if(sort==='expiry')rows.sort((a,b)=>(a.until||Infinity)-(b.until||Infinity)||a.user.localeCompare(b.user));
- if(sort==='latest')rows.sort((a,b)=>b.until-a.until||a.user.localeCompare(b.user));
- const pages=Math.max(1,Math.ceil(rows.length/shopsPerPage));
- shopPage=Math.min(shopPage,pages);
- const start=(shopPage-1)*shopsPerPage;
- const page=rows.slice(start,start+shopsPerPage);
- $('#shops').innerHTML=page.map(s=>'<tr><td><b>'+esc(s.user)+'</b><br><small>'+esc(s.email||'未設定電郵')+'</small></td><td><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td><td>'+esc(plans[s.plan]||s.plan)+'</td><td><span class="pill '+(active(s,now)?'good':'warn')+'">'+(active(s,now)?'有效':'無有效授權')+'</span></td><td>'+esc(fmt(s.until))+'</td><td><button type="button" class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">沒有符合條件的商戶</td></tr>';
- $('#shop-count').textContent=rows.length?'顯示第 '+(start+1)+'–'+(start+page.length)+' 間，共 '+rows.length+' 間':(shops.length?'沒有符合條件的商戶。':'未有已登記商戶。');
+ const box=$('#shops'),x=shopState;
+ box.setAttribute('aria-busy','false');
+ if(!x){box.innerHTML='';return}
+ const rows=x.shops||[],p=x.pagination||{page:1,page_size:shopsPerPage,total:0,pages:1},activeFilters=shopHasFilters();
+ if(!rows.length){
+  const message=activeFilters?'沒有符合條件的商戶':'未有已登記商戶';
+  box.innerHTML='<tr><td colspan="6" class="empty">'+message+'</td></tr>';
+  $('#shop-count').textContent=message+(activeFilters?'。請調整搜尋或篩選。':'。');
+  $('#shop-pagination').hidden=true;
+  return;
+ }
+ const start=(p.page-1)*p.page_size;
+ box.innerHTML=rows.map(s=>{
+  const statePill=s.active?'<span class="pill good">'+(s.plan==='trial'?'有效試用':'有效訂閱授權')+'</span>':'<span class="pill warn">無有效授權</span>';
+  const statusNote=(!s.active&&s.status_label)?'<br><small>狀態：'+esc(s.status_label)+'</small>':'';
+  return '<tr><td data-label="商戶" class="merchant-cell"><b>'+esc(s.user)+'</b><br><small>'+esc(s.shop_name||'未提供店名')+'</small><br><small>店主：'+esc(s.owner_name||'未知')+'</small><br><small>'+esc(s.email_mask||'未設定電郵')+'</small></td>'+
+   '<td data-label="電郵驗證"><span class="pill '+(s.email_verified?'good':'warn')+'">'+(s.email_verified?'已驗證':'未驗證')+'</span></td>'+
+   '<td data-label="方案／授權"><b>'+esc(s.plan_label||plans[s.plan]||s.plan||'未知')+'</b><br>'+statePill+statusNote+'</td>'+
+   '<td data-label="用量／配額">'+usageHtml(s.usage)+'</td>'+
+   '<td data-label="到期（香港時間）">'+esc(fmtOrUnknown(s.until))+'</td>'+
+   '<td data-label="操作"><div class="row"><button type="button" class="secondary" data-shop-detail="'+esc(s.user)+'">查看詳情</button><button type="button" class="secondary" data-merchant="'+esc(s.user)+'">管理授權</button></div></td></tr>';
+ }).join('');
+ $('#shop-count').textContent='顯示第 '+(start+1)+'–'+(start+rows.length)+' 間，共 '+p.total+' 間'+(activeFilters?'（已套用搜尋／篩選；全庫 '+x.stats.total+' 間）':'')+'。';
+ const pages=Math.max(1,p.pages||1);
  $('#shop-pagination').hidden=pages===1;
- $('#shop-page').textContent='第 '+shopPage+' / '+pages+' 頁';
- $('#shop-prev').setAttribute('aria-disabled',String(shopPage===1));
- $('#shop-next').setAttribute('aria-disabled',String(shopPage===pages));
+ $('#shop-page').textContent='第 '+p.page+' / '+pages+' 頁';
+ $('#shop-prev').setAttribute('aria-disabled',String(p.page===1));$('#shop-prev').disabled=p.page===1;
+ $('#shop-next').setAttribute('aria-disabled',String(p.page===pages));$('#shop-next').disabled=p.page===pages;
 }
 const metricIcons=['<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7Q19 15 15 11Q12 15 9 11Q5 15 3 10M5 14v7h14v-7M10 21v-5h4v5"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M2 9h20M6 15h4"/></svg>','<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M12 13v2m0 3h.01"/></svg>'];
 function renderSummary(){
- const t=Date.now()/1000,valid=shops.filter(s=>active(s,t)),count=k=>shops.filter(s=>match(s,k,t)).length;
- $('#sample-warning').hidden=!truncated;
- $('#summary').innerHTML=[['已載入商戶',shops.length,'all'],['有效試用',count('trial'),'trial'],['有效訂閱授權',count('subscription'),'subscription'],['7 日內到期',count('soon'),'soon']].map(([label,n,k],i)=>
+ const stats=shopState?.stats||{};
+ $('#summary').innerHTML=[['全部商戶',Number(stats.total||0),'all'],['有效試用',Number(stats.trial||0),'trial'],['有效訂閱授權',Number(stats.subscription||0),'subscription'],['7 日內到期',Number(stats.soon||0),'soon']].map(([label,n,k],i)=>
   '<button class="metric" data-filter="'+k+'" aria-controls="shops"><span>'+label+'</span><b>'+n+'</b>'+metricIcons[i]+'</button>').join('');
- const series=[['trial','#53bb99'],['pro','#267b73'],['max','#173e39'],['ultra','#dd9e50'],['free','#8393b6']];
- const other=valid.filter(s=>!series.some(([k])=>s.plan===k)).length;
- const totals=series.map(([k,color])=>[plans[k],color,valid.filter(s=>s.plan===k).length]);
- if(other)totals.push(['其他','#83939a',other]);
+ const colors={trial:'#53bb99',starter:'#4b9f8c',pro:'#267b73',max:'#173e39',business:'#26554e',ultra:'#dd9e50',free:'#8393b6',other:'#83939a'};
+ const totalActive=Number(stats.active||0);
+ const totals=Object.entries(stats.active_by_plan||{}).map(([key,n])=>[key==='other'?'其他':(plans[key]||key),colors[key]||'#83939a',Number(n||0)]).filter(([, ,n])=>n>0);
  const stops=[];
  let sum=0;
- $('#legend').innerHTML=totals.filter(([label,,n])=>label!=='Free'||n).map(([label,color,n])=>{
-  if(n){stops.push(color+' '+100*sum/valid.length+'% '+100*(sum+n)/valid.length+'%');sum+=n}
+ $('#legend').innerHTML=totals.map(([label,color,n])=>{
+  if(n&&totalActive){stops.push(color+' '+100*sum/totalActive+'% '+100*(sum+n)/totalActive+'%');sum+=n}
   return '<li><i style="background:'+color+'"></i>'+label+'<b>'+n+'</b></li>'
- }).join('');
+ }).join('')||'<li>未有有效授權</li>';
  $('#ring').style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#edf2f0';
- $('#ring').innerHTML='<div><b>'+valid.length+'</b><small>有效授權</small></div>';
- const bins=[0,0,0,0];
- for(const s of valid){
-  const d=(s.until-t)/86400;
-  bins[d<=7?0:d<=14?1:d<=30?2:3]++;
- }
+ $('#ring').innerHTML='<div><b>'+totalActive+'</b><small>有效授權</small></div>';
+ const expiry=stats.expiry_bins||{};
+ const bins=[expiry['0_7'],expiry['8_14'],expiry['15_30'],expiry['31_plus']].map(n=>Number(n||0));
  const max=Math.max(1,...bins);
  $('#horizon').innerHTML=['7 日內','8–14 日','15–30 日','30 日後'].map((label,i)=>
   '<li>'+label+'<div aria-hidden="true"><i style="width:'+100*bins[i]/max+'%"></i></div><b>'+bins[i]+'</b></li>').join('');
@@ -417,9 +476,9 @@ function renderSummary(){
 $('#summary').onclick=e=>{
  const metric=e.target.closest('[data-filter]');
  if(!metric||busy)return;
- $('#search').value='';$('#shopFilter').value=metric.dataset.filter;
+ $('#search').value='';$('#shopFilter').value=metric.dataset.filter;$('#shop-usage').value='all';
  $('#shop-sort').value=metric.dataset.filter==='soon'?'expiry':'account';
- shopPage=1;renderShops();$('#shopFilter').focus();
+ shopPage=1;run(async()=>{await loadShops();$('#shopFilter').focus();});
 };
 function renderOperations(status){
  const {database,query_ms,disk={},backup={}}=status||{};
@@ -431,7 +490,26 @@ function renderOperations(status){
  $('#ops-backup').className=backup.state==='recent'&&backup.offsite?'':'notice';
  $('#ops-hash').textContent=backup.sha256?'SHA-256 '+backup.sha256:'未有摘要';
 }
-async function loadShops(){let x=await api('/api/admin/shops');renderOperations(x.operations);shops=x.shops;truncated=!!x.truncated;renderShops();renderSummary();}
+function shopsQuery(){
+ return {q:$('#search').value.trim(),filter:$('#shopFilter').value,sort:$('#shop-sort').value,usage:$('#shop-usage').value,page:shopPage,page_size:shopsPerPage};
+}
+async function loadShops(allowHiddenWorkspace=false){
+ const request=++shopRequest;
+ $('#shop-error').hidden=true;$('#shop-retry').hidden=true;
+ $('#shops').setAttribute('aria-busy','true');$('#shops').innerHTML='<tr><td colspan="6" class="empty">正在載入商戶…</td></tr>';
+ $('#shop-count').textContent='正在載入商戶…';$('#shop-pagination').hidden=true;
+ try{
+  const x=await api('/api/admin/shops/query','POST',shopsQuery());
+  if(request!==shopRequest)return false;
+  shopState=x;shopPage=x.pagination.page;renderOperations(x.operations);renderShops();renderSummary();return true;
+ }catch(e){
+  if(request!==shopRequest)return false;
+  if($('#workspace').hidden&&!allowHiddenWorkspace)return false;
+  $('#shops').setAttribute('aria-busy','false');$('#shops').innerHTML='';$('#shop-count').textContent='';
+  $('#shop-error').textContent='未能載入商戶資料：'+e.message;$('#shop-error').hidden=false;$('#shop-retry').hidden=false;
+  return false;
+ }
+}
 async function loadSecurity(){let x=await api('/api/admin/security');
  $('#operator').textContent=x.name||'平台管理員';
  namedLogin(!!x.name);document.body.classList.toggle('auditor',x.role==='auditor');
@@ -457,9 +535,9 @@ async function run(fn){
  const buttons=$$('button:not(:disabled)')
  buttons.forEach(b=>b.disabled=true)
  try{await fn()}catch(e){say(e.message,true)}
- finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+ finally{busy=false;buttons.forEach(b=>b.disabled=b.getAttribute('aria-disabled')==='true')}
 }
-async function enter(){let x=await loadSecurity();if(!x.setup_required)await loadShops();$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
+async function enter(){let x=await loadSecurity();if(!x.setup_required)await loadShops(true);$('#login-panel').hidden=true;$('#workspace').hidden=false;selectView(x.setup_required?'security':'overview');say('');}
 async function copy(id){let code=$('#'+id).textContent;if(!code)throw Error('請先產生代碼');await navigator.clipboard.writeText(code);say('已複製，請私下交給指定商戶')}
 function number(id,min,max){let n=Number($('#'+id).value);if(!Number.isInteger(n)||n<min||n>max)throw Error('請輸入有效日數');return n}
 function draft(){let user=$('#grantUser').value.trim(),plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(!/^[a-z0-9_.-]{2,40}$/.test(user))throw Error('請輸入正確店舖帳號');return {user,plan,days}}
@@ -781,19 +859,85 @@ $('#redemption-form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries
  const r=await api('/api/admin/redemptions','POST',body);$('#redemption-code').textContent=r.code;$('#redemption-copy').disabled=false;await loadRedemptions();say('已產生兌換碼；明碼只顯示一次，請即時複製')
 })};
 $('#redemption-reload').onclick=()=>run(loadRedemptions);$('#redemption-search').oninput=renderRedemptions;$('#redemption-copy').onclick=()=>run(()=>copy('redemption-code'));$('#redemption-export').onclick=()=>run(async()=>{await loadRedemptions();const header=['提示','類型','方案','服務代號','日數','服務單位','已核銷','總名額','每店上限','狀態','有效由','有效至','指定店舖','建立人','建立時間','撤銷時間'];const rows=redemptionCache.codes.map(c=>[c.hint,c.benefit_type==='plan_days'?'方案日數':'指定服務',c.plan,c.service_key,c.duration_days,c.units,c.used,c.max_uses,c.per_shop_limit,c.status,fmt(c.redeem_from),fmt(c.redeem_to),c.allowed_shop_id,c.created_by,fmt(c.created),c.revoked_at?fmt(c.revoked_at):'']);const text=[header,...rows].map(row=>row.map(couponCsvCell).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download='tallymint-redemption-codes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('已匯出 '+redemptionCache.codes.length+' 個兌換碼')})
-function resetShopPage(){shopPage=1;renderShops()}
-$('#search').oninput=resetShopPage;
-$('#shop-sort').onchange=resetShopPage;
-$('#shopFilter').onchange=()=>{
- if($('#shopFilter').value==='soon')$('#shop-sort').value='expiry';
- resetShopPage();
-};
+function detailField(label,value){return '<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>'}
+function renderShopDetail(x){
+ const u=x.usage||{},t=x.trial,ent=x.entitlement||{};
+ const grantLabels={payment:'付款',admin:'管理員授權',redemption:'服務兌換',manual:'人工授權'};
+ const grantStates={active:'有效',revoked:'已撤銷',paused:'已暫停',archived:'已封存',consumed:'已使用'};
+ const itemLine=Number.isFinite(u.items?.used)?esc(String(u.items.used))+' / '+(u.items.limit===-1?'不限':esc(String(u.items.limit))):'未知';
+ const orderLine=Number.isFinite(u.orders?.used)?esc(String(u.orders.used))+' / '+(u.orders.limit===-1?'不限':esc(String(u.orders.limit))):'未知';
+ const bytes=u.document_bytes||{};
+ const bytesLine=Number.isFinite(bytes.used)?(bytes.used/1048576).toFixed(2)+' MiB / '+(Number.isFinite(bytes.limit)?(bytes.limit/1048576).toFixed(2)+' MiB':'未知'):'未知';
+ const usage=u.status==='available'?'貨品 '+itemLine+'<br>開單 '+orderLine+'<br>文件 '+esc(bytesLine):esc(usageStatusText[u.status]||'未知（未能讀取用量）');
+ const trialText=t?('開始 '+esc(fmtOrUnknown(t.started))+'<br>到期 '+esc(fmtOrUnknown(t.until))+'<br>來源 '+esc(t.source||'未知')+' · 政策 '+esc(t.policy_version||'未知')):'未知（未有試用紀錄）';
+ const grants=(x.grants||[]).map(g=>{
+  const source=grantLabels[g.source_type]||g.source_type||'未知';
+  const label=g.plan?esc(plans[g.plan]||g.plan):esc(g.benefit||'服務權益');
+  const range=esc(fmtOrUnknown(g.effective_start))+' 至 '+esc(fmtOrUnknown(g.effective_end));
+  const units=Number(g.units||0)>0?' · 單位 '+esc(String(g.units))+'（已用 '+esc(String(g.used_units||0))+'）':'';
+  return '<li><b>'+esc(source)+' · '+label+'</b><br><small>'+esc(grantStates[g.state]||g.state||'未知')+' · '+range+units+' · '+esc(g.created_by||'未知操作人')+'</small></li>';
+ }).join('');
+ const payments=(x.recent_payments||[]).map(p=>{
+  const money=Number.isFinite(p.payable_minor)?'HK$'+(p.payable_minor/100).toFixed(2):'未知';
+  return '<li><b>'+esc(billingLabels[p.status]||p.status||'未知')+' · '+esc(plans[p.plan]||p.plan||'未知')+' · '+esc(money)+'</b><br><small>'+esc(fmtOrUnknown(p.created))+' · '+(p.receipt_no?'收據 '+esc(p.receipt_no):'未有收據')+'</small></li>';
+ }).join('');
+ const content=$('#merchant-detail-content');
+ content.innerHTML='<section class="detail-section"><h3>'+esc(x.shop_name||x.user)+'</h3>'+
+  '<p>'+esc(x.user)+(x.owner_name?' · 店主 '+esc(x.owner_name):' · 店主未知')+'</p>'+
+  '<dl class="detail-grid">'+
+  detailField('登入電郵',esc(x.email_mask||'未設定電郵'))+
+  detailField('電郵驗證',x.email_verified?'已驗證':'未驗證')+
+  detailField('方案',esc(x.plan_label||plans[x.plan]||x.plan||'未知'))+
+  detailField('授權狀態',(x.active?'有效':'無有效授權')+(x.status_label?' · '+esc(x.status_label):''))+
+  detailField('有效方案',esc(plans[ent.effective_plan]||ent.effective_plan||x.effective_plan||'未知'))+
+  detailField('到期（香港時間）',esc(fmtOrUnknown(x.until)))+
+  detailField('建立／試用開始',t?esc(fmtOrUnknown(t.started)):'未知')+
+  detailField('最近登入（現存紀錄）',esc(fmtOrUnknown(x.last_login_at)))+
+  detailField('試用及權益',trialText)+
+  detailField('用量',usage)+
+  detailField('配額上限','貨品 '+(ent.limits?.items===-1?'不限':esc(String(ent.limits?.items??'未知')))+' · 開單 '+(ent.limits?.orders===-1?'不限':esc(String(ent.limits?.orders??'未知'))))+
+  detailField('雙重認證',x.security?.mfa_enabled?'已啟用':'未啟用')+
+  detailField('有效登入工作階段',esc(String(x.security?.active_sessions??'未知')))+
+  '</dl></section>'+
+  '<section class="detail-section"><h3>最近授權紀錄</h3>'+(grants?'<ul>'+grants+'</ul>':'<p>未有授權紀錄。</p>')+(x.grants_truncated?'<small>只顯示最近 50 筆。</small>':'')+'</section>'+
+  '<section class="detail-section"><h3>最近訂閱付款摘要</h3>'+(payments?'<ul>'+payments+'</ul>':'<p>未有付款紀錄。</p>')+(x.payments_truncated?'<small>只顯示最近 20 筆。</small>':'')+'<small>只顯示方案、狀態及金額摘要；不包含銀行參考、付款證明或客戶資料。</small></section>'+
+  '<div class="row"><button type="button" class="primary" data-merchant="'+esc(x.user)+'">管理授權</button></div>';
+}
+let shopDetailOpener=null;
+async function openShopDetail(user){
+ if(!/^[a-z0-9_.-]{2,40}$/.test(user))return;
+ const dialog=$('#merchant-detail-dialog'),request=++shopDetailRequest;shopDetailUser=user;
+ $('#merchant-detail-title').textContent='商戶詳情';
+ $('#merchant-detail-content').replaceChildren();$('#merchant-detail-error').hidden=true;$('#merchant-detail-retry').hidden=true;$('#merchant-detail-loading').hidden=false;
+ if(!dialog.open){shopDetailOpener=document.activeElement;dialog.showModal()}
+ $('#merchant-detail-title').focus({preventScroll:true});
+ try{
+  const x=await api('/api/admin/shops/'+encodeURIComponent(user));
+  if(request!==shopDetailRequest||!dialog.open)return;
+  renderShopDetail(x);$('#merchant-detail-loading').hidden=true;$('#merchant-detail-title').focus({preventScroll:true});
+ }catch(e){
+  if(request!==shopDetailRequest||!dialog.open)return;
+  $('#merchant-detail-loading').hidden=true;
+  $('#merchant-detail-error').textContent='未能載入商戶詳情：'+e.message;$('#merchant-detail-error').hidden=false;$('#merchant-detail-retry').hidden=false;
+ }
+}
+$('#merchant-detail-close').onclick=()=>$('#merchant-detail-dialog').close();
+$('#merchant-detail-retry').onclick=()=>{if(shopDetailUser)openShopDetail(shopDetailUser)};
+$('#merchant-detail-dialog').onclose=()=>{shopDetailRequest++;shopDetailUser=null;$('#merchant-detail-content').replaceChildren();$('#merchant-detail-error').textContent='';$('#merchant-detail-error').hidden=true;$('#merchant-detail-loading').hidden=true;$('#merchant-detail-retry').hidden=true;if(shopDetailOpener?.isConnected)shopDetailOpener.focus({preventScroll:true});shopDetailOpener=null};
+$('#shops').addEventListener('click',e=>{const b=e.target.closest('[data-shop-detail]');if(b&&!busy)openShopDetail(b.dataset.shopDetail)});
+function markShopQueryChanged(){shopPage=1;clearTimeout(shopSearchTimer);shopSearchTimer=setTimeout(()=>loadShops(),180)}
+$('#search').oninput=markShopQueryChanged;
+$('#shop-sort').onchange=()=>{shopPage=1;loadShops()};
+$('#shopFilter').onchange=()=>{if($('#shopFilter').value==='soon')$('#shop-sort').value='expiry';shopPage=1;loadShops()};
+$('#shop-usage').onchange=()=>{shopPage=1;loadShops()};
+$('#shop-retry').onclick=()=>loadShops();
 for(const [id,delta] of [['shop-prev',-1],['shop-next',1]]){
  const control=$('#'+id);
  control.onclick=()=>{
-  if(control.getAttribute('aria-disabled')==='true')return;
-  shopPage+=delta;
-  renderShops();
+  if(control.disabled||busy)return;
+  const pages=shopState?.pagination?.pages||1,next=shopPage+delta;
+  if(next<1||next>pages)return;
+  shopPage=next;loadShops();
  };
 }
 document.addEventListener('click',e=>{let b=e.target.closest('[data-view],[data-merchant]');if(!b||busy||$('#workspace').hidden)return;if(b.dataset.merchant){$('#grantUser').value=b.dataset.merchant;selectView('billing',true);return}selectView(b.dataset.view,true);if(view==='audit')run(loadAudit);if(view==='security')run(loadSecurity);if(view==='invite')run(loadPartners);if(view==='coupons')run(loadCoupons);if(view==='redemptions')run(loadRedemptions);if(view==='payments')run(loadBillingQueue);if(['policy','paymentmethods','retention'].includes(view))run(loadPaymentInstructions);if(view==='billing')run(loadLicenses)});
@@ -848,10 +992,18 @@ $('#refresh').onclick=()=>run(async()=>{
 $('#audit').onclick=()=>run(loadAudit);
 $('#grant').onclick=()=>run(async()=>{grantDraft={...draft(),operation_id:crypto.randomUUID?.()};$('#grant-detail').textContent=grantDraft.user+' · '+plans[grantDraft.plan]+' · 延長 '+grantDraft.days+' 日';$('#grant-confirm').showModal()});
 $('#cancel-grant').onclick=()=>{$('#grant-confirm').close();grantDraft=null};$('#grant-confirm').oncancel=()=>{grantDraft=null};
-$('#confirm-grant').onclick=()=>run(async()=>{if(!grantDraft)return;const x=grantDraft;await api('/api/admin/shops/'+encodeURIComponent(x.user)+'/grant','POST',{plan:x.plan,days:x.days,operation_id:x.operation_id});grantDraft=null;$('#grant-confirm').close();await loadShops();say('已更新 '+x.user+' 授權')});
+$('#confirm-grant').onclick=()=>run(async()=>{if(!grantDraft)return;const x=grantDraft;await api('/api/admin/shops/'+encodeURIComponent(x.user)+'/grant','POST',{plan:x.plan,days:x.days,operation_id:x.operation_id});grantDraft=null;$('#grant-confirm').close();const refreshed=await loadShops();say(refreshed?'已更新 '+x.user+' 授權':'授權已更新，但商戶清單未能重新載入，請重試',!refreshed)});
 $('#license').onclick=()=>run(async()=>{let plan=$('#grantPlan').value,days=number('grantDays',1,3660);if(plan==='trial')throw Error('Trial 不適用一次性授權碼');let r=await api('/api/admin/licenses','POST',{plan,days,valid:number('licenseValid',1,30)});$('#licenseCode').textContent=r.code;say('已產生通用授權碼（任何店舖可兌換一次）');await loadLicenses()});
 $('#copyLicense').onclick=()=>run(()=>copy('licenseCode'));$('#copyInvite').onclick=()=>run(()=>copy('code'));
 $('#invite').onclick=()=>run(async()=>{let x=await api('/api/admin/invites','POST',{days:number('days',1,3660),valid:number('valid',1,30)});$('#code').textContent=x.invite;say('已產生邀請碼')});
 $('#password-form').onsubmit=e=>{e.preventDefault();run(async()=>{let old=$('#current-password').value,next=$('#new-password').value;try{if(next!==$('#confirm-password').value)throw Error('兩次新密碼不一致');await api('/api/admin/password','POST',{current_password:old,new_password:next});locked();say('已更改密碼，請使用新密碼重新登入')}finally{for(const id of ['current-password','new-password','confirm-password'])$('#'+id).value=''}})};
+const lockedOriginal=locked;
+locked=function(){
+ clearTimeout(shopSearchTimer);shopRequest++;shopDetailRequest++;lockedOriginal();
+ shopState=null;shopDetailUser=null;$('#shop-usage').value='all';$('#shop-error').hidden=true;$('#shop-error').textContent='';$('#shop-retry').hidden=true;
+ const detail=$('#merchant-detail-dialog');if(detail.open)detail.close();$('#merchant-detail-content').replaceChildren();$('#merchant-detail-error').textContent='';$('#merchant-detail-loading').hidden=true;$('#merchant-detail-retry').hidden=true;
+};
+const selectViewOriginal=selectView;
+selectView=function(k,focus=false){const detail=$('#merchant-detail-dialog');if(detail.open)detail.close();return selectViewOriginal(k,focus)};
 run(async()=>{try{await enter()}catch(e){$('#login-panel').hidden=false;if(e.message!=='管理員驗證失敗')throw e}});
 </script></body></html>

@@ -423,7 +423,7 @@ async function emailChangeDialog(){
   sub(meta.email_verified?'新電郵會收到 24 小時有效的確認連結。確認前，舊登入電郵仍然有效。':'如果註冊時輸入錯誤電郵，可以更正地址。確認前你仍可繼續使用店舖；確認新電郵後會更新帳戶電郵，試用期不會重新計算。')+
   input('email','新登入電郵','','email','required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"')+
   input('password','目前密碼','','password','required maxlength="200" autocomplete="current-password"')+
-  (meta.email_verified?input('code','雙重認證碼或復原碼（已啟用才需填寫）','','text','maxlength="64" autocomplete="one-time-code" autocapitalize="none"'):'')+
+  (meta.email_verified?sub('如已啟用雙重認證，請填寫雙重認證碼或復原碼；未啟用可留空。')+input('code','雙重認證碼或復原碼','','text','maxlength="64" autocomplete="one-time-code" autocapitalize="none"'):'')+
   submit('寄出確認連結'),async f=>{
    const result=await cloud('/api/auth/email/change/request','POST',{email:f.email.trim(),password:f.password,code:(f.code||'').trim()});
    if(session!==owner)return;
@@ -507,8 +507,8 @@ function resetEmailCode(challenge,email){
 }
 function resetMfaCode(token){
  return modal('雙重身分驗證',recoveryProgress('mfa',true)+recoveryPassed('電郵驗證成功')+
-  sub('請輸入認證器的驗證碼，或一個未使用的一次性復原碼。請於 5 分鐘內完成。')+
-  input('mfa_code','認證碼／復原碼','','text','required maxlength="64" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"')+
+  sub('請輸入雙重認證碼或復原碼，並於 5 分鐘內完成。每個復原碼只可使用一次。')+
+  input('mfa_code','雙重認證碼或復原碼','','text','required maxlength="64" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"')+
   submit('確認雙重認證')+btn('accountRecovery','遺失認證器及復原碼？電郵聯絡客服','ghost wide')+btn('forgot','重新開始','ghost wide'),async f=>{
    const form=$('dialog form'),result=await cloud('/api/auth/password/reset/mfa','POST',{token,code:f.mfa_code.trim()});
    if($('dialog form')!==form)return;
@@ -2174,22 +2174,35 @@ async function mfaSettings(){
  const current=session,{enabled}=await cloud('/api/auth/mfa')
  if(current!==session)return
  const password=input('password','登入密碼','','password','required autocomplete="current-password"')
- const code=input('code',enabled?'認證碼或復原碼':'認證碼','','text','required maxlength="80" autocomplete="one-time-code"')
  const send=body=>cloud('/api/auth/mfa','POST',body)
- if(enabled)return modal('雙重認證管理',sub('重新產生復原碼會立即令所有舊復原碼失效，不會停用雙重認證。')+
-  '<label>安全操作<select name="action"><option value="rotate_recovery">重新產生復原碼</option><option value="disable">停用雙重認證</option></select></label>'+
-  password+code+submit('確認安全操作'),async f=>{
+ const newCode=(label,name='new_code')=>input(name,label,'','text','required maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" spellcheck="false"')
+ const savedCodes=codes=>'<pre>'+codes.map(esc).join('\n')+'</pre>'+btn('close','已安全保存','primary wide')
+ if(enabled)return modal('雙重認證管理',sub('更新認證器不會先停用雙重認證：舊認證器會保持有效，直到新認證器驗證成功才一併切換。重新產生復原碼或停用則會即時令舊復原碼失效。')+
+  '<label>安全操作<select name="action"><option value="rotate_authenticator">更新認證器（保留現有雙重認證）</option><option value="rotate_recovery">重新產生復原碼</option><option value="disable">停用雙重認證</option></select></label>'+
+  sub('請重新輸入登入密碼，以及現有雙重認證碼或復原碼。每個復原碼只可使用一次。')+password+input('code','雙重認證碼或復原碼','','text','required maxlength="80" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"')+submit('確認安全操作'),async (f,button)=>{
+   if(f.action==='rotate_authenticator'){
+    const result=await send({action:'rotate_start',password:f.password,code:f.code.trim()});if(current!==session||!$('dialog').open)return;
+    modal('更新認證器',sub('舊認證器在完成新認證器驗證前仍然有效。請使用認證器掃描新 QR Code，或手動輸入新密鑰，於五分鐘內輸入新認證器驗證碼。')+'<div id="merchantQr"></div><details class="product-details"><summary>無法掃描？手動輸入新密鑰</summary><code class="wrap">'+esc(result.secret)+'</code></details>'+newCode('新認證器驗證碼')+sub('確認後舊認證器及舊復原碼會即時失效，其他登入裝置會被登出，此裝置保持登入。')+'<button class="primary wide" type="submit" value="confirm">確認更新認證器</button><button class="wide ghost" type="submit" value="cancel" formnovalidate>取消更新認證器</button>',async (confirm,clicked)=>{
+     if(clicked?.value==='cancel'){
+      await send({action:'rotate_cancel',password:f.password});if(current!==session)return;
+      closeBox();return toast('已取消更新認證器，原有認證器保持有效')
+     }
+     const updated=await send({action:'rotate_confirm',password:f.password,code:confirm.new_code.trim()});if(current!==session)return;
+     modal('認證器已更新',sub('舊認證器及所有舊復原碼已即時失效，其他登入裝置已被登出。請離線安全保存以下新復原碼；關閉後無法再次查看。')+savedCodes(updated.codes))
+    });
+    window.renderTotpQR?.(document.getElementById('merchantQr'),result.secret,session.user);return
+   }
    const result=await send({action:f.action,password:f.password,code:f.code.trim()});if(current!==session)return;
-   if(f.action==='rotate_recovery')return modal('新的復原碼',sub('所有舊復原碼已失效。請離線安全保存以下一次性復原碼。')+'<pre>'+result.codes.map(esc).join('\n')+'</pre>'+btn('close','已安全保存','primary'));
+   if(f.action==='rotate_recovery')return modal('新的復原碼',sub('所有舊復原碼已失效。請離線安全保存以下新復原碼；關閉後無法再次查看。')+savedCodes(result.codes));
    closeBox();toast('雙重認證已停用')
  })
- modal('啟用雙重認證',sub('請準備支援一次性密碼的認證器應用程式。')+password+submit('顯示 QR Code'),async f=>{
+ modal('啟用雙重認證',sub('請準備支援 TOTP 的認證器應用程式。')+password+submit('顯示 QR Code'),async f=>{
   const {secret}=await send({action:'start',...f})
   if(current!==session||!$('dialog').open)return
-  modal('連結認證器',sub('使用認證器掃描 QR Code，於五分鐘內輸入驗證碼。請勿分享 QR Code 或密鑰。')+'<div id="merchantQr"></div><details class="product-details"><summary>無法掃描？手動輸入密鑰</summary><code class="wrap">'+esc(secret)+'</code></details>'+code+submit('確認啟用'),async result=>{
+  modal('連結認證器',sub('使用認證器掃描 QR Code，於五分鐘內輸入新認證器驗證碼。請勿分享 QR Code 或密鑰。')+'<div id="merchantQr"></div><details class="product-details"><summary>無法掃描？手動輸入密鑰</summary><code class="wrap">'+esc(secret)+'</code></details>'+newCode('新認證器驗證碼','code')+submit('確認啟用'),async result=>{
    const {codes}=await send({action:'confirm',password:f.password,code:result.code.trim()})
    if(current!==session)return
-   modal('已啟用雙重認證',sub('請立即將以下一次性復原碼存放於安全位置。關閉後無法再次查看。')+'<pre>'+codes.map(esc).join('\n')+'</pre>'+btn('close','已安全保存','primary'))
+   modal('已啟用雙重認證',sub('請立即將以下復原碼存放於安全位置；每個只可使用一次，關閉後無法再次查看。')+savedCodes(codes))
   })
   window.renderTotpQR?.(document.getElementById('merchantQr'),secret,session.user)
  })

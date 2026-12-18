@@ -63,6 +63,8 @@ jobs:
           node tests/landing.cjs
           node tests/track.cjs
           node tests/auth_pages.cjs
+          node tests/register_layout.cjs
+          node tests/admin_directory.cjs
           TALLY_TEST_QR_DECODER=node_modules/jsqr/dist/jsQR.js node tests/browser.cjs
           node tests/p2_browser.cjs
       - name: Upload browser screenshots

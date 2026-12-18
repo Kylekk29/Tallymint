@@ -58,6 +58,7 @@ curl -fsS http://127.0.0.1:5555/api/health
 | 目的 | 文件 |
 | --- | --- |
 | 部署（本機 → GitHub → Server） | [DEPLOY.md](DEPLOY.md) |
+| 全新 Docker／fresh database 上線 | [docs/FRESH_DOCKER_DEPLOY.md](docs/FRESH_DOCKER_DEPLOY.md) |
 | VPS／Nginx／Compose 全套 runbook | [docs/VPS.md](docs/VPS.md) |
 | 上 Server 前逐項檢查 | [docs/DEPLOYMENT_CHECKLIST.md](docs/DEPLOYMENT_CHECKLIST.md) |
 | 備份、回退、還原 | [docs/ROLLBACK.md](docs/ROLLBACK.md)、[docs/POSTGRES_RECOVERY.md](docs/POSTGRES_RECOVERY.md) |

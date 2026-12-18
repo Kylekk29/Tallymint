@@ -9,9 +9,9 @@ import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 try:
- from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
+ from . import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates, admin_directory
 except ImportError:
- import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates
+ import postgres_runtime, managed_validation, admin_identity, workspaces, staff, trials, order_pricing, partner_promos, commercial_policy, commercial_codes, billing, demo, onboarding, access_guards, shop_commit, operations, merchant_actors, deletion_journal, email_lifecycle, password_reset, experience_v2, email_templates, admin_directory
 DB=os.environ.get("TALLY_DB","db/tallymint.sqlite3");DATA=Path(os.environ.get("TALLY_DATA","db"));WEB=Path(__file__).resolve().parent.parent/"web";ORIGIN=os.environ.get("TALLY_ORIGIN","").rstrip("/")
 TRUSTED_ORIGIN_HOSTS=frozenset({"127.0.0.1","localhost","tallymint.shop"})
 TRUSTED_ORIGINS=frozenset(f"{scheme}://{host}" for host in TRUSTED_ORIGIN_HOSTS for scheme in ("http","https"))
@@ -158,6 +158,7 @@ def init():
   commercial_policy.migrate(c)
   commercial_codes.migrate(c)
   billing.migrate(c)
+  admin_directory.migrate(c)
   onboarding.migrate(c)
   experience_v2.migrate(c)
   shop_commit.migrate_intents(c)
@@ -517,6 +518,9 @@ def admin_ok(e,c=None):
  # Legacy bearer access is available only before the first password is set.
  if not admin_credential(c) and hmac.compare_digest(e.get("HTTP_AUTHORIZATION","").encode(),("Bearer "+secret).encode()):return True
  return admin_cookie_ok(e,c)
+def admin_operations(started):
+ return {"query_ms":round((time.monotonic()-started)*1000,1),"database":"postgresql" if postgres_runtime.configured() else "sqlite",
+         "disk":operations.disk_status(DATA),"backup":{"state":"unknown"} if postgres_runtime.configured() else operations.backup_status(DATA)}
 def stripe_request(path,params):
  key=os.environ.get("STRIPE_SECRET_KEY","")
  if not key:raise RuntimeError("Stripe 尚未設定")
@@ -962,12 +966,12 @@ def application(e,start):
     current=c.execute("SELECT * FROM shops WHERE user=?",(u,)).fetchone()
     if not current or current["pw"]!=r["pw"] or current["salt"]!=r["salt"]:c.rollback();return send("401 Unauthorized",{"error":"帳號或密碼錯誤"})
     if not postgres_runtime.configured() and not workspaces.second_factor(sys.modules[__name__],c,u,p.get("code")):
-     c.rollback();return send("401 Unauthorized",{"error":"請輸入有效的驗證碼或備用碼","mfa_required":True})
+     c.rollback();return send("401 Unauthorized",{"error":"請輸入有效的雙重認證碼或復原碼","mfa_required":True})
     prior,prior_token=auth(c,e)
     revoke_token(c,prior_token)
     current,_=expire_locked(c,current,now()*1000)
     h=issue(c,u,e);c.commit()
-    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c),"server_time":now()*1000},[h])
+    return send("200 OK",{"file":json.loads(current["document"]),"revision":current["revision"],"entitlement":entitlement(current,c),"server_time":now()*1000,"mfa_required":False},[h])
    if path=="/api/logout" and method=="POST":
     _,token=auth(c,e)
     revoke_token(c,token)
@@ -1139,11 +1143,24 @@ def application(e,start):
      if b is None or hashlib.sha256(b).hexdigest()!=meta["sha256"]:return send("404 Not Found",{"error":"付款證明缺失或損壞"})
      return send_file(start,"200 OK",b,meta["mime"],[("Cache-Control","private, no-store"),("Content-Disposition","inline")])
     if path=="/api/admin/shops" and method=="GET":
+     if postgres_runtime.configured():return send("409 Conflict",{"error":"完整商戶目錄暫只支援 SQLite 模式"})
      started=time.monotonic()
-     rows=c.execute("SELECT user,email,email_verified,plan,status,until,revision FROM shops ORDER BY user LIMIT 1001").fetchall()
-     status={"query_ms":round((time.monotonic()-started)*1000,1),"database":"postgresql" if postgres_runtime.configured() else "sqlite",
-             "disk":operations.disk_status(DATA),"backup":{"state":"unknown"} if postgres_runtime.configured() else operations.backup_status(DATA)}
-     return send("200 OK",{"shops":[dict(x) for x in rows[:1000]],"truncated":len(rows)>1000,"operations":status})
+     try:result=admin_directory.query(sys.modules[__name__],c,{},e.get("tally.admin_role"))
+     except admin_directory.DirectoryError as ex:return send(ex.status,{"error":ex.message,"field":ex.field})
+     result["operations"]=admin_operations(started)
+     return send("200 OK",result)
+    if path=="/api/admin/shops/query" and method=="POST":
+     if postgres_runtime.configured():return send("409 Conflict",{"error":"完整商戶目錄暫只支援 SQLite 模式"})
+     started=time.monotonic()
+     try:result=admin_directory.query(sys.modules[__name__],c,p,e.get("tally.admin_role"))
+     except admin_directory.DirectoryError as ex:return send(ex.status,{"error":ex.message,"field":ex.field})
+     result["operations"]=admin_operations(started)
+     return send("200 OK",result)
+    if method=="GET" and re.fullmatch(r"/api/admin/shops/[a-z0-9_.-]{2,40}",path):
+     if postgres_runtime.configured():return send("409 Conflict",{"error":"完整商戶目錄暫只支援 SQLite 模式"})
+     try:result=admin_directory.detail(sys.modules[__name__],c,path.rsplit("/",1)[1],e.get("tally.admin_role"))
+     except admin_directory.DirectoryError as ex:return send(ex.status,{"error":ex.message,"field":ex.field})
+     return send("200 OK",result)
     if path=="/api/admin/audit" and method=="GET":
      rows=c.execute("SELECT id,created,action,target,detail FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()
      return send("200 OK",{"events":[dict(x) for x in rows]})

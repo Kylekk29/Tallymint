@@ -180,6 +180,7 @@ def route(app, c, e, path, method, p, send):
     if not user or not app.admin_cookie_ok(e, c):
         return reject()
     e["tally.admin"] = user["name"]
+    e["tally.admin_role"] = user["role"]
     if method == "GET" and action in ("security", "team"):
         if not app.rate(c, "admin:" + app.client_ip(e), 120):
             return reject("429 Too Many Requests", "操作太頻繁，請稍後再試")
@@ -189,6 +190,8 @@ def route(app, c, e, path, method, p, send):
             return reject()
         rows = c.execute("SELECT name,role,changed,expires FROM admin_accounts ORDER BY name").fetchall()
         return done({"admins": [dict(r) for r in rows]})
-    if method != "GET" and user["role"] == "auditor":
+    # A full-database search is a read-only POST so email terms never enter URLs
+    # or access logs. Auditors may use that one idempotent read, never a mutation.
+    if method != "GET" and user["role"] == "auditor" and not (method == "POST" and action == "shops/query"):
         return reject()
     return None

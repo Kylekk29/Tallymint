@@ -28,7 +28,8 @@ SCHEMA = (
        secret BLOB NOT NULL, step INTEGER NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS pending_factors(
        login TEXT PRIMARY KEY REFERENCES identities(login) ON DELETE CASCADE,
-       secret BLOB NOT NULL, session TEXT NOT NULL, expires INTEGER NOT NULL)""",
+       secret BLOB NOT NULL, session TEXT NOT NULL, expires INTEGER NOT NULL,
+       purpose TEXT NOT NULL DEFAULT 'enrol' CHECK(purpose IN ('enrol','rotate')))""",
     """CREATE TABLE IF NOT EXISTS recovery_codes(
        login TEXT NOT NULL REFERENCES factors(login) ON DELETE CASCADE,
        hash TEXT NOT NULL, PRIMARY KEY(login,hash))""",
@@ -43,6 +44,11 @@ def provision(c, user):
 def migrate(c):
     for statement in SCHEMA:
         c.execute(statement)
+    # Existing pending enrolments predate staged authenticator rotation.
+    columns = {row[1] for row in c.execute("PRAGMA table_info(pending_factors)")}
+    if "purpose" not in columns:
+        c.execute("""ALTER TABLE pending_factors ADD COLUMN purpose TEXT NOT NULL
+                     DEFAULT 'enrol' CHECK(purpose IN ('enrol','rotate'))""")
     for row in c.execute("SELECT user FROM shops WHERE user NOT IN (SELECT login FROM identities)").fetchall():
         provision(c, row[0])
     if c.execute("""SELECT 1 FROM shops s WHERE NOT EXISTS (
@@ -105,6 +111,14 @@ def second_factor(app,c,user,code):
         return False
     return c.execute("UPDATE factors SET step=? WHERE login=? AND step<?",(step,user,step)).rowcount == 1
 
+def recent_session(app,c,user,token):
+    """Sensitive MFA changes need a sign-in, not an old browser session."""
+    row = c.execute("SELECT created FROM sessions WHERE hash=? AND user=?",
+                    (app.digest(token),user)).fetchone()
+    if not row or not row[0]:
+        return False
+    return app.now()-600 <= row[0] <= app.now()+60
+
 def route(app,c,e,p,r,send):
     user = r["user"]
     mfa = e["PATH_INFO"] == "/api/auth/mfa"
@@ -113,6 +127,8 @@ def route(app,c,e,p,r,send):
         return send("403 Forbidden",{"error":message})
     if not r["email_verified"] or not app.managed(json.loads(r["document"])):
         return reject()
+    if mfa and (e.get("tally.staff") or e.get("tally.role") != "owner"):
+        return reject("只有店主可管理雙重認證")
     if e["REQUEST_METHOD"]=="GET":
         if mfa:
             return send("200 OK",{"enabled":bool(c.execute("SELECT 1 FROM factors WHERE login=?",(user,)).fetchone())})
@@ -132,15 +148,20 @@ def route(app,c,e,p,r,send):
     if mfa:
         action,code = p.get("action"),p.get("code")
         active = c.execute("SELECT 1 FROM factors WHERE login=?",(user,)).fetchone()
+        revoke_after_change = False
         if action=="start" and not active:
             seed = secrets.token_bytes(20)
             sealed = open_seed(user,None,seed)
             if not sealed:
                 return reject("服務尚未設定 MFA 金鑰")
-            c.execute("INSERT OR REPLACE INTO pending_factors VALUES(?,?,?,?)",(user,sealed,app.digest(token),app.now()+300))
+            c.execute("""INSERT INTO pending_factors(login,secret,session,expires,purpose)
+                         VALUES(?,?,?,?,'enrol') ON CONFLICT(login) DO UPDATE SET
+                         secret=excluded.secret,session=excluded.session,expires=excluded.expires,
+                         purpose='enrol'""",(user,sealed,app.digest(token),app.now()+300))
             result = {"secret":base64.b32encode(seed).decode()}
         elif action=="confirm" and not active:
-            pending = c.execute("SELECT secret FROM pending_factors WHERE login=? AND session=? AND expires>?",(user,app.digest(token),app.now())).fetchone()
+            pending = c.execute("""SELECT secret FROM pending_factors WHERE login=? AND session=?
+                                   AND expires>? AND purpose='enrol'""",(user,app.digest(token),app.now())).fetchone()
             seed = open_seed(user,pending[0]) if pending else None
             step = verify(seed,code,app.now()) if seed else None
             if step is None:
@@ -149,16 +170,53 @@ def route(app,c,e,p,r,send):
             codes = [secrets.token_hex(12) for _ in range(8)]
             c.executemany("INSERT INTO recovery_codes VALUES(?,?)",[(user,app.digest(x)) for x in codes])
             result = {"codes":codes}
+            revoke_after_change = True
+        elif action=="rotate_start" and active:
+            if not recent_session(app,c,user,token):
+                return reject("請重新登入後再更新認證器")
+            if not second_factor(app,c,user,code):
+                return reject("雙重認證碼或復原碼不正確")
+            seed = secrets.token_bytes(20)
+            sealed = open_seed(user,None,seed)
+            if not sealed:
+                return reject("服務尚未設定 MFA 金鑰")
+            c.execute("""INSERT INTO pending_factors(login,secret,session,expires,purpose)
+                         VALUES(?,?,?,?,'rotate') ON CONFLICT(login) DO UPDATE SET
+                         secret=excluded.secret,session=excluded.session,expires=excluded.expires,
+                         purpose='rotate'""",(user,sealed,app.digest(token),app.now()+300))
+            result = {"secret":base64.b32encode(seed).decode(),"expires_in":300}
+        elif action=="rotate_confirm" and active:
+            factor = c.execute("SELECT secret FROM factors WHERE login=?",(user,)).fetchone()
+            pending = c.execute("""SELECT secret FROM pending_factors WHERE login=? AND session=?
+                                   AND expires>? AND purpose='rotate'""",(user,app.digest(token),app.now())).fetchone()
+            seed = open_seed(user,pending[0]) if pending else None
+            step = verify(seed,code,app.now()) if seed else None
+            if step is None:
+                return reject("新認證器驗證碼無效或設定已過期")
+            switched = c.execute("UPDATE factors SET secret=?,step=? WHERE login=? AND secret=?",
+                                 (pending[0],step,user,factor[0]))
+            if switched.rowcount != 1:
+                return reject("認證器設定已變更，請重新開始")
+            c.execute("DELETE FROM recovery_codes WHERE login=?",(user,))
+            codes = [secrets.token_hex(12) for _ in range(8)]
+            c.executemany("INSERT INTO recovery_codes VALUES(?,?)",[(user,app.digest(x)) for x in codes])
+            result = {"codes":codes}
+            revoke_after_change = True
+        elif action=="rotate_cancel" and active:
+            c.execute("DELETE FROM pending_factors WHERE login=? AND purpose='rotate'",(user,))
+            result = {"ok":True}
         elif action=="rotate_recovery" and active and second_factor(app,c,user,code):
             c.execute("DELETE FROM recovery_codes WHERE login=?", (user,))
             codes = [secrets.token_hex(12) for _ in range(8)]
             c.executemany("INSERT INTO recovery_codes VALUES(?,?)",[(user,app.digest(x)) for x in codes])
             result = {"codes":codes}
+            revoke_after_change = True
         elif action=="disable" and active and second_factor(app,c,user,code):
             c.execute("DELETE FROM factors WHERE login=?",(user,))
+            revoke_after_change = True
         else:
             return reject()
-        if action!="start":
+        if revoke_after_change:
             c.execute("DELETE FROM email_tokens WHERE user=? AND (kind LIKE 'email_change:%' OR kind='reset' OR kind LIKE 'reset:%')",(user,))
             c.execute("DELETE FROM pending_factors WHERE login=?",(user,))
             c.execute("DELETE FROM sessions WHERE user=? AND hash<>?",(user,app.digest(token)))

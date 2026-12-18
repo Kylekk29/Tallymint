@@ -104,6 +104,9 @@ class NamedAdminTests(unittest.TestCase):
         clock.return_value += 30
         reader = self.login(credentials("reader"))
         self.assertTrue(self.call("/api/admin/shops", cookie=reader)["status"].startswith("200"))
+        reader_search = self.post("shops/query", {"q": ""}, reader)
+        self.assertIn("shops", reader_search["json"])
+        self.assertFalse(reader_search["json"]["capabilities"]["manage"])
         self.post("invites", {}, reader, status=403)
         self.post("remove-admin", dict(name="director", current_password=password), reader, status=403)
         self.post("remove-admin", dict(name="reader", current_password=password), owner)

@@ -124,6 +124,11 @@ function otp(step, key) {
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
 
+function totpKey(secret) {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  return Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+}
+
 async function enableMfa(context, srv, user, password) {
   const headers = { Origin: srv.base, 'X-Tally-Workspace': user };
   const start = await context.request.post(srv.base + '/api/auth/mfa', {
@@ -131,8 +136,7 @@ async function enableMfa(context, srv, user, password) {
   });
   assert.equal(start.status(), 200, await start.text());
   const secret = (await start.json()).secret;
-  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const key = totpKey(secret);
   const confirm = await context.request.post(srv.base + '/api/auth/mfa', {
     headers,
     data: { password, action: 'confirm', code: otp(Math.floor(Date.now() / 30000), key) }
@@ -140,6 +144,8 @@ async function enableMfa(context, srv, user, password) {
   assert.equal(confirm.status(), 200, await confirm.text());
   const codes = (await confirm.json()).codes;
   assert.equal(codes.length, 8);
+  codes.secret = secret;
+  codes.key = key;
   return codes;
 }
 
@@ -283,6 +289,8 @@ async function runOpenFlow() {
     assert.equal(await page.locator('#login-message').innerText(), wrongKnown);
     await page.locator('#login-user').fill(first.user);
     await page.locator('#login-password').fill(first.password);
+    assert.equal(await page.locator('#mfa-field').isVisible(), false);
+    assert.equal(await page.locator('#login-code').evaluate((el) => el.required), false);
     await page.locator('#login-submit').click();
     await page.waitForURL(/\/shop\/firstlogin$/);
     await heading(page, '營運總覽');
@@ -405,6 +413,100 @@ async function runOpenFlow() {
     await page.waitForURL(/\/shop\/firstlogin$/);
     await heading(page, '營運總覽');
     console.log('PASS MFA-aware password reset preserves MFA and requires a fresh factor');
+
+    // Authenticator rotation: re-authenticate with the old factor, verify a new
+    // secret, then prove the old secret is retired and the UI resets safely.
+    await page.locator('nav [data-do="tab:4"]').click();
+    await heading(page, '店舖設定');
+    await page.locator('[data-do="mfa"]').click();
+    await page.getByRole('dialog', { name: '雙重認證管理' }).waitFor();
+    const oldKey = recoveryCodes.key;
+    const management = page.getByRole('dialog');
+    await management.locator('[name="action"]').selectOption('rotate_authenticator');
+    assert.match(await management.innerText(), /雙重認證碼或復原碼/);
+    await management.locator('[name="password"]').fill(thirdPassword);
+    await management.locator('[name="code"]').fill(recoveryCodes[3]);
+    await page.getByRole('button', { name: '確認安全操作', exact: true }).click();
+    await page.getByRole('dialog', { name: '更新認證器' }).waitFor();
+    await page.locator('#merchantQr').waitFor();
+    const newSecret = (await page.locator('dialog details code').textContent()).trim();
+    assert.match(newSecret, /^[A-Z2-7]{32}$/);
+    const newKey = totpKey(newSecret);
+    await page.locator('dialog [name="new_code"]').fill(otp(Math.floor(Date.now() / 30000), newKey));
+    await page.getByRole('button', { name: '確認更新認證器', exact: true }).click();
+    await page.getByRole('dialog', { name: '認證器已更新' }).waitFor();
+    const newCodes = (await page.locator('dialog pre').innerText()).trim().split(/\s+/);
+    assert.equal(newCodes.length, 8);
+    assert.equal(new Set(newCodes).size, 8);
+    await page.getByRole('button', { name: '已安全保存', exact: true }).click();
+    await page.locator('dialog').waitFor({ state: 'hidden' });
+    assert.equal((await context.request.get(srv.base + '/api/shop')).status(), 200);
+    console.log('PASS authenticator rotation through settings keeps the current session');
+
+    // This phase deliberately makes many login attempts; use a fresh synthetic
+    // client IP so the global login-IP budget does not mask the UI assertions.
+    await context.setExtraHTTPHeaders({ 'X-Real-IP': '127.0.0.109' });
+    await page.getByRole('button', { name: '登出', exact: true }).click();
+    await page.waitForURL(/\/login$/);
+    await heading(page, '登入帳戶');
+    assert.equal(await page.locator('#mfa-field').isVisible(), false);
+    assert.equal(await page.locator('#login-code').evaluate((el) => el.required), false);
+    await page.locator('#login-user').fill(first.user);
+    await page.locator('#login-password').fill(thirdPassword);
+    await page.locator('#login-submit').click();
+    await page.locator('#mfa-field').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('label[for="login-code"]').innerText(), '雙重認證碼或復原碼');
+    assert.equal(await page.locator('#login-code').evaluate((el) => el.required), true);
+    await page.locator('#login-user').fill('another-account');
+    assert.equal(await page.locator('#mfa-field').isHidden(), true);
+    assert.equal(await page.locator('#login-code').evaluate((el) => el.required), false);
+    await page.locator('#login-user').fill(first.user);
+    await page.locator('#login-password').fill(thirdPassword);
+    await page.locator('#login-submit').click();
+    await page.locator('#mfa-field').waitFor({ state: 'visible' });
+    await page.locator('#forgot-link').click();
+    await heading(page, '重設密碼');
+    await page.locator('#back-to-login').click();
+    await heading(page, '登入帳戶');
+    assert.equal(await page.locator('#mfa-field').isHidden(), true);
+    assert.equal(await page.locator('#login-code').evaluate((el) => el.required), false);
+    await page.locator('#login-user').fill(first.user);
+    await page.locator('#login-password').fill(thirdPassword);
+    await page.locator('#login-submit').click();
+    await page.locator('#mfa-field').waitFor({ state: 'visible' });
+    const nextStep = Math.floor(Date.now() / 30000) + 1;
+    await page.locator('#login-code').fill(otp(nextStep, oldKey));
+    await page.locator('#login-submit').click();
+    await page.locator('#login-message').filter({ hasText: '雙重認證碼或復原碼不正確' }).waitFor();
+    assert.equal(await page.locator('#mfa-field').isVisible(), true);
+    assert.equal(await page.locator('#login-code').inputValue(), '');
+    assert.equal(await page.locator('#login-code').getAttribute('aria-invalid'), 'true');
+    await page.locator('#login-code').fill(otp(nextStep, newKey));
+    await page.locator('#login-submit').click();
+    await page.waitForURL(/\/shop\/firstlogin$/);
+    await heading(page, '營運總覽');
+    console.log('PASS MFA UI resets on account change/back, rejects old authenticator and accepts rotated factor');
+
+    await page.getByRole('button', { name: '登出', exact: true }).click();
+    await page.waitForURL(/\/login$/);
+    await page.locator('#login-user').fill(first.user);
+    await page.locator('#login-password').fill(thirdPassword);
+    await page.locator('#login-submit').click();
+    await page.locator('#mfa-field').waitFor({ state: 'visible' });
+    await page.locator('#login-code').fill(newCodes[0]);
+    await page.locator('#login-submit').click();
+    await page.waitForURL(/\/shop\/firstlogin$/);
+    await heading(page, '營運總覽');
+    await page.getByRole('button', { name: '登出', exact: true }).click();
+    await page.waitForURL(/\/login$/);
+    await page.locator('#login-user').fill(first.user);
+    await page.locator('#login-password').fill(thirdPassword);
+    await page.locator('#login-submit').click();
+    await page.locator('#mfa-field').waitFor({ state: 'visible' });
+    await page.locator('#login-code').fill(newCodes[0]);
+    await page.locator('#login-submit').click();
+    await page.locator('#login-message').filter({ hasText: '雙重認證碼或復原碼不正確' }).waitFor();
+    console.log('PASS rotated recovery code works once and replay is rejected');
 
     // Duplicate public shop name is allowed when the explicit login name differs.
     const secondContext = await browser.newContext({

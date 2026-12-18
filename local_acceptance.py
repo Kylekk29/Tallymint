@@ -118,7 +118,7 @@ def run(argv=None):
             for name in ('test.cjs', 'tests/merchant_ui.cjs', 'tests/specs.cjs', 'tests/workbook.cjs', 'tests/v2_smoke.cjs', 'tests/v2_ui_smoke.cjs'):
                 step(name.replace('/', '-'), ['node', name])
             if not args.core_only:
-                for name in ('landing', 'track', 'catalogue', 'auth_pages'):
+                for name in ('landing', 'track', 'catalogue', 'auth_pages', 'register_layout', 'admin_directory'):
                     step('browser-' + name, ['node', f'tests/{name}.cjs'])
                 for name in ('browser', 'p2_browser'):
                     env['TALLY_TEST_PORT'] = str(free_port())

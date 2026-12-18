@@ -5,6 +5,7 @@
 ## 部署及營運
 
 - [DEPLOY.md](../DEPLOY.md) — GitHub → Server 最短部署流程，環境變數、Nginx、首次管理員、SMTP 及更新。
+- [FRESH_DOCKER_DEPLOY.md](FRESH_DOCKER_DEPLOY.md) — 全新空 database 的 Docker Compose 部署指南（包括全庫商戶目錄、管理員及商戶 MFA 操作）。
 - [VPS.md](VPS.md) — 完整 VPS／Docker Compose／Nginx／SQLite runbook、巡檢及故障排除。
 - [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) — 每次部署及開放試點前逐項檢查。
 - [ROLLBACK.md](ROLLBACK.md) — 備份、回退、還原步驟。

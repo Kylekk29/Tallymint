@@ -2,6 +2,8 @@
 
 呢份係最短、可直接照做嘅部署 guide。目標係由乾淨 GitHub `main` 上到一部有 Nginx + Docker Compose 嘅 Linux VPS，行一個可用嘅受控試點環境。**正式 production 仍係 NO-GO**：完成 [V1 放行要求](docs/V1_RELEASE_ACCEPTANCE.md)、Kyle 實機／SMTP／備份／私隱驗收及獨立放行之前，只可用虛構資料。
 
+如你由**全新空 database** 開始、想用 Docker Compose 為 server 做一次 fresh deployment，請跟 [全新 Docker／fresh database 上線指南](docs/FRESH_DOCKER_DEPLOY.md)。呢份檔案已包含新嘅全庫商戶搜尋、具名管理員 MFA 及商戶認證器更新操作；唔需要舊資料 migration。
+
 想睇完整設定、Nginx log format、巡檢、回退、還原及故障排查，請睇 [docs/VPS.md](docs/VPS.md) 同 [docs/ROLLBACK.md](docs/ROLLBACK.md)。
 
 ## 0. 你需要準備

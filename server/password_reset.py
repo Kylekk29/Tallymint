@@ -135,7 +135,7 @@ def route(app, c, e, p, send):
         # Changing MFA settings revokes all reset proofs; missing factor fails closed.
         if not has_mfa(app, c, user) or not app.workspaces.second_factor(app, c, user, p.get('code')):
             c.rollback()
-            return send('403 Forbidden', {'error': '認證碼或復原碼不正確，請重試。'})
+            return send('403 Forbidden', {'error': '雙重認證碼或復原碼不正確，請重試。'})
         proof = advance(c, secret, kind, user, 'reset:ready', app.now())
         c.commit()
         return send('200 OK', {'ok': True, 'token': proof, 'expires_in': PROOF_TTL})
