@@ -1,5 +1,14 @@
 # V1.0 測試證據
 
+## 2026-12-19 · Real SMTP failure/retry
+
+- Test/harness commit `ab65f6c184e8c6cf59b7d9b8cda9259f7754ca68`（base `eee858b`；只新增／修改測試，冇 production 程式變更）。Owner 授權 go ahead；無 third-party customer email、無 production deployment。
+- `cd server && python -m unittest test_smtp_transport -v` → **4 tests OK**。測試以真正 loopback TCP socket SMTP protocol server，未 mock `send_email`；首次 `MAIL FROM` 回 451 transient failure，之後重試。覆蓋：(1) 初始驗證 mail 真 451 失敗 → 201＋`verification_mail_sent:false`、帳號及未驗證狀態安全、無可用 verify token、無 email 入 log；resend 真 SMTP 成功、由實際 MIME 解出 token 並確認 email。(2) resend 真失敗 503 時保留原有有效 link；成功 replacement 後舊 link 400、新 link 200。(3) password reset 真 SMTP 失敗仍 generic 200/相同 response shape、沒有可用 reset code；retry 真 code 可重設密碼，舊密碼 401、新密碼 200。(4) email change 真失敗 503、舊電郵及驗證狀態不變、沒有 pending email-change token；retry 真 email link 可確認新電郵，舊地址收到真 SMTP 通知（此測試只用 loopback SMTP test server）。
+- `tests/browser_server.py` test-only opt-in `TALLY_TEST_REAL_SMTP=1` 使用 app 真正 `smtplib`；`tests/auth_pages.cjs` 新增本地 socket SMTP server 及 390px 真 Chromium flow：`/register` 首次真 451 失敗 → success panel 顯示未能寄出 + `#retry-verification` 可見；按 retry → 真 SMTP 收到 MIME message → 提取 `#verify=` token 開 `/app#verify=...` → `/login?verified=1` →「電郵已驗證成功」。`node --check tests/auth_pages.cjs` PASS；`node tests/auth_pages.cjs` 全套 PASS（包含原有 MFA rotation、R04、deferred、invite/blocked、reset、onboarding）。
+- Opt-in live provider smoke：owner-controlled test inbox，app `send_email` 先以關閉 loopback port 觸發真正 `ConnectionRefusedError`，再 restore local Git-ignored `.env` SMTP 設定重試；configured Resend SMTP 接受（程式回報 ACCEPTED）。冇 print 密碼／recipient；沒有 IMAP，所以 inbox receipt 未獨立確認。證據摘要 `.local-pilot/smtp-live-smoke.txt`（ignored、無秘密）。
+- Full local acceptance 上次 clean committed snapshot `b73f882` 已 PASS（24 steps、469 server tests、64 skipped、全部 JS/browser）。今次 delta 只係 tests/harness/docs，冇 production code／build asset 改動；按 owner「fewer tests」要求沒有重跑 server full suite 或 full local_acceptance。
+- **C08**：real-SMTP failure/retry 已覆蓋；新頁 429 countdown 及 physical devices 仍未 browser／實機驗收，C08 保持 `IMPLEMENTED — TESTS PENDING`。Exact-SHA GitHub Actions 今次 **NOT RUN**（commit 用 `[skip ci]`；billing/spending limit 仍阻塞，之前 `b73f882` runs 50329598544／50329598522 jobs 未開始）。Repo private；`token.txt` ignored 未讀取，公開程序 STOP。Production **NO-GO**。
+
 ## 2026-12-18 · SYS-001、SYS-003、全庫 Admin directory；fresh DB
 
 - Code commit `b73f882cf538c35eed799fca3c2d4accff159ec8`（base `faa940cc...`；上述舊資料/handoff 紀錄保留為歷史）。Owner direction: 全新 database，無舊資料 migration；fresh Docker guide 見 [FRESH_DOCKER_DEPLOY.md](FRESH_DOCKER_DEPLOY.md)。

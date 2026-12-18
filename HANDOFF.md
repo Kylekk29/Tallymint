@@ -1,6 +1,16 @@
 # Tallymint — commercial development handoff
 
-## 2026-12-18 · SYS-001、SYS-003、全庫商戶目錄；fresh DB Docker guide（最新）
+## 2026-12-19 · Real SMTP failure/retry acceptance（最新）
+
+- 基準 `eee858b`；測試／harness commit `ab65f6c184e8c6cf59b7d9b8cda9259f7754ca68`。Owner 指示 go ahead 做真實 SMTP failure/retry；未做 production deployment、未寄第三方客戶電郵、未改 production。生產程式碼冇改；只加測試及 test-only harness。
+- `server/test_smtp_transport.py` 用真正 loopback TCP SMTP protocol server（冇 mock `send_email`），第一次 `MAIL FROM` 回實際 transient `451 4.3.0`，令真 `smtplib` 路徑失敗，再由下一 request 成功送達。4 tests PASS：1) 初始註冊驗證寄件失敗：201、`verification_mail_sent:false`、email_verified 未變、無 verify token、log 無收件地址；resend 成功後真 SMTP MIME 內含 token 並可確認電郵。2) 已有驗證 link 時 resend 失敗：503、舊 link 仍存在；成功 resend 後舊 link 失效、新 link 有效。3) password reset SMTP 失敗：response 保持 generic 200/shape、未存 reset token；retry 成功後真 code 完成重設。4) email change SMTP 失敗：503、舊 email 未變、無 pending token；retry 成功 confirm 新 email 並寄出舊地址通知（經真 SMTP）。
+- `tests/browser_server.py` 新增 opt-in `TALLY_TEST_REAL_SMTP=1`，用 app 真正 `smtplib` 而唔用假 `capture`；預設原有測試 capture 模式不變。`tests/auth_pages.cjs` 新增 `LocalSMTPServer` 及 real-SMTP flow：390px 真 Chromium `/register` 首次真是 451 失敗 → UI 顯示「暫時未能寄出」及 retry 按鈕 → 按「重新寄出驗證郵件」經真 SMTP 成功 → 由實際 SMTP MIME 提取驗證 link 開 `/app#verify=...` → `/login?verified=1` 並顯示「電郵已驗證成功」。`node tests/auth_pages.cjs` 全套 PASS（連原有 R04、deferred、invite、blocked、MFA、reset、onboarding）。
+- Opt-in live provider smoke（owner-authorized、無客戶資料）：先向關閉嘅 loopback TCP port 用 app `send_email` 觸發真正 `ConnectionRefusedError`，再 restore 本機 Git-ignored `.env` 的 SMTP 設定用 app `send_email` 重試；configured provider（Resend SMTP）回傳 **ACCEPTED**。冇印出 recipient／secret；未有 IMAP，所以「provider accepted」不等於已獨立確認 inbox 收件。證據摘要只留喺 Git-ignored `.local-pilot/smtp-live-smoke.txt`。
+- 結果：`python -m unittest test_smtp_transport -v`（server cwd）→ **4 tests OK**；`node --check tests/auth_pages.cjs`、`py_compile` PASS；`node tests/auth_pages.cjs` PASS。先前 clean-snapshot `b73f882` 的 full `local_acceptance.py --timeout 1200` 仍係 PASS；今次只改 tests/harness/docs，所以冇重跑 14 分鐘 server acceptance 或 build；沒有新 production code 變更。PWA cache 仍 v80。
+- **C08**：real SMTP failure/retry 已由 server socket-level tests＋真 Chromium `/register` failure→retry→link confirm 覆蓋；`429 countdown on new pages` 及 physical devices 仍 **NOT RUN**，所以 C08 保持 `IMPLEMENTED — TESTS PENDING`（不升級 VERIFIED）。下一步：補 429 countdown browser state（或 owner 接受範圍），再做 TM-03-A／TM-04-A／TM-05-A／TM-10 blockers。
+- **CI／visibility**：`ab65f6c` 用 `[skip ci]`；GitHub Actions billing/spending limit 仍阻塞（之前 `b73f882` exact-SHA jobs 未開始），所以今次 exact-SHA CI 為 **NOT RUN**，冇 CI PASS 聲明。Repo 仍 private；ignored `token.txt` 未讀取，公開程序繼續 STOP，未改歷史。Production 仍 **NO-GO**。
+
+## 2026-12-18 · SYS-001、SYS-003、全庫商戶目錄；fresh DB Docker guide（前一批）
 
 - 基準：origin/main 已用 proxy `git fetch` 安全 fast-forward 到 `faa940cc0dad28fece7dac57595e2e86beb51fcd`（先前交接 `daeaf317...` 嘅 code 已含在內）。實作 commit：`b73f882cf538c35eed799fca3c2d4accff159ec8`。用戶原有 `.gitignore` 修改（新增 `token.txt`）一直保留、冇 stage 或丟棄。
 - 用戶最新方向：以**全新系統／全新空 database** 為準，唔需要舊資料 migration；現有舊資料完全唔理。新 Docker fresh-deployment guide 已加 [docs/FRESH_DOCKER_DEPLOY.md](docs/FRESH_DOCKER_DEPLOY.md)（由 DEPLOY/README/docs README 連結），用新 Compose project 名建立空 volume，包含 env、首次管理員、MFA、全庫搜尋、備份還原及 NO-GO 檢查。冇部署任何 server。
