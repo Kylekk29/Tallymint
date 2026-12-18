@@ -58,7 +58,7 @@ sh admin_accounts.sh
 
 1. 會先列出全部商戶。
 2. 輸入**編號**或**登入帳號**（唔係店名／電郵）。
-3. 系統顯示已選帳戶，要求你完整輸入 `DELETE <登入帳號>`，例如 `DELETE kkkk`。
+3. 系統顯示已選帳戶，要求你完整輸入 `DELETE <登入帳號>`，例如 `DELETE example-shop`。
 4. 再可選填原因（寫入 audit；可留空）。
 5. 成功後：
    - 商戶、員工、登入 sessions、pending links 即時失去存取；
@@ -75,15 +75,16 @@ docker compose -p tallymint exec -T backup python server/backup.py
 
 `expiry` container 必須 running，否則到 `purge_after` 都唔會執行清除。
 
-### 4 — 復原由 operator CLI 安排嘅刪除
+### 4 — 復原已排程刪除嘅商戶
 
-只會列出 `deletion_scheduled` 商戶。你需要再完整輸入 `RECOVER <登入帳號>`（例如 `RECOVER kkkk`）及可選原因。
+只會列出 `deletion_scheduled` 商戶。你需要再完整輸入 `RECOVER <登入帳號>`（例如 `RECOVER example-shop`）及可選原因。Owner 明確授權 operator 可以復原任何來源嘅未到期刪除（包括商戶之前在 UI 自己要求，或由 admin shell script 安排）。
 
 可以復原嘅條件：
 
 - 商戶紀錄仍在，而且未過 `account_deletions.purge_after`；
-- 最新一筆 `admin_audit` 的 `shop.delete` 必須係由呢個 operator CLI 建立（包含 `previous_status` 紀錄）；
-- 唔會復原商戶自己在 UI 要求嘅刪除，亦唔會復原已過 purge 期限或已清除嘅帳戶。
+- 會先讀最新 `admin_audit` 的 `shop.delete` 是否記錄 `previous_status`；如有就照還原。
+- 舊 admin script／商戶 self-delete 冇記錄原狀態時，會按當時 `until` 推算：未到期還原 `active`，已到期還原 `expired`；operator 可在 audit 原因註明 override。需要其他歷史狀態可再手動修正。
+- 已過 purge 期限或已被清除嘅帳戶唔會喺呢度復原；要用備份還原流程。
 
 成功會：
 
@@ -102,7 +103,7 @@ docker compose -p tallymint exec -T backup python server/backup.py
 
 ```sh
 sh admin_accounts.sh --list
-sh admin_accounts.sh --check kkkk
+sh admin_accounts.sh --check example-shop
 sh admin_accounts.sh --log 20
 ```
 

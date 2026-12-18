@@ -124,7 +124,7 @@ class AdminAccountsCliTests(unittest.TestCase):
         self.assertIn("a***@e***.test", checklist.getvalue())
         self.assertNotIn("alpha@example.test", checklist.getvalue())
 
-    def test_merchant_requested_or_expired_deletion_is_not_cli_recoverable(self):
+    def test_recovery_allows_merchant_requested_but_refuses_purge_deadline(self):
         now = app.now()
         target = app.digest("beta")[:16]
         with app.db() as c:
@@ -137,9 +137,16 @@ class AdminAccountsCliTests(unittest.TestCase):
             c.execute("""INSERT INTO admin_audit(created,action,target,detail) VALUES(?,?,?,?)""",
                       (now, "shop.delete", target, "merchant-requested account deletion scheduled; data retention 90 days"))
             c.commit()
-        with self.assertRaisesRegex(admin_accounts.AccountDeletionError, "唔係由 operator CLI"):
-            with app.db() as c:
-                admin_accounts.recover_deletion(app, c, "beta", "operator-x", "")
+        with app.db() as c:
+            info = admin_accounts.recover_deletion(app, c, "beta", "operator-x", "owner override")
+        self.assertEqual(info["previous_status"], "active")
+        with app.db() as c:
+            self.assertEqual(c.execute("SELECT status FROM shops WHERE user='beta'").fetchone()[0], "active")
+            self.assertFalse(c.execute("SELECT 1 FROM account_deletions WHERE user='beta'").fetchone())
+            recovery = c.execute("""SELECT detail FROM admin_audit WHERE action='shop.delete.recover'
+                                    AND target=?""", (target,)).fetchone()
+            self.assertIn("original_schedule=merchant-requested", recovery["detail"])
+            self.assertIn("restored_status=active", recovery["detail"])
         with self.assertRaisesRegex(admin_accounts.AccountDeletionError, "保留期已到"):
             with app.db() as c:
                 admin_accounts.recover_deletion(app, c, "alpha", "operator-x", "")

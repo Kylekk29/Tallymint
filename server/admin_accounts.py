@@ -135,11 +135,11 @@ def schedule_deletion(admin_app, c, user, actor, reason=""):
 
 
 def recover_deletion(admin_app, c, user, actor, reason=""):
-    """Undo an operator-CLI-scheduled deletion before its purge deadline.
+    """Recover any scheduled deletion before its purge deadline.
 
-    Merchant-requested deletions and deletions already past purge_after are
-    intentionally not reversible here. The DB recovery commits before the
-    external deletion-journal entry is removed (safe if journal cleanup fails).
+    The server owner has explicitly authorized operator recovery regardless of
+    whether the deletion was requested by the merchant or scheduled from a
+    shell tool. Purged accounts and deadlines already reached are still refused.
     """
     actor = _actor_name(actor)
     reason = _safe_text(reason, 180)
@@ -162,17 +162,22 @@ def recover_deletion(admin_app, c, user, actor, reason=""):
             "SELECT detail FROM admin_audit WHERE action='shop.delete' AND target=? ORDER BY id DESC LIMIT 1",
             (admin_app.digest(user)[:16],)).fetchone()
         detail = audit_row["detail"] if audit_row else ""
-        if "admin operator CLI deletion scheduled by" not in detail:
-            raise AccountDeletionError("此帳戶唔係由 operator CLI 安排刪除；基於安全唔會由 CLI 復原")
         match = re.search(r"(?:^|; )previous_status=([a-z_]{1,24})", detail)
         previous_status = match.group(1) if match else ""
+        origin = ("merchant-requested" if "merchant-requested" in detail
+                  else "admin-cli" if ("admin CLI deletion scheduled by" in detail
+                                        or "admin operator CLI deletion scheduled by" in detail)
+                  else "unknown")
         if not previous_status or previous_status == "deletion_scheduled":
-            raise AccountDeletionError("找不到可安全還原嘅原狀態紀錄")
+            # Older admin-script and merchant self-service schedules did not
+            # persist the previous status. Infer effective access from the
+            # retained deadline; the operator can still correct it manually.
+            previous_status = "active" if row["until"] > now else "expired"
         c.execute("UPDATE shops SET status=? WHERE user=? AND status='deletion_scheduled'",
                   (previous_status, user))
         c.execute("DELETE FROM account_deletions WHERE user=?", (user,))
         recovery_detail = (f"admin operator CLI recovered scheduled deletion by {actor}; "
-                           f"restored_status={previous_status}; reason: {reason}")
+                           f"original_schedule={origin}; restored_status={previous_status}; reason: {reason}")
         admin_app.audit(c, "shop.delete.recover", admin_app.digest(user)[:16], recovery_detail)
         c.commit()
     except Exception:
@@ -364,7 +369,7 @@ def _recover_flow(actor):
     if not rows:
         print("冇已排程刪除嘅商戶。")
         return
-    print("已排程刪除嘅商戶（只可復原由 operator CLI 安排、未到 purge 日期嘅個案）：")
+    print("已排程刪除嘅商戶（任何來源；未到 purge 日期即可由 owner／operator 復原）：")
     print_merchants(rows)
     try:
         shop = _select_merchant(rows)
@@ -417,7 +422,7 @@ def _interactive(actor):
         print("1) 列出商戶")
         print("2) 檢查單一商戶帳戶")
         print("3) 安排刪除商戶（先列示，再揀選及確認）")
-        print("4) 復原由 operator CLI 安排嘅刪除（未到 purge）")
+        print("4) 復原已排程刪除商戶（未到 purge）")
         print("5) 查看近期 operator CLI 操作紀錄")
         print("0) 離開")
         try:
