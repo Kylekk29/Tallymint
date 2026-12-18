@@ -1,5 +1,14 @@
 # V1.0 測試證據
 
+## 2026-12-19 · Owner override：任何未到期刪除可 recover；Docker build 權限固定
+
+- Code commit `3721c23c74d2a56c6d0ddc3d88af3da757030f6a`（owner 明確指示最高權限、任何來源刪除都可 recover）及 Dockerfile commit `b06df2927dd375b6d253cd82d51c640df180c549`。
+- `recover_deletion` 不再要求最新 `shop.delete` audit 必須由 operator CLI 建立：任何 `deletion_scheduled` 商戶只要仍存在且未到 `purge_after`，經 operator CLI menu `4` 完整輸入 `RECOVER <登入帳號>` 即可復原。原狀態優先由 audit `previous_status` 取回；舊 admin script／merchant self-delete 冇記錄時，按 `until` 推斷（未到期 `active`，到期 `expired`）。
+- 復原保留 purge deadline 保護（已過 `purge_after` 拒絕），成功後移除 `account_deletions`、remove deletion-journal intent、寫 `shop.delete.recover` audit（`original_schedule`）及 JSONL。唔會重建舊 sessions、已關 billing 或已刪 email tokens。
+- Tests：`cd server && python -m unittest test_admin_accounts -v` → **4 tests OK**（update 後包括 merchant-requested 可 recover、purge_after 已到仍拒、operator-CLI recovery、原子 schedule）。`py_compile` PASS。之前 clean-snapshot `b73f882` full local acceptance PASS 不包括此新 CLI；今次 delta 未重跑 full acceptance。
+- Dockerfile 事故：`umask 077` pull 令 source 600 root-owned，COPY 到 image 後 tally 用戶 import `deletion_journal.py` 出現 PermissionError，app crash-loop。Dockerfile 已加 `chmod -R a+rX /app/server /app/web`；user 回報 app 已恢復、CLI 可執行。Host 臨時修法只 chmod source，不 chmod `.env`。
+- 公開狀態：owner 確認刻意將 repo 轉 public。已由 current docs 移除實際商戶登入示例（改用 `example-shop`），但舊 commit history 仍包含；依 owner 指示冇自行 rewrite history。安全掃描 partial：current tracked files 未見真正 token pattern；`.env`／`token.txt` 未出現於 history path；完整 history blob 掃描未完成。CI：`[skip ci]`，exact-SHA Actions **NOT RUN**（billing/spending limit）；Production NO-GO。
+
 ## 2026-12-19 · Operator 商戶帳戶 CLI
 
 - Commit `c0abf98087849cb54408464300107ef0741390eb`（base `833f727`）。只加 operator CLI、host wrapper、tests 及 docs；無 production deployment，無喺 user server 執行刪除，無 web/PWA build 變更。
@@ -7,10 +16,10 @@
   - `schedule_deletion` 單 transaction：成功寫 deletion_journal、status、account_deletions、保留 business document、撤銷 sessions/email tokens、admin_audit、previous_status；已排程／不存在帳號會拒絕。
   - Interactive menu 真 `input` flow：選「3 安排刪除」→列商戶→選編號→錯誤確認字串會取消→再選→`DELETE alpha`→原因→成功 schedule；`--list` 顯示兩個商戶、唔顯示未遮罩 email；JSONL 記錄 actor、user、previous_status、原因、outcome。
   - `RECOVER alpha` flow：選「4」→列出 scheduled→錯確認字串會取消→再輸入正確→還原 previous_status、刪 account_deletions 及 deletion_journal intent、寫 `shop.delete.recover` audit＋JSONL；`--check` 顯示遮罩 email 及「刪除排程：未有」。
-  - 安全邊界：merchant-requested deletion 唔可由 CLI recover；`purge_after` 已到唔可 recover。
+  - 安全邊界（當時）：merchant-requested deletion 唔可由 CLI recover；`purge_after` 已到唔可 recover。**其後 owner override 已放寬 merchant-requested，只保留 purge deadline 保護（見頂部最新段落）。**
 - `python -m py_compile server/admin_accounts.py server/deletion_journal.py server/test_admin_accounts.py`、`bash -n admin_accounts.sh`、`python server/admin_accounts.py --help` PASS。舊 clean-snapshot `b73f882` full local acceptance PASS 唔包括今次新模組；今次 delta 未重跑 full acceptance（owner 要求 fewer tests）。
-- 功能：`admin_accounts.sh` host wrapper（Compose exec、TTY/pipe、optional `TALLY_COMPOSE_PROJECT`、`ADMIN_ACTOR`）；`--list`／`--check USER`／`--log [N]` 只讀，互動 menu 1 list、2 check、3 schedule delete（typed `DELETE <user>`）、4 recover（typed `RECOVER <user>`、只限 operator-CLI-scheduled 且未 purge）、5 JSONL operation log。Doc：`docs/ADMIN_CLI.md`。
-- CI／visibility：exact-SHA Actions 今次 **NOT RUN**（commit `[skip ci]`；billing/spending limit 仍阻塞）。Repo private；ignored `token.txt` 未讀取，公開程序停止；Production NO-GO。
+- 功能：`admin_accounts.sh` host wrapper（Compose exec、TTY/pipe、optional `TALLY_COMPOSE_PROJECT`、`ADMIN_ACTOR`）；`--list`／`--check USER`／`--log [N]` 只讀，互動 menu 1 list、2 check、3 schedule delete（typed `DELETE <user>`）、4 recover（typed `RECOVER <user>`；其後 owner override 放寬為任何未到 purge 來源）、5 JSONL operation log。Doc：`docs/ADMIN_CLI.md`。
+- CI／visibility：exact-SHA Actions 今次 **NOT RUN**（commit `[skip ci]`；billing/spending limit 仍阻塞）。該批 push 前 repo 仍 private；其後 owner 確認 public（見頂部）。ignored `token.txt` 未讀取；Production NO-GO。
 
 ## 2026-12-19 · Real SMTP failure/retry
 
