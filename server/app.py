@@ -624,10 +624,12 @@ def delete_billing_proofs(user):
  import shutil
  folder=DATA/"billing_proofs"/user
  if folder.exists():shutil.rmtree(folder)
-def purge_due_accounts(at=None):
+def purge_due_accounts(at=None,only_user=None):
  at=now() if at is None else at;purged=0
  with db() as c:
-  rows=c.execute("SELECT user FROM account_deletions WHERE purge_after<=? ORDER BY purge_after LIMIT 100",(at,)).fetchall()
+  rows=(c.execute("SELECT user FROM account_deletions WHERE user=? AND purge_after<=? LIMIT 1",(only_user,at)).fetchall()
+        if only_user is not None else
+        c.execute("SELECT user FROM account_deletions WHERE purge_after<=? ORDER BY purge_after LIMIT 100",(at,)).fetchall())
   for row in rows:
    user=row["user"]
    c.execute("BEGIN IMMEDIATE")
@@ -642,8 +644,8 @@ def purge_due_accounts(at=None):
      billing.detach_deleted_shop_history(c,user,at)
     c.execute("DELETE FROM sessions WHERE user=?",(user,));c.execute("DELETE FROM operations WHERE user=?",(user,));c.execute("DELETE FROM email_tokens WHERE user=?",(user,));c.execute("DELETE FROM license_codes WHERE user=?",(user,));c.execute("DELETE FROM public_orders WHERE user=?",(user,));c.execute("DELETE FROM trial_records WHERE user=?",(user,));c.execute("DELETE FROM shop_entitlement_snapshots WHERE user=?",(user,));c.execute("DELETE FROM account_deletions WHERE user=?",(user,));c.execute("DELETE FROM shops WHERE user=?",(user,))
     c.commit();purged+=1
-   except Exception:
-    c.rollback();logging.getLogger(__name__).warning("Scheduled account purge transaction failed")
+   except Exception as error:
+    c.rollback();logging.getLogger(__name__).warning("Scheduled account purge transaction failed (%s)",type(error).__name__)
  return purged
 def stripe_shop_matches(c,user,subscription):
  if not deletion_journal.contains(DATA,user):return True

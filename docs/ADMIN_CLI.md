@@ -34,8 +34,9 @@ sh admin_accounts.sh
 1) 列出商戶
 2) 檢查單一商戶帳戶
 3) 安排刪除商戶（先列示，再揀選及確認）
-4) 復原由 operator CLI 安排嘅刪除（未到 purge）
-5) 查看近期 operator CLI 操作紀錄
+4) 復原已排程刪除商戶（未到 purge）
+5) 立即永久清除商戶（跳過保留期，不可復原）
+6) 查看近期 operator CLI 操作紀錄
 0) 離開
 ```
 
@@ -95,7 +96,24 @@ docker compose -p tallymint exec -T backup python server/backup.py
 
 **唔會即時恢復舊登入 sessions**：員工及店主需要重新登入。已關閉的 billing requests 及已刪除的 email tokens 唔會自動重建。
 
-### 5 — 查看近期 operator CLI 紀錄
+### 5 — 立即永久清除商戶（跳過 90 日保留期）
+
+Owner 明確授權 operator 可以跳過保留期，立即清除指定商戶：
+
+1. 輸入 `5`，系統列出全部商戶。
+2. 輸入編號或登入帳號。
+3. 畫面會警告「跳過資料保留期、立即永久清除、不可由 CLI 復原」。
+4. 必須完整輸入 `PURGE <登入帳號>`，例如 `PURGE example-shop`；可選原因。
+5. 系統會：
+   - 如商戶尚未排程刪除，先以同一安全流程建立排程（即時撤銷 access、sessions、pending links、關閉 billing requests）；
+   - 把 `account_deletions.purge_after` 設為現在，然後只針對此商戶執行現有 `purge_due_accounts`；
+   - 清除伺服器本機圖片／付款證明、detach billing history、刪除 sessions／public links／email tokens／trial／entitlement snapshots／shop row 等（沿用現有 expiry purge 清理及 FK cascade）；
+   - 保留 deletion-journal intent（防止舊備份被還原時把已清除帳戶復活）；
+   - 寫 `admin_audit`：`shop.delete.force_purge` 及 `shop.delete.purged`，JSONL 追加 `merchant.deletion.purged`。
+6. 舊有**加密歷史備份**唔會即時重寫或抹除；佢仍會按備份保留政策過期。要即時清除備份，需要另外處理備份儲存（唔屬此 CLI 一鍵操作）。
+7. 已 purge 後無法在 CLI menu 4 復原；只可以依備份還原流程處理。
+
+### 6 — 查看近期 operator CLI 紀錄
 
 讀取 `/db/admin-cli-audit.jsonl` 最後幾筆，顯示時間（HKT）、event、actor、商戶、結果及原因（如有）。該檔由容器 `tally` 建立，權限 `0600`，只含 operator CLI 嘅操作 metadata（登入帳號、actor、時間及原因）；唔含密碼、email 全文、token 或客戶資料。持久 DB 的 `admin_audit` 同步有 `shop.delete`／`shop.delete.recover` 紀錄（target 用 digest）。
 
@@ -107,7 +125,7 @@ sh admin_accounts.sh --check example-shop
 sh admin_accounts.sh --log 20
 ```
 
-`--list`、`--check`、`--log` 都係只讀；刪除及復原只會經互動 menu 並要求 typed confirmation，冇 `--delete` 或 `--recover` 嘅一鍵參數。
+`--list`、`--check`、`--log` 都係只讀；刪除、復原及立即 purge 只會經互動 menu 並要求 typed confirmation，冇 `--delete`、`--recover` 或 `--purge` 嘅一鍵參數。
 
 ## 唔包括嘅操作
 

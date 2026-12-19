@@ -152,6 +152,56 @@ class AdminAccountsCliTests(unittest.TestCase):
                 admin_accounts.recover_deletion(app, c, "alpha", "operator-x", "")
         self.assertFalse(admin_accounts.read_cli_records())
 
+    def test_immediate_purge_bypasses_retention_and_removes_only_selected_shop(self):
+        with app.db() as c:
+            admin_accounts.schedule_deletion(app, c, "beta", "operator-z", "keep pending")
+        for user in ("alpha", "beta"):
+            (app.DATA / "images" / user).mkdir(parents=True, exist_ok=True)
+            (app.DATA / "images" / user / "x.bin").write_bytes(b"image")
+            (app.DATA / "billing_proofs" / user).mkdir(parents=True, exist_ok=True)
+            (app.DATA / "billing_proofs" / user / "proof.bin").write_bytes(b"proof")
+        inputs = ["5", "1", "wrong", "5", "1", "PURGE alpha", "immediate owner purge", "0"]
+        with patch.dict(os.environ, ADMIN_ACTOR="operator-x"), \
+                patch("builtins.input", side_effect=inputs), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(admin_accounts.main([]), 0)
+        self.assertIn("確認字串不符，已取消；未有改動。", out.getvalue())
+        self.assertIn("已立即永久清除： alpha", out.getvalue())
+        with app.db() as c:
+            self.assertFalse(c.execute("SELECT 1 FROM shops WHERE user='alpha'").fetchone())
+            self.assertEqual(c.execute("SELECT status FROM shops WHERE user='beta'").fetchone()[0],
+                             "deletion_scheduled")
+            self.assertTrue(c.execute("SELECT 1 FROM account_deletions WHERE user='beta'").fetchone())
+            self.assertFalse(c.execute("SELECT 1 FROM account_deletions WHERE user='alpha'").fetchone())
+            actions = [row[0] for row in c.execute(
+                "SELECT action FROM admin_audit WHERE target=? ORDER BY id",
+                (app.digest("alpha")[:16],))]
+            self.assertIn("shop.delete.force_purge", actions)
+            self.assertIn("shop.delete.purged", actions)
+        self.assertFalse((app.DATA / "images" / "alpha").exists())
+        self.assertFalse((app.DATA / "billing_proofs" / "alpha").exists())
+        self.assertTrue((app.DATA / "images" / "beta").exists())
+        self.assertTrue((app.DATA / "billing_proofs" / "beta").exists())
+        self.assertTrue(deletion_journal.contains(app.DATA, "alpha"))
+        records = admin_accounts.read_cli_records(20)
+        self.assertEqual(records[-1]["event"], "merchant.deletion.purged")
+        self.assertEqual(records[-1]["user"], "alpha")
+        self.assertEqual(records[-1]["actor"], "operator-x")
+        self.assertEqual(records[-1]["previous_status"], "active")
+        self.assertEqual(records[-1]["reason"], "immediate owner purge")
+        # Also purge an account that was already deletion_scheduled (the kkkk case).
+        with patch.dict(os.environ, ADMIN_ACTOR="operator-y"), \
+                patch("builtins.input", side_effect=["5", "1", "PURGE beta", "already scheduled purge", "0"]), \
+                redirect_stdout(io.StringIO()) as out2:
+            self.assertEqual(admin_accounts.main([]), 0)
+        self.assertIn("已立即永久清除： beta", out2.getvalue())
+        with app.db() as c:
+            self.assertFalse(c.execute("SELECT 1 FROM shops WHERE user='beta'").fetchone())
+            self.assertFalse(c.execute("SELECT 1 FROM account_deletions WHERE user='beta'").fetchone())
+        self.assertFalse((app.DATA / "images" / "beta").exists())
+        self.assertFalse((app.DATA / "billing_proofs" / "beta").exists())
+        self.assertTrue(deletion_journal.contains(app.DATA, "beta"))
+        self.assertEqual(admin_accounts.read_cli_records(20)[-1]["event"], "merchant.deletion.purged")
+
 
 if __name__ == "__main__":
     unittest.main()

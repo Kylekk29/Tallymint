@@ -196,6 +196,57 @@ def recover_deletion(admin_app, c, user, actor, reason=""):
     }
 
 
+def immediate_purge(actor, user, reason=""):
+    """Bypass retention and permanently purge one merchant from the live system.
+
+    The existing expiry purge function performs the same file/media and DB
+    cleanup. It is explicitly narrowed to this one user and only run after the
+    account is in deletion_scheduled and its purge deadline is forced to now.
+    Encrypted historical backups are not selectively rewritten by this CLI.
+    """
+    actor = _actor_name(actor)
+    reason = _safe_text(reason, 180)
+    with app.db() as c:
+        row = c.execute("SELECT status FROM shops WHERE user=?", (user,)).fetchone()
+        if not row:
+            raise AccountDeletionError("找不到這個商戶")
+        scheduled_now = row["status"] != "deletion_scheduled"
+    previous_status = None
+    if scheduled_now:
+        with app.db() as c:
+            scheduled = schedule_deletion(app, c, user, actor, reason or "immediate purge")
+        previous_status = scheduled["previous_status"]
+    now = app.now()
+    with app.db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            deletion = c.execute(
+                "SELECT requested,purge_after,backup_until FROM account_deletions WHERE user=?",
+                (user,)).fetchone()
+            if not deletion:
+                raise AccountDeletionError("找不到刪除排程")
+            c.execute("UPDATE account_deletions SET purge_after=? WHERE user=?", (now, user))
+            app.audit(c, "shop.delete.force_purge", app.digest(user)[:16],
+                      f"operator CLI forced immediate purge by {actor}; retention bypassed; reason: {reason}")
+            c.commit()
+        except Exception:
+            c.rollback()
+            raise
+    app.purge_due_accounts(at=now, only_user=user)
+    with app.db() as c:
+        gone = c.execute("SELECT 1 FROM shops WHERE user=?", (user,)).fetchone() is None
+        if gone:
+            app.audit(c, "shop.delete.purged", app.digest(user)[:16],
+                      f"operator CLI immediate purge completed by {actor}; retention bypassed; reason: {reason}")
+            c.commit()
+    if not gone:
+        raise AccountDeletionError("立即清除未完成；帳戶仍在刪除排程，請檢查 expiry 及 app log")
+    return {
+        "user": user, "actor": actor, "previous_status": previous_status or "unknown",
+        "reason": reason, "purged": True, "requested": deletion["requested"],
+    }
+
+
 def _usage_text(usage, key):
     item = (usage or {}).get(key) or {}
     used, limit = item.get("used"), item.get("limit")
@@ -414,6 +465,56 @@ def _recover_flow(actor):
     print("原狀態已恢復：", info["previous_status"], "；登入 sessions 仍需商戶重新登入。")
 
 
+def _purge_flow(actor):
+    rows = list_merchants()
+    print_merchants(rows)
+    if not rows:
+        return
+    try:
+        shop = _select_merchant(rows)
+    except EOFError:
+        print("已取消。")
+        return
+    if shop is None:
+        print("找不到相符商戶，已取消；未有改動。")
+        return
+    print()
+    print("已選商戶：", shop["user"])
+    print("店名：", shop.get("shop_name") or "未提供店名")
+    print("店主：", shop.get("owner_name") or "未知")
+    print("狀態：", shop.get("status_label") or shop.get("status") or "未知")
+    print("⚠ 此操作會跳過資料保留期，立即永久清除資料庫紀錄及本機圖片／付款證明；不可由 CLI 復原。")
+    print("   已存在嘅加密歷史備份唔會即時重寫，仍按備份保留政策到期；如需即時清除備份，要另外處理備份儲存。")
+    expected = "PURGE " + shop["user"]
+    try:
+        typed = input(f"如確認立即永久清除，請完整輸入「{expected}」（其他輸入取消）: ").strip()
+    except EOFError:
+        print("已取消。")
+        return
+    if typed != expected:
+        print("確認字串不符，已取消；未有改動。")
+        return
+    try:
+        reason = _safe_text(input("原因（選填，會寫入 audit；直接 Enter 跳過）: "), 180)
+    except EOFError:
+        reason = ""
+    try:
+        info = immediate_purge(actor, shop["user"], reason)
+    except AccountDeletionError as error:
+        print("未能立即清除：", error)
+        return
+    try:
+        append_cli_record({
+            "at": app.now(), "event": "merchant.deletion.purged", "outcome": "purged",
+            "actor": info["actor"], "user": info["user"], "reason": info["reason"],
+            "previous_status": info["previous_status"],
+        })
+    except OSError:
+        print("警告：已清除，但 operator CLI 紀錄檔未能寫入；資料庫 admin_audit 已寫入。")
+    print("已立即永久清除：", info["user"])
+    print("資料庫紀錄、本機圖片及付款證明已清除；舊加密備份仍需按備份政策處理。")
+
+
 def _interactive(actor):
     while True:
         print()
@@ -423,10 +524,11 @@ def _interactive(actor):
         print("2) 檢查單一商戶帳戶")
         print("3) 安排刪除商戶（先列示，再揀選及確認）")
         print("4) 復原已排程刪除商戶（未到 purge）")
-        print("5) 查看近期 operator CLI 操作紀錄")
+        print("5) 立即永久清除商戶（跳過保留期，不可復原）")
+        print("6) 查看近期 operator CLI 操作紀錄")
         print("0) 離開")
         try:
-            choice = input("選擇 [0-5]: ").strip()
+            choice = input("選擇 [0-6]: ").strip()
         except EOFError:
             print("\n已離開。")
             return 0
@@ -439,12 +541,14 @@ def _interactive(actor):
         elif choice == "4":
             _recover_flow(actor)
         elif choice == "5":
+            _purge_flow(actor)
+        elif choice == "6":
             show_cli_records()
         elif choice in ("0", "q", "quit", "exit"):
             print("已離開。")
             return 0
         else:
-            print("請輸入 0 至 5。")
+            print("請輸入 0 至 6。")
 
 
 def main(argv=None):
