@@ -1,5 +1,12 @@
 # V1.0 測試證據
 
+## 2026-12-19 · Operator CLI：立即永久清除（跳過 retention）
+
+- Code commit `bd91aec0c2a6fbd66dbb5652fbd23ed4fd195d21`。Owner 明確要求 bypass 90-day deletion timer；新增 operator CLI menu 5 `立即永久清除商戶（跳過保留期，不可復原）`，menu 6 查看紀錄。未喺 user server 執行 purge。
+- 實作：`immediate_purge` 可處理 active 或已 `deletion_scheduled` 商戶；active 先走 `schedule_deletion`，然後將 `account_deletions.purge_after` 設為 now，呼叫 `app.purge_due_accounts(at=now, only_user=user)`（新 backward-compatible 可選參數），沿用既有 media/proofs/billing history/sessions/public links/email tokens/trial/snapshot/shop 清理及 FK cascade。保留 deletion_journal intent；舊加密備份不重寫，仍按備份 retention 過期。必須完整輸入 `PURGE <登入帳號>`；寫 `shop.delete.force_purge`、`shop.delete.purged`、JSONL `merchant.deletion.purged`。
+- 測試：`cd server && python -m unittest test_admin_accounts -v` → **5 tests OK**。新 test 覆蓋 wrong confirmation cancel、active `alpha` 先 schedule 再 purge、已 scheduled `beta` 指定 purge、只清除選定商戶及 local images/proofs、強制 audit、JSONL。另 targeted `test_app.ApiTests.test_account_deletion_removes_sessions_and_local_images`、`test_billing` 兩個 purge tests、`test_trials...deleted_shop_cannot_restart...` → 4 PASS。以上測試要 `TEMP`/`TMP` 指向 workspace executable directory（Windows sandbox 限制）；預設 system temp 不可寫時 SQLite purge `unable to open database file`，設定 workspace TEMP 後 pass。
+- CI：`[skip ci]`，exact-SHA Actions NOT RUN（billing/spending limit 仍阻塞）。Repo public（owner confirmed）；安全 history audit 仍未完成。Production NO-GO。
+
 ## 2026-12-19 · Owner override：任何未到期刪除可 recover；Docker build 權限固定
 
 - Code commit `3721c23c74d2a56c6d0ddc3d88af3da757030f6a`（owner 明確指示最高權限、任何來源刪除都可 recover）及 Dockerfile commit `b06df2927dd375b6d253cd82d51c640df180c549`。

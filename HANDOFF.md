@@ -1,6 +1,14 @@
 # Tallymint — commercial development handoff
 
-## 2026-12-19 · Owner override：任何未到期刪除都可 recover；Docker build 權限修正（最新）
+## 2026-12-19 · Operator CLI 立即永久清除（跳過 90 日保留期）（最新）
+
+- Owner 明確要求「CLI 可以直接 bypass 90 日刪除 timer」。Code commit `bd91aec0c2a6fbd66dbb5652fbd23ed4fd195d21`：operator CLI 新增 menu **5「立即永久清除商戶（跳過保留期，不可復原）」**；查看紀錄改為 menu 6。
+- 流程：先列全部商戶 → 選編號／登入帳號 → 顯示警告 → 必須完整輸入 `PURGE <登入帳號>` 及可選原因。若商戶未排程刪除，先經 `schedule_deletion` 安全排程（撤銷 access/sessions/links、關 billing、寫 deletion journal 及 audit）；再將該商戶 `account_deletions.purge_after=now`、寫 `shop.delete.force_purge` audit，呼叫現有 `app.purge_due_accounts(at=now, only_user=user)` 只針對此商戶清除，並寫 `shop.delete.purged` 及 JSONL `merchant.deletion.purged`。已排程帳戶亦可直接走呢條路（涵蓋用戶嘅舊 admin-script scheduled 案例）。
+- `app.purge_due_accounts` 加 backward-compatible 可選 `only_user` 參數，只會選指定商戶；原有 expiry call 不變。清理沿用既有 purge：本機圖片／付款證明檔、billing_proofs DB、detach billing history、sessions、operations、email_tokens、license_codes、public_orders、trial_records、entitlement snapshots、deletion schedule 及 shop row（連同 FK cascade）；deletion_journal intent 保留，舊加密備份唔會被 CLI 即時抹除，仍按備份保留政策過期；如要即時清備份需要另行處理備份儲存。
+- Tests（用 workspace `TEMP` 令 SQLite temp files 可寫）：`cd server && python -m unittest test_admin_accounts -v` → **5 tests OK**，包括新 `test_immediate_purge_bypasses_retention_and_removes_only_selected_shop`（先 cancel 錯確認、再 purge 已 active alpha 會 schedule+purge、beta 已排程只 purge 指定；media dirs 清除、另一商戶仍留、force_purge/purged audit、JSONL）；另 targeted `test_app...test_account_deletion_removes_sessions_and_local_images`、`test_billing` 2 個 purge-related tests、`test_trials...deleted_shop...` 全 PASS（4 tests）。之前 `python` direct run 因 TEMP 唔可寫而短暫失敗，設定 workspace TEMP 後全部 pass；非產品 bug。
+- 未喺 user server 執行任何 purge；server 需 `git pull --ff-only && docker compose -p tallymint up -d --build` 後 menu 5 才可用。CI 用 `[skip ci]`，exact-SHA Actions **NOT RUN**（billing 仍阻塞）；repo public（owner confirmed）；Production NO-GO。Security history scan 仍未完成；current docs 已無實際商戶登入示例。
+
+## 2026-12-19 · Owner override：任何未到期刪除都可 recover；Docker build 權限修正（前一批）
 
 - Owner 明確指示「最高權限、照做」：commit `3721c23c74d2a56c6d0ddc3d88af3da757030f6a` 放寬 CLI 復原：任何 `deletion_scheduled` 商戶（無論係商戶自己 UI 要求、舊 admin shell script 或新 operator CLI 安排），只要商戶紀錄仍在且未到 `purge_after`，operator 可選 menu 4、完整輸入 `RECOVER <登入帳號>` 復原。唔會單純因為「唔係 operator CLI 安排」而拒絕；仍保留 purge 期限保護及 typed confirmation。
 - 原狀態優先由最新 `admin_audit` `shop.delete` 的 `previous_status` 還原；舊 admin script／merchant self-delete 冇此欄位時，會按 `until` 推算：未到期還原 `active`，已到期還原 `expired`。復原會刪 `account_deletions`、移除 `/db/deletion-journal.sqlite3` 對應 intent（`deletion_journal.remove`）、寫 `shop.delete.recover` audit（含 `original_schedule`）及 JSONL；舊 sessions／已關 billing／已刪 email tokens 不會重建，商戶需重新登入。測試 `cd server && python -m unittest test_admin_accounts -v` → **4 tests OK**（包括 merchant-requested 可 recover、過 purge_after 仍拒、operator-CLI recovery、原子 schedule）。
